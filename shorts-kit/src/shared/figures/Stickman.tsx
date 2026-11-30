@@ -1569,7 +1569,6 @@ export const Stickman: React.FC<{
                 {(outfit === "ao_ba_ba" || outfit === "ao_the") && (
                   <g>
                     {/* black trousers at the hip */}
-                    <rect x={-34} y={hipY - 10} width={70} height={30} fill="#111827" />
                     {/* round collarless neck + cloth knot buttons */}
                     <path d={`M ${shX - 8} ${shY - 1} Q ${shX + 5} ${shY + 9} ${shX + 18} ${shY - 1}`} fill="none" stroke="rgba(0,0,0,0.45)" strokeWidth={2.6} />
                     {[16, 30, 44].map((dy) => (
@@ -1803,6 +1802,21 @@ export const Stickman: React.FC<{
           strokeWidth={3.5}
         />
 
+        {/* Trouser seat: from the waist down to the crotch in the trouser colour, so the round bottom of the torso
+            never reads as a nappy and the legs grow out of real trousers */}
+        {look && (bottom === "trousers" || bottom === "shorts") && !ROBES.has(outfit) && !isSeated && (
+          <g transform={torsoRot ? `rotate(${(torsoRot * 0.35).toFixed(2)} 0 ${hipY})` : undefined}>
+            <path
+              d={`M ${legRootL[0] - 12} ${hipY - 14} L ${legRootR[0] + 12} ${hipY - 14} L ${legRootR[0] + 11} ${hipY + 12} Q ${legRootR[0]} ${hipY + 17} 0 ${hipY + 9} Q ${legRootL[0]} ${hipY + 17} ${legRootL[0] - 11} ${hipY + 12} Z`}
+              fill={PANTS_C}
+              stroke="#111827"
+              strokeWidth={2.6}
+              strokeLinejoin="round"
+            />
+            <path d={`M ${legRootL[0] - 12} ${hipY - 9} L ${legRootR[0] + 12} ${hipY - 9}`} stroke="rgba(0,0,0,0.25)" strokeWidth={2} />
+          </g>
+        )}
+
         {/* Skirts (per-character silhouette) */}
         {(bottom === "skirt" || bottom === "long_skirt") && !isSeated ? (() => {
           const hem = bottom === "skirt" ? hipY * 0.45 : hipY * 0.12;
@@ -1850,7 +1864,13 @@ export const Stickman: React.FC<{
 
           {view === "back" && (
             // seen from behind: the back of the head is all hair (grey for elders), round bun stays on top
-            <circle cx={headX} cy={headY + 2} r={40} fill={age === "elder" ? "#E5E7EB" : "#2A1D17"} stroke={age === "elder" ? "#6B7280" : "#0B0F17"} strokeWidth={3} />
+            <g>
+              {gender === "f" && age !== "elder" && age !== "child" && (
+                <path d={`M ${headX - 42} ${headY + 6} L ${headX - 36} ${shY + 52} Q ${headX} ${shY + 64} ${headX + 36} ${shY + 52} L ${headX + 42} ${headY + 6} Z`} fill="#2A1D17" stroke="#0B0F17" strokeWidth={3} strokeLinejoin="round" />
+              )}
+              <circle cx={headX} cy={headY} r={44} fill={age === "elder" ? "#E5E7EB" : "#2A1D17"} stroke={age === "elder" ? "#6B7280" : "#0B0F17"} strokeWidth={3.5} />
+              <path d={`M ${headX - 28} ${headY - 24} Q ${headX} ${headY - 36} ${headX + 28} ${headY - 24}`} fill="none" stroke={age === "elder" ? "#C4C8CE" : "#4A3A30"} strokeWidth={2.4} strokeLinecap="round" />
+            </g>
           )}
           {/* Hair (under any hat) */}
           {hair === "side_swoop" && (
