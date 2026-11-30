@@ -13,7 +13,7 @@ export type ExtraHair =
   | "braid" // one long braid down the back
   | "long" // long straight hair, middle parting
   | "short_crop" // neat short hair with a side parting (man)
-  | "spiky" // short messy spikes (young man)
+  | "spiky" // swept-up quiff (young man)
   | "topknot" // old-times man's knot on the crown
   | "bald";
 
@@ -37,12 +37,12 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
   switch (style) {
     case "bob_side":
       return [
-        // sides falling to the jaw, framing the face
-        <path key="b" d="M -47 -12 Q -52 16 -44 30 Q -30 36 -20 26 L 20 26 Q 30 36 44 30 Q 52 16 47 -12 Q 0 -64 -47 -12 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
-        // crown + fringe sweeping from high on one side down across the forehead to the other brow
+        // sides hug the face and end at the jaw with a slight inward curl
+        <path key="b" d="M -45 -14 C -50 4, -50 20, -42 30 Q -36 34 -30 28 L 30 28 Q 36 34 42 30 C 50 20, 50 4, 45 -14 Q 0 -60 -45 -14 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
+        // crown + one thick fringe swept across the forehead: high at one temple, down to the other brow
         <g key="t">
-          {cap(x, "M -43 -2 C -48 -52, 44 -58, 44 -2 Q 42 -10 36 -12 Q 18 -14 2 -22 Q -14 -30 -30 -28 Q -40 -20 -43 -2 Z")}
-          <path d="M -10 -40 Q 8 -28 30 -18" fill="none" stroke={x.strand} strokeWidth={2.2} strokeLinecap="round" />
+          {cap(x, "M -44 2 C -50 -50, 46 -58, 45 2 Q 44 -6 38 -9 C 24 -12, 6 -18, -10 -28 C -22 -34, -34 -30, -40 -20 Q -43 -10 -44 2 Z")}
+          <path d="M 30 -16 C 14 -22, -2 -32, -14 -42" fill="none" stroke={x.strand} strokeWidth={2.4} strokeLinecap="round" />
         </g>,
       ];
     case "bun_top":
@@ -93,9 +93,13 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
         </g>,
       ];
     case "spiky":
+      // swept-up quiff: soft rounded volume at the front of the crown (young man)
       return [
         null,
-        <g key="t">{cap(x, "M -41 -8 L -44 -30 L -32 -36 L -30 -50 L -16 -46 L -8 -58 L 4 -48 L 18 -56 L 22 -44 L 36 -44 L 34 -32 L 44 -20 L 42 -8 Q 34 -24, 0 -28 Q -30 -26, -41 -8 Z")}</g>,
+        <g key="t">
+          {cap(x, "M -41 -8 C -46 -38, -32 -52, -14 -54 C -10 -64, 6 -68, 12 -58 C 22 -68, 40 -60, 36 -46 C 46 -38, 46 -22, 42 -8 Q 34 -24, 0 -28 Q -30 -26, -41 -8 Z")}
+          <path d="M -6 -50 Q 4 -58 14 -54 M 16 -50 Q 26 -54 32 -46" fill="none" stroke={x.strand} strokeWidth={2.2} strokeLinecap="round" />
+        </g>,
       ];
     case "topknot":
       return [
