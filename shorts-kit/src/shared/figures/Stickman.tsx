@@ -1621,10 +1621,10 @@ export const Stickman: React.FC<{
 
                 {outfit === "office_shirt" && (
                   <g>
-                    {/* Dark Trousers & Belt with Gold Buckle at Hip */}
-                    <rect x={-34} y={hipY - 12} width={70} height={32} fill="#1E293B" stroke="#111827" strokeWidth={2.8} />
-                    <rect x={-34} y={hipY - 14} width={70} height={6} fill="#0F172A" />
-                    <rect x={2} y={hipY - 15} width={9} height={8} rx={1.5} fill="#FACC15" stroke="#111827" strokeWidth={1.8} />
+                    {/* Dark Trousers & Belt with Gold Buckle at Hip */} {/* story body: trousers are part of the legs — no painted trouser block (it reads as shorts) */}
+                    {!look && <rect x={-34} y={hipY - 12} width={70} height={32} fill="#1E293B" stroke="#111827" strokeWidth={2.8} />}
+                    {!look && <rect x={-34} y={hipY - 14} width={70} height={6} fill="#0F172A" />}
+                    {!look && <rect x={2} y={hipY - 15} width={9} height={8} rx={1.5} fill="#FACC15" stroke="#111827" strokeWidth={1.8} />}
                     {/* Button Placket & White Buttons */}
                     <line x1={shX + 7} y1={shY + 8} x2={6} y2={hipY - 14} stroke="#E0F2FE" strokeWidth={5} />
                     <circle cx={shX + 7} cy={shY + 19} r={2} fill="#FFFFFF" stroke="#111827" strokeWidth={1.4} />
@@ -1645,8 +1645,8 @@ export const Stickman: React.FC<{
                 {outfit === "teacher_shirt" && (
                   <g>
                     {/* Khaki trousers & brown belt */}
-                    <rect x={-34} y={hipY - 12} width={70} height={32} fill="#A16207" stroke="#111827" strokeWidth={2.8} />
-                    <rect x={-34} y={hipY - 14} width={70} height={6} fill="#422006" />
+                    {!look && <rect x={-34} y={hipY - 12} width={70} height={32} fill="#A16207" stroke="#111827" strokeWidth={2.8} />}
+                    {!look && <rect x={-34} y={hipY - 14} width={70} height={6} fill="#422006" />}
                     {/* Open collar */}
                     <polygon
                       points={`${shX - 8},${shY - 2} ${shX + 2},${shY + 13} ${shX + 7},${shY + 6} ${shX + 12},${shY + 13} ${shX + 18},${shY - 2}`}
@@ -1664,7 +1664,7 @@ export const Stickman: React.FC<{
                 {outfit === "hoodie" && (
                   <g>
                     {/* Dark Denim Jeans Waist at Hip */}
-                    <rect x={-34} y={hipY - 10} width={70} height={30} fill="#1E3A8A" stroke="#111827" strokeWidth={2.8} />
+                    {!look && <rect x={-34} y={hipY - 10} width={70} height={30} fill="#1E3A8A" stroke="#111827" strokeWidth={2.8} />}
                     {/* Kangaroo Front Pouch Pocket */}
                     <polygon
                       points={`-10,${hipY - 10} -5,${hipY - 27} 18,${hipY - 27} 23,${hipY - 10}`}
@@ -1777,8 +1777,8 @@ export const Stickman: React.FC<{
                 {outfit === "uniform" && (
                   <g>
                     {/* Dark Trousers & Belt with Gold Buckle */}
-                    <rect x={-34} y={hipY - 12} width={70} height={32} fill="#0F172A" stroke="#111827" strokeWidth={2.8} />
-                    <rect x={2} y={hipY - 15} width={9} height={8} rx={1.5} fill="#FACC15" stroke="#111827" strokeWidth={1.8} />
+                    {!look && <rect x={-34} y={hipY - 12} width={70} height={32} fill="#0F172A" stroke="#111827" strokeWidth={2.8} />}
+                    {!look && <rect x={2} y={hipY - 15} width={9} height={8} rx={1.5} fill="#FACC15" stroke="#111827" strokeWidth={1.8} />}
                     {/* Red Collar Tabs & Gold Chest Shield Badge */}
                     <polygon
                       points={`${shX - 8},${shY - 2} ${shX + 1},${shY + 11} ${shX + 7},${shY + 5} ${shX + 13},${shY + 11} ${shX + 18},${shY - 2}`}
@@ -1806,7 +1806,7 @@ export const Stickman: React.FC<{
                 {outfit === "soccer_jersey" && (
                   <g>
                     {/* Sporty Shorts & Gold Collar Trim + Bold #10 Number */}
-                    <rect x={-34} y={hipY - 14} width={70} height={34} fill="#FFFFFF" stroke="#111827" strokeWidth={2.6} />
+                    {!look && <rect x={-34} y={hipY - 14} width={70} height={34} fill="#FFFFFF" stroke="#111827" strokeWidth={2.6} />}
                     <path
                       d={`M ${shX - 9} ${shY - 2} Q ${shX + 4} ${shY + 12} ${shX + 16} ${shY - 2}`}
                       fill="none"
@@ -1832,7 +1832,7 @@ export const Stickman: React.FC<{
                 {outfit === "chef_coat" && (
                   <g>
                     {/* Double-Breasted White Chef Coat + Red Neckerchief */}
-                    <rect x={-34} y={hipY - 12} width={70} height={32} fill="#1E293B" stroke="#111827" strokeWidth={2.6} />
+                    {!look && <rect x={-34} y={hipY - 12} width={70} height={32} fill="#1E293B" stroke="#111827" strokeWidth={2.6} />}
                     <polygon
                       points={`${shX - 10},${shY} ${shX + 18},${shY} ${shX + 6},${shY + 18}`}
                       fill="#EF4444"
@@ -1851,7 +1851,7 @@ export const Stickman: React.FC<{
                 {outfit === "gym_tank" && (
                   <g>
                     {/* Athletic Tank Top Cutouts & Dark Gym Shorts */}
-                    <rect x={-34} y={hipY - 14} width={70} height={34} fill="#0F172A" stroke="#111827" strokeWidth={2.6} />
+                    {!look && <rect x={-34} y={hipY - 14} width={70} height={34} fill="#0F172A" stroke="#111827" strokeWidth={2.6} />}
                     <circle cx={shX - 16} cy={shY + 14} r={11} fill={color} stroke="#111827" strokeWidth={2.2} />
                     <circle cx={shX + 18} cy={shY + 14} r={11} fill={color} stroke="#111827" strokeWidth={2.2} />
                     <rect x={-26} y={shY + 28} width={56} height={8} fill="#FACC15" opacity={0.9} />

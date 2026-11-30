@@ -6,7 +6,7 @@
 import React from "react";
 
 export type ExtraHair =
-  | "bob_side" // short bob to the jaw, side-swept fringe (young woman)
+  | "pigtails" // two ponytails tied on both sides of the head (young woman / girl)
   | "bun_top" // hair pulled up into a high bun
   | "bun_low" // hair combed back into a low bun at the nape (old-times woman)
   | "ponytail"
@@ -17,7 +17,7 @@ export type ExtraHair =
   | "topknot" // old-times man's knot on the crown
   | "bald";
 
-export const EXTRA_HAIR: ExtraHair[] = ["bob_side", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald"];
+export const EXTRA_HAIR: ExtraHair[] = ["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald"];
 export const isExtraHair = (h: string): h is ExtraHair => (EXTRA_HAIR as string[]).includes(h);
 
 type Ctx = {c: string; line: string; strand: string; side: boolean; hatOn: boolean};
@@ -35,16 +35,19 @@ const BACK_CAP = "M -42 -4 C -46 -52, 42 -56, 42 -4 Q 36 -26, 0 -32 Q -36 -26, -
 /** Front / profile view: [behind the head, on the head]. */
 export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.ReactNode] => {
   switch (style) {
-    case "bob_side":
+    case "pigtails": {
+      // a tail tied above each ear, falling to the shoulders, small red ties
+      const tail = (sd: number) => (
+        <g key={sd}>
+          <path d={`M ${sd * 38} -20 C ${sd * 64} -14, ${sd * 64} 24, ${sd * 50} 50 Q ${sd * 44} 56 ${sd * 42} 48 C ${sd * 50} 22, ${sd * 50} -2, ${sd * 34} -12 Z`} fill={x.c} stroke={x.line} strokeWidth={2.6} strokeLinejoin="round" />
+          <circle cx={sd * 42} cy={-16} r={5.5} fill="#C0392B" stroke={x.line} strokeWidth={1.6} />
+        </g>
+      );
       return [
-        // sides hug the face and end at the jaw with a slight inward curl
-        <path key="b" d="M -45 -14 C -50 4, -50 20, -42 30 Q -36 34 -30 28 L 30 28 Q 36 34 42 30 C 50 20, 50 4, 45 -14 Q 0 -60 -45 -14 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
-        // crown + one thick fringe swept across the forehead: high at one temple, down to the other brow
-        <g key="t">
-          {cap(x, "M -44 2 C -50 -50, 46 -58, 45 2 Q 44 -6 38 -9 C 24 -12, 6 -18, -10 -28 C -22 -34, -34 -30, -40 -20 Q -43 -10 -44 2 Z")}
-          <path d="M 30 -16 C 14 -22, -2 -32, -14 -42" fill="none" stroke={x.strand} strokeWidth={2.4} strokeLinecap="round" />
-        </g>,
+        <g key="b">{tail(-1)}{tail(1)}</g>,
+        <g key="t">{cap(x, "M -42 -4 C -46 -52, 42 -56, 43 -6 Q 34 -24, 8 -30 Q 0 -24, -8 -30 Q -34 -26, -42 -4 Z")}</g>,
       ];
+    }
     case "bun_top":
       return [
         null,
@@ -122,8 +125,19 @@ export const hairBack = (style: ExtraHair, x: Ctx, toShoulder: number, ears: Rea
   const combed = "M -44 2 C -48 -40, -24 -51, 0 -51 C 24 -51, 48 -40, 44 2 Q 40 24 0 28 Q -40 24 -44 2 Z";
   const fill = (d: string) => <path d={d} fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />;
   switch (style) {
-    case "bob_side":
-      return fill("M -47 -6 C -50 -46, -26 -54, 0 -54 C 26 -54, 50 -46, 47 -6 Q 48 22 44 34 Q 30 40 16 34 Q 0 40 -16 34 Q -30 40 -44 34 Q -48 22 -47 -6 Z");
+    case "pigtails":
+      return (
+        <>
+          {ears}
+          {fill(combed)}
+          {[-1, 1].map((sd) => (
+            <g key={sd}>
+              <path d={`M ${sd * 30} -12 C ${sd * 58} -6, ${sd * 58} ${toShoulder * 0.7}, ${sd * 44} ${toShoulder + 14} Q ${sd * 38} ${toShoulder + 20} ${sd * 36} ${toShoulder + 12} C ${sd * 44} ${toShoulder * 0.6}, ${sd * 42} 4, ${sd * 26} -4 Z`} fill={x.c} stroke={x.line} strokeWidth={2.6} strokeLinejoin="round" />
+              <circle cx={sd * 34} cy={-10} r={5.5} fill="#C0392B" stroke={x.line} strokeWidth={1.6} />
+            </g>
+          ))}
+        </>
+      );
     case "bun_top":
       return <>{ears}{fill(combed)}{!x.hatOn && <circle cx={0} cy={-54} r={15} fill={x.c} stroke={x.line} strokeWidth={2.6} />}</>;
     case "bun_low":
@@ -174,7 +188,7 @@ export const autoHair = (key: string | undefined, hash: (k: string) => number, a
         : gender === "f"
           ? old
             ? ["none", "bun_low", "bun_top", "braid", "long"]
-            : ["none", "bob_side", "ponytail", "bun_top", "long"]
+            : ["none", "pigtails", "ponytail", "bun_top", "long"]
           : old
             ? ["none", "topknot", "short_crop"]
             : ["none", "short_crop", "spiky"];
