@@ -479,7 +479,7 @@ export const Stickman: React.FC<{
     colorKey && (outfit === "office_shirt" || outfit === "hoodie" || outfit === "none")
       ? SHIRT_PALETTE[colorSeed % SHIRT_PALETTE.length]
       : outfitFill(outfit, colorSeed, color);
-  const PANTS_C = colorKey ? PANTS_PALETTE[Math.floor(colorSeed / 97) % PANTS_PALETTE.length] : PANTS;
+  const PANTS_C = colorKey && outfit === "ao_dai" ? "#F1F5F9" : colorKey ? PANTS_PALETTE[Math.floor(colorSeed / 97) % PANTS_PALETTE.length] : PANTS;
   // per-character silhouette: women trousers / knee skirt / long skirt, little boys shorts
   const bottom: "trousers" | "shorts" | "skirt" | "long_skirt" =
     !colorKey || outfit === "ao_dai" || outfit === "ao_the" || outfit === "suit" || outfit === "doctor_coat"
@@ -1609,7 +1609,7 @@ export const Stickman: React.FC<{
                   opacity={outfit === "none" ? 0.14 : 0.18}
                 />
 
-                {outfit === "none" && (
+                {outfit === "none" && !look && (
                   /* Subtle Role Sash / Tie Accent when no outfit is worn */
                   <path
                     d={`M ${shX - 8} ${shY + 3} Q ${shX + 2} ${shY + 16} ${shX + 10} ${shY + 3}`}
@@ -1718,11 +1718,8 @@ export const Stickman: React.FC<{
                   // grandma: white hair combed back + round bun on top, forehead lines
                   <>
                     {/* bun first, so the hair cap overlaps its base (attached at the back of the crown) */}
-                    <circle cx={-12} cy={-46} r={15} fill="#F3F4F6" stroke="#9CA3AF" strokeWidth={2.5} />
-                    <path d="M -20 -48 Q -12 -56 -4 -48" fill="none" stroke="#D1D5DB" strokeWidth={2} />
-                    {/* white hair combed back, covering down to the ears */}
-                    <path d="M -45 8 C -51 -48, 45 -56, 45 6 Q 41 -10 34 -18 Q 0 -30 -34 -18 Q -41 -10 -45 8 Z" fill="#F3F4F6" stroke="#9CA3AF" strokeWidth={2.5} strokeLinejoin="round" />
-                    <path d="M -36 -6 Q -30 -30 -6 -38 M 36 -6 Q 30 -30 6 -38 M -22 -24 Q 0 -34 22 -24" fill="none" stroke="#D1D5DB" strokeWidth={2} strokeLinecap="round" />
+                    <circle cx={0} cy={-49} r={12} fill="#E5E7EB" stroke="#6B7280" strokeWidth={2.4} />
+                    <path d="M -42 -4 C -46 -52, 42 -56, 42 -4 Q 34 -26, 4 -32 Q 0 -27, -4 -32 Q -34 -26, -42 -4 Z" fill="#E5E7EB" stroke="#6B7280" strokeWidth={2.4} strokeLinejoin="round" />
 
                   </>
                 ) : f && age !== "child" ? (
@@ -1813,8 +1810,8 @@ export const Stickman: React.FC<{
             <g transform={`translate(${headX} ${headY - 30})`}>
               {/* khăn đóng (as in the reference): a flat cylinder band on the crown, horizontal wraps, small ^ fold in front.
                   Sits ABOVE the eyebrows: bottom edge ≈ 14 px above the eyes. */}
-              <rect x={-41} y={-18} width={82} height={26} rx={6} fill="#1F2933" stroke="#0B0F17" strokeWidth={3} />
-              <path d="M -40 -10 H 40 M -40 -2 H 40" stroke="#3E4C59" strokeWidth={2.4} />
+              <path d="M -41 18 C -44 -2, -40 -12, -30 -14 L 30 -14 C 40 -12, 44 -2, 41 18 Q 0 8, -41 18 Z" fill="#1F2933" stroke="#0B0F17" strokeWidth={2.6} strokeLinejoin="round" />
+              <path d="M -39 8 Q 0 -1, 39 8 M -36 -3 Q 0 -10, 36 -3" fill="none" stroke="#3E4C59" strokeWidth={1.8} strokeLinecap="round" />
             </g>
           )}
 
@@ -1908,6 +1905,45 @@ export const Stickman: React.FC<{
               <line x1={headX - 3} y1={headY - 11} x2={headX + 6} y2={headY - 11} stroke="#FFFFFF" strokeWidth={2} />
               <line x1={headX + 21} y1={headY - 11} x2={headX + 30} y2={headY - 11} stroke="#FFFFFF" strokeWidth={2} />
             </g>
+          ) : look ? (
+            // story body: small solid ink eyes + thin soft brows (no big white sclera, no angry V)
+            (() => {
+              const ex = [headX + 7, headX + 24];
+              const ey = headY - 2;
+              const big = mood === "shock";
+              const px = pupilShiftX * 0.25;
+              const brow = (x: number, side: -1 | 1) => {
+                // side -1 = left brow, +1 = right brow; inner end is toward the face centre
+                const o = x - 5.5;
+                const i2 = x + 5.5;
+                const [outerY, innerY, mid] =
+                  mood === "shock" || mood === "sad" || pose === "tired"
+                    ? [ey - 11, ey - 15, ey - 14] // worried: inner ends raised
+                    : mood === "serious"
+                      ? [ey - 12, ey - 11.5, ey - 12.5] // level, calm
+                      : mood === "confused" || mood === "scheming" || pose === "think"
+                        ? side === 1 ? [ey - 16, ey - 15, ey - 18] : [ey - 11.5, ey - 11.5, ey - 12.5]
+                        : [ey - 12.5, ey - 12.5, ey - 15]; // soft arch
+                const [ax, ay, bx, by] = side === -1 ? [o, outerY, i2, innerY] : [o, innerY, i2, outerY];
+                return <path d={`M ${ax} ${ay} Q ${x} ${mid} ${bx} ${by}`} stroke="#1A1423" strokeWidth={2.6} strokeLinecap="round" fill="none" />;
+              };
+              return (
+                <g>
+                  {ex.map((x) =>
+                    isBlinking ? (
+                      <path key={x} d={`M ${x - 4} ${ey} Q ${x} ${ey + 2} ${x + 4} ${ey}`} stroke="#1A1423" strokeWidth={2.6} strokeLinecap="round" fill="none" />
+                    ) : (
+                      <g key={x}>
+                        <ellipse cx={x + px} cy={ey} rx={big ? 4.6 : 3.8} ry={isHalfBlink ? 2.4 : big ? 6.2 : 5} fill="#1A1423" />
+                        {!isHalfBlink && <circle cx={x + px - 1.3} cy={ey - 1.8} r={1.1} fill="#FFFFFF" />}
+                      </g>
+                    ),
+                  )}
+                  {brow(ex[0], -1)}
+                  {brow(ex[1], 1)}
+                </g>
+              );
+            })()
           ) : (
             // story mode: whole eye cluster (eyes, pupils, bags, brows) at ~70 % around the midpoint between the eyes
             <g transform={look ? `translate(${headX + 15.5} ${headY - 4}) scale(0.7) translate(${-(headX + 15.5)} ${-(headY - 4)})` : undefined}>
@@ -2209,8 +2245,18 @@ export const Stickman: React.FC<{
           const sway = Math.sin(f * 0.11 + seed) * 2.5;
           return (
             <g>
-              <path d={`M -20 ${hipY} L 20 ${hipY} L ${18 + sway} ${knee} Q 0 ${knee + 6} ${-18 + sway} ${knee} Z`} fill={fill} stroke="#111827" strokeWidth={2.8} strokeLinejoin="round" />
-              <path d={`M 0 ${hipY + 4} L ${sway * 0.6} ${knee + 2}`} stroke="rgba(0,0,0,0.25)" strokeWidth={2} />
+              {outfit === "ao_dai" ? (
+                <>
+                  {/* back flap peeks out behind, front flap narrower: the side slit shows the white trousers */}
+                  <path d={`M -14 ${hipY} Q -20 ${(hipY + knee) / 2} ${-22 + sway} ${knee} L ${-4 + sway} ${knee + 3} L -2 ${hipY} Z`} fill={fill} stroke="#111827" strokeWidth={2.4} strokeLinejoin="round" opacity={0.92} />
+                  <path d={`M -4 ${hipY} L 16 ${hipY} Q 20 ${(hipY + knee) / 2} ${20 + sway} ${knee} Q ${8 + sway} ${knee + 4} ${-2 + sway} ${knee} Z`} fill={fill} stroke="#111827" strokeWidth={2.4} strokeLinejoin="round" />
+                </>
+              ) : (
+                <>
+                  <path d={`M -20 ${hipY} L 20 ${hipY} L ${18 + sway} ${knee} Q 0 ${knee + 6} ${-18 + sway} ${knee} Z`} fill={fill} stroke="#111827" strokeWidth={2.8} strokeLinejoin="round" />
+                  <path d={`M 0 ${hipY + 4} L ${sway * 0.6} ${knee + 2}`} stroke="rgba(0,0,0,0.25)" strokeWidth={2} />
+                </>
+              )}
             </g>
           );
         })()}
@@ -2586,7 +2632,7 @@ export const Stickman: React.FC<{
       </g>
 
       {/* Fluffy Comic Thought Cloud with Glowing Lightning Bolt (positioned on outer side -dir*68 so it NEVER collides with center speech bubbles!) */}
-      {(prop === "bulb" || (moodFx && pose === "think")) && !rawBubble && (
+      {(prop === "bulb" || (moodFx && !look && pose === "think")) && !rawBubble && (
         <g transform={`translate(${-dir * 68} ${headY - (hat !== "none" ? 96 : 80) + Math.sin(f * 0.14) * 3})`}>
           {/* Trailing thought bubbles o O */}
           <circle cx={dir * 34} cy={30} r={4.5} fill="#FFFFFF" stroke="#111827" strokeWidth={2.8} />
@@ -2619,7 +2665,7 @@ export const Stickman: React.FC<{
       )}
 
       {/* Overwhelmed Sweat Drops & Question Mark when shocked/confused (outer side so it never collides with speech bubbles) */}
-      {(prop === "question" || (moodFx && (mood === "confused" || mood === "shock"))) && !rawBubble && (
+      {(prop === "question" || (moodFx && !look && (mood === "confused" || mood === "shock"))) && !rawBubble && (
         <g transform={`translate(${-dir * 52} ${headY - 46 + Math.sin(f * 0.2) * 3})`}>
           <path d="M -18 8 C -22 16, -14 20, -14 12 Z" fill="#38BDF8" stroke="#111827" strokeWidth={2} />
           <text
