@@ -141,7 +141,17 @@ export type StickOutfit =
   /** Women's long tunic: front/back panels falling over the trousers to the knee */
   | "ao_dai"
   /** Men's dark traditional robe to the knee (elders, village notables) */
-  | "ao_the";
+  | "ao_the"
+  /** Mourning clothes: off-white robe, rope belt, white khăn tang band */
+  | "ao_tang"
+  /** Village ritual master / exorcist: dark red robe with gold trim */
+  | "ao_thay_cung"
+  /** Brown monk / nun robe (áo nâu sồng) */
+  | "ao_nau_song"
+  /** Poor villager: faded shirt with patches */
+  | "ao_va"
+  /** Women's old-times bodice (áo yếm) over a long dark skirt */
+  | "ao_yem";
 
 export interface StickCustomRig {
   leanX?: number;
@@ -371,8 +381,20 @@ const outfitFill = (outfit: StickOutfit, seed: number, color: string): string =>
   ? ["#A8394F", "#7A5C99", "#3E7C78", "#B5763A"][seed % 4]
   : outfit === "ao_the"
   ? ["#111827", "#1E3A5F"][seed % 2]
+  : outfit === "ao_tang"
+  ? "#ECE6D8"
+  : outfit === "ao_thay_cung"
+  ? "#8E2F2F"
+  : outfit === "ao_nau_song"
+  ? "#7A5A3C"
+  : outfit === "ao_va"
+  ? ["#8A8073", "#6F7466", "#7D6F62"][seed % 3]
+  : outfit === "ao_yem"
+  ? color
   : color;
 const PANTS = "#475569";
+/** Outfits drawn with long flaps below the waist (robes). */
+const ROBES = new Set<StickOutfit>(["ao_dai", "ao_the", "ao_tang", "ao_thay_cung", "ao_nau_song"]);
 /** Trouser colours picked per character (colorKey) so each person keeps one look through the video. */
 const PANTS_PALETTE = ["#2E3A4E", "#3F3F46", "#4A3A2E", "#4E5A48", "#5B6472", "#3B4A5A", "#5A3E3A", "#6B5D4F"];
 const SHIRT_PALETTE = ["#5B8DB8", "#6FA58C", "#D08C60", "#D9B44A", "#9A7AA0", "#C46A6A", "#4F8A8B", "#B08968"];
@@ -479,10 +501,18 @@ export const Stickman: React.FC<{
     colorKey && (outfit === "office_shirt" || outfit === "hoodie" || outfit === "none")
       ? SHIRT_PALETTE[colorSeed % SHIRT_PALETTE.length]
       : outfitFill(outfit, colorSeed, color);
-  const PANTS_C = colorKey && outfit === "ao_dai" ? "#F1F5F9" : colorKey ? PANTS_PALETTE[Math.floor(colorSeed / 97) % PANTS_PALETTE.length] : PANTS;
+  const PANTS_C =
+    colorKey && outfit === "ao_dai" ? "#F1F5F9"
+    : outfit === "ao_tang" ? "#D9D2C3"
+    : outfit === "ao_nau_song" ? "#5E4630"
+    : outfit === "ao_thay_cung" ? "#1F2933"
+    : outfit === "ao_yem" ? "#3A2E2A"
+    : colorKey ? PANTS_PALETTE[Math.floor(colorSeed / 97) % PANTS_PALETTE.length] : PANTS;
   // per-character silhouette: women trousers / knee skirt / long skirt, little boys shorts
   const bottom: "trousers" | "shorts" | "skirt" | "long_skirt" =
-    !colorKey || outfit === "ao_dai" || outfit === "ao_the" || outfit === "suit" || outfit === "doctor_coat"
+    outfit === "ao_yem"
+      ? "long_skirt"
+      : !colorKey || ROBES.has(outfit) || outfit === "suit" || outfit === "doctor_coat"
       ? "trousers"
       : gender === "f"
         ? (["trousers", "skirt", "long_skirt"] as const)[Math.floor(colorSeed / 31) % 3]
@@ -1465,6 +1495,44 @@ export const Stickman: React.FC<{
                   </g>
                 )}
 
+                {outfit === "ao_tang" && (
+                  <g>
+                    {/* crossed collar + rope belt (dây chuối) */}
+                    <path d={`M ${shX - 10} ${shY} L ${shX + 12} ${shY + 30} M ${shX + 22} ${shY} L ${shX + 6} ${shY + 18}`} stroke="rgba(0,0,0,0.25)" strokeWidth={2.2} fill="none" />
+                    <path d={`M -34 ${hipY - 6} Q 0 ${hipY} 34 ${hipY - 6}`} stroke="#B8A57A" strokeWidth={4} fill="none" />
+                    <path d={`M 8 ${hipY - 4} l -3 16 M 12 ${hipY - 4} l 4 15`} stroke="#B8A57A" strokeWidth={3} strokeLinecap="round" />
+                  </g>
+                )}
+                {outfit === "ao_thay_cung" && (
+                  <g>
+                    {/* gold collar band down the front + gold sash */}
+                    <path d={`M ${shX - 10} ${shY} L ${shX + 8} ${shY + 34} L ${shX + 24} ${shY}`} stroke="#C9A646" strokeWidth={4.5} fill="none" strokeLinejoin="round" />
+                    <rect x={-34} y={hipY - 14} width={70} height={9} fill="#C9A646" stroke="#111827" strokeWidth={1.4} />
+                  </g>
+                )}
+                {outfit === "ao_nau_song" && (
+                  <g>
+                    {/* wrap-over collar of a monk's robe */}
+                    <path d={`M ${shX - 8} ${shY} Q ${shX + 6} ${shY + 22} ${shX + 22} ${shY + 40}`} stroke="rgba(0,0,0,0.3)" strokeWidth={3} fill="none" />
+                    <path d={`M ${shX + 22} ${shY} Q ${shX + 14} ${shY + 10} ${shX + 10} ${shY + 18}`} stroke="rgba(0,0,0,0.3)" strokeWidth={3} fill="none" />
+                  </g>
+                )}
+                {outfit === "ao_va" && (
+                  <g>
+                    {/* sewn-on patches */}
+                    <rect x={-22} y={shY + 20} width={16} height={14} rx={2} fill="#A89A7C" stroke="#3F3A33" strokeWidth={1.6} strokeDasharray="3 2" transform={`rotate(-8 -14 ${shY + 27})`} />
+                    <rect x={8} y={hipY - 30} width={18} height={13} rx={2} fill="#5E6B5A" stroke="#3F3A33" strokeWidth={1.6} strokeDasharray="3 2" transform={`rotate(6 17 ${hipY - 24})`} />
+                    <path d={`M ${shX - 8} ${shY - 1} Q ${shX + 5} ${shY + 9} ${shX + 18} ${shY - 1}`} fill="none" stroke="rgba(0,0,0,0.4)" strokeWidth={2.4} />
+                  </g>
+                )}
+                {outfit === "ao_yem" && (
+                  <g>
+                    {/* diamond bodice tied at the neck + long skirt waistband */}
+                    <path d={`M ${shX - 6} ${shY - 2} L ${shX + 18} ${shY - 2}`} stroke="#8E2F2F" strokeWidth={2.4} />
+                    <path d={`M ${shX + 6} ${shY + 2} L ${shX + 30} ${shY + 30} L ${shX + 6} ${hipY - 2} L ${shX - 18} ${shY + 30} Z`} fill="#B5485A" stroke="#111827" strokeWidth={2.2} strokeLinejoin="round" />
+                  </g>
+                )}
+
                 {outfit === "ao_dai" && (
                   <g>
                     {/* high mandarin collar + diagonal fastening */}
@@ -1746,7 +1814,7 @@ export const Stickman: React.FC<{
                   // grandpa (like the reference): short dark moustache right above the mouth + small pointed white goatee
                   // under the chin. The face is 3/4, so the mouth sits at (+15, +21) from the head centre.
                   <>
-                    <path d="M 7 28 Q 15 32 23 28 C 23 36, 19 42, 15 43 C 11 42, 7 36, 7 28 Z" transform={look ? "translate(-15 0)" : undefined} fill="#F3F4F6" stroke="#9CA3AF" strokeWidth={1.8} strokeLinejoin="round" />
+                    <path d="M 7 28 Q 15 32 23 28 C 23 40, 20 50, 15 54 C 10 50, 7 40, 7 28 Z" transform={look ? "translate(-15 0)" : undefined} fill="#F3F4F6" stroke="#9CA3AF" strokeWidth={1.8} strokeLinejoin="round" />
                   </>
                 ) : null}
                 {f && age === "child" ? (
@@ -1806,6 +1874,13 @@ export const Stickman: React.FC<{
               <text x={4} y={-14} textAnchor="middle" fontSize={15} fontWeight={900} fill="#FACC15" stroke="#111827" strokeWidth={2.5} paintOrder="stroke">
                 $
               </text>
+            </g>
+          )}
+          {outfit === "ao_tang" && (hat === "none" || !hat) && (
+            <g transform={`translate(${headX} ${headY - 24})`}>
+              {/* khăn tang: white mourning band round the forehead, two tails hanging at the back */}
+              <path d="M -44 8 C -42 -4, 42 -4, 44 8 L 43 -2 C 40 -14, -40 -14, -43 -2 Z" fill="#F7F4EC" stroke="#9CA3AF" strokeWidth={2} strokeLinejoin="round" />
+              <path d="M -42 4 Q -54 18 -50 36 L -44 34 Q -46 18 -38 6 Z" fill="#F7F4EC" stroke="#9CA3AF" strokeWidth={1.8} />
             </g>
           )}
           {hat === "khan_dong" && (
@@ -2241,8 +2316,8 @@ export const Stickman: React.FC<{
         )}
 
         {/* Long tunic panels (áo dài / áo the) falling from the hip toward the knees, over the legs */}
-        {(outfit === "ao_dai" || outfit === "ao_the") && !isSeated && (() => {
-          const fill = outfit === "ao_dai" ? ["#A8394F", "#7A5C99", "#3E7C78", "#B5763A"][colorSeed % 4] : ["#111827", "#1E3A5F"][colorSeed % 2];
+        {ROBES.has(outfit) && !isSeated && (() => {
+          const fill = outfit === "ao_dai" || outfit === "ao_the" ? (outfit === "ao_dai" ? ["#A8394F", "#7A5C99", "#3E7C78", "#B5763A"][colorSeed % 4] : ["#111827", "#1E3A5F"][colorSeed % 2]) : outfitFill(outfit, colorSeed, color);
           const knee = hipY * (outfit === "ao_dai" ? 0.34 : 0.3);
           const sway = Math.sin(f * 0.11 + seed) * 2.5;
           return (
