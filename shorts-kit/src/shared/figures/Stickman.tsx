@@ -1,5 +1,6 @@
 import React from "react";
 import {useCurrentFrame} from "remotion";
+import {autoHair, hairBack, hairColours, hairFront, isExtraHair, type ExtraHair} from "./hairStyles";
 
 export type StickPose =
   | "stand"
@@ -101,7 +102,7 @@ export type StickHat =
   | "khan_dong";
 
 /** Hair drawn under the hat. */
-export type StickHair = "none" | "side_swoop";
+export type StickHair = "none" | "side_swoop" | ExtraHair;
 /** Life stage: size, proportions, hair colour and posture. */
 export type StickAge = "child" | "teen" | "adult" | "elder";
 export type StickGender = "m" | "f";
@@ -544,6 +545,10 @@ export const Stickman: React.FC<{
   const guessed = look && colorKey ? guessAgeGender(colorKey) : {};
   const age: StickAge = ageProp ?? guessed.age ?? "adult";
   const gender: StickGender | undefined = genderProp ?? guessed.gender;
+  // hair: explicit style, else (story body) one picked from the person's name for variety — same name, same hair
+  const hairStyle: StickHair = hair !== "none" ? hair : look && hat === "none" ? autoHair(colorKey, hashKey, age, gender, outfit) : "none"; // a hat covers the hair: keep the default under it
+  const extraHair = isExtraHair(hairStyle) ? hairStyle : undefined;
+  const hairCtx = (side: boolean) => ({...hairColours(age === "elder", gender === "f"), side, hatOn: hat !== "none"});
   const colorSeed = colorKey ? hashKey(colorKey) : seed;
   // ghost stories: a spirit character ("Hồn ma", "Ma nữ"…) is a pale, see-through figure in a white robe, hovering
   const ghost = eerie && isGhostName(colorKey);
@@ -1393,7 +1398,7 @@ export const Stickman: React.FC<{
     return [0, 0.11, 0.22, 0.33, 0.45].map((t, i) => `${i ? "L" : "M"} ${pt(t).map((v) => v.toFixed(1)).join(" ")}`).join(" ");
   };
   // back view: long-haired women's hair is drawn AFTER the arms (it falls over the shoulders and upper arms)
-  const longBackHair = view === "back" && gender === "f" && age !== "elder" && age !== "child";
+  const longBackHair = view === "back" && (extraHair ? extraHair === "long" : gender === "f" && age !== "elder" && age !== "child");
           const backHair = view !== "back" ? null : (() => {
     // seen from behind (picture-book style). Same colours as the front hair.
     const grey = age === "elder";
@@ -1407,6 +1412,7 @@ export const Stickman: React.FC<{
         <ellipse cx={42} cy={6} rx={7} ry={10} fill={color} stroke="#111827" strokeWidth={2.6} />
       </>
     );
+    if (extraHair) return <g transform={`translate(${headX} ${headY})`}>{hairBack(extraHair, hairCtx(false), shY - headY, ears)}</g>;
     return (
       <g transform={`translate(${headX} ${headY})`}>
         {f && !grey && age !== "child" ? (
@@ -1938,7 +1944,8 @@ export const Stickman: React.FC<{
         {/* Large Expressive Cartoon Head with 3D Crescent Shading & Subtle Nod */}
         <g transform={`rotate(${(headTiltDeg * 0.35).toFixed(2)} ${headX} ${headY + 34})`}>
           {/* Women's long hair BEHIND the head: falls to the shoulders without covering the face */}
-          {look && view !== "back" && hair === "none" && gender === "f" && (age === "adult" || age === "teen") ? (
+          {view !== "back" && extraHair && <g transform={`translate(${headX} ${headY})`}>{hairFront(extraHair, hairCtx(view === "side"))[0]}</g>}
+          {look && view !== "back" && hairStyle === "none" && gender === "f" && (age === "adult" || age === "teen") ? (
             <path
               transform={`translate(${headX} ${headY})`}
               d="M -46 -18 Q -52 22 -44 58 Q -32 66 -20 58 L 20 58 Q 32 66 44 58 Q 52 22 46 -18 Q 0 -68 -46 -18 Z"
@@ -1963,7 +1970,8 @@ export const Stickman: React.FC<{
 
           {view === "back" && !longBackHair && backHair}
           {/* Hair (under any hat) */}
-          {hair === "side_swoop" && (
+          {view !== "back" && extraHair && <g transform={`translate(${headX} ${headY})`}>{hairFront(extraHair, hairCtx(view === "side"))[1]}</g>}
+          {hairStyle === "side_swoop" && (
             <g transform={`translate(${headX} ${headY})`}>
               {/* Black side-swept fringe: thick at the back of the crown, one sharp lock dipping over the forehead */}
               <path
@@ -1981,7 +1989,7 @@ export const Stickman: React.FC<{
           )}
 
           {/* Age / gender hair when no explicit hair style is set */}
-          {look && view !== "back" && hair === "none" && (age !== "adult" || gender) && (() => {
+          {look && view !== "back" && (hairStyle === "none" || (extraHair && age === "elder" && gender !== "f")) && (age !== "adult" || gender) && (() => {
             const grey = age === "elder";
             const fill = grey ? "#D1D5DB" : "#111827";
             const f = gender === "f";
@@ -2009,8 +2017,8 @@ export const Stickman: React.FC<{
                     <path d="M 2 -46 C -4 -60, 12 -64, 10 -54" fill="none" stroke="#111827" strokeWidth={3} strokeLinecap="round" />
                   </>
                 ) : grey ? (
-                  // grandpa: one clean grey cap, receding at the front
-                  <path d="M -42 -4 C -46 -46, 40 -52, 42 -4 Q 36 -22, 26 -28 Q 0 -36, -26 -28 Q -36 -22, -42 -4 Z" fill={fill} stroke="#6B7280" strokeWidth={2.5} strokeLinejoin="round" />
+                  // grandpa: one clean grey cap, receding at the front (a bald grandpa keeps only his beard)
+                  extraHair ? null : <path d="M -42 -4 C -46 -46, 40 -52, 42 -4 Q 36 -22, 26 -28 Q 0 -36, -26 -28 Q -36 -22, -42 -4 Z" fill={fill} stroke="#6B7280" strokeWidth={2.5} strokeLinejoin="round" />
                 ) : (
                   // hair cap (black)
                   <path d="M -40 -12 C -44 -50, 40 -54, 41 -12 Q 28 -30, 0 -30 Q -26 -30, -40 -12 Z" fill={fill} stroke="#111827" strokeWidth={2.5} strokeLinejoin="round" />
