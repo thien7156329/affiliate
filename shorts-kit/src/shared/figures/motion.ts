@@ -134,10 +134,18 @@ export const separateArms = (k: MotionKey): MotionKey => {
   const lRoot: P2 = [k.shX - 14, k.shY + 8];
   const rRoot: P2 = [k.shX + 12, k.shY + 10];
   let {lElbow, lHand, rElbow, rHand} = k;
-  // hands land about as wide as the drawn standing pose (±37), never hugging the hips
-  if (lHand[0] > k.shX - 30) [lElbow, lHand] = solveIK2(lRoot, [k.shX - 38, Math.max(lHand[1], k.shY + 30)], 37, 35);
-  if (rHand[0] < k.shX + 30) [rElbow, rHand] = solveIK2(rRoot, [k.shX + 38, Math.max(rHand[1], k.shY + 30)], 37, 35);
+  // a tucked arm falls back to the plain relaxed arm of the drawn standing pose: straight, a little out from the body
+  if (lHand[0] > k.shX - 30) [lElbow, lHand] = hangArm(lRoot, -1);
+  if (rHand[0] < k.shX + 30) [rElbow, rHand] = hangArm(rRoot, 1);
   return {...k, lElbow, lHand, rElbow, rHand};
+};
+
+/** Relaxed hanging arm (as in the drawn standing pose): nearly straight, angled slightly away from the body. */
+export const hangArm = (root: P2, side: -1 | 1): [P2, P2] => {
+  const a = side * 0.3; // upper arm ≈ 17° out → hand ≈ ±35 from the spine, like the drawn pose
+  const b = side * 0.22; // forearm a touch less: the elbow is soft, not bent
+  const e: P2 = [root[0] + Math.sin(a) * 37, root[1] + Math.cos(a) * 37];
+  return [e, [e[0] + Math.sin(b) * 35, e[1] + Math.cos(b) * 35]];
 };
 
 /** Turn a motion pose into the Stickman's customRig (joints, not bezier controls). */

@@ -9,7 +9,7 @@
  */
 import {mkdirSync, readdirSync, readFileSync, writeFileSync} from "node:fs";
 import {join, resolve} from "node:path";
-import {solveIK2, type MotionClip, type MotionKey, type P2} from "../../src/shared/figures/motion";
+import {hangArm, solveIK2, type MotionClip, type MotionKey, type P2} from "../../src/shared/figures/motion";
 
 const [src, name, timing] = process.argv.slice(2);
 if (!src || !name) {
@@ -139,9 +139,9 @@ if (name === "fall") {
       [k.lElbow, k.lHand] = solveIK2(lRoot, [sh[0] - 44, k.hipY + 26], L.upper, L.fore, true).map(rp) as [P2, P2];
       [k.rElbow, k.rHand] = solveIK2(rRoot, [sh[0] + 46, sh[1] + 24], L.upper, L.fore).map(rp) as [P2, P2];
     } else {
-      // standing, startled just before the fall: arms flung out wide on both sides, not tucked against the body
-      [k.lElbow, k.lHand] = solveIK2(lRoot, [sh[0] - 50, sh[1] + 38], L.upper, L.fore).map(rp) as [P2, P2];
-      [k.rElbow, k.rHand] = solveIK2(rRoot, [sh[0] + 50, sh[1] + 34], L.upper, L.fore).map(rp) as [P2, P2];
+      // still standing before the fall: plain relaxed arms, same as the drawn standing pose
+      [k.lElbow, k.lHand] = hangArm(lRoot, -1).map(rp) as [P2, P2];
+      [k.rElbow, k.rHand] = hangArm(rRoot, 1).map(rp) as [P2, P2];
     }
   }
 }
