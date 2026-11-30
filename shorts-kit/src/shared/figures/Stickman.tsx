@@ -1227,11 +1227,11 @@ export const Stickman: React.FC<{
   }
   // story mode walking: arms hang close to the hips with a small swing (no big arm-flailing walk cycle)
   if (look && isLocomotion) {
-    const sw = Math.sin(f * 0.22) * 5;
-    lElbow = [shX - 24, shY + 30];
-    lHand = [shX - 26 + sw, hipY - 4];
-    rElbow = [shX + 26, shY + 30];
-    rHand = [shX + 28 - sw, hipY - 4];
+    const sw = Math.sin(f * 0.22) * 7;
+    lElbow = [shX - 34, shY + 32];
+    lHand = [shX - 40 + sw, hipY - 2];
+    rElbow = [shX + 34, shY + 32];
+    rHand = [shX + 40 - sw, hipY - 2];
   }
   // story mode: the back hand never crosses over to the front side (no crossed arms / tangled fingers)
   if (look && !isSeated && lHand[0] > shX - 6) {
@@ -1534,6 +1534,14 @@ export const Stickman: React.FC<{
                         <circle key={i} cx={-30 + (i % 6) * 13 + (Math.floor(i / 6) % 2) * 6} cy={shY + 12 + Math.floor(i / 6) * 22} r={2.6} fill="rgba(255,255,255,0.22)" />
                       ))
                     : null}
+                {/* trousers start at the waist: the bottom of the body is the top of the trousers (same colour as the
+                    legs, with a waistband), so the trousers move with the body and never dangle as a separate piece */}
+                {look && (bottom === "trousers" || bottom === "shorts") && !ROBES.has(outfit) && (
+                  <>
+                    <rect x={-60} y={hipY - 12} width={120} height={60} fill={PANTS_C} />
+                    <line x1={-60} y1={hipY - 12} x2={60} y2={hipY - 12} stroke="rgba(0,0,0,0.45)" strokeWidth={2.4} />
+                  </>
+                )}
               </g>
               {/* buttons, pockets, collars… are on the front: a back view shows plain cloth (same colour + pattern) */}
               <g clipPath={`url(#${torsoClipId})`} display={view === "back" ? "none" : undefined}>
@@ -1878,27 +1886,6 @@ export const Stickman: React.FC<{
           stroke="#111827"
           strokeWidth={3.5}
         />
-
-        {/* Trouser seat: from the waist down to the crotch in the trouser colour, so the round bottom of the torso
-            never reads as a nappy and the legs grow out of real trousers */}
-        {look && (bottom === "trousers" || bottom === "shorts") && !ROBES.has(outfit) && !isSeated &&
-          !(customRig?.joints && ((customRig.lKnee?.[1] ?? 0) < hipY + 24 || (customRig.rKnee?.[1] ?? 0) < hipY + 24)) && (
-          <g transform={torsoRot ? `rotate(${(torsoRot * 0.35).toFixed(2)} 0 ${hipY})` : undefined}>
-            <path
-              d={`M ${legRootL[0] - 9.5} ${hipY - 12} L ${legRootR[0] + 9.5} ${hipY - 12} L ${legRootR[0] + 8.5} ${hipY + 16} L ${legRootR[0] - 7} ${hipY + 16} L 0 ${hipY + 9} L ${legRootL[0] + 7} ${hipY + 16} L ${legRootL[0] - 8.5} ${hipY + 16} Z`}
-              fill={PANTS_C}
-            />
-            {/* outline only on the outer sides + waist: no hem, so seat and legs read as one pair of trousers */}
-            <path
-              d={`M ${legRootL[0] - 8.5} ${hipY + 16} L ${legRootL[0] - 9.5} ${hipY - 12} L ${legRootR[0] + 9.5} ${hipY - 12} L ${legRootR[0] + 8.5} ${hipY + 16}`}
-              fill="none"
-              stroke="#111827"
-              strokeWidth={2.6}
-              strokeLinejoin="round"
-            />
-            <path d={`M ${legRootL[0] - 9.5} ${hipY - 7} L ${legRootR[0] + 9.5} ${hipY - 7}`} stroke="rgba(0,0,0,0.22)" strokeWidth={2} />
-          </g>
-        )}
 
         {/* Skirts (per-character silhouette) */}
         {(bottom === "skirt" || bottom === "long_skirt") && !isSeated ? (() => {

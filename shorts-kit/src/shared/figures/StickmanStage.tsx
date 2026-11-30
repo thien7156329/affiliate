@@ -1,6 +1,6 @@
 import React from "react";
 import {AiBackdrop, type AiBackdropItem} from "./AiBackdrop";
-import {blendKeys, groundKey, rigFromMotion, sampleMotion, withWalkArms} from "./motion";
+import {blendKeys, groundKey, rigFromMotion, sampleMotion} from "./motion";
 import {MOTIONS} from "./motionLibrary";
 import {useCurrentFrame, useVideoConfig} from "remotion";
 import {fade, lerp, ramp} from "../motion/anim";
@@ -4239,7 +4239,8 @@ export const StickmanStage: React.FC<{
   const fpsV = FPS;
   const motionRig = (side: "left" | "right", walking: boolean, view: string) => {
     if (!minimalUi || view !== "side") return undefined;
-    if (walking && MOTIONS.walk) return rigFromMotion(withWalkArms(sampleMotion(MOTIONS.walk, f / fpsV, true)));
+    // walking keeps the drawn walk cycle (reads better on a stickman than the captured one)
+    if (walking) return undefined;
     const b = lineBeat?.[side];
     const pb = prevLineBeat?.[side];
     const moved = Math.abs(beatDx(b, side === "right") - beatDx(pb, side === "right")) > 10 || beatDepth(b) !== beatDepth(pb);
