@@ -1379,6 +1379,11 @@ export const Stickman: React.FC<{
   const lFootO = footOval(customRig?.lKnee, lFootX, lFootY, 5);
   const rFootO = footOval(customRig?.rKnee, rFootX, rFootY, 6);
 
+  // shorts: follow the leg curve from the hip to just above the knee (≈ 45 % of the leg)
+  const shortsPath = (a: [number, number], c: [number, number], b: [number, number]) => {
+    const pt = (t: number) => [(1 - t) * (1 - t) * a[0] + 2 * t * (1 - t) * c[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * c[1] + t * t * b[1]];
+    return [0, 0.11, 0.22, 0.33, 0.45].map((t, i) => `${i ? "L" : "M"} ${pt(t).map((v) => v.toFixed(1)).join(" ")}`).join(" ");
+  };
   // motion clips bend the back: draw the torso upright (same spine length) and rotate it about the hip
   const spineLen = Math.hypot(shX, shY - hipY);
   const torsoRot = customRig?.joints ? (Math.atan2(shX, hipY - shY) * 180) / Math.PI : 0;
@@ -1413,7 +1418,7 @@ export const Stickman: React.FC<{
         <path d={`M ${legRootL[0]} ${legRootL[1]} Q ${lKneeX} ${lKneeY} ${lFootX} ${lFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? 16 : 6} strokeLinecap="round" fill="none" />
         <path d={`M ${legRootL[0]} ${legRootL[1]} Q ${lKneeX} ${lKneeY} ${lFootX} ${lFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? 12 : 0} strokeLinecap="round" fill="none" />
         {bottom === "shorts" ? (
-          <path d={`M ${legRootL[0]} ${legRootL[1]} L ${(legRootL[0] + lKneeX) / 2} ${(hipY + 4 + lKneeY) / 2}`} stroke={PANTS_C} strokeWidth={14} strokeLinecap="butt" fill="none" />
+          <path d={shortsPath(legRootL, [lKneeX, lKneeY], [lFootX, lFootY])} stroke={PANTS_C} strokeWidth={17} strokeLinecap="butt" fill="none" />
         ) : null}
         {/* Back Oval Cartoon Foot with Cycloid Ankle Pitch */}
         <ellipse
@@ -1788,7 +1793,7 @@ export const Stickman: React.FC<{
         <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? 16 : 6} strokeLinecap="round" fill="none" />
         <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? 12 : 0} strokeLinecap="round" fill="none" />
         {bottom === "shorts" ? (
-          <path d={`M ${legRootR[0]} ${legRootR[1]} L ${(legRootR[0] + rKneeX) / 2} ${(hipY + 4 + rKneeY) / 2}`} stroke={PANTS_C} strokeWidth={14} strokeLinecap="butt" fill="none" />
+          <path d={shortsPath(legRootR, [rKneeX, rKneeY], [rFootX, rFootY])} stroke={PANTS_C} strokeWidth={17} strokeLinecap="butt" fill="none" />
         ) : null}
         {/* Front Oval Cartoon Foot with Cycloid Ankle Pitch */}
         <ellipse
