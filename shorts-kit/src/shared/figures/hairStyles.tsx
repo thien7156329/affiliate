@@ -122,15 +122,14 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
     case "ba_chom": {
       // shaved scalp (a faint shade) + three curly tufts: one on the crown, one above each ear
       const tuft = (cx: number, cy: number, rot: number) => (
-        <path key={`${cx}`} transform={`translate(${cx} ${cy}) rotate(${rot})`} d="M -18 3 C -12 -9, 10 -11, 21 -2 C 10 2, -6 7, -18 3 Z" fill={x.c} stroke={x.line} strokeWidth={2} strokeLinejoin="round" />
+        <path key={`${cx}`} transform={`translate(${cx} ${cy}) rotate(${rot})`} d="M -7 6 C -12 -4, -8 -16, 2 -20 C -2 -12, 8 -10, 7 0 C 6 6, -2 9, -7 6 Z" fill={x.c} stroke={x.line} strokeWidth={2} strokeLinejoin="round" />
       );
       return [
         null,
         <g key="t">
-          <path d="M -41 -10 C -44 -50, 41 -52, 41 -10 Q 0 -30 -41 -10 Z" fill="rgba(100,116,139,0.16)" />
-          {tuft(0, -42, 0)}
-          {tuft(-32, -27, -50)}
-          {tuft(32, -27, 50)}
+          {tuft(0, -44, 0)}
+          <g transform="translate(-33 -22) scale(0.7)">{tuft(0, 0, -120)}</g>
+          <g transform="translate(33 -22) scale(0.7)">{tuft(0, 0, 120)}</g>
         </g>,
       ];
     }
@@ -139,7 +138,6 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
       return [
         null,
         <g key="t">
-          <path d="M -41 -10 C -44 -50, 41 -52, 41 -10 Q 0 -30 -41 -10 Z" fill="rgba(100,116,139,0.16)" />
           <path d="M -14 -37 C -10 -49, 16 -52, 26 -40 C 18 -33, 4 -31, -14 -37 Z" fill={x.c} stroke={x.line} strokeWidth={2.2} strokeLinejoin="round" />
         </g>,
       ];
@@ -233,13 +231,12 @@ export const hairBack = (style: ExtraHair, x: Ctx, toShoulder: number, ears: Rea
     case "ba_chom":
     case "trai_dao": {
       const tuft = (cx: number, cy: number, rot: number) => (
-        <path key={`${cx}`} transform={`translate(${cx} ${cy}) rotate(${rot})`} d="M -18 3 C -12 -9, 10 -11, 21 -2 C 10 2, -6 7, -18 3 Z" fill={x.c} stroke={x.line} strokeWidth={2} strokeLinejoin="round" />
+        <path key={`${cx}`} transform={`translate(${cx} ${cy}) rotate(${rot})`} d="M -7 6 C -12 -4, -8 -16, 2 -20 C -2 -12, 8 -10, 7 0 C 6 6, -2 9, -7 6 Z" fill={x.c} stroke={x.line} strokeWidth={2} strokeLinejoin="round" />
       );
       return (
         <>
           {ears}
-          <path d="M -42 4 C -46 -46, 42 -50, 42 4 Q 0 24 -42 4 Z" fill="rgba(100,116,139,0.16)" />
-          {style === "ba_chom" ? <>{tuft(0, -42, 0)}{tuft(-32, -27, -50)}{tuft(32, -27, 50)}</> : tuft(0, -41, 0)}
+          {style === "ba_chom" ? <>{tuft(0, -46, 0)}<g transform="translate(-34 -20) scale(0.7)">{tuft(0, 0, -120)}</g><g transform="translate(34 -20) scale(0.7)">{tuft(0, 0, 120)}</g></> : <path d="M -14 -37 C -10 -49, 16 -52, 26 -40 C 18 -33, 4 -31, -14 -37 Z" fill={x.c} stroke={x.line} strokeWidth={2.2} strokeLinejoin="round" />}
         </>
       );
     }
