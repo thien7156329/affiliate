@@ -340,42 +340,42 @@ const outfitFill = (outfit: StickOutfit, seed: number, color: string): string =>
   outfit === "suit"
   ? "#1E293B"
   : outfit === "office_shirt"
-  ? "#38BDF8"
+  ? "#7FA7C9"
   : outfit === "teacher_shirt"
-  ? "#4F46E5"
+  ? "#5A6BA8"
   : outfit === "hoodie"
   ? seed % 2 === 0
-  ? "#10B981"
-  : "#F59E0B"
+  ? "#6FA58C"
+  : "#D9B44A"
   : outfit === "vendor_apron"
-  ? "#FDE047"
+  ? "#E2C35A"
   : outfit === "doctor_coat"
-  ? "#0D9488"
+  ? "#5E9C96"
   : outfit === "uniform"
-  ? "#15803D"
+  ? "#4E7A55"
   : outfit === "royal_robe"
-  ? "#991B1B"
+  ? "#8E2F2F"
   : outfit === "soccer_jersey"
   ? seed % 2 === 0
-  ? "#DC2626"
-  : "#2563EB"
+  ? "#B94A48"
+  : "#4A6FA5"
   : outfit === "chef_coat"
   ? "#F8FAFC"
   : outfit === "gym_tank"
-  ? "#F97316"
+  ? "#D08C60"
   : outfit === "martial_gi"
   ? "#FFFFFF"
   : outfit === "ao_ba_ba"
-  ? ["#5B3A29", "#1F2937", "#3B3F7A", "#6B4F3A", "#7C2D12", "#365314", "#4C1D95", "#78716C"][seed % 8]
+  ? ["#5B3A29", "#2F3B4C", "#4A4E7A", "#6B4F3A", "#7A3B2A", "#4E5A3A", "#5E4A6E", "#78716C"][seed % 8]
   : outfit === "ao_dai"
-  ? ["#9F1239", "#6D28D9", "#0F766E", "#B45309"][seed % 4]
+  ? ["#A8394F", "#7A5C99", "#3E7C78", "#B5763A"][seed % 4]
   : outfit === "ao_the"
   ? ["#111827", "#1E3A5F"][seed % 2]
   : color;
 const PANTS = "#475569";
 /** Trouser colours picked per character (colorKey) so each person keeps one look through the video. */
-const PANTS_PALETTE = ["#1F2937", "#64748B", "#3F2E22", "#0F766E", "#57534E", "#1E3A5F", "#7F1D1D", "#A8A29E"];
-const SHIRT_PALETTE = ["#38BDF8", "#0EA5E9", "#14B8A6", "#F59E0B", "#A855F7", "#EF4444", "#84CC16", "#F472B6"];
+const PANTS_PALETTE = ["#2E3A4E", "#3F3F46", "#4A3A2E", "#4E5A48", "#5B6472", "#3B4A5A", "#5A3E3A", "#6B5D4F"];
+const SHIRT_PALETTE = ["#5B8DB8", "#6FA58C", "#D08C60", "#D9B44A", "#9A7AA0", "#C46A6A", "#4F8A8B", "#B08968"];
 const hashKey = (k: string) => {
   let h = 7;
   for (const ch of k) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
@@ -1333,11 +1333,11 @@ export const Stickman: React.FC<{
               <g clipPath={`url(#${torsoClipId})`}>
                 {shirtPattern === "stripes"
                   ? [0, 1, 2, 3, 4, 5].map((i) => (
-                      <rect key={i} x={-60} y={shY + 6 + i * 16} width={120} height={6} fill="rgba(255,255,255,0.28)" />
+                      <rect key={i} x={-60} y={shY + 6 + i * 16} width={120} height={6} fill="rgba(255,255,255,0.16)" />
                     ))
                   : shirtPattern === "dots"
                     ? Array.from({length: 18}, (_, i) => (
-                        <circle key={i} cx={-30 + (i % 6) * 13 + (Math.floor(i / 6) % 2) * 6} cy={shY + 12 + Math.floor(i / 6) * 22} r={3} fill="rgba(255,255,255,0.4)" />
+                        <circle key={i} cx={-30 + (i % 6) * 13 + (Math.floor(i / 6) % 2) * 6} cy={shY + 12 + Math.floor(i / 6) * 22} r={2.6} fill="rgba(255,255,255,0.22)" />
                       ))
                     : null}
                 {outfit === "suit" && (
@@ -1400,7 +1400,7 @@ export const Stickman: React.FC<{
                       strokeWidth={2.4}
                     />
                     {/* Breast Pocket */}
-                    <rect x={shX + 11} y={shY + 21} width={10} height={12} rx={2} fill="#0284C7" stroke="#111827" strokeWidth={2} />
+                    <rect x={shX + 11} y={shY + 21} width={10} height={12} rx={2} fill="#4A6FA5" stroke="#111827" strokeWidth={2} />
                   </g>
                 )}
 
@@ -1478,8 +1478,8 @@ export const Stickman: React.FC<{
                     {/* Red Street-Vendor Apron & Neck Straps */}
                     <line x1={shX - 4} y1={shY} x2={-5} y2={shY + 16} stroke="#DC2626" strokeWidth={4.5} />
                     <line x1={shX + 12} y1={shY} x2={15} y2={shY + 16} stroke="#DC2626" strokeWidth={4.5} />
-                    <rect x={-18} y={shY + 15} width={48} height={68} rx={4} fill="#DC2626" stroke="#111827" strokeWidth={2.8} />
-                    <rect x={-6} y={hipY - 28} width={25} height={16} rx={3} fill="#FEF08A" stroke="#111827" strokeWidth={2.4} />
+                    <rect x={-18} y={shY + 15} width={48} height={68} rx={4} fill="#A8544A" stroke="#111827" strokeWidth={2.8} />
+                    <rect x={-6} y={hipY - 28} width={25} height={16} rx={3} fill="#EFE3C2" stroke="#111827" strokeWidth={2.4} />
                   </g>
                 )}
 
@@ -1778,21 +1778,23 @@ export const Stickman: React.FC<{
           )}
           {hat === "scholar" && (
             <g transform={`translate(${headX} ${headY - 36})`}>
-              <rect x={-30} y={-12} width={60} height={18} rx={7} fill="#1E293B" stroke="#111827" strokeWidth={3.5} />
-              <rect x={-18} y={-26} width={36} height={16} rx={5} fill="#0F172A" stroke="#FFD60A" strokeWidth={2.5} />
+              <path d="M -42 22 C -46 -22, 46 -22, 42 22 Q 0 12, -42 22 Z" fill="#1F2933" stroke="#0B0F17" strokeWidth={2.6} strokeLinejoin="round" />
+              <path d="M -41 16 Q 0 6, 41 16" fill="none" stroke="#C9A646" strokeWidth={3} />
             </g>
           )}
           {hat === "official" && (
             <g transform={`translate(${headX} ${headY - 36})`}>
-              <ellipse cx={-38} cy={-4} rx={14} ry={5.5} fill="#1E293B" stroke="#111827" strokeWidth={3} />
-              <ellipse cx={38} cy={-4} rx={14} ry={5.5} fill="#1E293B" stroke="#111827" strokeWidth={3} />
-              <rect x={-26} y={-18} width={52} height={22} rx={7} fill="#7F1D1D" stroke="#FFD60A" strokeWidth={3} />
+              {/* mũ cánh chuồn: black dome + two long flat wings */}
+              <ellipse cx={-56} cy={0} rx={24} ry={6} fill="#1F2933" stroke="#0B0F17" strokeWidth={2.4} />
+              <ellipse cx={56} cy={0} rx={24} ry={6} fill="#1F2933" stroke="#0B0F17" strokeWidth={2.4} />
+              <path d="M -40 20 C -44 -24, 44 -24, 40 20 Q 0 10, -40 20 Z" fill="#1F2933" stroke="#0B0F17" strokeWidth={2.6} strokeLinejoin="round" />
+              <path d="M -39 14 Q 0 4, 39 14" fill="none" stroke="#C9A646" strokeWidth={3} />
             </g>
           )}
           {hat === "cap" && (
             <g transform={`translate(${headX} ${headY - 34})`}>
-              <path d="M -30 4 Q 0 -26 28 4 Z" fill="#0284C7" stroke="#111827" strokeWidth={3.5} />
-              <line x1={-8} y1={4} x2={38} y2={4} stroke="#0284C7" strokeWidth={7} />
+              <path d="M -30 4 Q 0 -26 28 4 Z" fill="#4A6FA5" stroke="#111827" strokeWidth={3.5} />
+              <line x1={-8} y1={4} x2={38} y2={4} stroke="#4A6FA5" strokeWidth={7} />
             </g>
           )}
           {hat === "tophat" && (
@@ -1807,11 +1809,11 @@ export const Stickman: React.FC<{
             </g>
           )}
           {hat === "khan_dong" && (
-            <g transform={`translate(${headX} ${headY - 30})`}>
+            <g transform={`translate(${headX} ${headY - 38})`}>
               {/* khăn đóng (as in the reference): a flat cylinder band on the crown, horizontal wraps, small ^ fold in front.
                   Sits ABOVE the eyebrows: bottom edge ≈ 14 px above the eyes. */}
-              <path d="M -41 18 C -44 -2, -40 -12, -30 -14 L 30 -14 C 40 -12, 44 -2, 41 18 Q 0 8, -41 18 Z" fill="#1F2933" stroke="#0B0F17" strokeWidth={2.6} strokeLinejoin="round" />
-              <path d="M -39 8 Q 0 -1, 39 8 M -36 -3 Q 0 -10, 36 -3" fill="none" stroke="#3E4C59" strokeWidth={1.8} strokeLinecap="round" />
+              <path d="M -40 14 C -43 -2, -39 -10, -29 -12 L 29 -12 C 39 -10, 43 -2, 40 14 Q 0 5, -40 14 Z" fill="#1F2933" stroke="#0B0F17" strokeWidth={2.6} strokeLinejoin="round" />
+              <path d="M -39 5 Q 0 -3, 39 5 M -36 -4 Q 0 -10, 36 -4" fill="none" stroke="#3E4C59" strokeWidth={1.8} strokeLinecap="round" />
             </g>
           )}
 
@@ -2240,8 +2242,8 @@ export const Stickman: React.FC<{
 
         {/* Long tunic panels (áo dài / áo the) falling from the hip toward the knees, over the legs */}
         {(outfit === "ao_dai" || outfit === "ao_the") && !isSeated && (() => {
-          const fill = outfit === "ao_dai" ? ["#9F1239", "#6D28D9", "#0F766E", "#B45309"][colorSeed % 4] : ["#111827", "#1E3A5F"][colorSeed % 2];
-          const knee = hipY * (outfit === "ao_dai" ? 0.22 : 0.3);
+          const fill = outfit === "ao_dai" ? ["#A8394F", "#7A5C99", "#3E7C78", "#B5763A"][colorSeed % 4] : ["#111827", "#1E3A5F"][colorSeed % 2];
+          const knee = hipY * (outfit === "ao_dai" ? 0.34 : 0.3);
           const sway = Math.sin(f * 0.11 + seed) * 2.5;
           return (
             <g>
@@ -2431,12 +2433,12 @@ export const Stickman: React.FC<{
         {activeProp === "water_bottle" && (
           <g transform={`translate(${propX + 12} ${propY - 6}) rotate(-8)`}>
             {/* Bottle Cap & Neck */}
-            <rect x={-6} y={-24} width={12} height={6} rx={2} fill="#0284C7" stroke="#111827" strokeWidth={2.4} />
+            <rect x={-6} y={-24} width={12} height={6} rx={2} fill="#4A6FA5" stroke="#111827" strokeWidth={2.4} />
             <polygon points="-7,-18 7,-18 12,-10 -12,-10" fill="#E0F2FE" stroke="#111827" strokeWidth={2.6} />
             {/* Clear Mineral Water Bottle Body */}
             <rect x={-12} y={-10} width={24} height={29} rx={5} fill="#BAE6FD" stroke="#111827" strokeWidth={2.8} />
             {/* Pure Blue Label Band */}
-            <rect x={-12} y={-1} width={24} height={10} fill="#0284C7" stroke="#111827" strokeWidth={2} />
+            <rect x={-12} y={-1} width={24} height={10} fill="#4A6FA5" stroke="#111827" strokeWidth={2} />
             <circle cx={0} cy={4} r={2.8} fill="#FFFFFF" />
           </g>
         )}
