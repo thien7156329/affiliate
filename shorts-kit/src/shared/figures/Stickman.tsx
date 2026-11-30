@@ -569,7 +569,9 @@ export const Stickman: React.FC<{
       : !colorKey || ROBES.has(outfit) || outfit === "suit" || outfit === "doctor_coat"
       ? "trousers"
       : gender === "f"
-        ? (["trousers", "skirt", "long_skirt"] as const)[Math.floor(colorSeed / 31) % 3]
+        ? age === "elder"
+          ? "trousers" // grandmothers: always long trousers
+          : (["trousers", "skirt", "long_skirt"] as const)[Math.floor(colorSeed / 31) % 3]
         : age === "child"
           ? "shorts"
           : "trousers";
@@ -1455,7 +1457,7 @@ export const Stickman: React.FC<{
               <path d={torsoD} fill={baseTorsoFill} />
 
               {/* Clipped 2D Cartoon Outfit Details (angled 3/4 inward +X toward the conversation partner) */}
-              <g clipPath={`url(#${torsoClipId})`} display={view === "back" ? "none" : undefined}>
+              <g clipPath={`url(#${torsoClipId})`}>
                 {shirtPattern === "stripes"
                   ? [0, 1, 2, 3, 4, 5].map((i) => (
                       <rect key={i} x={-60} y={shY + 6 + i * 16} width={120} height={6} fill="rgba(255,255,255,0.16)" />
@@ -1812,8 +1814,13 @@ export const Stickman: React.FC<{
         {look && (bottom === "trousers" || bottom === "shorts") && !ROBES.has(outfit) && !isSeated && (
           <g transform={torsoRot ? `rotate(${(torsoRot * 0.35).toFixed(2)} 0 ${hipY})` : undefined}>
             <path
-              d={`M ${legRootL[0] - 12} ${hipY - 14} L ${legRootR[0] + 12} ${hipY - 14} L ${legRootR[0] + 11} ${hipY + 12} Q ${legRootR[0]} ${hipY + 17} 0 ${hipY + 9} Q ${legRootL[0]} ${hipY + 17} ${legRootL[0] - 11} ${hipY + 12} Z`}
+              d={`M ${legRootL[0] - 12} ${hipY - 14} L ${legRootR[0] + 12} ${hipY - 14} L ${legRootR[0] + 7} ${hipY + 18} L ${legRootR[0] - 5} ${hipY + 18} L 0 ${hipY + 8} L ${legRootL[0] + 5} ${hipY + 18} L ${legRootL[0] - 7} ${hipY + 18} Z`}
               fill={PANTS_C}
+            />
+            {/* outline only on the outer sides + waist: no hem, so seat and legs read as one pair of trousers */}
+            <path
+              d={`M ${legRootL[0] - 7} ${hipY + 18} L ${legRootL[0] - 12} ${hipY - 14} L ${legRootR[0] + 12} ${hipY - 14} L ${legRootR[0] + 7} ${hipY + 18}`}
+              fill="none"
               stroke="#111827"
               strokeWidth={2.6}
               strokeLinejoin="round"
@@ -1871,7 +1878,7 @@ export const Stickman: React.FC<{
             // seen from behind: the back of the head is all hair (grey for elders), round bun stays on top
             <g>
               {gender === "f" && age !== "elder" && age !== "child" && (
-                <path d={`M ${headX - 42} ${headY + 6} L ${headX - 36} ${shY + 52} Q ${headX} ${shY + 64} ${headX + 36} ${shY + 52} L ${headX + 42} ${headY + 6} Z`} fill="#2A1D17" stroke="#0B0F17" strokeWidth={3} strokeLinejoin="round" />
+                <path d={`M ${headX - 40} ${headY + 6} L ${headX - 30} ${shY + 18} Q ${headX} ${shY + 26} ${headX + 30} ${shY + 18} L ${headX + 40} ${headY + 6} Z`} fill="#2A1D17" stroke="#0B0F17" strokeWidth={3} strokeLinejoin="round" />
               )}
               <circle cx={headX} cy={headY} r={44} fill={age === "elder" ? "#E5E7EB" : "#2A1D17"} stroke={age === "elder" ? "#6B7280" : "#0B0F17"} strokeWidth={3.5} />
               <path d={`M ${headX - 28} ${headY - 24} Q ${headX} ${headY - 36} ${headX + 28} ${headY - 24}`} fill="none" stroke={age === "elder" ? "#C4C8CE" : "#4A3A30"} strokeWidth={2.4} strokeLinecap="round" />
