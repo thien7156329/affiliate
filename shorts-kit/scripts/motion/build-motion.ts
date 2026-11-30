@@ -175,7 +175,12 @@ if (name === "kneel-bow") {
       return [root[0] + Math.sqrt(Math.max(0, (L.upper + L.fore - 2) ** 2 - dy * dy)), -9];
     };
     [k.rElbow, k.rHand] = solveIK2(rRoot, flat(rRoot), L.upper, L.fore).map(rp) as [P2, P2];
-    [k.lElbow, k.lHand] = solveIK2(lRoot, flat(lRoot), L.upper, L.fore).map(rp) as [P2, P2];
+  }
+  // the hands move together for the whole bow: the back arm is a copy of the front one, a little behind and above
+  // (rigFromMotion then draws it from a shoulder next to the front one), so the arms never cross going down / up
+  for (const k of keys) {
+    k.lElbow = rp([k.rElbow[0] - 5, k.rElbow[1] - 3]);
+    k.lHand = rp([k.rHand[0] - 3, k.rHand[1] - 3]);
   }
 }
 

@@ -1463,6 +1463,29 @@ export const Stickman: React.FC<{
   // bowing deeply (motion clips): the head tucks onto the shoulders, and a front arm drawn over it would cross the
   // face like a hand over the mouth — draw that arm under the head instead
   const armUnderHead = !!customRig?.joints && Math.abs(torsoRot) > 22;
+  const backArm = (
+    <>
+        <path
+          d={`M ${armRootL[0]} ${armRootL[1]} Q ${lElbow[0]} ${lElbow[1]} ${lHand[0]} ${lHand[1]}`}
+          stroke={LIMB_OUTLINE}
+          strokeWidth={look ? 16 : 6}
+          strokeLinecap="round"
+          fill="none"
+        />
+        <path
+          d={`M ${armRootL[0]} ${armRootL[1]} Q ${lElbow[0]} ${lElbow[1]} ${lHand[0]} ${lHand[1]}`}
+          stroke={SLEEVE_BACK}
+          strokeWidth={look ? 12 : 0}
+          strokeLinecap="round"
+          fill="none"
+        />
+        {look ? (
+          <circle cx={lHand[0]} cy={lHand[1]} r={9} fill={color} stroke={LIMB_OUTLINE} strokeWidth={3.5} />
+        ) : (
+          <CartoonHand x={lHand[0]} y={lHand[1]} angle={lHandAngle} gesture={lGesture} />
+        )}
+    </>
+  );
   const frontArm = (
     <>
       <path d={`M ${armRootR[0]} ${armRootR[1]} Q ${rElbow[0]} ${rElbow[1]} ${rHand[0]} ${rHand[1]}`} stroke={LIMB_OUTLINE} strokeWidth={look ? 16 : 6} strokeLinecap="round" fill="none" />
@@ -1910,6 +1933,7 @@ export const Stickman: React.FC<{
           );
         })() : null}
 
+        {armUnderHead && backArm}
         {armUnderHead && frontArm}
         {/* Large Expressive Cartoon Head with 3D Crescent Shading & Subtle Nod */}
         <g transform={`rotate(${(headTiltDeg * 0.35).toFixed(2)} ${headX} ${headY + 34})`}>
@@ -2476,25 +2500,7 @@ export const Stickman: React.FC<{
         )}
 
         {/* Back Arm — drawn AFTER the torso so it is never hidden behind the body (the "one-armed" bug) */}
-        <path
-          d={`M ${armRootL[0]} ${armRootL[1]} Q ${lElbow[0]} ${lElbow[1]} ${lHand[0]} ${lHand[1]}`}
-          stroke={LIMB_OUTLINE}
-          strokeWidth={look ? 16 : 6}
-          strokeLinecap="round"
-          fill="none"
-        />
-        <path
-          d={`M ${armRootL[0]} ${armRootL[1]} Q ${lElbow[0]} ${lElbow[1]} ${lHand[0]} ${lHand[1]}`}
-          stroke={SLEEVE_BACK}
-          strokeWidth={look ? 12 : 0}
-          strokeLinecap="round"
-          fill="none"
-        />
-        {look ? (
-          <circle cx={lHand[0]} cy={lHand[1]} r={9} fill={color} stroke={LIMB_OUTLINE} strokeWidth={3.5} />
-        ) : (
-          <CartoonHand x={lHand[0]} y={lHand[1]} angle={lHandAngle} gesture={lGesture} />
-        )}
+        {!armUnderHead && backArm}
 
         {/* Long tunic panels (áo dài / áo the) falling from the hip toward the knees, over the legs */}
         {ROBES.has(outfit) && !isSeated && (() => {

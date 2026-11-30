@@ -44,7 +44,7 @@ export const solveIK2 = (root: P2, target: P2, l1: number, l2: number, up = fals
   const end: P2 = [root[0] + Math.cos(base) * d, root[1] + Math.sin(base) * d];
   return [elbow, end];
 };
-const close = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 4;
+const close = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 8; // hands joined or side by side (paired arms are ~4 px apart)
 
 export const motionDuration = (c: MotionClip) => c.holds.reduce((a, b) => a + b, 0) + c.moves.reduce((a, b) => a + b, 0);
 
@@ -167,11 +167,23 @@ export const blendKeys = (a: MotionKey, b: MotionKey, k: number): MotionKey => {
     while (d < -Math.PI) d += 2 * Math.PI;
     return x + d * k;
   };
-  const arm = (ra: P2, ea: P2, ha: P2, rb: P2, eb: P2, hb: P2, root: P2): [P2, P2] => {
-    const u = la(ang(ra, ea), ang(rb, eb));
-    const f = la(ang(ea, ha), ang(eb, hb));
+  const build = (root: P2, u: number, f: number): [P2, P2] => {
     const e: P2 = [root[0] + Math.sin(u) * 37, root[1] + Math.cos(u) * 37];
     return [e, [e[0] + Math.sin(f) * 35, e[1] + Math.cos(f) * 35]];
+  };
+  // an arm that is not exactly its own length from its shoulder (a paired back arm) keeps that difference,
+  // faded across the blend, so the blend starts on `a` and lands exactly on `b`
+  const miss = (r: P2, e: P2, h: P2): [P2, P2] => {
+    const [e2, h2] = build(r, ang(r, e), ang(e, h));
+    return [[e[0] - e2[0], e[1] - e2[1]], [h[0] - h2[0], h[1] - h2[1]]];
+  };
+  const arm = (ra: P2, ea: P2, ha: P2, rb: P2, eb: P2, hb: P2, root: P2): [P2, P2] => {
+    const [e, h] = build(root, la(ang(ra, ea), ang(rb, eb)), la(ang(ea, ha), ang(eb, hb)));
+    const [ma, mha] = miss(ra, ea, ha);
+    const [mb, mhb] = miss(rb, eb, hb);
+    const me = lp(ma, mb, k);
+    const mh = lp(mha, mhb, k);
+    return [[e[0] + me[0], e[1] + me[1]], [h[0] + mh[0], h[1] + mh[1]]];
   };
   const lr = (m: MotionKey): P2 => [m.shX - 14, m.shY + 8];
   const rr = (m: MotionKey): P2 => [m.shX + 12, m.shY + 10];
@@ -190,10 +202,11 @@ const fitBones = (r: MotionKey, ref: MotionKey, palms: boolean): MotionKey => {
   let rElbow = bone(rRoot, r.rElbow, 37);
   let lHand = bone(lElbow, r.lHand, 35);
   let rHand = bone(rElbow, r.rHand, 35);
-  // palms pressed together on both sides of the stretch → keep them together all the way
+  // hands together on both sides of the stretch (palms joined / arms side by side) → the back arm stays a copy of
+  // the front arm at the same small offset all the way (rigFromMotion draws it from a shoulder beside the front one)
   if (palms) {
-    [lElbow, lHand] = solveIK2(lRoot, r.rHand, 37, 35);
-    [rElbow, rHand] = solveIK2(rRoot, r.rHand, 37, 35);
+    lElbow = [rElbow[0] + r.lElbow[0] - r.rElbow[0], rElbow[1] + r.lElbow[1] - r.rElbow[1]];
+    lHand = [rHand[0] + r.lHand[0] - r.rHand[0], rHand[1] + r.lHand[1] - r.rHand[1]];
   }
   const lKnee = bone([-8, hipY + 4], r.lKnee, 38);
   const rKnee = bone([8, hipY + 4], r.rKnee, 38);
