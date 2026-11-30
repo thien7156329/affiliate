@@ -212,8 +212,10 @@ export const separateArms = (k: MotionKey): MotionKey => {
   // hands together on purpose (palms joined, both on the floor) → weight 0; the more apart and tucked → toward 1,
   // so an arm can never jump between two places from one frame to the next.
   const apart = sstep((Math.hypot(k.lHand[0] - k.rHand[0], k.lHand[1] - k.rHand[1]) - 6) / 14);
-  const wl = apart * sstep((k.lHand[0] - (k.shX - 38)) / 16);
-  const wr = apart * sstep((k.shX + 38 - k.rHand[0]) / 16);
+  // an arm stretched out (hand far from its shoulder) is a deliberate reach, not an arm stuck to the chest
+  const bent = (root: P2, h: P2) => 1 - sstep((Math.hypot(h[0] - root[0], h[1] - root[1]) - 52) / 12);
+  const wl = apart * bent(lRoot, k.lHand) * sstep((k.lHand[0] - (k.shX - 38)) / 16);
+  const wr = apart * bent(rRoot, k.rHand) * sstep((k.shX + 38 - k.rHand[0]) / 16);
   const toward = (root: P2, e0: P2, h0: P2, side: -1 | 1, w: number): [P2, P2] => {
     if (w <= 0) return [e0, h0];
     const [e1, h1] = hangArm(root, side);

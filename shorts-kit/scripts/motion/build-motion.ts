@@ -155,6 +155,23 @@ if (name === "fall") {
   }
 }
 
+// kneel-bow: at the bottom of the bow both arms stretch out straight, forward and down, palms together
+// (the photo keeps the elbows bent, which reads as hands stuck to the chest)
+if (name === "kneel-bow") {
+  for (const k of keys) {
+    const back = Math.atan2(k.shX, k.hipY - k.shY);
+    if (back < (25 * Math.PI) / 180) continue;
+    const rRoot: P2 = [k.shX + 12, k.shY + 10];
+    const lRoot: P2 = [k.shX - 14, k.shY + 8];
+    // both arms straight and parallel, reaching forward and down (48° below horizontal); seen from the side the
+    // back arm lies just behind the front one
+    const a = (48 * Math.PI) / 180;
+    const out = (root: P2): P2 => [root[0] + Math.cos(a) * (L.upper + L.fore - 1), Math.min(-12, root[1] + Math.sin(a) * (L.upper + L.fore - 1))];
+    [k.rElbow, k.rHand] = solveIK2(rRoot, out(rRoot), L.upper, L.fore).map(rp) as [P2, P2];
+    [k.lElbow, k.lHand] = solveIK2(lRoot, out(lRoot), L.upper, L.fore).map(rp) as [P2, P2];
+  }
+}
+
 // a fall ends sitting on the floor: drop trailing keys where the body rises again (the sheet's last figure
 // pushes up into a squat, which reads as getting up)
 if (name === "fall") {
