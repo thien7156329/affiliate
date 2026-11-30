@@ -1137,13 +1137,13 @@ const pickAgeGender = (p: any) => {
 };
 
 // Looks the renderer knows (src/shared/figures/hairStyles.tsx + StickCrowd.tsx); anything else from the AI is dropped.
-const HAIR_STYLES = new Set(["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald", "side_swoop", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft"]);
+const HAIR_STYLES = new Set(["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald", "side_swoop", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft", "wavy_lob", "tousled", "headband_tail"]);
 const CROWD_KINDS = new Set(["village", "funeral", "market"]);
 const FIGURE_LOOK_RULE = `
 KIỂU TÓC (tuỳ chọn, "leftHair" | "rightHair" | "thirdHair" trong stickmanActs; bỏ trống thì máy tự chọn theo tên cho đa dạng; cùng một vai giữ nguyên kiểu ở mọi cảnh):
-  · nữ trẻ: "pigtails" (cột 2 bên), "bun_top" (búi cao), "bun_low" (búi thấp, xưa), "ponytail" (đuôi ngựa), "braid" (tóc tết, xưa), "long" (dài thẳng)
+  · nữ trẻ: "pigtails" (cột 2 bên), "bun_top" (búi cao), "bun_low" (búi thấp, xưa), "ponytail" (đuôi ngựa), "braid" (tóc tết, xưa), "long" (dài, mái xéo, đuôi vểnh), "wavy_lob" (ngang vai bồng, mái lệch — mẹ trẻ, chị nay)
   · nam: "short_crop" (ngắn rẽ ngôi), "spiky" (tóc vuốt, thanh niên nay), "topknot" (búi tó, đàn ông xưa)
-  · bé trai: "ba_chom" (đầu ba chỏm, xưa), "trai_dao" (chỏm trái đào); bé gái: "mai_ngo" (mái ngố), "space_buns" (búi 2 bên), "top_tuft" (cột chỏm), "pigtails"
+  · bé trai: "ba_chom" (đầu ba chỏm, xưa), "trai_dao" (chỏm trái đào), "tousled" (tóc rối bồng, nay); bé gái: "mai_ngo" (mái ngố), "space_buns" (búi 2 bên), "top_tuft" (cột chỏm), "pigtails", "headband_tail" (bờm hồng + cột tóc, nay)
   · cụ ông không đội gì → tự là ông hói râu bạc; cụ bà → búi tóc bạc ("bun_low" cũng được).
 NÓN CỤ ÔNG / CỤ BÀ: "khan_dong" chỉ lúc trang trọng (cúng giỗ, lễ, ra đình, đi đám, tiếp khách); "non_la" khi ra đồng, đi đường, trời nắng; ở nhà, ban đêm, ngồi kể chuyện, ốm đau, nằm ngủ → "none". KHÔNG BAO GIỜ "cap", "tophat", "headband", "chef_hat" cho người già.
 ĐÁM ĐÔNG ("crowd" trong stickmanActs, tuỳ chọn): cảnh có cả làng / nhiều người chứng kiến → "village"; đám tang, đám giỗ đông người → "funeral"; chợ, phiên chợ → "market". Họ đứng yên phía sau nhân vật chính (không thoại). "crowdCount": 6–12. Chỉ dùng khi câu chuyện thật sự có đông người; cảnh riêng tư thì bỏ trống.`;

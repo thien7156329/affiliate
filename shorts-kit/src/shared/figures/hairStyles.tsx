@@ -21,9 +21,12 @@ export type ExtraHair =
   | "trai_dao" // chỏm trái đào: shaved head, one peach-shaped tuft at the front (little boy)
   | "mai_ngo" // bob to the jaw with straight blunt bangs (little girl)
   | "space_buns" // two small buns on top (little girl)
-  | "top_tuft"; // little fountain tuft tied on top with a bow (little girl)
+  | "top_tuft" // little fountain tuft tied on top with a bow (little girl)
+  | "wavy_lob" // shoulder-length, big side-swept fringe, ends flicking out at the shoulders (young mum)
+  | "tousled" // soft messy short hair with locks over the forehead (little / young boy)
+  | "headband_tail"; // headband + ponytail at the back (little girl)
 
-export const EXTRA_HAIR: ExtraHair[] = ["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft"];
+export const EXTRA_HAIR: ExtraHair[] = ["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft", "wavy_lob", "tousled", "headband_tail"];
 export const isExtraHair = (h: string): h is ExtraHair => (EXTRA_HAIR as string[]).includes(h);
 
 type Ctx = {c: string; line: string; strand: string; side: boolean; hatOn: boolean};
@@ -177,6 +180,30 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
           <path d="M -9 -50 L -1 -46 L -9 -42 Z M 9 -50 L 1 -46 L 9 -42 Z" fill="#E11D48" stroke={x.line} strokeWidth={1.4} strokeLinejoin="round" />
         </g>,
       ];
+    case "wavy_lob":
+      return [
+        <path key="b" d="M -46 -14 C -56 6, -52 28, -58 46 C -50 52, -43 44, -37 50 C -32 46, -28 46, -22 46 L 22 46 C 28 46, 32 46, 37 50 C 43 44, 50 52, 58 46 C 52 28, 56 6, 46 -14 Q 0 -64 -46 -14 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
+        <g key="t">
+          {cap(x, "M 45 4 C 50 -40, 30 -57, 10 -56 C -20 -58, -50 -40, -45 4 Q -43 -10 -34 -15 C -20 -18, -4 -26, 8 -43 C 16 -28, 30 -16, 45 4 Z")}
+          <path d="M 4 -47 C -10 -38, -22 -28, -34 -22" fill="none" stroke={x.strand} strokeWidth={2.2} strokeLinecap="round" />
+        </g>,
+      ];
+    case "tousled":
+      return [
+        null,
+        <g key="t">{cap(x, "M -42 -4 C -48 -40, -30 -56, -8 -56 C -2 -66, 12 -66, 12 -56 C 30 -56, 48 -42, 43 -4 L 38 -16 L 31 -11 L 26 -24 L 16 -17 L 10 -28 L 1 -19 L -8 -29 L -16 -19 L -24 -27 L -30 -15 L -37 -19 Z")}</g>,
+      ];
+    case "headband_tail":
+      return [
+        <g key="b">
+          <path d="M -36 2 C -60 4, -66 26, -56 42 Q -50 38 -46 32 C -50 22, -46 12, -32 10 Z" fill={x.c} stroke={x.line} strokeWidth={2.4} strokeLinejoin="round" />
+          <circle cx={-38} cy={6} r={5} fill="#F472B6" stroke={x.line} strokeWidth={1.6} />
+        </g>,
+        <g key="t">
+          {cap(x, "M -42 -4 C -46 -52, 42 -56, 43 -6 Q 34 -24, 8 -30 Q 0 -24, -8 -30 Q -34 -26, -42 -4 Z")}
+          <path d="M -40 -18 Q 0 -54 40 -18" fill="none" stroke="#F472B6" strokeWidth={6} strokeLinecap="round" />
+        </g>,
+      ];
     case "bald":
       // only a thin fringe of hair over the ears
       return [null, <g key="t">{cap(x, "M -43 4 Q -46 -14 -38 -22 Q -36 -8 -34 4 Z")}{cap(x, "M 43 4 Q 46 -14 38 -22 Q 36 -8 34 4 Z")}</g>];
@@ -263,6 +290,20 @@ export const hairBack = (style: ExtraHair, x: Ctx, toShoulder: number, ears: Rea
           <path d="M -9 -50 L -1 -46 L -9 -42 Z M 9 -50 L 1 -46 L 9 -42 Z" fill="#E11D48" stroke={x.line} strokeWidth={1.4} />
         </>
       );
+    case "wavy_lob":
+      return fill(`M -46 -6 C -50 -46, -26 -54, 0 -54 C 26 -54, 50 -46, 46 -6 C 48 18, 48 ${toShoulder - 6}, 58 ${toShoulder + 4} C 50 ${toShoulder + 10}, 44 ${toShoulder + 4}, 36 ${toShoulder + 8} Q 18 ${toShoulder + 2} 0 ${toShoulder + 6} Q -18 ${toShoulder + 2} -36 ${toShoulder + 8} C -44 ${toShoulder + 4}, -50 ${toShoulder + 10}, -58 ${toShoulder + 4} C -48 ${toShoulder - 6}, -48 18, -46 -6 Z`);
+    case "tousled":
+      return <>{ears}{fill(shortNape)}</>;
+    case "headband_tail":
+      return (
+        <>
+          {ears}
+          {fill(combed)}
+          <path d="M -40 -18 Q 0 -54 40 -18" fill="none" stroke="#F472B6" strokeWidth={6} strokeLinecap="round" />
+          <path d={`M -7 2 Q -12 ${toShoulder * 0.5} -3 ${toShoulder} Q 4 ${toShoulder + 6} 7 ${toShoulder - 2} Q 12 ${toShoulder * 0.5} 7 2 Z`} fill={x.c} stroke={x.line} strokeWidth={2.4} />
+          <circle cx={0} cy={4} r={5} fill="#F472B6" stroke={x.line} strokeWidth={1.6} />
+        </>
+      );
     case "bald":
       return <>{ears}{fill("M -44 4 Q -40 22 0 26 Q 40 22 44 4 Q 30 14 0 15 Q -30 14 -44 4 Z")}</>;
   }
@@ -276,10 +317,12 @@ export const autoHair = (key: string | undefined, hash: (k: string) => number, a
   const pool: (ExtraHair | "none")[] =
     age === "child"
       ? gender === "f"
-        ? ["none", "mai_ngo", "space_buns", "top_tuft", "pigtails"]
+        ? old
+          ? ["none", "mai_ngo", "space_buns", "top_tuft", "pigtails"]
+          : ["headband_tail", "mai_ngo", "space_buns", "top_tuft", "pigtails"]
         : old
           ? ["none", "ba_chom", "trai_dao"]
-          : ["none", "trai_dao", "short_crop"]
+          : ["tousled", "trai_dao", "short_crop"]
       : age === "elder"
         ? gender === "f"
           ? ["none", "bun_low"]
@@ -287,7 +330,7 @@ export const autoHair = (key: string | undefined, hash: (k: string) => number, a
         : gender === "f"
           ? old
             ? ["long", "bun_low", "bun_top", "braid"]
-            : ["long", "pigtails", "ponytail", "bun_top"]
+            : ["long", "wavy_lob", "pigtails", "ponytail", "bun_top"]
           : old
             ? ["none", "topknot", "short_crop"]
             : ["none", "short_crop", "spiky"];
