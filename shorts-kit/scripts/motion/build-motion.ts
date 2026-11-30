@@ -124,6 +124,24 @@ const keys: MotionKey[] = sheet.figures.map(({pts}) => {
   };
 });
 
+// hand placement where the photo is ambiguous on a stickman (both arms overlap in a side view)
+if (name === "fall") {
+  for (const k of keys) {
+    const sh: P2 = [k.shX, k.shY];
+    const lRoot: P2 = [sh[0] - 14, sh[1] + 8];
+    const rRoot: P2 = [sh[0] + 12, sh[1] + 10];
+    if (k.hipY > -45) {
+      // sitting on the floor: back hand props the body up behind the hips, front hand rests on the knee
+      [k.lElbow, k.lHand] = solveIK2(lRoot, [Math.min(-30, sh[0] - 26), -7], L.upper, L.fore, true).map(rp) as [P2, P2];
+      [k.rElbow, k.rHand] = solveIK2(rRoot, [k.rKnee[0] + 2, k.rKnee[1] - 8], L.upper, L.fore).map(rp) as [P2, P2];
+    } else if (k.hipY > -66 || Math.abs(k.shX) > 20) {
+      // going down: back hand reaches back toward the floor, front arm out in front for balance
+      [k.lElbow, k.lHand] = solveIK2(lRoot, [sh[0] - 44, k.hipY + 26], L.upper, L.fore, true).map(rp) as [P2, P2];
+      [k.rElbow, k.rHand] = solveIK2(rRoot, [sh[0] + 46, sh[1] + 24], L.upper, L.fore).map(rp) as [P2, P2];
+    }
+  }
+}
+
 // timing: per key "hold" then "move to next" (seconds); default 0.5 hold, 0.9 move
 const t = (timing ?? "").split(",").filter(Boolean).map(Number);
 const holds = keys.map((_, i) => t[i * 2] ?? 0.5);
