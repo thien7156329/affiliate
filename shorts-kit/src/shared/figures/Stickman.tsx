@@ -1443,7 +1443,7 @@ export const Stickman: React.FC<{
           // grandpa: short thin grey hair, clean nape, ears showing
           <>
             {ears}
-            <path d="M -43 2 C -44 -38, -24 -45, 0 -45 C 24 -45, 44 -38, 43 2 Q 40 20 28 24 Q 0 29 -28 24 Q -40 20 -43 2 Z" fill={hairC} stroke={lineC} strokeWidth={2.6} strokeLinejoin="round" />
+            <path d="M -47 2 C -50 -46, -26 -50, 0 -50 C 26 -50, 50 -46, 47 2 Q 44 22 30 26 Q 0 32 -30 26 Q -44 22 -47 2 Z" fill="#D9DCE1" stroke="#9CA3AF" strokeWidth={2.4} strokeLinejoin="round" />
           </>
         ) : (
           // men / boys / little girls: hair to a soft wavy nape, ears showing
@@ -2025,7 +2025,7 @@ export const Stickman: React.FC<{
                   </>
                 ) : grey ? (
                   // grandpa: one clean grey cap, receding at the front (a bald grandpa keeps only his beard)
-                  extraHair ? null : <path d="M -42 -4 C -43 -42, 42 -45, 42 -4 Q 37 -24, 24 -30 Q 0 -38, -24 -30 Q -37 -24, -42 -4 Z" fill={fill} stroke="#6B7280" strokeWidth={2.5} strokeLinejoin="round" />
+                  extraHair ? null : <path d="M -44 8 C -56 -64, 56 -64, 44 8 Q 46 -10, 36 -20 Q 0 -36, -36 -20 Q -46 -10, -44 8 Z" fill="#D9DCE1" stroke="#9CA3AF" strokeWidth={2.4} strokeLinejoin="round" />
                 ) : (
                   // hair cap (black)
                   <path d="M -40 -12 C -44 -50, 40 -54, 41 -12 Q 28 -30, 0 -30 Q -26 -30, -40 -12 Z" fill={fill} stroke="#111827" strokeWidth={2.5} strokeLinejoin="round" />
