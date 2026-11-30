@@ -398,6 +398,16 @@ const ROBES = new Set<StickOutfit>(["ao_dai", "ao_the", "ao_tang", "ao_thay_cung
 /** Trouser colours picked per character (colorKey) so each person keeps one look through the video. */
 const PANTS_PALETTE = ["#2E3A4E", "#3F3F46", "#4A3A2E", "#4E5A48", "#5B6472", "#3B4A5A", "#5A3E3A", "#6B5D4F"];
 const SHIRT_PALETTE = ["#5B8DB8", "#6FA58C", "#D08C60", "#D9B44A", "#9A7AA0", "#C46A6A", "#4F8A8B", "#B08968"];
+/** Mix a colour toward another (k = 0 keeps it, 1 = target). */
+const mixHex = (c: string, t: string, k: number) => {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  if (!/^#[0-9a-f]{6}$/i.test(c)) return c;
+  const [a, b] = [p(c), p(t)];
+  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * k).toString(16).padStart(2, "0")).join("")}`;
+};
+/** Ghost-story names: "Hồn ma", "Ma nữ", "Vong hồn", "Bóng ma", "Oan hồn"… */
+export const isGhostName = (name?: string) =>
+  Boolean(name && /(^|\s)(ma|hồn|vong|quỷ|bóng ma|oan hồn|hồn ma|ma nữ)(\s|$)/i.test(name.normalize("NFC")));
 const hashKey = (k: string) => {
   let h = 7;
   for (const ch of k) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
@@ -496,18 +506,28 @@ export const Stickman: React.FC<{
   const age: StickAge = ageProp ?? guessed.age ?? "adult";
   const gender: StickGender | undefined = genderProp ?? guessed.gender;
   const colorSeed = colorKey ? hashKey(colorKey) : seed;
+  // ghost stories: a spirit character ("Hồn ma", "Ma nữ"…) is a pale, see-through figure in a white robe, hovering
+  const ghost = eerie && isGhostName(colorKey);
+  if (ghost) {
+    if (!ROBES.has(outfit)) outfit = "ao_nau_song";
+    color = "#E6EEF6";
+  }
+  // living people in a ghost story wear faded, earthy colours (no bright clothes); ghosts are almost white
+  const tone = (c: string) => (ghost ? mixHex(c, "#E8EEF5", 0.82) : eerie ? mixHex(c, "#6B6A66", 0.3) : c);
   // everyday shirts get a per-character colour; costume outfits use their own palettes indexed by the same seed
-  const SLEEVE =
+  const SLEEVE = tone(
     colorKey && (outfit === "office_shirt" || outfit === "hoodie" || outfit === "none")
       ? SHIRT_PALETTE[colorSeed % SHIRT_PALETTE.length]
-      : outfitFill(outfit, colorSeed, color);
-  const PANTS_C =
+      : outfitFill(outfit, colorSeed, color),
+  );
+  const PANTS_C = tone(
     colorKey && outfit === "ao_dai" ? "#F1F5F9"
     : outfit === "ao_tang" ? "#D9D2C3"
     : outfit === "ao_nau_song" ? "#5E4630"
     : outfit === "ao_thay_cung" ? "#1F2933"
     : outfit === "ao_yem" ? "#3A2E2A"
-    : colorKey ? PANTS_PALETTE[Math.floor(colorSeed / 97) % PANTS_PALETTE.length] : PANTS;
+    : colorKey ? PANTS_PALETTE[Math.floor(colorSeed / 97) % PANTS_PALETTE.length] : PANTS,
+  );
   // per-character silhouette: women trousers / knee skirt / long skirt, little boys shorts
   const bottom: "trousers" | "shorts" | "skirt" | "long_skirt" =
     outfit === "ao_yem"
@@ -1297,8 +1317,9 @@ export const Stickman: React.FC<{
 
   return (
     <g
-      transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale * (look ? AGE_SCALE[age] : 1)})${look && age === "elder" ? " rotate(5)" : ""}`}
-      opacity={opacity}
+      transform={`translate(${Math.round(x)} ${Math.round(y - (ghost ? 14 + Math.sin(f * 0.05 + seed) * 5 : 0))}) scale(${scale * (look ? AGE_SCALE[age] : 1)})${look && age === "elder" ? " rotate(5)" : ""}`}
+      opacity={(opacity ?? 1) * (ghost ? 0.62 : 1)}
+      style={ghost ? {filter: "drop-shadow(0 0 10px rgba(190,215,255,0.85)) drop-shadow(0 0 26px rgba(150,185,235,0.5))"} : undefined}
       textRendering="geometricPrecision"
     >
       {/* Soft Ground Contact Shadow (like reference images) */}
@@ -1876,7 +1897,7 @@ export const Stickman: React.FC<{
               </text>
             </g>
           )}
-          {outfit === "ao_tang" && (hat === "none" || !hat) && (
+          {outfit === "ao_tang" && !ghost && (hat === "none" || !hat) && (
             <g transform={`translate(${headX} ${headY - 24})`}>
               {/* khăn tang: white mourning band round the forehead, two tails hanging at the back */}
               <path d="M -44 8 C -42 -4, 42 -4, 44 8 L 43 -2 C 40 -14, -40 -14, -43 -2 Z" fill="#F7F4EC" stroke="#9CA3AF" strokeWidth={2} strokeLinejoin="round" />
@@ -2317,21 +2338,40 @@ export const Stickman: React.FC<{
 
         {/* Long tunic panels (áo dài / áo the) falling from the hip toward the knees, over the legs */}
         {ROBES.has(outfit) && !isSeated && (() => {
-          const fill = outfit === "ao_dai" || outfit === "ao_the" ? (outfit === "ao_dai" ? ["#A8394F", "#7A5C99", "#3E7C78", "#B5763A"][colorSeed % 4] : ["#111827", "#1E3A5F"][colorSeed % 2]) : outfitFill(outfit, colorSeed, color);
-          const knee = hipY * (outfit === "ao_dai" ? 0.34 : 0.3);
-          const sway = Math.sin(f * 0.11 + seed) * 2.5;
+          const fill = SLEEVE;
+          const edge = ghost ? "rgba(120,140,170,0.6)" : "#111827";
+          const y0 = hipY - 24; // starts inside the torso → one continuous garment
+          const hem = hipY * (outfit === "ao_dai" ? 0.34 : 0.3);
+          const mid = (y0 + hem) / 2;
+          const sw = Math.sin(f * 0.11 + seed) * 2.5;
           return (
             <g>
               {outfit === "ao_dai" ? (
                 <>
-                  {/* back flap peeks out behind, front flap narrower: the side slit shows the white trousers */}
-                  <path d={`M -14 ${hipY} Q -20 ${(hipY + knee) / 2} ${-22 + sway} ${knee} L ${-4 + sway} ${knee + 3} L -2 ${hipY} Z`} fill={fill} stroke="#111827" strokeWidth={2.4} strokeLinejoin="round" opacity={0.92} />
-                  <path d={`M -4 ${hipY} L 16 ${hipY} Q 20 ${(hipY + knee) / 2} ${20 + sway} ${knee} Q ${8 + sway} ${knee + 4} ${-2 + sway} ${knee} Z`} fill={fill} stroke="#111827" strokeWidth={2.4} strokeLinejoin="round" />
+                  {/* one slim flowing panel to mid-calf; the side slit is a line, the white trousers show below the hem */}
+                  <path d={`M -24 ${y0} L 24 ${y0} Q 25 ${mid} ${25 + sw} ${hem} Q ${sw} ${hem + 5} ${-25 + sw} ${hem} Q -25 ${mid} -24 ${y0} Z`} fill={fill} />
+                  <path d={`M -24 ${y0} Q -25 ${mid} ${-25 + sw} ${hem} Q ${sw} ${hem + 5} ${25 + sw} ${hem} Q 25 ${mid} 24 ${y0}`} fill="none" stroke={edge} strokeWidth={2.4} strokeLinejoin="round" />
+                  <path d={`M 18 ${hipY + 4} Q ${20 + sw * 0.5} ${mid + 8} ${21 + sw} ${hem}`} stroke="rgba(0,0,0,0.28)" strokeWidth={2} fill="none" />
+                  <path d={`M -6 ${hipY - 2} L ${-6 + sw * 0.6} ${hem + 2}`} stroke="rgba(255,255,255,0.18)" strokeWidth={3} />
                 </>
               ) : (
                 <>
-                  <path d={`M -20 ${hipY} L 20 ${hipY} L ${18 + sway} ${knee} Q 0 ${knee + 6} ${-18 + sway} ${knee} Z`} fill={fill} stroke="#111827" strokeWidth={2.8} strokeLinejoin="round" />
-                  <path d={`M 0 ${hipY + 4} L ${sway * 0.6} ${knee + 2}`} stroke="rgba(0,0,0,0.25)" strokeWidth={2} />
+                  <path d={`M -25 ${y0} L 25 ${y0} Q 28 ${mid} ${31 + sw} ${hem} Q ${sw} ${hem + 6} ${-31 + sw} ${hem} Q -28 ${mid} -25 ${y0} Z`} fill={fill} />
+                  <path d={`M -25 ${y0} Q -28 ${mid} ${-31 + sw} ${hem} Q ${sw} ${hem + 6} ${31 + sw} ${hem} Q 28 ${mid} 25 ${y0}`} fill="none" stroke={edge} strokeWidth={2.6} strokeLinejoin="round" />
+                  {/* front opening / fold */}
+                  <path d={`M 4 ${y0 + 6} L ${4 + sw * 0.6} ${hem + 3}`} stroke="rgba(0,0,0,0.18)" strokeWidth={2} />
+                </>
+              )}
+              {outfit === "ao_tang" && !ghost && (
+                <>
+                  <path d={`M -26 ${hipY - 8} Q 0 ${hipY - 2} 26 ${hipY - 8}`} stroke="#B8A57A" strokeWidth={4} fill="none" strokeLinecap="round" />
+                  <path d={`M 8 ${hipY - 6} l -3 18 M 12 ${hipY - 6} l 4 17`} stroke="#B8A57A" strokeWidth={3} strokeLinecap="round" />
+                </>
+              )}
+              {outfit === "ao_thay_cung" && (
+                <>
+                  <rect x={-26} y={hipY - 16} width={52} height={9} fill="#C9A646" stroke="#111827" strokeWidth={1.4} />
+                  <path d={`M -2 ${hipY - 8} l -2 ${(hem - hipY) * 0.7} M 6 ${hipY - 8} l 3 ${(hem - hipY) * 0.68}`} stroke="#C9A646" strokeWidth={4} strokeLinecap="round" />
                 </>
               )}
             </g>
