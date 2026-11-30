@@ -1417,8 +1417,8 @@ export const Stickman: React.FC<{
         )}
 
         {/* Back Leg (trouser colour + dark outline) */}
-        <path d={`M ${legRootL[0]} ${legRootL[1]} Q ${lKneeX} ${lKneeY} ${lFootX} ${lFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? 16 : 6} strokeLinecap="round" fill="none" />
-        <path d={`M ${legRootL[0]} ${legRootL[1]} Q ${lKneeX} ${lKneeY} ${lFootX} ${lFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? 12 : 0} strokeLinecap="round" fill="none" />
+        <path d={`M ${legRootL[0]} ${legRootL[1]} Q ${lKneeX} ${lKneeY} ${lFootX} ${lFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? (bottom === "trousers" ? 21 : 16) : 6} strokeLinecap="round" fill="none" />
+        <path d={`M ${legRootL[0]} ${legRootL[1]} Q ${lKneeX} ${lKneeY} ${lFootX} ${lFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? (bottom === "trousers" ? 16.5 : 12) : 0} strokeLinecap="round" fill="none" />
         {bottom === "shorts" ? (
           <path d={shortsPath(legRootL, [lKneeX, lKneeY], [lFootX, lFootY])} stroke={PANTS_C} strokeWidth={17} strokeLinecap="butt" fill="none" />
         ) : null}
@@ -1792,8 +1792,8 @@ export const Stickman: React.FC<{
         </g>
 
         {/* Front Leg (trouser colour + dark outline) */}
-        <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? 16 : 6} strokeLinecap="round" fill="none" />
-        <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? 12 : 0} strokeLinecap="round" fill="none" />
+        <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? (bottom === "trousers" ? 21 : 16) : 6} strokeLinecap="round" fill="none" />
+        <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? (bottom === "trousers" ? 16.5 : 12) : 0} strokeLinecap="round" fill="none" />
         {bottom === "shorts" ? (
           <path d={shortsPath(legRootR, [rKneeX, rKneeY], [rFootX, rFootY])} stroke={PANTS_C} strokeWidth={17} strokeLinecap="butt" fill="none" />
         ) : null}
@@ -1814,18 +1814,18 @@ export const Stickman: React.FC<{
         {look && (bottom === "trousers" || bottom === "shorts") && !ROBES.has(outfit) && !isSeated && (
           <g transform={torsoRot ? `rotate(${(torsoRot * 0.35).toFixed(2)} 0 ${hipY})` : undefined}>
             <path
-              d={`M ${legRootL[0] - 12} ${hipY - 14} L ${legRootR[0] + 12} ${hipY - 14} L ${legRootR[0] + 7} ${hipY + 18} L ${legRootR[0] - 5} ${hipY + 18} L 0 ${hipY + 8} L ${legRootL[0] + 5} ${hipY + 18} L ${legRootL[0] - 7} ${hipY + 18} Z`}
+              d={`M ${legRootL[0] - 9.5} ${hipY - 12} L ${legRootR[0] + 9.5} ${hipY - 12} L ${legRootR[0] + 8.5} ${hipY + 16} L ${legRootR[0] - 7} ${hipY + 16} L 0 ${hipY + 9} L ${legRootL[0] + 7} ${hipY + 16} L ${legRootL[0] - 8.5} ${hipY + 16} Z`}
               fill={PANTS_C}
             />
             {/* outline only on the outer sides + waist: no hem, so seat and legs read as one pair of trousers */}
             <path
-              d={`M ${legRootL[0] - 7} ${hipY + 18} L ${legRootL[0] - 12} ${hipY - 14} L ${legRootR[0] + 12} ${hipY - 14} L ${legRootR[0] + 7} ${hipY + 18}`}
+              d={`M ${legRootL[0] - 8.5} ${hipY + 16} L ${legRootL[0] - 9.5} ${hipY - 12} L ${legRootR[0] + 9.5} ${hipY - 12} L ${legRootR[0] + 8.5} ${hipY + 16}`}
               fill="none"
               stroke="#111827"
               strokeWidth={2.6}
               strokeLinejoin="round"
             />
-            <path d={`M ${legRootL[0] - 12} ${hipY - 9} L ${legRootR[0] + 12} ${hipY - 9}`} stroke="rgba(0,0,0,0.25)" strokeWidth={2} />
+            <path d={`M ${legRootL[0] - 9.5} ${hipY - 7} L ${legRootR[0] + 9.5} ${hipY - 7}`} stroke="rgba(0,0,0,0.22)" strokeWidth={2} />
           </g>
         )}
 
@@ -1874,16 +1874,48 @@ export const Stickman: React.FC<{
           {/* Re-stroke head outline cleanly on top of shadow */}
           <circle cx={headX} cy={headY} r={42} fill="none" stroke="#111827" strokeWidth={4.5} />
 
-          {view === "back" && (
-            // seen from behind: the back of the head is all hair (grey for elders), round bun stays on top
-            <g>
-              {gender === "f" && age !== "elder" && age !== "child" && (
-                <path d={`M ${headX - 40} ${headY + 6} L ${headX - 30} ${shY + 18} Q ${headX} ${shY + 26} ${headX + 30} ${shY + 18} L ${headX + 40} ${headY + 6} Z`} fill="#2A1D17" stroke="#0B0F17" strokeWidth={3} strokeLinejoin="round" />
-              )}
-              <circle cx={headX} cy={headY} r={44} fill={age === "elder" ? "#E5E7EB" : "#2A1D17"} stroke={age === "elder" ? "#6B7280" : "#0B0F17"} strokeWidth={3.5} />
-              <path d={`M ${headX - 28} ${headY - 24} Q ${headX} ${headY - 36} ${headX + 28} ${headY - 24}`} fill="none" stroke={age === "elder" ? "#C4C8CE" : "#4A3A30"} strokeWidth={2.4} strokeLinecap="round" />
-            </g>
-          )}
+          {view === "back" && (() => {
+            // seen from behind (like a picture-book back view): hair covers the crown and the back of the head down to a
+            // soft wavy nape line; the neck skin shows below it and the ears peek out at both sides
+            const grey = age === "elder";
+            const hairC = grey ? "#E5E7EB" : "#2A1D17";
+            const lineC = grey ? "#6B7280" : "#0B0F17";
+            const f = gender === "f";
+            return (
+              <g transform={`translate(${headX} ${headY})`}>
+                {f && age !== "elder" && age !== "child" && (
+                  // long hair falling to the shoulders
+                  <path d={`M -42 0 L -32 ${shY - headY + 18} Q 0 ${shY - headY + 28} 32 ${shY - headY + 18} L 42 0 Z`} fill={hairC} stroke={lineC} strokeWidth={3} strokeLinejoin="round" />
+                )}
+                {/* ears */}
+                <ellipse cx={-42} cy={6} rx={7} ry={10} fill={color} stroke="#111827" strokeWidth={2.6} />
+                <ellipse cx={42} cy={6} rx={7} ry={10} fill={color} stroke="#111827" strokeWidth={2.6} />
+                {/* hair cap with a wavy nape line */}
+                <path
+                  d={f && age !== "child" && !grey
+                    ? "M -44 6 C -48 -40, -24 -52, 0 -52 C 24 -52, 48 -40, 44 6 L 40 36 Q 0 46 -40 36 Z"
+                    : "M -44 4 C -48 -40, -24 -51, 0 -51 C 24 -51, 48 -40, 44 4 Q 42 22 32 30 Q 22 24 12 31 Q 0 26 -12 31 Q -22 24 -32 30 Q -42 22 -44 4 Z"}
+                  fill={hairC}
+                  stroke={lineC}
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                />
+                {/* a few strands so it reads as hair, not a cap */}
+                <path d="M -18 -40 Q -22 -14 -16 12 M 2 -46 Q 0 -16 2 14 M 20 -40 Q 24 -14 18 12" fill="none" stroke={grey ? "#C4C8CE" : "#4A3A30"} strokeWidth={2.2} strokeLinecap="round" />
+                {f && age === "child" && (
+                  // little girl: two braids with red ties, hanging over the shoulders
+                  <>
+                    {[-1, 1].map((sd) => (
+                      <g key={sd}>
+                        <path d={`M ${sd * 30} 14 q ${sd * 8} 14 ${sd * 4} 30 q ${sd * -4} 10 ${sd * 2} 22`} fill="none" stroke={hairC} strokeWidth={10} strokeLinecap="round" />
+                        <circle cx={sd * 36} cy={68} r={4.5} fill="#C0392B" stroke="#111827" strokeWidth={1.6} />
+                      </g>
+                    ))}
+                  </>
+                )}
+              </g>
+            );
+          })()}
           {/* Hair (under any hat) */}
           {hair === "side_swoop" && (
             <g transform={`translate(${headX} ${headY})`}>
