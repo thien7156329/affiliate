@@ -1851,7 +1851,7 @@ export const Stickman: React.FC<{
         {/* Large Expressive Cartoon Head with 3D Crescent Shading & Subtle Nod */}
         <g transform={`rotate(${(headTiltDeg * 0.35).toFixed(2)} ${headX} ${headY + 34})`}>
           {/* Women's long hair BEHIND the head: falls to the shoulders without covering the face */}
-          {look && hair === "none" && gender === "f" && (age === "adult" || age === "teen") ? (
+          {look && view !== "back" && hair === "none" && gender === "f" && (age === "adult" || age === "teen") ? (
             <path
               transform={`translate(${headX} ${headY})`}
               d="M -46 -18 Q -52 22 -44 58 Q -32 66 -20 58 L 20 58 Q 32 66 44 58 Q 52 22 46 -18 Q 0 -68 -46 -18 Z"
@@ -1875,38 +1875,56 @@ export const Stickman: React.FC<{
           <circle cx={headX} cy={headY} r={42} fill="none" stroke="#111827" strokeWidth={4.5} />
 
           {view === "back" && (() => {
-            // seen from behind (like a picture-book back view): hair covers the crown and the back of the head down to a
-            // soft wavy nape line; the neck skin shows below it and the ears peek out at both sides
+            // seen from behind (picture-book style). Same colours as the front hair.
             const grey = age === "elder";
             const f = gender === "f";
-            // exactly the colours of the front hair: grandma #E5E7EB, grandpa #D1D5DB, men black, women / kids dark brown
             const hairC = grey ? (f ? "#E5E7EB" : "#D1D5DB") : (!f && age !== "child") || (f && age === "child") ? "#111827" : "#2A1D17";
             const lineC = grey ? "#6B7280" : "#0B0F17";
-            return (
-              <g transform={`translate(${headX} ${headY})`}>
-                {f && age !== "elder" && age !== "child" && (
-                  // long hair falling to the shoulders
-                  <path d={`M -42 0 L -32 ${shY - headY + 18} Q 0 ${shY - headY + 28} 32 ${shY - headY + 18} L 42 0 Z`} fill={hairC} stroke={lineC} strokeWidth={3} strokeLinejoin="round" />
-                )}
-                {/* ears */}
+            const strand = grey ? "#B8BDC4" : hairC === "#111827" ? "#2B3442" : "#4A3A30";
+            const ears = (
+              <>
                 <ellipse cx={-42} cy={6} rx={7} ry={10} fill={color} stroke="#111827" strokeWidth={2.6} />
                 <ellipse cx={42} cy={6} rx={7} ry={10} fill={color} stroke="#111827" strokeWidth={2.6} />
-                {/* hair cap with a wavy nape line */}
-                <path
-                  d={f && age !== "child" && !grey
-                    ? "M -44 6 C -48 -40, -24 -52, 0 -52 C 24 -52, 48 -40, 44 6 L 40 36 Q 0 46 -40 36 Z"
-                    : "M -44 4 C -48 -40, -24 -51, 0 -51 C 24 -51, 48 -40, 44 4 Q 42 22 32 30 Q 22 24 12 31 Q 0 26 -12 31 Q -22 24 -32 30 Q -42 22 -44 4 Z"}
-                  fill={hairC}
-                  stroke={lineC}
-                  strokeWidth={3}
-                  strokeLinejoin="round"
-                />
-                {/* a few strands so it reads as hair, not a cap */}
-                <path d="M -18 -40 Q -22 -14 -16 12 M 2 -46 Q 0 -16 2 14 M 20 -40 Q 24 -14 18 12" fill="none" stroke={grey ? "#B8BDC4" : hairC === "#111827" ? "#2B3442" : "#4A3A30"} strokeWidth={2.2} strokeLinecap="round" />
-                {f && age === "child" && (
-                  // little girl: two braids with red ties, hanging over the shoulders
+              </>
+            );
+            return (
+              <g transform={`translate(${headX} ${headY})`}>
+                {f && !grey && age !== "child" ? (
+                  // woman: thick hair from the crown falling past the shoulders, it covers the ears; bun on top
                   <>
-                    {[-1, 1].map((sd) => (
+                    <path
+                      d={`M -46 -6 C -50 -46, -26 -54, 0 -54 C 26 -54, 50 -46, 46 -6 C 48 18, 42 ${shY - headY}, 38 ${shY - headY + 26} Q 20 ${shY - headY + 34} 0 ${shY - headY + 30} Q -20 ${shY - headY + 34} -38 ${shY - headY + 26} C -42 ${shY - headY}, -48 18, -46 -6 Z`}
+                      fill={hairC}
+                      stroke={lineC}
+                      strokeWidth={3}
+                      strokeLinejoin="round"
+                    />
+                    <path d={`M -24 -44 Q -30 0 -26 ${shY - headY + 20} M 0 -50 Q -2 0 0 ${shY - headY + 24} M 24 -44 Q 30 0 26 ${shY - headY + 20}`} fill="none" stroke={strand} strokeWidth={2.2} strokeLinecap="round" />
+                    <circle cx={0} cy={-52} r={13} fill={hairC} stroke={lineC} strokeWidth={2.6} />
+                  </>
+                ) : f && grey ? (
+                  // grandma: grey hair combed smoothly back into a round bun low on the back of the head
+                  <>
+                    {ears}
+                    <path d="M -44 2 C -48 -40, -24 -51, 0 -51 C 24 -51, 48 -40, 44 2 Q 40 24 0 28 Q -40 24 -44 2 Z" fill={hairC} stroke={lineC} strokeWidth={3} strokeLinejoin="round" />
+                    <path d="M -34 -22 Q -18 -6 -8 8 M 0 -46 L 0 4 M 34 -22 Q 18 -6 8 8 M -22 -40 Q -10 -16 -4 4 M 22 -40 Q 10 -16 4 4" fill="none" stroke={strand} strokeWidth={2} strokeLinecap="round" />
+                    <circle cx={0} cy={14} r={15} fill={hairC} stroke={lineC} strokeWidth={2.8} />
+                    <path d="M -10 8 Q 0 4 10 8" fill="none" stroke={strand} strokeWidth={2} />
+                  </>
+                ) : grey ? (
+                  // grandpa: short thin grey hair, clean nape, ears showing
+                  <>
+                    {ears}
+                    <path d="M -44 2 C -48 -40, -24 -50, 0 -50 C 24 -50, 48 -40, 44 2 Q 42 20 30 24 Q 0 30 -30 24 Q -42 20 -44 2 Z" fill={hairC} stroke={lineC} strokeWidth={3} strokeLinejoin="round" />
+                    <path d="M -20 -40 Q -24 -14 -18 16 M 0 -46 L 0 20 M 20 -40 Q 24 -14 18 16" fill="none" stroke={strand} strokeWidth={1.8} strokeLinecap="round" />
+                  </>
+                ) : (
+                  // men / boys / little girls: hair to a soft wavy nape, ears showing
+                  <>
+                    {ears}
+                    <path d="M -44 4 C -48 -40, -24 -51, 0 -51 C 24 -51, 48 -40, 44 4 Q 42 22 32 30 Q 22 24 12 31 Q 0 26 -12 31 Q -22 24 -32 30 Q -42 22 -44 4 Z" fill={hairC} stroke={lineC} strokeWidth={3} strokeLinejoin="round" />
+                    <path d="M -18 -40 Q -22 -14 -16 12 M 2 -46 Q 0 -16 2 14 M 20 -40 Q 24 -14 18 12" fill="none" stroke={strand} strokeWidth={2.2} strokeLinecap="round" />
+                    {f && age === "child" && [-1, 1].map((sd) => (
                       <g key={sd}>
                         <path d={`M ${sd * 30} 14 q ${sd * 8} 14 ${sd * 4} 30 q ${sd * -4} 10 ${sd * 2} 22`} fill="none" stroke={hairC} strokeWidth={10} strokeLinecap="round" />
                         <circle cx={sd * 36} cy={68} r={4.5} fill="#C0392B" stroke="#111827" strokeWidth={1.6} />
@@ -1936,7 +1954,7 @@ export const Stickman: React.FC<{
           )}
 
           {/* Age / gender hair when no explicit hair style is set */}
-          {look && hair === "none" && (age !== "adult" || gender) && (() => {
+          {look && view !== "back" && hair === "none" && (age !== "adult" || gender) && (() => {
             const grey = age === "elder";
             const fill = grey ? "#D1D5DB" : "#111827";
             const f = gender === "f";
@@ -1970,7 +1988,7 @@ export const Stickman: React.FC<{
                   // hair cap (black)
                   <path d="M -40 -12 C -44 -50, 40 -54, 41 -12 Q 28 -30, 0 -30 Q -26 -30, -40 -12 Z" fill={fill} stroke="#111827" strokeWidth={2.5} strokeLinejoin="round" />
                 )}
-                {grey && !f && view !== "back" ? (
+                {grey && !f ? (
                   // grandpa (like the reference): short dark moustache right above the mouth + small pointed white goatee
                   // under the chin. The face is 3/4, so the mouth sits at (+15, +21) from the head centre.
                   <>
