@@ -1746,7 +1746,7 @@ export const Stickman: React.FC<{
                   // grandpa (like the reference): short dark moustache right above the mouth + small pointed white goatee
                   // under the chin. The face is 3/4, so the mouth sits at (+15, +21) from the head centre.
                   <>
-                    <path d="M 8 29 Q 15 33 22 29 L 15 50 Z" transform={look ? "translate(-15 0)" : undefined} fill="#F3F4F6" stroke="#9CA3AF" strokeWidth={1.8} strokeLinejoin="round" />
+                    <path d="M 7 28 Q 15 32 23 28 C 23 36, 19 42, 15 43 C 11 42, 7 36, 7 28 Z" transform={look ? "translate(-15 0)" : undefined} fill="#F3F4F6" stroke="#9CA3AF" strokeWidth={1.8} strokeLinejoin="round" />
                   </>
                 ) : null}
                 {f && age === "child" ? (
