@@ -91,7 +91,7 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
     case "long":
       // long hair past the shoulders with ends flicking outward, side parting + a fringe swept across the forehead
       return [
-        <path key="b" d="M -44 -20 C -54 10, -50 40, -60 62 C -52 67, -45 61, -40 67 C -34 58, -30 50, -28 40 L 28 40 C 30 50, 34 58, 40 67 C 45 61, 52 67, 60 62 C 50 40, 54 10, 44 -20 Q 0 -66 -44 -20 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
+        <path key="b" d="M -44 -20 C -54 10, -50 40, -60 62 C -52 67, -45 61, -40 67 C -36 64, -30 70, -20 72 L 20 72 C 30 70, 36 64, 40 67 C 45 61, 52 67, 60 62 C 50 40, 54 10, 44 -20 Q 0 -66 -44 -20 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
         <g key="t">
           {cap(x, "M -45 4 C -50 -40, -30 -56, -10 -55 C 20 -57, 48 -40, 45 4 Q 43 -8 35 -13 C 20 -17, 2 -24, -8 -40 C -18 -26, -32 -16, -45 4 Z")}
           <path d="M -6 -46 C 8 -36, 22 -26, 36 -20" fill="none" stroke={x.strand} strokeWidth={2.2} strokeLinecap="round" />
