@@ -1893,13 +1893,13 @@ export const Stickman: React.FC<{
                   // woman: thick hair from the crown falling past the shoulders, it covers the ears; bun on top
                   <>
                     <path
-                      d={`M -46 -6 C -50 -46, -26 -54, 0 -54 C 26 -54, 50 -46, 46 -6 C 48 18, 42 ${shY - headY}, 38 ${shY - headY + 26} Q 20 ${shY - headY + 34} 0 ${shY - headY + 30} Q -20 ${shY - headY + 34} -38 ${shY - headY + 26} C -42 ${shY - headY}, -48 18, -46 -6 Z`}
+                      d={`M -46 -6 C -50 -46, -26 -54, 0 -54 C 26 -54, 50 -46, 46 -6 C 46 14, 26 ${shY - headY - 6}, 21 ${shY - headY + 10} L 19 ${shY - headY + 30} Q 10 ${shY - headY + 37} 0 ${shY - headY + 33} Q -10 ${shY - headY + 37} -19 ${shY - headY + 30} L -21 ${shY - headY + 10} C -26 ${shY - headY - 6}, -46 14, -46 -6 Z`}
                       fill={hairC}
                       stroke={lineC}
                       strokeWidth={3}
                       strokeLinejoin="round"
                     />
-                    <path d={`M -24 -44 Q -30 0 -26 ${shY - headY + 20} M 0 -50 Q -2 0 0 ${shY - headY + 24} M 24 -44 Q 30 0 26 ${shY - headY + 20}`} fill="none" stroke={strand} strokeWidth={2.2} strokeLinecap="round" />
+                    <path d={`M -24 -44 Q -26 0 -12 ${shY - headY + 26} M 0 -50 Q -2 0 0 ${shY - headY + 28} M 24 -44 Q 26 0 12 ${shY - headY + 26}`} fill="none" stroke={strand} strokeWidth={2.2} strokeLinecap="round" />
                     <circle cx={0} cy={-52} r={13} fill={hairC} stroke={lineC} strokeWidth={2.6} />
                   </>
                 ) : f && grey ? (
