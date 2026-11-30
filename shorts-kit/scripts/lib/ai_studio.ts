@@ -2892,7 +2892,7 @@ export const analyzeBackdrop = async (absImage: string, asked: string, tone: str
     (tone === "spirit" ? `It is for a Vietnamese ghost / spiritual story (eerie, mostly old village or family settings unless the request says modern).\n` : "") +
     `Check it:\n` +
     `- "people": any person, face or human body is drawn (a dark silhouette or shadow that the request itself asks for is fine)\n` +
-    `- "text": any letters, words, numbers, watermark, logo, signature or sparkle/star mark in a corner\n` +
+    `- "text": a caption, a big readable word or sign that stands out, a watermark, logo, signature or a sparkle/star mark in a corner (tiny labels on screens, devices, books or shop shelves are fine)\n` +
     `- "no_floor": no open empty walkable ground (yard, road, floor, earth) across the lower part for the figures to stand on, or something big blocks the foreground\n` +
     `- "off_prompt": clearly does not show the requested place / key objects / era (e.g. modern buildings for an old village)\n` +
     `- "panels": a grid, several panels, borders or a collage instead of one full picture\n` +

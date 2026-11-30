@@ -184,9 +184,12 @@
   ],
   "aspect": "9:16",
   "tone": "spirit",
-  "uses": 1,
+  "uses": 2,
   "createdAt": "2026-11-23T11:37:54.561Z",
-  "v": 2
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
  },
  {
   "id": "b92d9f4e5e76",
@@ -222,7 +225,10 @@
   "tone": "spirit",
   "uses": 2,
   "createdAt": "2026-11-23T11:38:23.694Z",
-  "v": 2
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.85
  },
  {
   "id": "463fbd20d65c",
@@ -349,7 +355,10 @@
   "tone": "spirit",
   "uses": 1,
   "createdAt": "2026-11-23T11:58:30.357Z",
-  "v": 2
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.78
  },
  {
   "id": "8ddb11bae9d4",
@@ -368,7 +377,10 @@
   "tone": "spirit",
   "uses": 1,
   "createdAt": "2026-11-23T11:58:44.066Z",
-  "v": 2
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.75
  },
  {
   "id": "31a6c0ba3b97",
@@ -1354,7 +1366,7 @@
  {
   "id": "6f4334682520",
   "file": "img/bg-library/t-6f4334682520.png",
-  "prompt": "Cozy café at golden hour, chalkboard menu on back wall doodled with math symbols and a small robot, warm sunlight through windows, cheerful mood, empty wooden floor in bottom third",
+  "prompt": "Cozy caf\u00e9 at golden hour, chalkboard menu on back wall doodled with math symbols and a small robot, warm sunlight through windows, cheerful mood, empty wooden floor in bottom third",
   "tags": [
    "cafe",
    "chalkboard",

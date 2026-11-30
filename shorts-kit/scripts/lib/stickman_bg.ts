@@ -333,7 +333,11 @@ export const renderBackdrops = async (
     // 1) channel library: same kind of place already drawn for an earlier video → reuse it (if it passes the check)
     for (let k = 0; k < 3; k++) {
       const hit = findInLibrary(tags, aspectRatio, tone, usedHere);
-      if (!hit || !(await ensureLocal(hit))) break;
+      if (!hit) break;
+      if (!(await ensureLocal(hit))) {
+        usedHere.add(hit.file); // file missing here and not downloadable: skip it, try the next best
+        continue;
+      }
       if (!(await verdict(hit.file, hit.prompt || (p.prompt as string)))) continue; // now marked rejected → next best
       usedHere.add(hit.file);
       reused++;
@@ -402,8 +406,17 @@ export const renderBackdrops = async (
     if (saved) usedHere.add(saved);
     if (!saved) {
       // nothing usable was drawn: the closest good library image, else the last drawing (better than an empty stage)
-      const fb = findInLibrary(tags, aspectRatio, tone, usedHere, Number(process.env.BG_FALLBACK_MIN ?? 0.15));
-      if (fb && (await ensureLocal(fb)) && (await verdict(fb.file, fb.prompt || (p.prompt as string)))) {
+      let fb: LibEntry | null = null;
+      for (let k = 0; k < 4; k++) {
+        const c = findInLibrary(tags, aspectRatio, tone, usedHere, Number(process.env.BG_FALLBACK_MIN ?? 0.15));
+        if (!c) break;
+        if ((await ensureLocal(c)) && (await verdict(c.file, c.prompt || (p.prompt as string)))) {
+          fb = c;
+          break;
+        }
+        usedHere.add(c.file); // missing or rejected: next candidate
+      }
+      if (fb) {
         usedHere.add(fb.file);
         reused++;
         saved = fb.file;
