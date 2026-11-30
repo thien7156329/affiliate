@@ -134,8 +134,9 @@ export const separateArms = (k: MotionKey): MotionKey => {
   const lRoot: P2 = [k.shX - 14, k.shY + 8];
   const rRoot: P2 = [k.shX + 12, k.shY + 10];
   let {lElbow, lHand, rElbow, rHand} = k;
-  if (lHand[0] > k.shX - 22) [lElbow, lHand] = solveIK2(lRoot, [k.shX - 30, Math.max(lHand[1], k.shY + 30)], 37, 35);
-  if (rHand[0] < k.shX + 22) [rElbow, rHand] = solveIK2(rRoot, [k.shX + 30, Math.max(rHand[1], k.shY + 30)], 37, 35);
+  // hands land about as wide as the drawn standing pose (±37), never hugging the hips
+  if (lHand[0] > k.shX - 30) [lElbow, lHand] = solveIK2(lRoot, [k.shX - 38, Math.max(lHand[1], k.shY + 30)], 37, 35);
+  if (rHand[0] < k.shX + 30) [rElbow, rHand] = solveIK2(rRoot, [k.shX + 38, Math.max(rHand[1], k.shY + 30)], 37, 35);
   return {...k, lElbow, lHand, rElbow, rHand};
 };
 

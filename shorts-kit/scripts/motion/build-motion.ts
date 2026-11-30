@@ -138,6 +138,10 @@ if (name === "fall") {
       // going down: back hand reaches back toward the floor, front arm out in front for balance
       [k.lElbow, k.lHand] = solveIK2(lRoot, [sh[0] - 44, k.hipY + 26], L.upper, L.fore, true).map(rp) as [P2, P2];
       [k.rElbow, k.rHand] = solveIK2(rRoot, [sh[0] + 46, sh[1] + 24], L.upper, L.fore).map(rp) as [P2, P2];
+    } else {
+      // standing, startled just before the fall: arms flung out wide on both sides, not tucked against the body
+      [k.lElbow, k.lHand] = solveIK2(lRoot, [sh[0] - 50, sh[1] + 38], L.upper, L.fore).map(rp) as [P2, P2];
+      [k.rElbow, k.rHand] = solveIK2(rRoot, [sh[0] + 50, sh[1] + 34], L.upper, L.fore).map(rp) as [P2, P2];
     }
   }
 }
