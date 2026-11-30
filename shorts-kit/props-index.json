@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-11-30T04:21:45.912Z",
+ "updatedAt": "2026-11-30T09:10:03.972Z",
  "bucket": "s3-affiliate",
  "prefix": "dao-cu-tao-video/",
  "items": {
@@ -7262,6 +7262,46 @@
    "source": "shorts-kit/public/img/bg-library/t-869d2a406c96.png",
    "addedAt": "2026-11-30T04:21:21.790Z",
    "floor": 0.86
+  },
+  "b0905d7e9434d51ada79eea5b88a64da17e60704": {
+   "key": "dao-cu-tao-video/bg-library/b0905d7e94-t-a94c70716e22.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b0905d7e94-t-a94c70716e22.png",
+   "category": "bg-library",
+   "sha1": "b0905d7e9434d51ada79eea5b88a64da17e60704",
+   "bytes": 778004,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-a94c70716e22.png",
+   "addedAt": "2026-11-30T09:08:01.826Z"
+  },
+  "28d2b4c6dcb12b198a4eb249039bedc8905fa741": {
+   "key": "dao-cu-tao-video/bg-library/28d2b4c6dc-t-971cdfbcf182.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/28d2b4c6dc-t-971cdfbcf182.png",
+   "category": "bg-library",
+   "sha1": "28d2b4c6dcb12b198a4eb249039bedc8905fa741",
+   "bytes": 693311,
+   "floor": 0.85,
+   "source": "shorts-kit/public/img/bg-library/t-971cdfbcf182.png",
+   "addedAt": "2026-11-30T09:08:06.097Z"
+  },
+  "9310be60aed87b07689c4e85d3325aa7b43c8185": {
+   "key": "dao-cu-tao-video/bg-library/9310be60ae-t-8ddb11bae9d4.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9310be60ae-t-8ddb11bae9d4.png",
+   "category": "bg-library",
+   "sha1": "9310be60aed87b07689c4e85d3325aa7b43c8185",
+   "bytes": 673730,
+   "floor": 0.75,
+   "source": "shorts-kit/public/img/bg-library/t-8ddb11bae9d4.png",
+   "addedAt": "2026-11-30T09:08:12.882Z"
+  },
+  "35a27e579a04ddd05af1862d5f5d3afdb524acdc": {
+   "key": "dao-cu-tao-video/bg-library/35a27e579a-t-zz-test-bad.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/35a27e579a-t-zz-test-bad.png",
+   "category": "bg-library",
+   "sha1": "35a27e579a04ddd05af1862d5f5d3afdb524acdc",
+   "bytes": 678582,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-zz-test-bad.png",
+   "addedAt": "2026-11-30T09:09:19.753Z"
   }
  }
 }
