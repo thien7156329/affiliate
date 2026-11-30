@@ -1881,7 +1881,8 @@ export const Stickman: React.FC<{
 
         {/* Trouser seat: from the waist down to the crotch in the trouser colour, so the round bottom of the torso
             never reads as a nappy and the legs grow out of real trousers */}
-        {look && (bottom === "trousers" || bottom === "shorts") && !ROBES.has(outfit) && !isSeated && (
+        {look && (bottom === "trousers" || bottom === "shorts") && !ROBES.has(outfit) && !isSeated &&
+          !(customRig?.joints && ((customRig.lKnee?.[1] ?? 0) < hipY + 24 || (customRig.rKnee?.[1] ?? 0) < hipY + 24)) && (
           <g transform={torsoRot ? `rotate(${(torsoRot * 0.35).toFixed(2)} 0 ${hipY})` : undefined}>
             <path
               d={`M ${legRootL[0] - 9.5} ${hipY - 12} L ${legRootR[0] + 9.5} ${hipY - 12} L ${legRootR[0] + 8.5} ${hipY + 16} L ${legRootR[0] - 7} ${hipY + 16} L 0 ${hipY + 9} L ${legRootL[0] + 7} ${hipY + 16} L ${legRootL[0] - 8.5} ${hipY + 16} Z`}

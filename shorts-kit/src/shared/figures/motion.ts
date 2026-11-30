@@ -82,16 +82,16 @@ export const blendKeys = (a: MotionKey, b: MotionKey, k: number): MotionKey => {
   const sh: P2 = bone([0, hipY], [lerp(a.shX, b.shX, k), lerp(a.shY, b.shY, k)], Math.hypot(a.shX, a.shY - a.hipY));
   const lRoot: P2 = [sh[0] - 14, sh[1] + 8];
   const rRoot: P2 = [sh[0] + 12, sh[1] + 10];
-  let lElbow = bone(lRoot, lp(a.lElbow, b.lElbow, k), 32);
-  let rElbow = bone(rRoot, lp(a.rElbow, b.rElbow, k), 32);
-  let lHand = bone(lElbow, lp(a.lHand, b.lHand, k), 32);
-  let rHand = bone(rElbow, lp(a.rHand, b.rHand, k), 32);
+  let lElbow = bone(lRoot, lp(a.lElbow, b.lElbow, k), 37);
+  let rElbow = bone(rRoot, lp(a.rElbow, b.rElbow, k), 37);
+  let lHand = bone(lElbow, lp(a.lHand, b.lHand, k), 35);
+  let rHand = bone(rElbow, lp(a.rHand, b.rHand, k), 35);
   // palms pressed together in both keys → keep them together all the way (both arms reach one point)
   if (close(a.lHand, a.rHand) && close(b.lHand, b.rHand)) {
     const t0 = lp(a.rHand, b.rHand, k);
     const tgt: P2 = [t0[0] - sh[0] + sh[0], t0[1]];
-    [lElbow, lHand] = solveIK2(lRoot, tgt, 32, 32);
-    [rElbow, rHand] = solveIK2(rRoot, tgt, 32, 32);
+    [lElbow, lHand] = solveIK2(lRoot, tgt, 37, 35);
+    [rElbow, rHand] = solveIK2(rRoot, tgt, 37, 35);
   }
   const lKnee = bone([-8, hipY + 4], lp(a.lKnee, b.lKnee, k), 38);
   const rKnee = bone([8, hipY + 4], lp(a.rKnee, b.rKnee, k), 38);
@@ -109,6 +109,21 @@ export const blendKeys = (a: MotionKey, b: MotionKey, k: number): MotionKey => {
     rKnee,
     rFoot: bone(rKnee, lp(a.rFoot, b.rFoot, k), 38),
   };
+};
+
+/** Walking arms swing opposite to the legs (front leg forward → front arm back), elbows soft — the photo walk
+ *  has both arms hanging almost still, which reads as tucked-in hands on a stickman. */
+export const withWalkArms = (k: MotionKey): MotionKey => {
+  const d = Math.max(-1, Math.min(1, (k.rFoot[0] - k.lFoot[0]) / 40));
+  const arm = (root: P2, ang: number): [P2, P2] => {
+    const bend = 0.18 + Math.max(0, ang) * 0.6; // a forward swing bends the elbow a little more
+    const e: P2 = [root[0] + Math.sin(ang) * 37, root[1] + Math.cos(ang) * 37];
+    return [e, [e[0] + Math.sin(ang + bend) * 35, e[1] + Math.cos(ang + bend) * 35]];
+  };
+  // each arm swings on its own side of the body (back arm behind, front arm in front) — they never cross
+  const [lElbow, lHand] = arm([k.shX - 14, k.shY + 8], -0.34 + 0.3 * d);
+  const [rElbow, rHand] = arm([k.shX + 12, k.shY + 10], 0.3 - 0.3 * d);
+  return {...k, lElbow, lHand, rElbow, rHand};
 };
 
 /** Turn a motion pose into the Stickman's customRig (joints, not bezier controls). */

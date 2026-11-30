@@ -19,7 +19,7 @@ if (!src || !name) {
 type Pt = [number, number, number, number];
 const sheet: {figures: {pts: Record<string, Pt>}[]} = JSON.parse(readFileSync(src, "utf8"));
 
-const L = {spine: 74, neck: 44, upper: 32, fore: 32, thigh: 38, shin: 38};
+const L = {spine: 74, neck: 44, upper: 37, fore: 35, thigh: 38, shin: 38};
 const sub = (a: P2, b: P2): P2 => [a[0] - b[0], a[1] - b[1]];
 const add = (a: P2, b: P2): P2 => [a[0] + b[0], a[1] + b[1]];
 const mul = (a: P2, k: number): P2 => [a[0] * k, a[1] * k];
@@ -57,7 +57,14 @@ const keys: MotionKey[] = sheet.figures.map(({pts}) => {
   const MAX_BOW = ((kneeling ? 60 : 90) * Math.PI) / 180;
   const bowAng = Math.atan2(spine[0], -spine[1]);
   if (Math.abs(bowAng) > MAX_BOW) spine = [Math.sin(Math.sign(bowAng) * MAX_BOW), -Math.cos(MAX_BOW)];
+  // photos exaggerate a forward head and lean (camera height, perspective): keep small leans half as strong and
+  // let the head sit on the spine, so standing / walking / talking figures stand tall instead of hunching
+  if (Math.abs(bowAng) < (30 * Math.PI) / 180) {
+    const a = bowAng * 0.45;
+    spine = [Math.sin(a), -Math.cos(a)];
+  }
   let neck = norm(f(sub(earMid, shMid)));
+  neck = norm([spine[0] * 0.8 + neck[0] * 0.2, spine[1] * 0.8 + neck[1] * 0.2]);
   // when bowing the head follows the spine line (no head hanging below the back)
   if (Math.abs(bowAng) > (40 * Math.PI) / 180) neck = norm([spine[0] * 0.8 + neck[0] * 0.2, spine[1] * 0.8 + neck[1] * 0.2]);
   const dir = (a: string, b: string) => norm(f(sub(P(b), P(a))));
@@ -72,6 +79,18 @@ const keys: MotionKey[] = sheet.figures.map(({pts}) => {
   let lHand = add(lElbow, mul(dir(`${B}_el`, `${B}_wr`), L.fore));
   let rElbow = add(rRoot, mul(dir(`${F}_sh`, `${F}_el`), L.upper));
   let rHand = add(rElbow, mul(dir(`${F}_el`, `${F}_wr`), L.fore));
+  // relaxed hanging arms: straighter elbows and a slightly wider swing (photos read stiff / tucked on a stickman)
+  const relax = (root: P2, elbow: P2, hand: P2): [P2, P2] => {
+    if (hand[1] < root[1] + 20) return [elbow, hand]; // raised / gesturing arm: keep as is
+    const a1 = Math.atan2(elbow[0] - root[0], elbow[1] - root[1]); // 0 = straight down
+    const a2 = Math.atan2(hand[0] - elbow[0], hand[1] - elbow[1]);
+    const up = a1 * 1.35;
+    const fore = up + (a2 - a1) * 0.55;
+    const e: P2 = [root[0] + Math.sin(up) * L.upper, root[1] + Math.cos(up) * L.upper];
+    return [e, [e[0] + Math.sin(fore) * L.fore, e[1] + Math.cos(fore) * L.fore]];
+  };
+  [lElbow, lHand] = relax(lRoot, lElbow, lHand);
+  [rElbow, rHand] = relax(rRoot, rElbow, rHand);
   // palms together in the photo (wrists almost touching) → both hands meet at one point in front of the chest
   const bodyH = Math.hypot(...sub(P(`${F}_an`), earMid));
   if (Math.hypot(...sub(P("l_wr"), P("r_wr"))) < bodyH * 0.07) {

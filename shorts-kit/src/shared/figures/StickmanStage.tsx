@@ -1,6 +1,6 @@
 import React from "react";
 import {AiBackdrop, type AiBackdropItem} from "./AiBackdrop";
-import {blendKeys, groundKey, rigFromMotion, sampleMotion} from "./motion";
+import {blendKeys, groundKey, rigFromMotion, sampleMotion, withWalkArms} from "./motion";
 import {MOTIONS} from "./motionLibrary";
 import {useCurrentFrame, useVideoConfig} from "remotion";
 import {fade, lerp, ramp} from "../motion/anim";
@@ -4221,7 +4221,9 @@ export const StickmanStage: React.FC<{
       const before = at(sentenceLocalFrame - j);
       if (key(before) !== key(cur)) {
         const t = (j - 1) / TURN_FRAMES;
-        return {...(t < 0.5 ? before : cur), squash: Math.max(0.08, Math.abs(1 - 2 * t))};
+        // a profile figure simply turns (instant flip, like hand-drawn 2D); hold the old way for 2 frames so a
+        // turn right at a line change doesn't flicker
+        return {...(t < 0.25 ? before : cur), squash: 1};
       }
     }
     return {...cur, squash: 1};
@@ -4237,7 +4239,7 @@ export const StickmanStage: React.FC<{
   const fpsV = FPS;
   const motionRig = (side: "left" | "right", walking: boolean, view: string) => {
     if (!minimalUi || view !== "side") return undefined;
-    if (walking && MOTIONS.walk) return rigFromMotion(sampleMotion(MOTIONS.walk, f / fpsV, true));
+    if (walking && MOTIONS.walk) return rigFromMotion(withWalkArms(sampleMotion(MOTIONS.walk, f / fpsV, true)));
     const b = lineBeat?.[side];
     const pb = prevLineBeat?.[side];
     const moved = Math.abs(beatDx(b, side === "right") - beatDx(pb, side === "right")) > 10 || beatDepth(b) !== beatDepth(pb);
