@@ -545,6 +545,8 @@ export const Stickman: React.FC<{
   const guessed = look && colorKey ? guessAgeGender(colorKey) : {};
   const age: StickAge = ageProp ?? guessed.age ?? "adult";
   const gender: StickGender | undefined = genderProp ?? guessed.gender;
+  // elders always wear old-style clothes (áo bà ba / áo nâu), never modern outfits
+  if (look && age === "elder" && !/^ao_|royal_robe/.test(outfit)) outfit = gender === "f" ? "ao_ba_ba" : "ao_nau_song";
   // hair: explicit style, else (story body) one picked from the person's name for variety — same name, same hair
   const hairStyle: StickHair = hair !== "none" ? hair : look && hat === "none" ? autoHair(colorKey, hashKey, age, gender, outfit) : "none"; // a hat covers the hair: keep the default under it
   const extraHair = isExtraHair(hairStyle) ? hairStyle : undefined;
@@ -1543,6 +1545,12 @@ export const Stickman: React.FC<{
         />
 
 
+        {/* long straight hair falls BEHIND the body (drawn before the torso), only its ends show past the shoulders */}
+        {view !== "back" && extraHair === "long" && (
+          <g transform={`rotate(${(headTiltDeg * 0.35).toFixed(2)} ${headX} ${headY + 34})`}>
+            <g transform={`translate(${headX} ${headY})`}>{hairFront("long", hairCtx(view === "side"))[0]}</g>
+          </g>
+        )}
         {/* Plump Marshmallow / Bean Torso with 3D Cel-Shading & Role Outfit (`StickOutfit`) */}
         <g transform={torsoRot ? `rotate(${torsoRot.toFixed(2)} 0 ${hipY})` : undefined}>
         {((shX: number, shY: number) => {
@@ -1944,7 +1952,7 @@ export const Stickman: React.FC<{
         {/* Large Expressive Cartoon Head with 3D Crescent Shading & Subtle Nod */}
         <g transform={`rotate(${(headTiltDeg * 0.35).toFixed(2)} ${headX} ${headY + 34})`}>
           {/* Women's long hair BEHIND the head: falls to the shoulders without covering the face */}
-          {view !== "back" && extraHair && <g transform={`translate(${headX} ${headY})`}>{hairFront(extraHair, hairCtx(view === "side"))[0]}</g>}
+          {view !== "back" && extraHair && extraHair !== "long" && <g transform={`translate(${headX} ${headY})`}>{hairFront(extraHair, hairCtx(view === "side"))[0]}</g>}
           {look && view !== "back" && hairStyle === "none" && gender === "f" && (age === "adult" || age === "teen") ? (
             <path
               transform={`translate(${headX} ${headY})`}

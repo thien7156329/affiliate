@@ -15,9 +15,15 @@ export type ExtraHair =
   | "short_crop" // neat short hair with a side parting (man)
   | "spiky" // swept-up quiff (young man)
   | "topknot" // old-times man's knot on the crown
-  | "bald";
+  | "bald"
+  // children
+  | "ba_chom" // đầu ba chỏm: shaved head with three little tufts (old-times boy)
+  | "trai_dao" // chỏm trái đào: shaved head, one peach-shaped tuft at the front (little boy)
+  | "mai_ngo" // bob to the jaw with straight blunt bangs (little girl)
+  | "space_buns" // two small buns on top (little girl)
+  | "top_tuft"; // little fountain tuft tied on top with a bow (little girl)
 
-export const EXTRA_HAIR: ExtraHair[] = ["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald"];
+export const EXTRA_HAIR: ExtraHair[] = ["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft"];
 export const isExtraHair = (h: string): h is ExtraHair => (EXTRA_HAIR as string[]).includes(h);
 
 type Ctx = {c: string; line: string; strand: string; side: boolean; hatOn: boolean};
@@ -84,7 +90,7 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
       ];
     case "long":
       return [
-        <path key="b" d="M -46 -18 Q -54 30 -46 66 Q -32 74 -20 66 L 20 66 Q 32 74 46 66 Q 54 30 46 -18 Q 0 -68 -46 -18 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
+        <path key="b" d="M -45 -16 Q -50 24 -44 58 Q -38 64 -30 58 L 30 58 Q 38 64 44 58 Q 50 24 45 -16 Q 0 -66 -45 -16 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
         <g key="t">{cap(x, "M -43 -4 C -46 -54, 43 -56, 43 -4 Q 36 -28, 4 -34 L 0 -28 L -4 -34 Q -36 -28, -43 -4 Z")}</g>,
       ];
     case "short_crop":
@@ -111,6 +117,63 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
           {!x.hatOn && <circle cx={-4} cy={-52} r={11} fill={x.c} stroke={x.line} strokeWidth={2.4} />}
           {cap(x, BACK_CAP)}
           {!x.hatOn && <path d="M -14 -46 Q -4 -42 6 -46" fill="none" stroke="#8B5E3C" strokeWidth={3} strokeLinecap="round" />}
+        </g>,
+      ];
+    case "ba_chom": {
+      // shaved scalp (a faint shade) + three curly tufts: one on the crown, one above each ear
+      const tuft = (cx: number, cy: number, rot: number) => (
+        <path key={`${cx}`} transform={`translate(${cx} ${cy}) rotate(${rot})`} d="M -7 6 C -12 -4, -8 -16, 2 -20 C -2 -12, 8 -10, 7 0 C 6 6, -2 9, -7 6 Z" fill={x.c} stroke={x.line} strokeWidth={2} strokeLinejoin="round" />
+      );
+      return [
+        null,
+        <g key="t">
+          <path d="M -41 -10 C -44 -50, 41 -52, 41 -10 Q 0 -30 -41 -10 Z" fill="rgba(100,116,139,0.16)" />
+          {tuft(0, -44, 0)}
+          <g transform="translate(-33 -22) scale(0.7)">{tuft(0, 0, -120)}</g>
+          <g transform="translate(33 -22) scale(0.7)">{tuft(0, 0, 120)}</g>
+        </g>,
+      ];
+    }
+    case "trai_dao":
+      // shaved scalp + one peach-shaped tuft at the front of the crown
+      return [
+        null,
+        <g key="t">
+          <path d="M -41 -10 C -44 -50, 41 -52, 41 -10 Q 0 -30 -41 -10 Z" fill="rgba(100,116,139,0.16)" />
+          <path d="M 6 -30 C -10 -32, -12 -48, 0 -54 C 6 -58, 14 -54, 16 -48 C 20 -40, 16 -32, 6 -30 Z" fill={x.c} stroke={x.line} strokeWidth={2.2} strokeLinejoin="round" />
+          <path d="M 4 -34 Q 6 -44 2 -52" fill="none" stroke={x.strand} strokeWidth={1.8} strokeLinecap="round" />
+        </g>,
+      ];
+    case "mai_ngo":
+      // rounded bob to the jaw + straight blunt bangs across the forehead
+      return [
+        <path key="b" d="M -45 -14 C -50 4, -50 20, -44 28 L 44 28 C 50 20, 50 4, 45 -14 Q 0 -60 -45 -14 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
+        <g key="t">
+          {cap(x, "M -44 4 C -50 -52, 46 -56, 44 4 L 40 4 L 38 -16 Q 0 -20 -38 -16 L -40 4 Z")}
+          <path d="M -24 -17 L -24 -28 M -8 -18 L -8 -30 M 8 -18 L 8 -30 M 24 -17 L 24 -28" fill="none" stroke={x.strand} strokeWidth={1.8} strokeLinecap="round" />
+        </g>,
+      ];
+    case "space_buns":
+      return [
+        null,
+        <g key="t">
+          {[-1, 1].map((sd) => (
+            <g key={sd}>
+              <circle cx={sd * 26} cy={-46} r={12} fill={x.c} stroke={x.line} strokeWidth={2.4} />
+              <rect x={sd * 26 - 6} y={-37} width={12} height={4} rx={2} fill="#E11D48" />
+            </g>
+          ))}
+          {cap(x, "M -42 -4 C -46 -52, 42 -56, 43 -6 Q 34 -24, 8 -30 Q 0 -24, -8 -30 Q -34 -26, -42 -4 Z")}
+        </g>,
+      ];
+    case "top_tuft":
+      return [
+        null,
+        <g key="t">
+          {cap(x, "M -42 -4 C -46 -52, 42 -56, 43 -6 Q 34 -24, 8 -30 Q 0 -24, -8 -30 Q -34 -26, -42 -4 Z")}
+          {/* little fountain of hair sprouting from a bow on the crown */}
+          <path d="M 0 -48 C -14 -56, -18 -66, -10 -70 C -6 -62, -2 -58, 0 -52 C 2 -58, 6 -64, 12 -70 C 18 -64, 14 -56, 0 -48 Z" fill={x.c} stroke={x.line} strokeWidth={2.2} strokeLinejoin="round" />
+          <path d="M -9 -50 L -1 -46 L -9 -42 Z M 9 -50 L 1 -46 L 9 -42 Z" fill="#E11D48" stroke={x.line} strokeWidth={1.4} strokeLinejoin="round" />
         </g>,
       ];
     case "bald":
@@ -162,12 +225,44 @@ export const hairBack = (style: ExtraHair, x: Ctx, toShoulder: number, ears: Rea
         </>
       );
     case "long":
-      return fill(`M -46 -6 C -50 -46, -26 -54, 0 -54 C 26 -54, 50 -46, 46 -6 C 48 18, 44 ${toShoulder}, 40 ${toShoulder + 28} Q 20 ${toShoulder + 38} 0 ${toShoulder + 34} Q -20 ${toShoulder + 38} -40 ${toShoulder + 28} C -44 ${toShoulder}, -48 18, -46 -6 Z`);
+      return fill(`M -45 -6 C -49 -46, -26 -54, 0 -54 C 26 -54, 49 -46, 45 -6 C 46 18, 40 ${toShoulder}, 34 ${toShoulder + 14} Q 17 ${toShoulder + 22} 0 ${toShoulder + 18} Q -17 ${toShoulder + 22} -34 ${toShoulder + 14} C -40 ${toShoulder}, -46 18, -45 -6 Z`);
     case "short_crop":
     case "spiky":
       return <>{ears}{fill(shortNape)}</>;
     case "topknot":
       return <>{ears}{fill(combed)}{!x.hatOn && <circle cx={0} cy={-52} r={11} fill={x.c} stroke={x.line} strokeWidth={2.4} />}</>;
+    case "ba_chom":
+    case "trai_dao": {
+      const tuft = (cx: number, cy: number, rot: number) => (
+        <path key={`${cx}`} transform={`translate(${cx} ${cy}) rotate(${rot})`} d="M -7 6 C -12 -4, -8 -16, 2 -20 C -2 -12, 8 -10, 7 0 C 6 6, -2 9, -7 6 Z" fill={x.c} stroke={x.line} strokeWidth={2} strokeLinejoin="round" />
+      );
+      return (
+        <>
+          {ears}
+          <path d="M -42 4 C -46 -46, 42 -50, 42 4 Q 0 24 -42 4 Z" fill="rgba(100,116,139,0.16)" />
+          {style === "ba_chom" ? <>{tuft(0, -46, 0)}<g transform="translate(-34 -20) scale(0.7)">{tuft(0, 0, -120)}</g><g transform="translate(34 -20) scale(0.7)">{tuft(0, 0, 120)}</g></> : tuft(0, -48, 0)}
+        </>
+      );
+    }
+    case "mai_ngo":
+      return fill("M -47 -6 C -50 -46, -26 -54, 0 -54 C 26 -54, 50 -46, 47 -6 Q 48 20 44 30 L -44 30 Q -48 20 -47 -6 Z");
+    case "space_buns":
+      return (
+        <>
+          {ears}
+          {fill(combed)}
+          {[-1, 1].map((sd) => <circle key={sd} cx={sd * 26} cy={-46} r={12} fill={x.c} stroke={x.line} strokeWidth={2.4} />)}
+        </>
+      );
+    case "top_tuft":
+      return (
+        <>
+          {ears}
+          {fill(combed)}
+          <path d="M 0 -48 C -14 -56, -18 -66, -10 -70 C -6 -62, -2 -58, 0 -52 C 2 -58, 6 -64, 12 -70 C 18 -64, 14 -56, 0 -48 Z" fill={x.c} stroke={x.line} strokeWidth={2.2} />
+          <path d="M -9 -50 L -1 -46 L -9 -42 Z M 9 -50 L 1 -46 L 9 -42 Z" fill="#E11D48" stroke={x.line} strokeWidth={1.4} />
+        </>
+      );
     case "bald":
       return <>{ears}{fill("M -44 4 Q -40 22 0 26 Q 40 22 44 4 Q 30 14 0 15 Q -30 14 -44 4 Z")}</>;
   }
@@ -180,7 +275,11 @@ export const autoHair = (key: string | undefined, hash: (k: string) => number, a
   const old = OLD_TIMES.test(outfit);
   const pool: (ExtraHair | "none")[] =
     age === "child"
-      ? ["none"]
+      ? gender === "f"
+        ? ["none", "mai_ngo", "space_buns", "top_tuft", "pigtails"]
+        : old
+          ? ["none", "ba_chom", "trai_dao"]
+          : ["none", "trai_dao", "short_crop"]
       : age === "elder"
         ? gender === "f"
           ? ["none", "bun_low"]
