@@ -1507,8 +1507,8 @@ export const Stickman: React.FC<{
         {((shX: number, shY: number) => {
           const torsoClipId = `torso-clip-${seed}-${Math.round(x)}-${Math.round(y)}`;
           const torsoD = `M ${shX - 15} ${shY}
-                C ${shX - 28} ${shY + 24}, -26 ${hipY - 12}, -16 ${hipY + 6}
-                Q 0 ${hipY + 14}, 18 ${hipY + 6}
+                C ${shX - 28} ${shY + 24}, -26 ${hipY - 12}, ${look ? -20 : -16} ${hipY + 6}
+                Q 0 ${hipY + (look ? 9 : 14)}, ${look ? 21 : 18} ${hipY + 6}
                 C 28 ${hipY - 12}, ${shX + 26} ${shY + 24}, ${shX + 15} ${shY}
                 Q ${shX} ${shY - 6}, ${shX - 15} ${shY} Z`;
           const baseTorsoFill = colorKey ? SLEEVE : outfitFill(outfit, seed, color);
@@ -1534,14 +1534,6 @@ export const Stickman: React.FC<{
                         <circle key={i} cx={-30 + (i % 6) * 13 + (Math.floor(i / 6) % 2) * 6} cy={shY + 12 + Math.floor(i / 6) * 22} r={2.6} fill="rgba(255,255,255,0.22)" />
                       ))
                     : null}
-                {/* trousers start at the waist: the bottom of the body is the top of the trousers (same colour as the
-                    legs, with a waistband), so the trousers move with the body and never dangle as a separate piece */}
-                {look && (bottom === "trousers" || bottom === "shorts") && !ROBES.has(outfit) && (
-                  <>
-                    <rect x={-60} y={hipY - 12} width={120} height={60} fill={PANTS_C} />
-                    <line x1={-60} y1={hipY - 12} x2={60} y2={hipY - 12} stroke="rgba(0,0,0,0.45)" strokeWidth={2.4} />
-                  </>
-                )}
               </g>
               {/* buttons, pockets, collars… are on the front: a back view shows plain cloth (same colour + pattern) */}
               <g clipPath={`url(#${torsoClipId})`} display={view === "back" ? "none" : undefined}>
