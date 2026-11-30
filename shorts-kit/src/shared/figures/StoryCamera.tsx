@@ -138,7 +138,7 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
   };
   // Sitting / kneeling / washing figures are low: a medium shot cuts them off behind the caption band
   // (a seated child then looks standing, a bow disappears). Keep those lines wide.
-  const LOW = ["sit", "sit_eat", "sit_type", "kneel_back", "kneel_pray", "wash"];
+  const LOW = ["sit", "sit_eat", "sit_type", "kneel_back", "kneel_pray", "wash", "lie_bed"];
   const keepFeet = (b: typeof now, c: Cam): Cam => {
     const low = [b?.left, b?.right, (b as any)?.third].some((p: any) => p && !p.hidden && LOW.includes(p.pose));
     const moving = [b?.left, b?.right, (b as any)?.third].some((p: any) => p && !p.hidden && (p.pose === "travel" || p.motion === "kneel-bow" || p.motion === "fall"));
@@ -177,6 +177,32 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
   return (
     <AbsoluteFill style={{overflow: "hidden"}}>
       <AbsoluteFill style={{transform: `scale(${s})`, transformOrigin: `${ox * 100}% ${oy * 100}%`, filter}}>{children}</AbsoluteFill>
+      {(() => {
+        const where = (now as any)?.shadow as "left" | "right" | "back" | undefined;
+        if (!where) return null;
+        const was = (prev as any)?.shadow === where;
+        const o = was ? 1 : interpolate(f, [lineStart, lineStart + 26], [0, 1], {extrapolateLeft: "clamp", extrapolateRight: "clamp"});
+        const h = height * (where === "back" ? 0.46 : 0.66);
+        const w = h * 0.42;
+        const cx = width * (where === "left" ? 0.13 : where === "right" ? 0.87 : 0.62);
+        const bottom = height * (where === "back" ? 0.8 : 0.92);
+        const sway = Math.sin(t * 0.9) * 6;
+        const eyes = 0.55 + 0.45 * Math.max(0, Math.sin(t * 1.7));
+        return (
+          <AbsoluteFill style={{opacity: o, pointerEvents: "none"}}>
+            <AbsoluteFill style={{background: `radial-gradient(ellipse at ${(cx / width) * 100}% 60%, rgba(0,0,0,0.55) 0%, rgba(4,8,14,0.28) 38%, rgba(4,8,14,0.12) 100%)`}} />
+            <svg width={width} height={height} style={{position: "absolute", left: 0, top: 0}}>
+              <g transform={`translate(${cx + sway} ${bottom - h}) scale(${w / 100} ${h / 238})`} opacity={where === "back" ? 0.78 : 0.9}>
+                <path d="M 50 4 C 20 4 18 36 20 62 C 22 92 8 130 4 176 C 2 204 -2 226 6 236 L 26 226 L 40 238 L 52 224 L 66 238 L 78 226 L 96 236 C 102 220 96 198 94 176 C 90 130 78 92 80 62 C 82 36 80 4 50 4 Z" fill="#05070C" style={{filter: "blur(2px)"}} />
+                <ellipse cx={50} cy={44} rx={17} ry={22} fill="#0D121C" />
+                <path d="M 33 30 C 30 70 36 100 30 128 M 67 30 C 70 70 64 100 70 128 M 46 20 C 40 50 44 78 40 96" stroke="#05070C" strokeWidth={9} fill="none" strokeLinecap="round" />
+                <circle cx={44} cy={42} r={2.6} fill="#E8F4FF" opacity={eyes} style={{filter: "drop-shadow(0 0 5px #BFE3FF)"}} />
+                <circle cx={57} cy={42} r={2.6} fill="#E8F4FF" opacity={eyes} style={{filter: "drop-shadow(0 0 5px #BFE3FF)"}} />
+              </g>
+            </svg>
+          </AbsoluteFill>
+        );
+      })()}
       {ten > 0.01 ? (
         <AbsoluteFill
           style={{background: `radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) ${62 - 22 * ten}%, rgba(8,4,2,${0.35 + 0.5 * ten}) 100%)`}}

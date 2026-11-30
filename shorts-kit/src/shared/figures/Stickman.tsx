@@ -47,6 +47,8 @@ export type StickPose =
   | "carry_pole"
   /** Kneeling and praying, seen from behind (facing a shrine or altar). */
   | "kneel_back"
+  /** Lying in bed under a blanket, head on the pillow. */
+  | "lie_bed"
   /** Standing, hands joined, bowing to a shrine or altar, seen from behind. */
   | "bow_back"
   /** On the road with a school satchel (the stage moves them one way across the picture). */
@@ -1471,6 +1473,35 @@ export const Stickman: React.FC<{
 
   const showUnderEyeBags = !look && (mood === "shock" || mood === "sad" || mood === "confused" || pose === "tired" || pose === "think");
 
+  if (pose === "lie_bed") {
+    const breath = Math.sin(f * 0.09) * 3;
+    const closed = mood === "sad" || mood === "serious"; // asleep / exhausted; otherwise the eyes are wide open
+    const hairFill = age === "elder" ? "#D1D5DB" : "#241812";
+    return (
+      <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale * (look ? AGE_SCALE[age] : 1)})`} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" stroke={LIMB_OUTLINE}>
+        <ellipse cx={0} cy={6} rx={180} ry={14} fill="rgba(15, 23, 42, 0.35)" stroke="none" />
+        {/* bamboo bed: headboard, legs, mat */}
+        <rect x={-182} y={-104} width={20} height={108} rx={5} fill="#6B4226" strokeWidth={4} />
+        <rect x={162} y={-70} width={18} height={74} rx={5} fill="#6B4226" strokeWidth={4} />
+        <rect x={-170} y={-46} width={340} height={22} rx={6} fill="#8B5A2B" strokeWidth={4} />
+        <rect x={-166} y={-62} width={332} height={18} rx={7} fill="#C9A66B" strokeWidth={3.5} />
+        <ellipse cx={-122} cy={-70} rx={44} ry={17} fill="#E8E2D0" strokeWidth={3.5} />
+        {/* head on the pillow, turned to the viewer */}
+        {gender === "f" ? <path d="M -158 -78 Q -170 -140 -114 -142 Q -62 -140 -74 -74 Q -110 -56 -158 -78 Z" fill={hairFill} strokeWidth={3.5} /> : null}
+        <circle cx={-114} cy={-98} r={36} fill={SKIN} strokeWidth={4} />
+        <path d="M -150 -104 Q -142 -138 -112 -135 Q -82 -134 -78 -106 Q -96 -122 -116 -121 Q -138 -120 -150 -104 Z" fill={hairFill} strokeWidth={3} />
+        {[-126, -100].map((ex) =>
+          closed ? <path key={ex} d={`M ${ex - 7} -98 q 7 6 14 0`} fill="none" strokeWidth={3.5} /> : <circle key={ex} cx={ex} cy={-98} r={mood === "shock" ? 7 : 5} fill="#111827" stroke="none" />,
+        )}
+        {mood === "shock" ? <ellipse cx={-113} cy={-78} rx={8} ry={9} fill="#3B1D1D" strokeWidth={3} /> : <path d="M -122 -80 Q -113 -84 -104 -80" fill="none" strokeWidth={3.5} />}
+        {/* blanket over the body, rising and falling with the breath */}
+        <path d={`M -84 -62 Q -70 ${-104 - breath} -20 ${-96 - breath} Q 40 ${-90 - breath} 96 -82 Q 120 -92 142 -78 Q 164 -64 166 -52 L -86 -50 Z`} fill="#7C3F3F" strokeWidth={4} />
+        <path d={`M -66 -66 Q -50 ${-92 - breath} -30 ${-84 - breath}`} fill="none" stroke="#A86060" strokeWidth={5} />
+        <circle cx={-52} cy={-70} r={9} fill={SKIN} strokeWidth={3} />
+      </g>
+    );
+  }
+
   if (pose === "kneel_back") {
     // Kneeling lạy seen from behind, on a 2 s cycle: upright with the joined hands at the forehead (elbows out),
     // fold down until the forehead touches the floor beyond (the back rounds over, the hands land flat), rise.
@@ -2723,20 +2754,22 @@ export const Stickman: React.FC<{
           const hem = hipY * (outfit === "ao_dai" ? 0.34 : 0.3);
           const mid = (y0 + hem) / 2;
           const sw = Math.sin(f * 0.11 + seed) * 2.5;
+          // x of the (possibly leaning) spine where the panel starts
+          const tx = shX * Math.min(1, (hipY - y0) / Math.max(1, hipY - shY));
           return (
             <g>
               {outfit === "ao_dai" ? (
                 <>
                   {/* one slim flowing panel to mid-calf; the side slit is a line, the white trousers show below the hem */}
-                  <path d={`M -24 ${y0} L 24 ${y0} Q 25 ${mid} ${25 + sw} ${hem} Q ${sw} ${hem + 5} ${-25 + sw} ${hem} Q -25 ${mid} -24 ${y0} Z`} fill={fill} />
-                  <path d={`M -24 ${y0} Q -25 ${mid} ${-25 + sw} ${hem} Q ${sw} ${hem + 5} ${25 + sw} ${hem} Q 25 ${mid} 24 ${y0}`} fill="none" stroke={edge} strokeWidth={2.4} strokeLinejoin="round" />
+                  <path d={`M ${tx - 24} ${y0} L ${tx + 24} ${y0} Q 25 ${mid} ${25 + sw} ${hem} Q ${sw} ${hem + 5} ${-25 + sw} ${hem} Q -25 ${mid} ${tx - 24} ${y0} Z`} fill={fill} />
+                  <path d={`M ${tx - 24} ${y0} Q -25 ${mid} ${-25 + sw} ${hem} Q ${sw} ${hem + 5} ${25 + sw} ${hem} Q 25 ${mid} ${tx + 24} ${y0}`} fill="none" stroke={edge} strokeWidth={2.4} strokeLinejoin="round" />
                   <path d={`M 18 ${hipY + 4} Q ${20 + sw * 0.5} ${mid + 8} ${21 + sw} ${hem}`} stroke="rgba(0,0,0,0.28)" strokeWidth={2} fill="none" />
                   <path d={`M -6 ${hipY - 2} L ${-6 + sw * 0.6} ${hem + 2}`} stroke="rgba(255,255,255,0.18)" strokeWidth={3} />
                 </>
               ) : (
                 <>
-                  <path d={`M -25 ${y0} L 25 ${y0} Q 28 ${mid} ${31 + sw} ${hem} Q ${sw} ${hem + 6} ${-31 + sw} ${hem} Q -28 ${mid} -25 ${y0} Z`} fill={fill} />
-                  <path d={`M -25 ${y0} Q -28 ${mid} ${-31 + sw} ${hem} Q ${sw} ${hem + 6} ${31 + sw} ${hem} Q 28 ${mid} 25 ${y0}`} fill="none" stroke={edge} strokeWidth={2.6} strokeLinejoin="round" />
+                  <path d={`M ${tx - 25} ${y0} L ${tx + 25} ${y0} Q ${28 + tx / 2} ${mid} ${31 + sw} ${hem} Q ${sw} ${hem + 6} ${-31 + sw} ${hem} Q ${-28 + tx / 2} ${mid} ${tx - 25} ${y0} Z`} fill={fill} />
+                  <path d={`M ${tx - 25} ${y0} Q ${-28 + tx / 2} ${mid} ${-31 + sw} ${hem} Q ${sw} ${hem + 6} ${31 + sw} ${hem} Q ${28 + tx / 2} ${mid} ${tx + 25} ${y0}`} fill="none" stroke={edge} strokeWidth={2.6} strokeLinejoin="round" />
                   {/* front opening / fold */}
                   <path d={`M 4 ${y0 + 6} L ${4 + sw * 0.6} ${hem + 3}`} stroke="rgba(0,0,0,0.18)" strokeWidth={2} />
                 </>

@@ -86,7 +86,7 @@ export const resolveAutoDuration = (
   const fallback: StudioDuration = aspectRatio === "16:9" ? "story" : "medium";
   if (words < 120) return {duration: fallback, minutes: DURATION_MINUTES[fallback], words};
   let minutes = words / SPOKEN_WORDS_PER_MIN;
-  if (style === "spirit") minutes *= 1.25;
+  // spirit: the story is told as given, so no extra time for a "decoding" part
   // Shorts stay short; long videos are capped at the longest option.
   minutes = aspectRatio === "16:9" ? Math.min(30, Math.max(2.25, minutes)) : Math.min(2.25, Math.max(0.7, minutes));
   const options = (Object.keys(DURATION_MINUTES) as StudioDuration[]).filter((k) => k !== "demo" && k !== "auto");
@@ -928,7 +928,7 @@ const callAgyJson = async (
   const carbonModel = process.env.CARBON_MODEL || "gemini-4-carbon-low";
   // ── Word budget from real speaking rate (old fixed sentence counts gave ~7.9 min for "10 min") ──
   const targetMin = DURATION_MINUTES[duration] ?? 1.25;
-  const targetWords = Math.round(targetMin * SPOKEN_WORDS_PER_MIN * (style === "spirit" ? 0.68 : 1));
+  const targetWords = Math.round(targetMin * SPOKEN_WORDS_PER_MIN);
   const targetSentences = Math.max(7, Math.round(targetWords / (style === "spirit" ? 12 : 18)));
   const shareSentences = targetMin >= 5 ? 4 : targetMin >= 2 ? 2 : 1;
   const perScene = Math.max(1, Math.round((targetSentences - shareSentences) / 6));
@@ -955,7 +955,7 @@ Hãy xử lý thông minh dựa trên nội dung người dùng nhập vào:
 - TRƯỜNG HỢP 2 (Người dùng dán NGUYÊN BÀI CONTENT / CỐT TRUYỆN CHI TIẾT): Hãy bám sát và truyền tải ĐẦY ĐỦ 100% nội dung, cốt truyện và số liệu người dùng đã cung cấp từ đầu tới cuối (chia mạch lạc theo bố cục 7 hồi: hook, problem, layer1, layer2, hardest, payoff, share).
 QUY TẮC BẮT BUỘC:
 1. Mỗi phần tử (mỗi câu) trong mảng của từng phân cảnh ${style === "spirit" ? "dài từ 5 đến 22 chữ tiếng Việt (xen câu rất ngắn ở đoạn căng)" : "phải dài từ 14 đến 22 chữ tiếng Việt"}. TUYỆT ĐỐI KHÔNG dùng dấu hai chấm (:) hay dấu gạch ngang (-, —, –). DÙNG dấu phẩy (,) ở chỗ người kể tự nhiên sẽ ngắt hơi (liệt kê, sau cụm mở đầu, trước "nhưng/mà/nên"): 1–3 dấu phẩy mỗi câu dài, giọng đọc AI sẽ ngắt đúng ở đó thay vì đọc một mạch.
-2. Với độ dài hiện tại (${durationLabelOf(duration)} ≈ ${targetWords} chữ${style === "spirit" ? `; GIỚI HẠN CỨNG: TỔNG TOÀN BỘ kịch bản KHÔNG VƯỢT QUÁ ${Math.round(targetWords * 1.1)} chữ — tư liệu gốc dài thì CHỌN LỌC vài tình tiết rợn nhất, bỏ bớt, không kể hết` : ""}), mỗi phân cảnh (hook, problem, layer1, layer2, hardest, payoff) hãy viết mảng gồm nhiều câu nối tiếp nhau thành mạch chuyện rõ ràng, có con số, tình huống đời thực và ví dụ cụ thể đúng theo yêu cầu: ${sentencesPerScene}.
+2. Với độ dài hiện tại (${durationLabelOf(duration)} ≈ ${targetWords} chữ${style === "spirit" ? " — với truyện tâm linh: con số này chỉ để tham khảo, LUÔN giữ đủ toàn bộ kịch bản người dùng đưa, dài hay ngắn hơn đều được" : ""}), mỗi phân cảnh (hook, problem, layer1, layer2, hardest, payoff) hãy viết mảng gồm nhiều câu nối tiếp nhau thành mạch chuyện rõ ràng, có con số, tình huống đời thực và ví dụ cụ thể đúng theo yêu cầu: ${sentencesPerScene}.
 3. TIÊU ĐỀ & ẢNH BÌA PHẢI NÓI ĐÚNG NỘI DUNG CHÍNH: "caption" (dòng 1), "coverKicker", "coverLine1", "coverLine2" phải tóm đúng nhân vật/sự việc/hiện tượng trung tâm của TOÀN BỘ câu chuyện hoặc bài viết (ví dụ chuyện lục địa minh bị nghỉ xả hơi → tiêu đề nói về chuyện đó). TUYỆT ĐỐI KHÔNG lấy câu mở đầu, câu dẫn chuyện hay chi tiết phụ không liên quan làm tiêu đề, và không dùng tiêu đề chung chung kiểu "Sự thật về điều này".
 4. Trả về DUY NHẤT 1 JSON object hợp lệ (không bọc markdown) gồm lời kịch bản theo đúng cấu trúc:
 {
@@ -1083,7 +1083,7 @@ QUY TẮC BẮT BUỘC:
   };
 };
 
-const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","laugh_belly"]);
+const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","lie_bed","laugh_belly"]);
 const MOOD_SET = new Set(["happy","shock","serious","sad","cool","idea","celebrate","confused","scheming"]);
 const PROP_SET = new Set(["none","phone","money","coffee","laptop","chart","question","bulb","peach","scroll","fan","sword","checklist","magnifier","pointer","gold","bowl","wheel","book","notebook","megaphone","soccer_ball","frying_pan","dumbbell","microphone","trophy","soda_can","water_bottle"]);
 const MOVE_SET = new Set(["stay","forward","back","left","right","near","far"]);
@@ -1137,6 +1137,7 @@ const sanitizeLineBeats = (raw: unknown): StickmanSceneAct["lineBeats"] => {
     ...(typeof b?.sfx === "string" && STORY_SFX_IDS.has(b.sfx) ? { sfx: b.sfx, sfxPause: Math.min(3, Math.max(0, Number(b.sfxPause) || 0)) } : {}),
     ...(["push", "medium_left", "medium_right", "medium_center", "closeup_left", "closeup_right", "closeup_center"].includes(b?.camera) ? { camera: b.camera } : {}),
     ...(Number.isFinite(Number(b?.tension)) && Number(b.tension) > 0 ? { tension: Math.min(3, Math.round(Number(b.tension))) } : {}),
+    ...(["left", "right", "back"].includes(b?.shadow) ? { shadow: b.shadow } : {}),
     ...(typeof b?.card === "string" && b.card.trim() ? { card: b.card.trim().slice(0, 40) } : {}),
     ...(typeof b?.ambience === "string" && STORY_AMB_IDS.has(b.ambience) ? { ambience: b.ambience } : {}),
     ...(Array.isArray(b?.note?.lines) && b.note.lines.length
@@ -1199,6 +1200,9 @@ PHONG CÁCH "GIẢI MÃ TÂM LINH":
   · "dialogues" để chuỗi rỗng — không có bong bóng thoại.
   · KHÔNG dùng "shake" (không rung lắc) và KHÔNG dùng pose "step_back": sợ hãi thể hiện bằng nét mặt (mood shock/sad), thân người đứng yên. TUYỆT ĐỐI KHÔNG dùng pose think / slump / crouch_inspect / analyze (tay đặt lên mặt, cằm, trán) trừ khi truyện nói rõ nhân vật đang suy nghĩ, ôm đầu hay cúi xuống xem xét thứ gì. Mọi di chuyển là ĐI BỘ từ điểm A tới điểm B (mặt hướng về đích): "move" left/right (ngang), "near" (đi lại gần, về phía người xem), "far" (đi ra xa, vào sâu trong cảnh); "back"/"forward" chỉ là đổi chỗ ngang.
   · NHỊP CHẬM, TỪ TỐN: mọi hành động chậm rãi, điềm đạm. CHỈ đổi chỗ ("move") khi truyện NÓI RÕ nhân vật đi/đến/lùi/ra cửa/vào nhà; không đi qua đi lại vô nghĩa, không đổi pose liên tục. Nhân vật chỉ đang nghe thì đứng yên, không đổi pose lung tung.
+  · ĐỦ NGƯỜI: ai có mặt trong việc đang kể thì PHẢI có trên sân khấu. Câu nói về 3 người ("ba chị em", "mẹ và hai dì") → phân cảnh dùng "mode": "trio" với charThird (kèm thirdAge, thirdGender) và lineBeats có "third"; không được bỏ bớt người.
+  · NẰM TRÊN GIƯỜNG: đang ốm, sốt, ngủ, nằm mơ, bị đè, tỉnh giấc → pose "lie_bed" (mood sad/serious = nhắm mắt; shock = mở trừng).
+  · BÓNG NGƯỜI NHÌN: câu có người đàn bà lạ / ma / bóng ai đó đứng nhìn, xuất hiện, cười, rình ngoài cửa → thêm vào lineBeats "shadow": "left" | "right" | "back" (bóng đen tóc dài hiện mờ, mắt sáng). Chỉ dùng ở đúng câu đó, không lạm dụng.
   · HÀNH ĐỘNG CỤ THỂ (bắt buộc): nhân vật phải LÀM đúng việc câu đang kể, không đứng chỉ tay. KHÔNG dùng "explain" và "point". Quét nhà/quét sân → "sweep" (cầm chổi); giặt giũ/rửa/vo gạo → "wash"; cuốc đất/làm ruộng → "hoe"; gánh nước/gánh hàng → "carry_pole"; nấu ăn → "cook_toss"; ăn cơm → "sit_eat"; ngồi nghỉ/ngồi kể → "sit"; cúi xem → "crouch_inspect"; QUỲ LẠY trước miếu/bàn thờ/mộ → "kneel_back" (nhìn từ sau lưng); quỳ nhìn từ trước → "kneel_pray"; thắp hương / chắp tay vái TRƯỚC miếu, bàn thờ, mộ → "bow_back" (nhìn từ sau lưng); chắp tay chào/vái một người → "bow_respect". ĐÚNG CHỖ: việc nhà (quét, giặt, nấu, ăn) chỉ diễn khi cảnh đang ở nhà/sân nhà; cuốc/cấy chỉ ở ruộng; vái/lạy chỉ ở miếu, bàn thờ, mộ. Một việc kéo dài nhiều câu thì GIỮ NGUYÊN pose đó liên tục các câu ấy.
   · NHÂN VẬT Ở LẠI TRÊN SÂN KHẤU: không bật/tắt "hidden" liên tục. Đã xuất hiện thì ở lại ít nhất 3 câu; chỉ ẩn khi cả đoạn từ 3 câu trở lên không liên quan tới họ.
   · CẢNH KHÔNG CÓ NGƯỜI: câu tả khung cảnh, không khí, thời gian, thư từ / tin nhắn / bài viết, tiếng động, hoặc việc xảy ra ở nơi nhân vật không có mặt thì đặt "hidden": true cho TẤT CẢ nhân vật ở câu đó, để bối cảnh (hoặc tờ "note") đứng một mình. KHÔNG bắt nhân vật xuất hiện ở mọi câu.
@@ -1218,9 +1222,9 @@ PHONG CÁCH "GIẢI MÃ TÂM LINH":
 - BIỂU CẢM: TUYỆT ĐỐI không dùng mood "happy", "cool", "celebrate" trong phần kể chuyện; dùng serious, sad, shock, confused, scheming. Không pose cheer/dance/laugh_belly.
 - TIẾNG MÔI TRƯỜNG theo cảnh (lineBeats "ambience", đặt ở câu MỞ ĐẦU mỗi cảnh, giữ tới khi đổi): crickets (vườn/ruộng/sân ban đêm) | rain (trời mưa) | wind (CHỈ khi truyện nói có gió/bão) | clock (trong nhà đêm khuya, tĩnh lặng) | none (yên lặng). Không phải cảnh nào cũng có gió.
 - TIẾNG ĐỘNG THẬT (chỉ thêm vào lineBeats ở câu thật sự cần, tối đa ~1 tiếng / 5 câu): "sfx": stinger | footsteps | knock | creak | scream | howl | owl | bell | whisper | heartbeat | thud, và "sfxPause": số giây GIỌNG ĐỌC IM LẶNG sau câu đó để tiếng động vang một mình (1.5–2.5 cho footsteps/clatter/knock/creak/whisper ở đoạn rợn; 0 nếu chỉ lót nhẹ dưới giọng). Câu ngay trước khoảng lặng nên kết thúc lửng ("…rồi từ ngoài vườn vọng lại").
-- MÁY QUAY & KHÔNG KHÍ (thêm vào lineBeats): "camera": medium_left | medium_right | medium_center (trung cảnh, khi tập trung vào 1 người), closeup_left | closeup_right | closeup_center (cận cảnh, câu cảm xúc/giật mình), push (đẩy máy chậm ở đoạn căng dần); bỏ trống = toàn cảnh. NHỊP CẮT KIỂU PHIM HOẠT HÌNH KỂ CHUYỆN: câu ĐẦU của mỗi địa điểm/phân cảnh để TOÀN CẢNH (cho người xem thấy cả căn phòng, bàn thờ, sân, các nhân vật), rồi CẮT THẲNG (không trượt, không zoom dần) vào TRUNG CẢNH / CẬN CẢNH người đang nói hoặc đang được kể tới; giữ mỗi cỡ cảnh 3–6 giây (2–3 câu) rồi mới đổi; chỉ đổi cỡ cảnh khi sang người khác hoặc sang ý khác, không đổi mỗi câu; cận cảnh dành cho câu cảm xúc, lời thoại quan trọng, lúc giật mình; "push" rất hiếm (tối đa 1 lần/phân cảnh); phía camera PHẢI trùng phía nhân vật đang được kể; "tension": 0–3 tăng dần khi truyện rợn hơn (cảnh đời thường 0, điềm báo 1, có chuyện lạ 2, cao trào 3; phần giải mã về 0); "card": thẻ thời gian/địa điểm ngắn khi truyện chuyển mốc ("Rằm tháng Bảy – 2022", "Ba năm sau"), tối đa 1 thẻ mỗi phân cảnh.
+- MÁY QUAY & KHÔNG KHÍ (thêm vào lineBeats): "camera": medium_left | medium_right | medium_center (trung cảnh, khi tập trung vào 1 người), closeup_left | closeup_right | closeup_center (cận cảnh, câu cảm xúc/giật mình), push (đẩy máy chậm ở đoạn căng dần); bỏ trống = toàn cảnh. NHỊP CẮT KIỂU PHIM HOẠT HÌNH KỂ CHUYỆN: câu ĐẦU của mỗi địa điểm/phân cảnh để TOÀN CẢNH (cho người xem thấy cả căn phòng, bàn thờ, sân, các nhân vật), rồi CẮT THẲNG (không trượt, không zoom dần) vào TRUNG CẢNH / CẬN CẢNH người đang nói hoặc đang được kể tới; giữ mỗi cỡ cảnh 3–6 giây (2–3 câu) rồi mới đổi; chỉ đổi cỡ cảnh khi sang người khác hoặc sang ý khác, không đổi mỗi câu; cận cảnh dành cho câu cảm xúc, lời thoại quan trọng, lúc giật mình; "push" rất hiếm (tối đa 1 lần/phân cảnh); phía camera PHẢI trùng phía nhân vật đang được kể; "tension": 0–3 tăng dần khi truyện rợn hơn (cảnh đời thường 0, điềm báo 1, có chuyện lạ 2, cao trào 3; đoạn bình lặng về 0); "card": thẻ thời gian/địa điểm ngắn khi truyện chuyển mốc ("Rằm tháng Bảy – 2022", "Ba năm sau"), tối đa 1 thẻ mỗi phân cảnh.
 - BỐI CẢNH CỐ ĐỊNH: giữ cùng một nơi trong nhiều câu liền (như sân khấu kịch), nhân vật đi ra đi vào; chỉ đổi nơi khi truyện thật sự chuyển cảnh.
-- Nhân vật: CHỈ người trong truyện (dân làng, cô dì, ông bà…), KHÔNG có nhân vật "Chuyên gia" hay người mặc vest. Phần giải mã do người kể nói bằng giọng đọc; trên sân khấu các nhân vật trong truyện minh họa đúng điều đang được giải thích (dì Út nằm/ngồi cứng đơ khi nói về bóng đè; mọi người ngồi lại bình tĩnh khi nói về cách phòng tránh). Diễn xuất điềm tĩnh, ít động tác, chậm rãi; nửa sau calm: think, sit, slump nhẹ.
+- Nhân vật: CHỈ người trong truyện (dân làng, cô dì, ông bà…), KHÔNG có nhân vật "Chuyên gia" hay người mặc vest. Không có phần giải mã: mọi cảnh đều diễn đúng câu chuyện đang kể, điềm tĩnh, ít động tác.
 `;
 
 const designVisualsFromScenes = async (
@@ -2383,16 +2387,12 @@ export const World: React.FC = () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SPIRIT_PERSONA = `
-PHONG CÁCH KÊNH "GIẢI MÃ TÂM LINH" (bắt buộc):
-- GIỌNG KỂ: ưu tiên NGÔI THỨ NHẤT ("tôi", "má tôi", "ba tôi") như người trong nhà kể lại; câu NGẮN, dứt khoát, nhiều câu 5–10 chữ ở đoạn căng ("Nó đi, rồi nó về."), xen câu dài hơn ở đoạn kể bình thường.
-- BÁM SÁT NỘI DUNG ĐƯỢC ĐƯA VÀO (quan trọng nhất): chỉ KỂ LẠI đúng câu chuyện người dùng cung cấp — giữ nguyên nhân vật, tên, địa danh, thời gian, thứ tự sự kiện, lời thoại. KHÔNG tự chế thêm nhân vật, tình tiết, chi tiết, kết cục hay lời thoại không có trong nội dung gốc; chỉ được rút gọn, bỏ bớt cho vừa độ dài. Chỉ khi người dùng thật sự không đưa câu chuyện (chỉ có chủ đề) mới được dựng truyện mới.
-- GIỌNG VĂN CHẬM, TỪ TỐN: câu rõ ràng, nhịp đều, không dồn dập, không giật gân.
-- Nửa đầu (hook, problem, layer1) KỂ lại câu chuyện tâm linh/hiện tượng lạ cụ thể, có nhân vật, thời gian, địa điểm, chi tiết giác quan (tiếng động, ánh sáng, cảm giác lạnh gáy). Kể như chuyện truyền miệng ("người ta kể", "theo lời bà con"), KHÔNG khẳng định là có thật.
-- layer2 LẬT lại: "nhưng có một điều lạ…" và đưa con số/hiện tượng phổ biến khiến người xem tò mò.
-- hardest GIẢI MÃ bằng khoa học (tâm lý học, thần kinh học, vật lý, sinh học): cơ chế rõ ràng, dễ hiểu, có số liệu hoặc nghiên cứu được biết đến rộng rãi.
-- payoff: điều người xem nên làm/biết trong đời thực. share: một câu hỏi gợi bình luận ("Bạn từng gặp chưa?").
-- NHIỀU GIỌNG ĐỌC: lời nói trực tiếp của nhân vật viết thành CÂU RIÊNG, mở đầu bằng {Tên vai}, ví dụ: "{Má} Con ơi, tối nay đừng ra vườn nghe chưa." — vai ma/vong/tiếng lạ: "{Vong nữ} Trả… trả lại cho tao…". Lời người kể thì KHÔNG có ngoặc nhọn. Khoảng 1 câu thoại trên 4–6 câu kể, dùng ở chỗ kịch tính.
-- TUYỆT ĐỐI KHÔNG: khuyên cúng bái/bùa chú để chữa bệnh, kêu gọi chuyển tiền giải hạn, dọa "không chia sẻ sẽ gặp xui", chi tiết máu me ghê rợn.
+PHONG CÁCH KÊNH KỂ CHUYỆN TÂM LINH (bắt buộc, ƯU TIÊN CAO HƠN mọi quy tắc bố cục 7 hồi ở trên):
+- CHỈ KỂ ĐÚNG KỊCH BẢN NGƯỜI DÙNG ĐƯA: chép theo đúng thứ tự, giữ nguyên lời văn, tên người, địa danh, thời gian, lời thoại. Chỉ được ngắt câu quá dài thành các câu ngắn hơn (không đổi từ).
+- TUYỆT ĐỐI KHÔNG giải mã, không giải thích khoa học, không phân tích, không số liệu, không bài học, không lời khuyên, không câu hỏi kêu gọi bình luận, không thêm bất kỳ tình tiết / nhân vật / kết cục nào không có trong kịch bản. KHÔNG tóm tắt, KHÔNG bỏ bớt.
+- 7 phân cảnh (hook, problem, layer1, layer2, hardest, payoff, share) chỉ là cách CHIA kịch bản thành 7 đoạn liên tiếp: toàn bộ câu chuyện lần lượt nằm trong 7 đoạn đó, kể cả "share" (là đoạn cuối của truyện).
+- NHIỀU GIỌNG ĐỌC: lời nói trực tiếp CÓ SẴN trong kịch bản viết thành CÂU RIÊNG, mở đầu bằng {Tên vai}; không bịa thêm lời thoại. Lời người kể không có ngoặc nhọn.
+- Chỉ khi người dùng chỉ đưa một chủ đề ngắn (không phải kịch bản) mới được dựng truyện từ chủ đề đó, và vẫn không giải mã.
 `;
 
 const EXPLAINER_PERSONA = `
