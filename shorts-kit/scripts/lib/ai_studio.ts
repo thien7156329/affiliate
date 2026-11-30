@@ -2871,7 +2871,7 @@ const buildStickmanBackdrops = async (
       perLine: style === "spirit",
     });
     if (!plan.length) return;
-    const items = await renderBackdrops(id, plan, aspectRatio, ui, from + 2, to, style === "spirit" ? "spirit" : "default", analyzeFloor);
+    const items = await renderBackdrops(id, plan, aspectRatio, ui, from + 2, to, style === "spirit" ? "spirit" : "default", analyzeBackdrop);
     writeBackdrops(dir, items);
   } catch (e) {
     job.logs.push(`[Backdrop] bỏ qua nền AI: ${(e as Error).message}`);
@@ -2879,16 +2879,25 @@ const buildStickmanBackdrops = async (
 };
 
 /**
- * Look at a background and return where its ground line is (0..1 from the top): the open floor nearest the viewer,
- * where a standing figure's feet go. Uses Claude with read access to that one image file; null when unsure.
+ * Look at one background (Claude with read access to that image only): where a standing figure's feet go (0..1 from
+ * the top), and whether the picture is usable — no people or text, an open floor for the cast, shows what was asked,
+ * one single frame. One call does both, so the quality check costs no more than the floor measurement did.
  */
 const FLOOR_MODEL = process.env.FLOOR_MODEL || "claude-sonnet-5-5";
-const analyzeFloor = async (absImage: string): Promise<number | null> => {
+const BG_ISSUES = new Set(["people", "text", "no_floor", "off_prompt", "panels"]);
+export const analyzeBackdrop = async (absImage: string, asked: string, tone: string) => {
   const prompt =
-    `Read the image file ${absImage}. It is a background for a 2D cartoon; small stick figures will be drawn standing on it.\n` +
-    `Find the open, walkable ground/floor area nearest the viewer (yard, road, floorboards, earth) that is NOT covered by furniture, beds, walls, water or bushes.\n` +
-    `Answer with ONE number only, between 0 and 1: the vertical position (fraction of the image height, 0 = top, 1 = bottom) ` +
-    `where a person standing in the middle of that open floor area would put their feet. No other text.`;
+    `Read the image file ${absImage}. It is a background for a 2D cartoon video; small stick figures will be drawn standing on it.\n` +
+    (asked ? `It was requested as: "${asked.slice(0, 400)}".\n` : "") +
+    (tone === "spirit" ? `It is for a Vietnamese ghost / spiritual story (eerie, mostly old village or family settings unless the request says modern).\n` : "") +
+    `Check it:\n` +
+    `- "people": any person, face or human body is drawn (a dark silhouette or shadow that the request itself asks for is fine)\n` +
+    `- "text": any letters, words, numbers, watermark, logo, signature or sparkle/star mark in a corner\n` +
+    `- "no_floor": no open empty walkable ground (yard, road, floor, earth) across the lower part for the figures to stand on, or something big blocks the foreground\n` +
+    `- "off_prompt": clearly does not show the requested place / key objects / era (e.g. modern buildings for an old village)\n` +
+    `- "panels": a grid, several panels, borders or a collage instead of one full picture\n` +
+    `Also find where a person standing in the middle of the open floor would put their feet (0 = top, 1 = bottom).\n` +
+    `Answer ONLY JSON: {"floor": 0.xx, "issues": [...]} — issues empty when the picture is fine.`;
   try {
     const proc = Bun.spawn(
       [resolveClaudeBin(), "-p", "--model", FLOOR_MODEL, "--tools", "Read", "--allowedTools", "Read", "--output-format", "text", "--no-session-persistence"],
@@ -2897,10 +2906,12 @@ const analyzeFloor = async (absImage: string): Promise<number | null> => {
     const timer = setTimeout(() => proc.kill(), 120_000);
     const out = await new Response(proc.stdout).text();
     clearTimeout(timer);
-    // the answer may come with a sentence of reasoning: take the LAST 0.xx number
-    const all = out.match(/\b0?\.\d{1,4}\b/g) ?? [];
-    const v = all.length ? Number(all[all.length - 1]) : NaN;
-    return Number.isFinite(v) && v >= 0.35 && v <= 0.99 ? Math.round(v * 1000) / 1000 : null;
+    const m = out.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    const j = JSON.parse(m[0]);
+    const f = Number(j?.floor);
+    const issues = (Array.isArray(j?.issues) ? j.issues : []).map((x: unknown) => String(x)).filter((x: string) => BG_ISSUES.has(x));
+    return { floor: Number.isFinite(f) && f >= 0.35 && f <= 0.99 ? Math.round(f * 1000) / 1000 : null, ok: issues.length === 0, issues };
   } catch {
     return null;
   }

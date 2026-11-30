@@ -10,7 +10,7 @@
  * Files: public/img/stickman-bg/<id>/<n>-<hash>.(jpg|png), cached by prompt; list in src/videos/<id>/backdrops.json.
  */
 import {createHash} from "node:crypto";
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs";
+import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from "node:fs";
 import {join, resolve} from "node:path";
 import {loadIndex, propsConfigured, putProp, saveIndex} from "./props_s3";
 
@@ -41,6 +41,19 @@ const envKey = (k: string): string => {
 
 type Log = (s: string) => void;
 type RunPrompt = (prompt: string, timeoutSec: number) => Promise<string | null>;
+/** Vision check of one background: where the feet go, and whether it is usable (no people / text, an empty floor,
+ *  shows what was asked). null = could not check (the picture is then used as is). */
+export type BackdropInspect = (absFile: string, prompt: string, tone: string) => Promise<{floor: number | null; ok: boolean; issues: string[]} | null>;
+/** Extra words for a redraw, per problem the check found. */
+const FIX: Record<string, string> = {
+  people: "absolutely no people, no faces, no human figures anywhere",
+  text: "no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  no_floor: "a wide EMPTY flat ground across the whole bottom third, nothing at all in the foreground",
+  off_prompt: "show exactly the place and objects described, nothing else",
+  panels: "one single full-frame picture, no panels, no grid, no borders, no collage",
+};
+/** How many times a new background may be drawn when the check rejects it. */
+const MAX_DRAWS = 2;
 export type BackdropPlanItem = {line: number; prompt: string | null; tags?: string[]; loc?: string};
 
 const parseJson = (raw: string | null): any => {
@@ -58,7 +71,7 @@ const LIB_DIR = join(REPO, "public", "img", "bg-library");
 const LIB_INDEX = join(LIB_DIR, "index.json");
 /** Tag overlap (Jaccard) needed to reuse a library image instead of drawing a new one. */
 const LIB_MATCH = Number(process.env.BG_LIBRARY_MATCH || 0.6);
-type LibEntry = {id: string; file: string; prompt: string; tags: string[]; aspect: "9:16" | "16:9"; tone: string; uses: number; createdAt: string; v?: number; remote?: string; floor?: number};
+type LibEntry = {id: string; file: string; prompt: string; tags: string[]; aspect: "9:16" | "16:9"; tone: string; uses: number; createdAt: string; v?: number; remote?: string; floor?: number; checked?: boolean; rejected?: boolean; issues?: string[]};
 /** Bump when the drawing rules change so older images (e.g. no empty floor for the cast) are no longer reused. */
 const LIB_VERSION = 2;
 
@@ -86,7 +99,7 @@ const findInLibrary = (tags: string[], aspect: "9:16" | "16:9", tone: string, us
   let score = 0;
   let spare: LibEntry | null = null; // least-used image of the right shape, for the last-resort fallback
   for (const e of readLib()) {
-    if ((e.v ?? 1) < LIB_VERSION || e.aspect !== aspect || e.tone !== tone || usedHere.has(e.file)) continue;
+    if ((e.v ?? 1) < LIB_VERSION || e.rejected || e.aspect !== aspect || e.tone !== tone || usedHere.has(e.file)) continue;
     if (!spare || e.uses < spare.uses) spare = e;
     const sc = jaccard(tags, e.tags);
     if (sc > score) [best, score] = [e, sc];
@@ -232,6 +245,30 @@ const cloudflare = async (prompt: string, out: string): Promise<boolean> => {
   return true;
 };
 
+/**
+ * Gemini stamps a small sparkle (✦) near the bottom-right corner of every picture, ~15.6 % of the short side in from
+ * the right and bottom edges. Cover it with the patch of picture just to its left (same floor texture), in place.
+ */
+export const cleanGeminiMark = (absFile: string): boolean => {
+  const probe = Bun.spawnSync(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=s=x:p=0", absFile]);
+  const [w, h] = probe.stdout.toString().trim().split("x").map(Number);
+  if (!w || !h) return false;
+  const s = Math.min(w, h);
+  const r = Math.round(s * 0.037); // the sparkle is ~6.5 % of the short side across
+  const x = Math.round(w - s * 0.156 - r);
+  const y = Math.round(h - s * 0.156 - r);
+  const tmp = absFile.replace(/(\.\w+)$/, ".clean$1");
+  const res = Bun.spawnSync([
+    "ffmpeg", "-y", "-loglevel", "error", "-i", absFile,
+    "-filter_complex", `[0]split[a][b];[b]crop=${2 * r}:${2 * r}:${x - 2 * r - 2}:${y}[p];[a][p]overlay=${x}:${y}[o];[o]split[o1][o2];[o2]crop=${2 * r + 8}:${2 * r + 8}:${x - 4}:${y - 4},gblur=sigma=1.0[s];[o1][s]overlay=${x - 4}:${y - 4}[f]`,
+    "-map", "[f]",
+    "-update", "1", "-frames:v", "1", tmp,
+  ]);
+  if (res.exitCode !== 0 || !existsSync(tmp)) return false;
+  renameSync(tmp, absFile);
+  return true;
+};
+
 const gemini = async (prompt: string, out: string, aspectRatio: "9:16" | "16:9"): Promise<void> => {
   const full =
     `Draw ONE single full-frame ${aspectRatio === "16:9" ? "wide 16:9 landscape" : "tall 9:16 portrait"} background illustration — ` +
@@ -244,6 +281,7 @@ const gemini = async (prompt: string, out: string, aspectRatio: "9:16" | "16:9")
   } as RequestInit);
   const j = (await res.json().catch(() => ({}))) as any;
   if (!res.ok || !j?.ok) throw new Error(j?.error || `HTTP ${res.status}`);
+  cleanGeminiMark(out);
 };
 
 export const renderBackdrops = async (
@@ -255,8 +293,8 @@ export const renderBackdrops = async (
   to: number,
   /** Library bucket: images are only reused between videos of the same tone ("spirit" vs "default"). */
   tone = "default",
-  /** Measures a picture's ground line (0..1 from the top); used to stand the cast ON the ground. */
-  floorOf?: (absFile: string) => Promise<number | null>,
+  /** Looks at a picture: its ground line (0..1 from the top, to stand the cast ON the ground) and whether it is usable. */
+  inspect?: BackdropInspect,
 ): Promise<{line: number; src: string | null; floor?: number}[]> => {
   mkdirSync(LIB_DIR, {recursive: true});
   const todo = plan.map((p, i) => ({...p, i})).filter((p) => p.prompt);
@@ -270,11 +308,33 @@ export const renderBackdrops = async (
   await mergeRemoteLibrary(ui.log);
   const usedHere = new Set<string>();
 
+  /** Check a picture once and remember the verdict + floor in the library (and the S3 catalogue). */
+  const verdict = async (file: string, prompt: string): Promise<boolean> => {
+    if (!inspect) return true;
+    const lib = readLib();
+    const e = lib.find((x) => x.file === file);
+    if (e?.checked) return !e.rejected;
+    const r = await inspect(join(REPO, "public", file), prompt, tone).catch(() => null);
+    if (!r) return true; // could not check: use it
+    if (e) {
+      e.checked = true;
+      e.rejected = !r.ok;
+      if (r.issues.length) e.issues = r.issues;
+      if (r.floor !== null) e.floor = r.floor;
+      writeLib(lib);
+      if (r.floor !== null) shareToS3(join(REPO, "public", file), {floor: r.floor}, ui.log);
+    }
+    if (!r.ok) ui.log(`[Backdrop] loại nền ${file.split("/").pop()}: ${r.issues.join(", ") || "không đạt"}`);
+    return r.ok;
+  };
+
   const drawOne = async (p: (typeof todo)[number]) => {
     const tags = p.tags?.length ? p.tags : normTags((p.prompt as string).split(/[,.]/).slice(0, 6));
-    // 1) channel library: same kind of place already drawn for an earlier video → reuse it
-    const hit = findInLibrary(tags, aspectRatio, tone, usedHere);
-    if (hit && (await ensureLocal(hit))) {
+    // 1) channel library: same kind of place already drawn for an earlier video → reuse it (if it passes the check)
+    for (let k = 0; k < 3; k++) {
+      const hit = findInLibrary(tags, aspectRatio, tone, usedHere);
+      if (!hit || !(await ensureLocal(hit))) break;
+      if (!(await verdict(hit.file, hit.prompt || (p.prompt as string)))) continue; // now marked rejected → next best
       usedHere.add(hit.file);
       reused++;
       const lib = readLib();
@@ -285,54 +345,72 @@ export const renderBackdrops = async (
       }
       return files.set(p.line, hit.file);
     }
-    // 2) draw a new one straight into the library
-    const prompt = `${p.prompt}, ${aspectRatio === "16:9" ? "" : "tall vertical composition, "}${BACKDROP_STYLE}`;
-    const h = createHash("sha1").update(`${prompt}|${aspectRatio}`).digest("hex").slice(0, 12);
-    const base = `img/bg-library/${aspectRatio === "16:9" ? "w" : "t"}-${h}`;
-    for (const ext of [".jpg", ".png"]) {
-      if (existsSync(join(REPO, "public", base + ext))) {
-        usedHere.add(base + ext);
-        return files.set(p.line, base + ext);
-      }
-    }
+    // 2) draw a new one straight into the library; a rejected drawing is redrawn once with the problems spelled out
+    let fixes: string[] = [];
     let saved: string | null = null;
-    if (!cfDown) {
-      try {
-        if (await cloudflare(prompt, join(REPO, "public", `${base}.jpg`))) saved = `${base}.jpg`;
-      } catch (e) {
-        ui.log(`[Backdrop] ${(e as Error).message}`);
-        if (/40[13]|429|limit|quota|neurons/i.test((e as Error).message)) {
-          cfDown = true;
-          ui.log("[Backdrop] Cloudflare hết lượt / sai key → chuyển sang Gemini");
+    let lastBad: string | null = null;
+    for (let attempt = 0; attempt < MAX_DRAWS && !saved; attempt++) {
+      const ask = fixes.length ? `${p.prompt}, ${fixes.join(", ")}` : (p.prompt as string);
+      const prompt = `${ask}, ${aspectRatio === "16:9" ? "" : "tall vertical composition, "}${BACKDROP_STYLE}`;
+      const h = createHash("sha1").update(`${prompt}|${aspectRatio}`).digest("hex").slice(0, 12);
+      const base = `img/bg-library/${aspectRatio === "16:9" ? "w" : "t"}-${h}`;
+      let file: string | null = null;
+      for (const ext of [".jpg", ".png"]) if (existsSync(join(REPO, "public", base + ext))) file = base + ext;
+      if (!file && !cfDown) {
+        try {
+          if (await cloudflare(prompt, join(REPO, "public", `${base}.jpg`))) file = `${base}.jpg`;
+        } catch (e) {
+          ui.log(`[Backdrop] ${(e as Error).message}`);
+          if (/40[13]|429|limit|quota|neurons/i.test((e as Error).message)) {
+            cfDown = true;
+            ui.log("[Backdrop] Cloudflare hết lượt / sai key → chuyển sang Gemini");
+          }
         }
       }
-    }
-    if (!saved && !geminiDown) {
-      try {
-        await gemini(p.prompt as string, join(REPO, "public", `${base}.png`), aspectRatio);
-        saved = `${base}.png`;
-      } catch (e) {
-        const msg = (e as Error).message;
-        ui.log(`[Backdrop] Gemini: ${msg.slice(0, 200)}`);
-        if (/QUOTA|không phản hồi|ECONNREFUSED|Unable to connect/i.test(msg)) geminiDown = true;
+      if (!file && !geminiDown) {
+        try {
+          await gemini(ask, join(REPO, "public", `${base}.png`), aspectRatio);
+          file = `${base}.png`;
+        } catch (e) {
+          const msg = (e as Error).message;
+          ui.log(`[Backdrop] Gemini: ${msg.slice(0, 200)}`);
+          if (/QUOTA|không phản hồi|ECONNREFUSED|Unable to connect/i.test(msg)) geminiDown = true;
+        }
+      }
+      if (!file) break; // nothing can draw right now
+      const lib = readLib();
+      if (!lib.some((x) => x.file === file)) {
+        lib.push({id: h, file, prompt: ask, tags, aspect: aspectRatio, tone, uses: 0, createdAt: new Date().toISOString(), v: LIB_VERSION});
+        writeLib(lib);
+      }
+      if (await verdict(file, ask)) {
+        saved = file;
+        drawn++;
+        const lib2 = readLib();
+        const e = lib2.find((x) => x.file === file);
+        if (e) {
+          e.uses++;
+          writeLib(lib2);
+          shareToS3(join(REPO, "public", file), {tags, prompt: ask, aspect: aspectRatio, tone, ...(e.floor !== undefined ? {floor: e.floor} : {})}, ui.log);
+        }
+      } else {
+        lastBad = file;
+        const issues = readLib().find((x) => x.file === file)?.issues ?? ["off_prompt"];
+        fixes = [...new Set([...fixes, ...issues.map((x) => FIX[x]).filter(Boolean)])];
       }
     }
-    if (saved) {
-      drawn++;
-      usedHere.add(saved);
-      const lib = readLib();
-      lib.push({id: h, file: saved, prompt: p.prompt as string, tags, aspect: aspectRatio, tone, uses: 1, createdAt: new Date().toISOString(), v: LIB_VERSION});
-      shareToS3(join(REPO, "public", saved), {tags, prompt: p.prompt as string, aspect: aspectRatio, tone}, ui.log);
-      writeLib(lib);
-    }
+    if (saved) usedHere.add(saved);
     if (!saved) {
-      // Nothing could be drawn (no Cloudflare key, Gemini Chrome closed…): reuse the closest library image rather than an empty stage.
+      // nothing usable was drawn: the closest good library image, else the last drawing (better than an empty stage)
       const fb = findInLibrary(tags, aspectRatio, tone, usedHere, Number(process.env.BG_FALLBACK_MIN ?? 0.15));
-      if (fb && (await ensureLocal(fb))) {
+      if (fb && (await ensureLocal(fb)) && (await verdict(fb.file, fb.prompt || (p.prompt as string)))) {
         usedHere.add(fb.file);
         reused++;
         saved = fb.file;
-        ui.log(`[Backdrop] Không vẽ được → dùng nền gần nhất trong thư viện cho câu ${p.line + 1}`);
+        ui.log(`[Backdrop] Không vẽ được nền đạt → dùng nền gần nhất trong thư viện cho câu ${p.line + 1}`);
+      } else if (lastBad) {
+        saved = lastBad;
+        ui.log(`[Backdrop] câu ${p.line + 1}: vẽ lại vẫn chưa đạt → tạm dùng bản cuối (không lưu để dùng lại)`);
       }
     }
     files.set(p.line, saved);
@@ -369,7 +447,7 @@ export const renderBackdrops = async (
   if (firstSrc) for (const o of out) if (!o.src) o.src = firstSrc; else break;
   // ground line per used picture: measured once, then remembered in the library (+ S3 catalogue)
   const floors = new Map<string, number>();
-  if (floorOf) {
+  if (inspect) {
     const lib = readLib();
     const used = [...new Set(out.map((o) => o.src).filter(Boolean))] as string[];
     for (let i = 0; i < used.length; i += 3) {
@@ -378,7 +456,7 @@ export const renderBackdrops = async (
           const e = lib.find((x) => x.file === src);
           let fl = e?.floor;
           if (fl === undefined) {
-            fl = (await floorOf(join(REPO, "public", src)).catch(() => null)) ?? undefined;
+            fl = (await inspect(join(REPO, "public", src), e?.prompt ?? "", tone).catch(() => null))?.floor ?? undefined;
             if (fl !== undefined && e) {
               e.floor = fl;
               shareToS3(join(REPO, "public", src), {floor: fl}, ui.log);
