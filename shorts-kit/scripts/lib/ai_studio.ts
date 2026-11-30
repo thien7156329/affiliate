@@ -1136,6 +1136,17 @@ const pickAgeGender = (p: any) => {
   return o;
 };
 
+// Looks the renderer knows (src/shared/figures/hairStyles.tsx + StickCrowd.tsx); anything else from the AI is dropped.
+const HAIR_STYLES = new Set(["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald", "side_swoop", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft"]);
+const CROWD_KINDS = new Set(["village", "funeral", "market"]);
+const FIGURE_LOOK_RULE = `
+KIỂU TÓC (tuỳ chọn, "leftHair" | "rightHair" | "thirdHair" trong stickmanActs; bỏ trống thì máy tự chọn theo tên cho đa dạng; cùng một vai giữ nguyên kiểu ở mọi cảnh):
+  · nữ trẻ: "pigtails" (cột 2 bên), "bun_top" (búi cao), "bun_low" (búi thấp, xưa), "ponytail" (đuôi ngựa), "braid" (tóc tết, xưa), "long" (dài thẳng)
+  · nam: "short_crop" (ngắn rẽ ngôi), "spiky" (tóc vuốt, thanh niên nay), "topknot" (búi tó, đàn ông xưa)
+  · bé trai: "ba_chom" (đầu ba chỏm, xưa), "trai_dao" (chỏm trái đào); bé gái: "mai_ngo" (mái ngố), "space_buns" (búi 2 bên), "top_tuft" (cột chỏm), "pigtails"
+  · cụ ông không đội gì → tự là ông hói râu bạc; cụ bà → búi tóc bạc ("bun_low" cũng được).
+NÓN CỤ ÔNG / CỤ BÀ: "khan_dong" chỉ lúc trang trọng (cúng giỗ, lễ, ra đình, đi đám, tiếp khách); "non_la" khi ra đồng, đi đường, trời nắng; ở nhà, ban đêm, ngồi kể chuyện, ốm đau, nằm ngủ → "none". KHÔNG BAO GIỜ "cap", "tophat", "headband", "chef_hat" cho người già.
+ĐÁM ĐÔNG ("crowd" trong stickmanActs, tuỳ chọn): cảnh có cả làng / nhiều người chứng kiến → "village"; đám tang, đám giỗ đông người → "funeral"; chợ, phiên chợ → "market". Họ đứng yên phía sau nhân vật chính (không thoại). "crowdCount": 6–12. Chỉ dùng khi câu chuyện thật sự có đông người; cảnh riêng tư thì bỏ trống.`;
 const AGE_GENDER_RULE = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | elder và "leftGender" | "rightGender" | "thirdGender": m | f — đúng với vai (bác sĩ nữ, chị, cô → f; ông bà → elder; con nhỏ → child). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.`;
 const LINE_BEATS_RULES = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | elder và "leftGender" | "rightGender" | "thirdGender": m | f — đúng với vai (ông bà → elder, má/ba → adult, con nhỏ → child; nữ có búi tóc/bím tóc). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.
 
@@ -1230,7 +1241,7 @@ QUY TẮC SÁNG TẠO HÌNH ẢNH MỚI THEO KỊCH BẢN:
 5. Đạo cụ cầm tay ĐỘNG theo từng cảnh ("leftCustomPropSvg", "rightCustomPropSvg") + Thư viện chuẩn (leftProp, rightProp):
    - ƯU TIÊN SỐ 1 — AI TỰ VẼ ĐẠO CỤ CẦM TAY ĐỘNG ("leftCustomPropSvg", "rightCustomPropSvg"): Với mọi vật thể đặc trưng xuất hiện trong lời kể từng phân cảnh (ví dụ: lon nước ngọt Zero, bát đường, miếng bánh kem, viên thuốc/vi sinh, quả cam tươi, ly nước lọc, chìa khóa xe, biển số xe, thẻ căn cước/ngân hàng, sổ BHXH, hộp sữa, hóa đơn điện, chùm chìa khóa căn hộ...), HÃY TỰ VẼ thẻ SVG 2D sắc nét (tâm tại 0,0, tọa độ từ -22 đến 22, kết hợp từ 2-4 hình <path>/<polygon>/<circle>/<rect> có chi tiết rõ ràng, viền stroke='#111827' stroke-width='3') vào "leftCustomPropSvg" hoặc "rightCustomPropSvg" để đạo cụ trên tay nhân vật biến đổi linh hoạt 100% theo đúng mạch chuyện từng chặng!
    - Thư viện chuẩn có sẵn (dùng cho leftProp / rightProp khi nhân vật cầm công cụ phân tích phổ thông): "magnifier" (kính lúp), "chart" (bảng biểu đồ), "scroll" (bảng kẹp hồ sơ/hợp đồng), "money" (xấp tiền), "gold" (thỏi vàng), "phone" (điện thoại), "megaphone" (loa cảnh báo), "soda_can" (lon nước ngọt), "water_bottle" (chai nước lọc), "trophy" (cúp), "microphone" (mic), "fan" (quạt), "bowl" (CHỈ dùng cho tô phở/mì thực sự), "coffee" (CHỈ dùng cho ly trà sữa/cà phê thực sự).
-6. Danh sách mũ đội đầu (leftHat, rightHat, thirdHat): Mặc định là "none" hoặc "cap". Dùng "non_la" cho Cô Bán Hàng Rong; "headband" cho Kiếm khách / Võ sĩ / Gymer; "chef_hat" cho Đầu bếp; "three_tuft" cho Cậu bé đầu 3 chõm; CHỈ dùng "tophat" khi là Đại Gia / Tỷ Phú; "crown", "scholar", "official".
+6. Danh sách mũ đội đầu (leftHat, rightHat, thirdHat): Mặc định là "none" hoặc "cap" (người già: chỉ "none", "khan_dong", "non_la"). Dùng "non_la" cho Cô Bán Hàng Rong; "headband" cho Kiếm khách / Võ sĩ / Gymer; "chef_hat" cho Đầu bếp; "three_tuft" cho Cậu bé đầu 3 chõm; CHỈ dùng "tophat" khi là Đại Gia / Tỷ Phú; "crown", "scholar", "official".
 7. Danh sách phụ kiện đeo cổ (leftAccessory, rightAccessory): Mặc định là "none" hoặc "necktie". CHỈ đeo "gold_chain" khi câu thoại nhắc trực tiếp tới Đại Gia / Nhà Giàu / Tỷ Phú!
 8. Danh sách trang phục (leftOutfit, rightOutfit) & Hành động ("action"): Chọn trang phục chuẩn vai diễn ("suit" cho Chuyên gia/Giám đốc/Đại gia, "office_shirt" cho Dân công sở/Văn phòng, "hoodie" cho Người trẻ/Điềm đạm, "vendor_apron" cho Cô bán hàng, "doctor_coat" cho Bác sĩ, "uniform" cho Công an/CSGT/Trật tự, "royal_robe" cho Vua/Quan cổ trang, "martial_gi" cho Võ sư/Võ sĩ, "soccer_jersey" cho Cầu thủ, "chef_coat" cho Đầu bếp, "gym_tank" cho Gymer). "action" ưu tiên dùng "analyzing_board", "present_board", "compare_two", "relax_celebrate" để 2 nhân vật đối thoại tự nhiên (KHÔNG dùng "sword_duel" khi 2 nhân vật chỉ đang trò chuyện/giải thích kiến thức!).
 9. "dialogues" & "speakers" — QUY TẮC GIAO TIẾP HƯỚNG VỀ NHAU (BẮT BUỘC):
@@ -1258,7 +1269,7 @@ Trả về DUY NHẤT 1 JSON object hợp lệ (không bọc markdown):
   ]
 }`;
 
-  const visualFullPrompt = `${visualSys}\n\n${style === "spirit" ? LINE_BEATS_RULES + SPIRIT_VISUAL_RULES : AGE_GENDER_RULE}\n\nCHỦ ĐỀ / KỊCH BẢN GỐC: ${prompt.slice(0, 300)}\n\nKỊCH BẢN 7 PHÂN CẢNH:\n${JSON.stringify(scenes, null, 2)}`;
+  const visualFullPrompt = `${visualSys}\n\n${style === "spirit" ? LINE_BEATS_RULES + SPIRIT_VISUAL_RULES : AGE_GENDER_RULE}${FIGURE_LOOK_RULE}\n\nCHỦ ĐỀ / KỊCH BẢN GỐC: ${prompt.slice(0, 300)}\n\nKỊCH BẢN 7 PHÂN CẢNH:\n${JSON.stringify(scenes, null, 2)}`;
   let rawVisual = await runAgyPrompt(visualFullPrompt, argonModel, 600, job);
   const carbonFallback = process.env.CARBON_MODEL || "gemini-4-carbon-low";
   if (process.env.SCRIPTWRITER_FALLBACK === "1" && !rawVisual && argonModel !== carbonFallback) {
@@ -1853,6 +1864,11 @@ const buildDefaultStickmanActs = (plan: GeneratedPlan, soloDefault = false): Sti
       leftHat: provided?.leftHat,
       rightHat: provided?.rightHat,
       thirdHat: provided?.thirdHat,
+      leftHair: HAIR_STYLES.has((provided as any)?.leftHair) ? (provided as any).leftHair : undefined,
+      rightHair: HAIR_STYLES.has((provided as any)?.rightHair) ? (provided as any).rightHair : undefined,
+      thirdHair: HAIR_STYLES.has((provided as any)?.thirdHair) ? (provided as any).thirdHair : undefined,
+      crowd: CROWD_KINDS.has((provided as any)?.crowd) ? (provided as any).crowd : undefined,
+      crowdCount: typeof (provided as any)?.crowdCount === "number" ? Math.max(4, Math.min(14, Math.round((provided as any).crowdCount))) : undefined,
       leftAccessory: provided?.leftAccessory,
       rightAccessory: provided?.rightAccessory,
       // "ao_dai" renders as a stiff tube → use the soft áo bà ba instead

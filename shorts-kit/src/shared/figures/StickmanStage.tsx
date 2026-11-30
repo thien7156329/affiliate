@@ -8,8 +8,10 @@ import {Birds, Clouds, Land, Moon, Rain, Sea, Sky, SKIES, Stars, Sun} from "../n
 import {Campfire, Oak, Shade, Tent} from "../props";
 import {FPS, H, W} from "../theme";
 import type {SceneTiming, Voice} from "../timings";
+import {StickCrowd, type CrowdKind} from "./StickCrowd";
 import {
   Stickman,
+  type StickHair,
   type StickAccessory,
   type StickHat,
   type StickMood,
@@ -93,6 +95,14 @@ export type StickmanSceneAct = {
   charRight?: string;
   /** Left character headwear */
   leftHat?: StickHat;
+  /** Hair style (story body); unset → picked from the character's name */
+  leftHair?: StickHair;
+  rightHair?: StickHair;
+  thirdHair?: StickHair;
+  /** Background crowd behind the cast (villagers / mourners / market people), standing still */
+  crowd?: CrowdKind;
+  /** How many people in the crowd (default 9) */
+  crowdCount?: number;
   /** Right character headwear */
   rightHat?: StickHat;
   /** Left character neck/chest accessory ("gold_chain" for Đại Gia, "scammer_bling" for Ông Lùa Gà, "necktie" for Chuyên Gia) */
@@ -4041,11 +4051,14 @@ export const StickmanStage: React.FC<{
       activeSetting === "sidewalk_tea" ||
       /(đoàn kiểm tra|cả dãy|người mua kẻ bán|xếp hàng|đám đông|hàng xôi|hàng nước|nhiều người)/i.test(sentenceContext));
 
-  const hasFourthChar =
+  const hasFourthCharRaw =
     !isSolo &&
     (activeAct?.mode === "crowd" ||
       /(cả dãy|đám đông|xếp hàng|tấp nập|nhiều khách|mọi người xung quanh)/i.test(sentenceContext));
 
+  // story mode: the generic 4th extra (cap + hoodie) is replaced by a background crowd of era-appropriate villagers
+  const crowdKind: CrowdKind | undefined = activeAct?.crowd ?? (minimalUi && hasFourthCharRaw ? "village" : undefined);
+  const hasFourthChar = hasFourthCharRaw && !crowdKind;
   // Harmoniously space out characters (1, 2, 3, or 4) across the stage so nobody overlaps or blocks the visual showcase!
   if (activeSetting === "custom_scene" && !isSolo) {
     if (hasFourthChar) {
@@ -6034,6 +6047,9 @@ export const StickmanStage: React.FC<{
             )}
           </g>
 
+          {crowdKind && (
+            <StickCrowd kind={crowdKind} count={activeAct?.crowdCount ?? 12} width={lw} floorY={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} clear={[wideLeftX - 90, wideRightX + 90]} eerie={minimalUi} />
+          )}
           {/* Expressive Widescreen Main Cast on Left & Right Sides (Open Stage, Clean 2-Speaker Layout) */}
           <BlendStickman
             x={wideLeftX}
@@ -6043,6 +6059,7 @@ export const StickmanStage: React.FC<{
             mood={leftMood}
             prop={wideLeftProp}
             hat={finalLeftHat}
+            hair={activeAct?.leftHair}
             flip={leftFaceFlip}
             colorKey={finalCharLeft}
             colorSlot={slotOf(finalCharLeft)}
@@ -6080,6 +6097,7 @@ export const StickmanStage: React.FC<{
               mood={rightMood}
               prop={wideRightProp}
               hat={finalRightHat}
+              hair={activeAct?.rightHair}
             colorKey={finalCharRight}
             colorSlot={slotOf(finalCharRight)}
             view={rightFace.view}
@@ -6246,6 +6264,10 @@ export const StickmanStage: React.FC<{
           sentenceLocalFrame
         )}
 
+        {/* background crowd (behind everyone): era villagers standing still, only breathing / blinking */}
+        {crowdKind && (
+          <StickCrowd kind={crowdKind} count={activeAct?.crowdCount ?? 9} width={W} floorY={FLOOR_Y} scale={1.5} frame={f} clear={[Math.min(leftX, rightX) - 60, Math.max(leftX, rightX) + 60]} eerie={minimalUi} />
+        )}
         {/* Expressive 2D Comic Characters acting out the mini-story (1, 2, 3, or 4 Stickmen!) */}
         {hasFourthChar && (
           <Stickman
@@ -6282,6 +6304,7 @@ export const StickmanStage: React.FC<{
           mood={leftMood}
           prop={finalLeftProp}
           hat={finalLeftHat}
+          hair={activeAct?.leftHair}
             flip={leftFaceFlip}
             colorKey={finalCharLeft}
             colorSlot={slotOf(finalCharLeft)}
@@ -6319,6 +6342,7 @@ export const StickmanStage: React.FC<{
             mood={rightMood}
             prop={finalRightProp}
             hat={finalRightHat}
+            hair={activeAct?.rightHair}
             colorKey={finalCharRight}
             colorSlot={slotOf(finalCharRight)}
             view={rightFace.view}
@@ -6357,6 +6381,7 @@ export const StickmanStage: React.FC<{
             mood={thirdMood}
             prop={thirdProp}
             hat={thirdHat}
+            hair={activeAct?.thirdHair}
             colorKey={thirdLabel}
             colorSlot={slotOf(thirdLabel)}
             view={lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side"}

@@ -11,7 +11,7 @@ export type ExtraHair =
   | "bun_low" // hair combed back into a low bun at the nape (old-times woman)
   | "ponytail"
   | "braid" // one long braid down the back
-  | "long" // long straight hair, middle parting
+  | "long" // long hair, side-swept fringe, ends flicking outward
   | "short_crop" // neat short hair with a side parting (man)
   | "spiky" // swept-up quiff (young man)
   | "topknot" // old-times man's knot on the crown
@@ -89,9 +89,13 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
         <g key="t">{cap(x, "M -42 -4 C -46 -52, 42 -56, 43 -6 Q 34 -24, 8 -30 Q 0 -24, -8 -30 Q -34 -26, -42 -4 Z")}</g>,
       ];
     case "long":
+      // long hair past the shoulders with ends flicking outward, side parting + a fringe swept across the forehead
       return [
-        <path key="b" d="M -45 -16 Q -50 24 -44 58 Q -38 64 -30 58 L 30 58 Q 38 64 44 58 Q 50 24 45 -16 Q 0 -66 -45 -16 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
-        <g key="t">{cap(x, "M -43 -4 C -46 -54, 43 -56, 43 -4 Q 36 -28, 4 -34 L 0 -28 L -4 -34 Q -36 -28, -43 -4 Z")}</g>,
+        <path key="b" d="M -44 -20 C -54 10, -50 40, -60 62 C -52 67, -45 61, -40 67 C -34 58, -30 50, -28 40 L 28 40 C 30 50, 34 58, 40 67 C 45 61, 52 67, 60 62 C 50 40, 54 10, 44 -20 Q 0 -66 -44 -20 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
+        <g key="t">
+          {cap(x, "M -45 4 C -50 -40, -30 -56, -10 -55 C 20 -57, 48 -40, 45 4 Q 43 -8 35 -13 C 20 -17, 2 -24, -8 -40 C -18 -26, -32 -16, -45 4 Z")}
+          <path d="M -6 -46 C 8 -36, 22 -26, 36 -20" fill="none" stroke={x.strand} strokeWidth={2.2} strokeLinecap="round" />
+        </g>,
       ];
     case "short_crop":
       return [
@@ -222,7 +226,7 @@ export const hairBack = (style: ExtraHair, x: Ctx, toShoulder: number, ears: Rea
         </>
       );
     case "long":
-      return fill(`M -45 -6 C -49 -46, -26 -54, 0 -54 C 26 -54, 49 -46, 45 -6 C 46 18, 40 ${toShoulder}, 34 ${toShoulder + 14} Q 17 ${toShoulder + 22} 0 ${toShoulder + 18} Q -17 ${toShoulder + 22} -34 ${toShoulder + 14} C -40 ${toShoulder}, -46 18, -45 -6 Z`);
+      return fill(`M -45 -6 C -49 -46, -26 -54, 0 -54 C 26 -54, 49 -46, 45 -6 C 46 18, 42 ${toShoulder - 4}, 54 ${toShoulder + 18} C 46 ${toShoulder + 22}, 40 ${toShoulder + 16}, 34 ${toShoulder + 22} Q 17 ${toShoulder + 16} 0 ${toShoulder + 20} Q -17 ${toShoulder + 16} -34 ${toShoulder + 22} C -40 ${toShoulder + 16}, -46 ${toShoulder + 22}, -54 ${toShoulder + 18} C -42 ${toShoulder - 4}, -46 18, -45 -6 Z`);
     case "short_crop":
     case "spiky":
       return <>{ears}{fill(shortNape)}</>;
@@ -282,8 +286,8 @@ export const autoHair = (key: string | undefined, hash: (k: string) => number, a
           : ["bald"] // grandpas: always the bald look (thin grey sides + beard) when no hat
         : gender === "f"
           ? old
-            ? ["none", "bun_low", "bun_top", "braid", "long"]
-            : ["none", "pigtails", "ponytail", "bun_top", "long"]
+            ? ["long", "bun_low", "bun_top", "braid"]
+            : ["long", "pigtails", "ponytail", "bun_top"]
           : old
             ? ["none", "topknot", "short_crop"]
             : ["none", "short_crop", "spiky"];

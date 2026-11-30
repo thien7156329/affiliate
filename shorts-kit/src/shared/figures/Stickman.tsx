@@ -547,8 +547,19 @@ export const Stickman: React.FC<{
   const gender: StickGender | undefined = genderProp ?? guessed.gender;
   // elders always wear old-style clothes (áo bà ba / áo nâu), never modern outfits
   if (look && age === "elder" && !/^ao_|royal_robe/.test(outfit)) outfit = gender === "f" ? "ao_ba_ba" : "ao_nau_song";
+  if (look) {
+    // the old "three tuft" hat is now real hair: ba chỏm for old-times boys, a peach tuft otherwise
+    if (hat === "three_tuft") {
+      hat = "none";
+      if (hair === "none") hair = /^ao_/.test(outfit) ? "ba_chom" : "trai_dao";
+    }
+    // elders never wear modern headwear (cap, top hat, headband, chef hat): bare head (the approved bald / bun look)
+    if (age === "elder" && (hat === "cap" || hat === "tophat" || hat === "headband" || hat === "chef_hat")) hat = "none";
+  }
   // hair: explicit style, else (story body) one picked from the person's name for variety — same name, same hair
-  const hairStyle: StickHair = hair !== "none" ? hair : look && hat === "none" ? autoHair(colorKey, hashKey, age, gender, outfit) : "none"; // a hat covers the hair: keep the default under it
+  let hairStyle: StickHair = hair !== "none" ? hair : look && hat === "none" ? autoHair(colorKey, hashKey, age, gender, outfit) : "none"; // a hat covers the hair: keep the default under it
+  // young women's old default (long hair + small bun) is replaced by the long side-swept style
+  if (look && hairStyle === "none" && gender === "f" && (age === "adult" || age === "teen")) hairStyle = "long";
   const extraHair = isExtraHair(hairStyle) ? hairStyle : undefined;
   const hairCtx = (side: boolean) => ({...hairColours(age === "elder", gender === "f"), side, hatOn: hat !== "none"});
   const colorSeed = colorKey ? hashKey(colorKey) : seed;

@@ -44,6 +44,10 @@ export const solveIK2 = (root: P2, target: P2, l1: number, l2: number, up = fals
   const end: P2 = [root[0] + Math.cos(base) * d, root[1] + Math.sin(base) * d];
   return [elbow, end];
 };
+const sstep = (x: number) => {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
+};
 const close = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 8; // hands joined or side by side (paired arms are ~4 px apart)
 
 export const motionDuration = (c: MotionClip) => c.holds.reduce((a, b) => a + b, 0) + c.moves.reduce((a, b) => a + b, 0);
@@ -224,50 +228,6 @@ const fitBones = (r: MotionKey, ref: MotionKey, palms: boolean): MotionKey => {
     rKnee,
     rFoot: bone(rKnee, r.rFoot, 38),
   };
-};
-
-/** Walking arms swing opposite to the legs (front leg forward → front arm back), elbows soft — the photo walk
- *  has both arms hanging almost still, which reads as tucked-in hands on a stickman. */
-export const withWalkArms = (k: MotionKey): MotionKey => {
-  const d = Math.max(-1, Math.min(1, (k.rFoot[0] - k.lFoot[0]) / 40));
-  const arm = (root: P2, ang: number): [P2, P2] => {
-    const bend = 0.18 + Math.max(0, ang) * 0.6; // a forward swing bends the elbow a little more
-    const e: P2 = [root[0] + Math.sin(ang) * 37, root[1] + Math.cos(ang) * 37];
-    return [e, [e[0] + Math.sin(ang + bend) * 35, e[1] + Math.cos(ang + bend) * 35]];
-  };
-  // each arm swings on its own side of the body (back arm behind, front arm in front) — they never cross
-  const [lElbow, lHand] = arm([k.shX - 14, k.shY + 8], -0.34 + 0.3 * d);
-  const [rElbow, rHand] = arm([k.shX + 12, k.shY + 10], 0.3 - 0.3 * d);
-  return {...k, lElbow, lHand, rElbow, rHand};
-};
-
-/** Captured side views put both arms on top of each other in front of the chest; on a stickman that reads as
- *  arms glued together. Keep the back arm behind the body line and the front arm in front of it (except palms
- *  pressed together on purpose). */
-export const separateArms = (k: MotionKey): MotionKey => {
-  const lRoot: P2 = [k.shX - 14, k.shY + 8];
-  const rRoot: P2 = [k.shX + 12, k.shY + 10];
-  // a tucked arm moves toward the plain relaxed arm of the drawn standing pose. Weighted, never switched on/off:
-  // hands together on purpose (palms joined, both on the floor) → weight 0; the more apart and tucked → toward 1,
-  // so an arm can never jump between two places from one frame to the next.
-  const apart = sstep((Math.hypot(k.lHand[0] - k.rHand[0], k.lHand[1] - k.rHand[1]) - 6) / 14);
-  // an arm stretched out (hand far from its shoulder) is a deliberate reach, not an arm stuck to the chest
-  const bent = (root: P2, h: P2) => 1 - sstep((Math.hypot(h[0] - root[0], h[1] - root[1]) - 52) / 12);
-  const wl = apart * bent(lRoot, k.lHand) * sstep((k.lHand[0] - (k.shX - 38)) / 16);
-  const wr = apart * bent(rRoot, k.rHand) * sstep((k.shX + 38 - k.rHand[0]) / 16);
-  const toward = (root: P2, e0: P2, h0: P2, side: -1 | 1, w: number): [P2, P2] => {
-    if (w <= 0) return [e0, h0];
-    const [e1, h1] = hangArm(root, side);
-    const e = bone(root, lp(e0, e1, w), 37);
-    return [e, bone(e, lp(h0, h1, w), 35)];
-  };
-  const [lElbow, lHand] = toward(lRoot, k.lElbow, k.lHand, -1, wl);
-  const [rElbow, rHand] = toward(rRoot, k.rElbow, k.rHand, 1, wr);
-  return {...k, lElbow, lHand, rElbow, rHand};
-};
-const sstep = (x: number) => {
-  const t = Math.max(0, Math.min(1, x));
-  return t * t * (3 - 2 * t);
 };
 
 /** The drawn standing pose as a motion key: clips start from it and return to it, so there is no pop at the
