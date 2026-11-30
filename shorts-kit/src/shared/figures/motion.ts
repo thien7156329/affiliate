@@ -69,7 +69,8 @@ export const sampleMotion = (c: MotionClip, sec: number, loop = false): MotionKe
 
 const breathe = (k: MotionKey, sec: number): MotionKey => {
   const b = Math.sin(sec * 2.4) * 1.3; // chest rises / falls ~2.6 px, ≈ 0.4 Hz like the drawn idle
-  const sw = Math.sin(sec * 1.7 + 0.8) * 1.2; // hands drift a little
+  // hands drift a little apart / together — but joined hands move as one (they must not separate)
+  const sw = Math.sin(sec * 1.7 + 0.8) * 1.2 * sstep((Math.hypot(k.lHand[0] - k.rHand[0], k.lHand[1] - k.rHand[1]) - 6) / 14);
   const up = (p: P2, k2 = 1): P2 => [p[0], p[1] - b * k2];
   const hand = (p: P2, s: number): P2 => (p[1] > -12 ? p : [p[0] + sw * s, p[1] - b]); // a hand on the floor stays put
   return {
@@ -205,14 +206,27 @@ export const withWalkArms = (k: MotionKey): MotionKey => {
  *  arms glued together. Keep the back arm behind the body line and the front arm in front of it (except palms
  *  pressed together on purpose). */
 export const separateArms = (k: MotionKey): MotionKey => {
-  if (close(k.lHand, k.rHand)) return k;
   const lRoot: P2 = [k.shX - 14, k.shY + 8];
   const rRoot: P2 = [k.shX + 12, k.shY + 10];
-  let {lElbow, lHand, rElbow, rHand} = k;
-  // a tucked arm falls back to the plain relaxed arm of the drawn standing pose: straight, a little out from the body
-  if (lHand[0] > k.shX - 30) [lElbow, lHand] = hangArm(lRoot, -1);
-  if (rHand[0] < k.shX + 30) [rElbow, rHand] = hangArm(rRoot, 1);
+  // a tucked arm moves toward the plain relaxed arm of the drawn standing pose. Weighted, never switched on/off:
+  // hands together on purpose (palms joined, both on the floor) → weight 0; the more apart and tucked → toward 1,
+  // so an arm can never jump between two places from one frame to the next.
+  const apart = sstep((Math.hypot(k.lHand[0] - k.rHand[0], k.lHand[1] - k.rHand[1]) - 6) / 14);
+  const wl = apart * sstep((k.lHand[0] - (k.shX - 38)) / 16);
+  const wr = apart * sstep((k.shX + 38 - k.rHand[0]) / 16);
+  const toward = (root: P2, e0: P2, h0: P2, side: -1 | 1, w: number): [P2, P2] => {
+    if (w <= 0) return [e0, h0];
+    const [e1, h1] = hangArm(root, side);
+    const e = bone(root, lp(e0, e1, w), 37);
+    return [e, bone(e, lp(h0, h1, w), 35)];
+  };
+  const [lElbow, lHand] = toward(lRoot, k.lElbow, k.lHand, -1, wl);
+  const [rElbow, rHand] = toward(rRoot, k.rElbow, k.rHand, 1, wr);
   return {...k, lElbow, lHand, rElbow, rHand};
+};
+const sstep = (x: number) => {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
 };
 
 /** The drawn standing pose as a motion key: clips start from it and return to it, so there is no pop at the

@@ -146,6 +146,12 @@ if (name === "fall") {
   }
 }
 
+// a fall ends sitting on the floor: drop trailing keys where the body rises again (the sheet's last figure
+// pushes up into a squat, which reads as getting up)
+if (name === "fall") {
+  while (keys.length > 2 && keys[keys.length - 1].hipY < keys[keys.length - 2].hipY - 5) keys.pop();
+}
+
 // timing: per key "hold" then "move to next" (seconds); default 0.5 hold, 0.9 move
 const t = (timing ?? "").split(",").filter(Boolean).map(Number);
 const holds = keys.map((_, i) => t[i * 2] ?? 0.5);
