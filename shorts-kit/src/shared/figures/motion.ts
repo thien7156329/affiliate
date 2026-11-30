@@ -1,0 +1,107 @@
+/**
+ * Motion clips for the stickman: key poses taken from real-body reference sheets (scripts/motion/),
+ * played back with eased, length-preserving interpolation so limbs never stretch or shrink.
+ * Coordinates: stickman local frame (origin on the ground between the feet, +x forward, y down).
+ */
+import type {StickCustomRig} from "./Stickman";
+
+export type P2 = [number, number];
+export type MotionKey = {
+  hipY: number;
+  shX: number;
+  shY: number;
+  head: P2;
+  lElbow: P2;
+  lHand: P2;
+  rElbow: P2;
+  rHand: P2;
+  lKnee: P2;
+  lFoot: P2;
+  rKnee: P2;
+  rFoot: P2;
+};
+export type MotionClip = {name: string; keys: MotionKey[]; holds: number[]; moves: number[]};
+
+const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const lp = (a: P2, b: P2, k: number): P2 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+/** Keep a bone's length: point `p` placed at `len` from `root` along the interpolated direction. */
+const bone = (root: P2, p: P2, len: number): P2 => {
+  const d = Math.hypot(p[0] - root[0], p[1] - root[1]) || 1;
+  return [root[0] + ((p[0] - root[0]) / d) * len, root[1] + ((p[1] - root[1]) / d) * len];
+};
+
+export const motionDuration = (c: MotionClip) => c.holds.reduce((a, b) => a + b, 0) + c.moves.reduce((a, b) => a + b, 0);
+
+/** Pose at time `sec` (clamped to the clip; `loop` wraps around). */
+/** Shift a pose so its lowest point (feet, knees, hands or head on the floor) touches y = 0. */
+export const groundKey = (k: MotionKey): MotionKey => {
+  // stand on the legs; the cartoon head is far bigger than a real one, so it may not lift the body —
+  // instead it (and the hands) are stopped at the floor
+  const g = Math.max(k.lFoot[1], k.rFoot[1], k.lKnee[1] + 6, k.rKnee[1] + 6);
+  const d = (p: P2): P2 => [p[0], p[1] - g];
+  const floor = (p: P2, r: number): P2 => [p[0], Math.min(p[1] - g, -r)];
+  return {
+    hipY: k.hipY - g, shX: k.shX, shY: k.shY - g, head: floor(k.head, 34),
+    lElbow: d(k.lElbow), lHand: floor(k.lHand, 9), rElbow: d(k.rElbow), rHand: floor(k.rHand, 9),
+    lKnee: d(k.lKnee), lFoot: d(k.lFoot), rKnee: d(k.rKnee), rFoot: d(k.rFoot),
+  };
+};
+
+export const sampleMotion = (c: MotionClip, sec: number, loop = false): MotionKey => groundKey(sampleRaw(c, sec, loop));
+const sampleRaw = (c: MotionClip, sec: number, loop: boolean): MotionKey => {
+  const total = motionDuration(c);
+  let s = loop ? ((sec % total) + total) % total : Math.max(0, Math.min(total, sec));
+  for (let i = 0; i < c.keys.length; i++) {
+    if (s <= c.holds[i] || i === c.keys.length - 1) return c.keys[i];
+    s -= c.holds[i];
+    const m = c.moves[i];
+    if (s <= m) return blendKeys(c.keys[i], c.keys[i + 1], ease(s / m));
+    s -= m;
+  }
+  return c.keys[c.keys.length - 1];
+};
+
+export const blendKeys = (a: MotionKey, b: MotionKey, k: number): MotionKey => {
+  const hipY = lerp(a.hipY, b.hipY, k);
+  const sh: P2 = bone([0, hipY], [lerp(a.shX, b.shX, k), lerp(a.shY, b.shY, k)], Math.hypot(a.shX, a.shY - a.hipY));
+  const lRoot: P2 = [sh[0] - 14, sh[1] + 8];
+  const rRoot: P2 = [sh[0] + 12, sh[1] + 10];
+  const lElbow = bone(lRoot, lp(a.lElbow, b.lElbow, k), 32);
+  const rElbow = bone(rRoot, lp(a.rElbow, b.rElbow, k), 32);
+  const lKnee = bone([-8, hipY + 4], lp(a.lKnee, b.lKnee, k), 38);
+  const rKnee = bone([8, hipY + 4], lp(a.rKnee, b.rKnee, k), 38);
+  return {
+    hipY,
+    shX: sh[0],
+    shY: sh[1],
+    head: bone(sh, lp(a.head, b.head, k), 44),
+    lElbow,
+    lHand: bone(lElbow, lp(a.lHand, b.lHand, k), 32),
+    rElbow,
+    rHand: bone(rElbow, lp(a.rHand, b.rHand, k), 32),
+    lKnee,
+    lFoot: bone(lKnee, lp(a.lFoot, b.lFoot, k), 38),
+    rKnee,
+    rFoot: bone(rKnee, lp(a.rFoot, b.rFoot, k), 38),
+  };
+};
+
+/** Turn a motion pose into the Stickman's customRig (joints, not bezier controls). */
+export const rigFromMotion = (m: MotionKey): StickCustomRig => ({
+  // the head leans with the neck (bowing → head tips forward)
+  headTiltDeg: Math.max(-35, Math.min(35, (Math.atan2(m.head[0] - m.shX, m.shY - m.head[1]) * 180) / Math.PI * 0.5)),
+  leanX: m.shX,
+  hipY: m.hipY,
+  shY: m.shY,
+  head: m.head,
+  lElbow: m.lElbow,
+  lHand: m.lHand,
+  rElbow: m.rElbow,
+  rHand: m.rHand,
+  lKnee: m.lKnee,
+  lFoot: m.lFoot,
+  rKnee: m.rKnee,
+  rFoot: m.rFoot,
+  joints: true,
+});

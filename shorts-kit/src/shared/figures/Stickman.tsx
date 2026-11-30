@@ -161,6 +161,15 @@ export interface StickCustomRig {
   rHand?: [number, number];
   lFoot?: [number, number];
   rFoot?: [number, number];
+  /** motion clips (motion.ts): full skeleton, elbows/knees given as real joints */
+  shY?: number;
+  head?: [number, number];
+  lElbow?: [number, number];
+  rElbow?: [number, number];
+  lKnee?: [number, number];
+  rKnee?: [number, number];
+  /** elbows/knees are joints the limb passes through (converted to bezier controls) */
+  joints?: boolean;
   customOutfitNode?: React.ReactNode;
   customPropNode?: React.ReactNode;
 }
@@ -635,6 +644,7 @@ export const Stickman: React.FC<{
             : -70) + bounce);
   const shX = leanX;
   const shY =
+    customRig?.shY ??
     hipY -
     (pose === "crouch_inspect" || isBow
       ? 60
@@ -644,6 +654,7 @@ export const Stickman: React.FC<{
           ? 68
           : 74);
   const headX =
+    customRig?.head?.[0] ??
     shX +
     (pose === "slump" || pose === "crouch_inspect" || isBow
       ? 14
@@ -659,6 +670,7 @@ export const Stickman: React.FC<{
                 ? 2 + Math.sin(f * 0.18 + seed) * 2.4
                 : 1);
   const headY =
+    customRig?.head?.[1] ??
     shY -
     (pose === "slump" || isBow
       ? 38
@@ -761,10 +773,14 @@ export const Stickman: React.FC<{
   const legSegLen = 38;
   const lIK = solveLegIK([-8, hipY + 4], [lFootX, lFootY], legSegLen, legSegLen);
   const rIK = solveLegIK([8, hipY + 4], [rFootX, rFootY], legSegLen, legSegLen);
-  const lKneeX = isKneel ? 16 : isSeated ? 24 : isClimb ? 18 : pose === "crouch_inspect" ? 14 : isLocomotion ? lIK[0] : -8;
-  const rKneeX = isKneel ? 26 : isSeated ? 30 : isClimb ? 28 : pose === "crouch_inspect" ? 24 : isLocomotion ? rIK[0] : 12;
-  const lKneeY = isKneel ? -3 : isSeated ? -44 : isClimb ? hipY + 18 + lStep * 10 : pose === "crouch_inspect" ? -26 : isLocomotion ? lIK[1] : (hipY + lFootY) * 0.52;
-  const rKneeY = isKneel ? -3 : isSeated ? -40 : isClimb ? hipY + 18 + rStep * 10 : pose === "crouch_inspect" ? -24 : isLocomotion ? rIK[1] : (hipY + rFootY) * 0.52;
+  // a quadratic limb passes through its midpoint at (start + 2·control + end) / 4 → control = 2·joint − (start + end) / 2
+  const ctrl = (j: [number, number], a: [number, number], b: [number, number]): [number, number] => [2 * j[0] - (a[0] + b[0]) / 2, 2 * j[1] - (a[1] + b[1]) / 2];
+  const lKneeRig = customRig?.lKnee && customRig.joints ? ctrl(customRig.lKnee, [-8, hipY + 4], [lFootX, lFootY]) : customRig?.lKnee;
+  const rKneeRig = customRig?.rKnee && customRig.joints ? ctrl(customRig.rKnee, [8, hipY + 4], [rFootX, rFootY]) : customRig?.rKnee;
+  const lKneeX = lKneeRig ? lKneeRig[0] : isKneel ? 16 : isSeated ? 24 : isClimb ? 18 : pose === "crouch_inspect" ? 14 : isLocomotion ? lIK[0] : -8;
+  const rKneeX = rKneeRig ? rKneeRig[0] : isKneel ? 26 : isSeated ? 30 : isClimb ? 28 : pose === "crouch_inspect" ? 24 : isLocomotion ? rIK[0] : 12;
+  const lKneeY = lKneeRig ? lKneeRig[1] : isKneel ? -3 : isSeated ? -44 : isClimb ? hipY + 18 + lStep * 10 : pose === "crouch_inspect" ? -26 : isLocomotion ? lIK[1] : (hipY + lFootY) * 0.52;
+  const rKneeY = rKneeRig ? rKneeRig[1] : isKneel ? -3 : isSeated ? -40 : isClimb ? hipY + 18 + rStep * 10 : pose === "crouch_inspect" ? -24 : isLocomotion ? rIK[1] : (hipY + rFootY) * 0.52;
 
   // Arms & Hand Gestures (default 3/4 inward posture: both arms angled naturally toward the conversation partner +X!)
   let lElbow: [number, number] = [shX - 10, shY + 28];
@@ -1230,6 +1246,8 @@ export const Stickman: React.FC<{
 
   if (customRig?.lHand) lHand = customRig.lHand;
   if (customRig?.rHand) rHand = customRig.rHand;
+  if (customRig?.lElbow) lElbow = customRig.joints ? ctrl(customRig.lElbow, [shX - 14, shY + 8], lHand) : customRig.lElbow;
+  if (customRig?.rElbow) rElbow = customRig.joints ? ctrl(customRig.rElbow, [shX + 12, shY + 10], rHand) : customRig.rElbow;
 
   const dir = flip ? -1 : 1;
   const isChewing = pose === "sit_eat" && eatCycle > 0.45;
@@ -1315,6 +1333,10 @@ export const Stickman: React.FC<{
 
   const showUnderEyeBags = !look && (mood === "shock" || mood === "sad" || mood === "confused" || pose === "tired" || pose === "think");
 
+  // motion clips bend the back: draw the torso upright (same spine length) and rotate it about the hip
+  const spineLen = Math.hypot(shX, shY - hipY);
+  const torsoRot = customRig?.joints ? (Math.atan2(shX, hipY - shY) * 180) / Math.PI : 0;
+  const torsoUp: [number, number] = customRig?.joints ? [0, hipY - spineLen] : [shX, shY];
   return (
     <g
       transform={`translate(${Math.round(x)} ${Math.round(y - (ghost ? 14 + Math.sin(f * 0.05 + seed) * 5 : 0))}) scale(${scale * (look ? AGE_SCALE[age] : 1)})${look && age === "elder" ? " rotate(5)" : ""}`}
@@ -1361,7 +1383,8 @@ export const Stickman: React.FC<{
 
 
         {/* Plump Marshmallow / Bean Torso with 3D Cel-Shading & Role Outfit (`StickOutfit`) */}
-        {(() => {
+        <g transform={torsoRot ? `rotate(${torsoRot.toFixed(2)} 0 ${hipY})` : undefined}>
+        {((shX: number, shY: number) => {
           const torsoClipId = `torso-clip-${seed}-${Math.round(x)}-${Math.round(y)}`;
           const torsoD = `M ${shX - 15} ${shY}
                 C ${shX - 28} ${shY + 24}, -26 ${hipY - 12}, -16 ${hipY + 6}
@@ -1713,7 +1736,8 @@ export const Stickman: React.FC<{
               <path d={torsoD} fill="none" stroke="#1A1423" strokeWidth={4.6} />
             </g>
           );
-        })()}
+        })(torsoUp[0], torsoUp[1])}
+        </g>
 
         {/* Front Leg (trouser colour + dark outline) */}
         <path d={`M 8 ${hipY + 4} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? 16 : 6} strokeLinecap="round" fill="none" />
