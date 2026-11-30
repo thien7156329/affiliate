@@ -170,6 +170,8 @@ export interface StickCustomRig {
   rKnee?: [number, number];
   /** elbows/knees are joints the limb passes through (converted to bezier controls) */
   joints?: boolean;
+  /** moves the back arm's shoulder (side view): joined palms put both arms side by side instead of crossing */
+  lArmShift?: [number, number];
   customOutfitNode?: React.ReactNode;
   customPropNode?: React.ReactNode;
 }
@@ -804,7 +806,8 @@ export const Stickman: React.FC<{
   const lIK = solveLegIK([-8, hipY + 4], [lFootX, lFootY], legSegLen, legSegLen);
   const rIK = solveLegIK([8, hipY + 4], [rFootX, rFootY], legSegLen, legSegLen);
   // limb roots: profile (3/4) body vs front/back (shoulders and hips spread to both sides)
-  const armRootL: [number, number] = frontal ? [shX - 24, shY + 10] : [shX - 14, shY + 8];
+  const lShift = customRig?.lArmShift ?? [0, 0];
+  const armRootL: [number, number] = frontal ? [shX - 24, shY + 10] : [shX - 14 + lShift[0], shY + 8 + lShift[1]];
   const armRootR: [number, number] = frontal ? [shX + 24, shY + 10] : [shX + 12, shY + 10];
   const legRootL: [number, number] = frontal ? [-11, hipY + 4] : [-8, hipY + 4];
   const legRootR: [number, number] = frontal ? [11, hipY + 4] : [8, hipY + 4];

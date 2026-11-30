@@ -290,6 +290,14 @@ export const rigFromMotion = (m0: MotionKey): StickCustomRig => {
   // every key pose now places its arms explicitly (build-motion), so no runtime arm correction: re-placing arms
   // while blending between poses made an arm shoot out for a frame or two
   const m = tuckHead(m0);
+  // joined palms: in a side view both shoulders are in nearly the same place, so the back arm runs just behind
+  // the front one, parallel (never crossing the chest from the far shoulder). Weighted by how close the hands
+  // are, so it eases in / out with the movement.
+  const w = sstep((22 - Math.hypot(m.lHand[0] - m.rHand[0], m.lHand[1] - m.rHand[1])) / 14);
+  const shift: P2 = [21 * w, 0]; // back shoulder: shX - 14 → shX + 7 (front one is shX + 12)
+  const off: P2 = [-5, -3]; // back arm / hand sits a little behind and above the front one
+  const lElbow: P2 = w > 0 ? lp(m.lElbow, [m.rElbow[0] + off[0], m.rElbow[1] + off[1]], w) : m.lElbow;
+  const lHand: P2 = w > 0 ? lp(m.lHand, [m.rHand[0] + off[0] * 0.6, m.rHand[1] + off[1]], w) : m.lHand;
   return {
   // the head leans with the neck (bowing → face turns down toward the floor, the head stays on the neck)
   headTiltDeg: Math.max(-35, Math.min(35, (Math.atan2(m.head[0] - m.shX, m.shY - m.head[1]) * 180) / Math.PI * 0.75)),
@@ -297,8 +305,9 @@ export const rigFromMotion = (m0: MotionKey): StickCustomRig => {
   hipY: m.hipY,
   shY: m.shY,
   head: m.head,
-  lElbow: m.lElbow,
-  lHand: m.lHand,
+  lElbow,
+  lHand,
+  lArmShift: shift,
   rElbow: m.rElbow,
   rHand: m.rHand,
   lKnee: m.lKnee,
