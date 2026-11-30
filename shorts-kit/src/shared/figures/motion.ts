@@ -63,51 +63,126 @@ export const groundKey = (k: MotionKey): MotionKey => {
   };
 };
 
-export const sampleMotion = (c: MotionClip, sec: number, loop = false): MotionKey => groundKey(sampleRaw(c, sec, loop));
+/** Pose at time `sec`. Like the drawn poses, the body never stops dead: the path runs smoothly THROUGH the key
+ *  poses (spline, no hold → move → hold jerks) and a light breath keeps it alive while a pose is held. */
+export const sampleMotion = (c: MotionClip, sec: number, loop = false): MotionKey => breathe(groundKey(sampleRaw(c, sec, loop)), sec);
+
+const breathe = (k: MotionKey, sec: number): MotionKey => {
+  const b = Math.sin(sec * 2.4) * 1.3; // chest rises / falls ~2.6 px, ≈ 0.4 Hz like the drawn idle
+  const sw = Math.sin(sec * 1.7 + 0.8) * 1.2; // hands drift a little
+  const up = (p: P2, k2 = 1): P2 => [p[0], p[1] - b * k2];
+  const hand = (p: P2, s: number): P2 => (p[1] > -12 ? p : [p[0] + sw * s, p[1] - b]); // a hand on the floor stays put
+  return {
+    ...k,
+    shY: k.shY - b,
+    head: up(k.head, 1.1),
+    lElbow: up(k.lElbow, 0.9),
+    rElbow: up(k.rElbow, 0.9),
+    lHand: hand(k.lHand, -1),
+    rHand: hand(k.rHand, 1),
+  };
+};
+
+/** Each key sits in the middle of its hold; between keys a Catmull-Rom curve (keys before / after shape the
+ *  speed), so a movement flows into the next instead of easing to a stop at every key. */
 const sampleRaw = (c: MotionClip, sec: number, loop: boolean): MotionKey => {
   const total = motionDuration(c);
-  let s = loop ? ((sec % total) + total) % total : Math.max(0, Math.min(total, sec));
-  for (let i = 0; i < c.keys.length; i++) {
-    if (s <= c.holds[i] || i === c.keys.length - 1) return c.keys[i];
-    s -= c.holds[i];
-    const m = c.moves[i];
-    if (s <= m) return blendKeys(c.keys[i], c.keys[i + 1], ease(s / m));
-    s -= m;
+  const s = loop ? ((sec % total) + total) % total : Math.max(0, Math.min(total, sec));
+  const n = c.keys.length;
+  const at: number[] = [];
+  let t = 0;
+  for (let i = 0; i < n; i++) {
+    at.push(t + (c.holds[i] ?? 0) * 0.5);
+    t += (c.holds[i] ?? 0) + (c.moves[i] ?? 0);
   }
-  return c.keys[c.keys.length - 1];
+  if (s <= at[0]) return c.keys[0];
+  if (s >= at[n - 1]) return c.keys[n - 1];
+  let i = 0;
+  while (i < n - 2 && s > at[i + 1]) i++;
+  const u = (s - at[i]) / Math.max(1e-6, at[i + 1] - at[i]);
+  const K = (j: number) => c.keys[Math.max(0, Math.min(n - 1, j))];
+  // first / last segment: start and end at rest (eased), interior keys are passed through with speed
+  const k = i === 0 && n === 2 ? ease(u) : i === 0 ? u * u * (2 - u) : i === n - 2 ? u * (1 + u - u * u) : u;
+  return splineKeys(K(i - 1), K(i), K(i + 1), K(i + 2), k, i === 0, i === n - 2);
+};
+
+/** Catmull-Rom between b and c (a, d shape the tangents), then bones re-set to their lengths. */
+const splineKeys = (a: MotionKey, b: MotionKey, c: MotionKey, d: MotionKey, u: number, first: boolean, last: boolean): MotionKey => {
+  const ta = first ? 0 : 0.5;
+  const td = last ? 0 : 0.5;
+  const h = (p0: number, p1: number, p2: number, p3: number) => {
+    const m1 = (p2 - p0) * ta;
+    const m2 = (p3 - p1) * td;
+    const u2 = u * u;
+    const u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * p1 + (u3 - 2 * u2 + u) * m1 + (-2 * u3 + 3 * u2) * p2 + (u3 - u2) * m2;
+  };
+  const hp = (f: (k: MotionKey) => P2): P2 => [h(f(a)[0], f(b)[0], f(c)[0], f(d)[0]), h(f(a)[1], f(b)[1], f(c)[1], f(d)[1])];
+  const raw: MotionKey = {
+    hipY: h(a.hipY, b.hipY, c.hipY, d.hipY),
+    shX: h(a.shX, b.shX, c.shX, d.shX),
+    shY: h(a.shY, b.shY, c.shY, d.shY),
+    head: hp((k) => k.head),
+    lElbow: hp((k) => k.lElbow),
+    lHand: hp((k) => k.lHand),
+    rElbow: hp((k) => k.rElbow),
+    rHand: hp((k) => k.rHand),
+    lKnee: hp((k) => k.lKnee),
+    lFoot: hp((k) => k.lFoot),
+    rKnee: hp((k) => k.rKnee),
+    rFoot: hp((k) => k.rFoot),
+  };
+  return fitBones(raw, b, close(b.lHand, b.rHand) && close(c.lHand, c.rHand));
 };
 
 export const blendKeys = (a: MotionKey, b: MotionKey, k: number): MotionKey => {
-  const hipY = lerp(a.hipY, b.hipY, k);
-  const sh: P2 = bone([0, hipY], [lerp(a.shX, b.shX, k), lerp(a.shY, b.shY, k)], Math.hypot(a.shX, a.shY - a.hipY));
+  const raw: MotionKey = {
+    hipY: lerp(a.hipY, b.hipY, k),
+    shX: lerp(a.shX, b.shX, k),
+    shY: lerp(a.shY, b.shY, k),
+    head: lp(a.head, b.head, k),
+    lElbow: lp(a.lElbow, b.lElbow, k),
+    lHand: lp(a.lHand, b.lHand, k),
+    rElbow: lp(a.rElbow, b.rElbow, k),
+    rHand: lp(a.rHand, b.rHand, k),
+    lKnee: lp(a.lKnee, b.lKnee, k),
+    lFoot: lp(a.lFoot, b.lFoot, k),
+    rKnee: lp(a.rKnee, b.rKnee, k),
+    rFoot: lp(a.rFoot, b.rFoot, k),
+  };
+  return fitBones(raw, a, close(a.lHand, a.rHand) && close(b.lHand, b.rHand));
+};
+
+/** Interpolated joints → the same pose with every bone back at its stickman length (no stretching limbs). */
+const fitBones = (r: MotionKey, ref: MotionKey, palms: boolean): MotionKey => {
+  const hipY = r.hipY;
+  const sh: P2 = bone([0, hipY], [r.shX, r.shY], Math.hypot(ref.shX, ref.shY - ref.hipY));
   const lRoot: P2 = [sh[0] - 14, sh[1] + 8];
   const rRoot: P2 = [sh[0] + 12, sh[1] + 10];
-  let lElbow = bone(lRoot, lp(a.lElbow, b.lElbow, k), 37);
-  let rElbow = bone(rRoot, lp(a.rElbow, b.rElbow, k), 37);
-  let lHand = bone(lElbow, lp(a.lHand, b.lHand, k), 35);
-  let rHand = bone(rElbow, lp(a.rHand, b.rHand, k), 35);
-  // palms pressed together in both keys → keep them together all the way (both arms reach one point)
-  if (close(a.lHand, a.rHand) && close(b.lHand, b.rHand)) {
-    const t0 = lp(a.rHand, b.rHand, k);
-    const tgt: P2 = [t0[0] - sh[0] + sh[0], t0[1]];
-    [lElbow, lHand] = solveIK2(lRoot, tgt, 37, 35);
-    [rElbow, rHand] = solveIK2(rRoot, tgt, 37, 35);
+  let lElbow = bone(lRoot, r.lElbow, 37);
+  let rElbow = bone(rRoot, r.rElbow, 37);
+  let lHand = bone(lElbow, r.lHand, 35);
+  let rHand = bone(rElbow, r.rHand, 35);
+  // palms pressed together on both sides of the stretch → keep them together all the way
+  if (palms) {
+    [lElbow, lHand] = solveIK2(lRoot, r.rHand, 37, 35);
+    [rElbow, rHand] = solveIK2(rRoot, r.rHand, 37, 35);
   }
-  const lKnee = bone([-8, hipY + 4], lp(a.lKnee, b.lKnee, k), 38);
-  const rKnee = bone([8, hipY + 4], lp(a.rKnee, b.rKnee, k), 38);
+  const lKnee = bone([-8, hipY + 4], r.lKnee, 38);
+  const rKnee = bone([8, hipY + 4], r.rKnee, 38);
   return {
     hipY,
     shX: sh[0],
     shY: sh[1],
-    head: bone(sh, lp(a.head, b.head, k), 44),
+    head: bone(sh, r.head, 44),
     lElbow,
     lHand,
     rElbow,
     rHand,
     lKnee,
-    lFoot: bone(lKnee, lp(a.lFoot, b.lFoot, k), 38),
+    lFoot: bone(lKnee, r.lFoot, 38),
     rKnee,
-    rFoot: bone(rKnee, lp(a.rFoot, b.rFoot, k), 38),
+    rFoot: bone(rKnee, r.rFoot, 38),
   };
 };
 
@@ -138,6 +213,15 @@ export const separateArms = (k: MotionKey): MotionKey => {
   if (lHand[0] > k.shX - 30) [lElbow, lHand] = hangArm(lRoot, -1);
   if (rHand[0] < k.shX + 30) [rElbow, rHand] = hangArm(rRoot, 1);
   return {...k, lElbow, lHand, rElbow, rHand};
+};
+
+/** The drawn standing pose as a motion key: clips start from it and return to it, so there is no pop at the
+ *  switch between drawn and captured movement. */
+export const standKey = (): MotionKey => {
+  const [lElbow, lHand] = hangArm([-14, -136], -1);
+  const [rElbow, rHand] = hangArm([12, -134], 1);
+  return {hipY: -70, shX: 0, shY: -144, head: [0, -188], lElbow, lHand, rElbow, rHand,
+    lKnee: [-9, -28], lFoot: [-10, 0], rKnee: [9, -28], rFoot: [10, 0]};
 };
 
 /** Relaxed hanging arm (as in the drawn standing pose): nearly straight, angled slightly away from the body. */

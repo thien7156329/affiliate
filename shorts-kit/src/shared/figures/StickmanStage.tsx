@@ -1,6 +1,6 @@
 import React from "react";
 import {AiBackdrop, type AiBackdropItem} from "./AiBackdrop";
-import {blendKeys, groundKey, rigFromMotion, sampleMotion} from "./motion";
+import {blendKeys, groundKey, rigFromMotion, sampleMotion, standKey} from "./motion";
 import {MOTIONS} from "./motionLibrary";
 import {useCurrentFrame, useVideoConfig} from "remotion";
 import {fade, lerp, ramp} from "../motion/anim";
@@ -4245,13 +4245,17 @@ export const StickmanStage: React.FC<{
     const pb = prevLineBeat?.[side];
     const moved = Math.abs(beatDx(b, side === "right") - beatDx(pb, side === "right")) > 10 || beatDepth(b) !== beatDepth(pb);
     const lf = Math.max(0, sentenceLocalFrame - (moved ? walkFrames : 0));
+    const smooth = (k: number) => k * k * (3 - 2 * k);
     const clip = b?.motion ? MOTIONS[b.motion] : undefined;
-    if (clip) return rigFromMotion(sampleMotion(clip, lf / fpsV, b?.motion === "talk"));
+    if (clip) {
+      const m = sampleMotion(clip, lf / fpsV, b?.motion === "talk");
+      // ease in from the drawn standing pose over the first 8 frames (no snap into the clip's first key)
+      return rigFromMotion(lf < 8 ? groundKey(blendKeys(standKey(), m, smooth(lf / 8))) : m);
+    }
     const prevClip = pb?.motion ? MOTIONS[pb.motion] : undefined;
     if (prevClip && lf < 24) {
-      const k = Math.min(1, lf / 24);
-      const e = k * k * (3 - 2 * k);
-      return rigFromMotion(groundKey(blendKeys(sampleMotion(prevClip, 1e6), prevClip.keys[0], e)));
+      // the next line: rise smoothly from the clip's last pose back to the drawn standing pose
+      return rigFromMotion(groundKey(blendKeys(sampleMotion(prevClip, 1e6), standKey(), smooth(Math.min(1, lf / 24)))));
     }
     return undefined;
   };
