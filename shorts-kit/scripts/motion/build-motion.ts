@@ -54,7 +54,8 @@ const keys: MotionKey[] = sheet.figures.map(({pts}) => {
   // a bow goes at most ~85° from upright (torso about level), never folded down to the floor
   // kneeling (knees well below the hips' standing height) → the head must stay clear of the floor
   const kneeling = Math.abs(P(`${F}_kn`)[1] - P(`${F}_an`)[1]) < Math.hypot(...sub(P(`${F}_kn`), P(`${F}_an`))) * 0.5;
-  const MAX_BOW = ((kneeling ? 60 : 90) * Math.PI) / 180;
+  // kneeling bow: the back stops at ~40° (user-approved depth); the head goes lower instead (see neck below)
+  const MAX_BOW = ((kneeling ? 40 : 90) * Math.PI) / 180;
   const bowAng = Math.atan2(spine[0], -spine[1]);
   if (Math.abs(bowAng) > MAX_BOW) spine = [Math.sin(Math.sign(bowAng) * MAX_BOW), -Math.cos(MAX_BOW)];
   // photos exaggerate a forward head and lean (camera height, perspective): keep small leans half as strong and
@@ -67,6 +68,13 @@ const keys: MotionKey[] = sheet.figures.map(({pts}) => {
   neck = norm([spine[0] * 0.8 + neck[0] * 0.2, spine[1] * 0.8 + neck[1] * 0.2]);
   // when bowing the head follows the spine line (no head hanging below the back)
   if (Math.abs(bowAng) > (40 * Math.PI) / 180) neck = norm([spine[0] * 0.8 + neck[0] * 0.2, spine[1] * 0.8 + neck[1] * 0.2]);
+  // kneeling bow: the head drops below the line of the back (up to +30°, growing with the bow)
+  if (kneeling) {
+    const back = Math.atan2(spine[0], -spine[1]);
+    const extra = (30 * Math.PI) / 180 * Math.max(0, Math.min(1, (Math.abs(back) - 0.17) / 0.52));
+    const a = Math.atan2(neck[0], -neck[1]) + Math.sign(back) * extra;
+    neck = [Math.sin(a), -Math.cos(a)];
+  }
   const dir = (a: string, b: string) => norm(f(sub(P(b), P(a))));
 
   // build in a hip-at-origin frame
