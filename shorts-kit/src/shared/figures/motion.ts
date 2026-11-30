@@ -126,8 +126,23 @@ export const withWalkArms = (k: MotionKey): MotionKey => {
   return {...k, lElbow, lHand, rElbow, rHand};
 };
 
+/** Captured side views put both arms on top of each other in front of the chest; on a stickman that reads as
+ *  arms glued together. Keep the back arm behind the body line and the front arm in front of it (except palms
+ *  pressed together on purpose). */
+export const separateArms = (k: MotionKey): MotionKey => {
+  if (close(k.lHand, k.rHand)) return k;
+  const lRoot: P2 = [k.shX - 14, k.shY + 8];
+  const rRoot: P2 = [k.shX + 12, k.shY + 10];
+  let {lElbow, lHand, rElbow, rHand} = k;
+  if (lHand[0] > k.shX - 22) [lElbow, lHand] = solveIK2(lRoot, [k.shX - 30, Math.max(lHand[1], k.shY + 30)], 37, 35);
+  if (rHand[0] < k.shX + 22) [rElbow, rHand] = solveIK2(rRoot, [k.shX + 30, Math.max(rHand[1], k.shY + 30)], 37, 35);
+  return {...k, lElbow, lHand, rElbow, rHand};
+};
+
 /** Turn a motion pose into the Stickman's customRig (joints, not bezier controls). */
-export const rigFromMotion = (m: MotionKey): StickCustomRig => ({
+export const rigFromMotion = (m0: MotionKey): StickCustomRig => {
+  const m = separateArms(m0);
+  return {
   // the head leans with the neck (bowing → head tips forward)
   headTiltDeg: Math.max(-35, Math.min(35, (Math.atan2(m.head[0] - m.shX, m.shY - m.head[1]) * 180) / Math.PI * 0.5)),
   leanX: m.shX,
@@ -143,4 +158,5 @@ export const rigFromMotion = (m: MotionKey): StickCustomRig => ({
   rKnee: m.rKnee,
   rFoot: m.rFoot,
   joints: true,
-});
+  };
+};

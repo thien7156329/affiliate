@@ -2,15 +2,11 @@
 import type {MotionClip} from "./motion";
 import fall from "./motions/fall.json";
 import kneelBow from "./motions/kneel-bow.json";
-import startle from "./motions/startle.json";
-import talk from "./motions/talk.json";
 import walk from "./motions/walk.json";
 
 export const MOTIONS: Record<string, MotionClip> = {
   "fall": fall as MotionClip,
   "kneel-bow": kneelBow as MotionClip,
-  "startle": startle as MotionClip,
-  "talk": talk as MotionClip,
   "walk": walk as MotionClip,
 };
 export const MOTION_NAMES = Object.keys(MOTIONS);

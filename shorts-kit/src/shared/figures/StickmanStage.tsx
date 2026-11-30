@@ -167,7 +167,7 @@ export type StickmanCharBeat = {
    *  back (turned away). Changes are animated as a turn. */
   face?: "left" | "right" | "front" | "back";
   /** Story mode: a real-body motion clip played from the start of the line (see src/shared/figures/motions):
-   *  kneel-bow | talk | fall | startle | walk */
+   *  kneel-bow | fall */
   motion?: string;
 };
 export type StickmanLineBeat = {
