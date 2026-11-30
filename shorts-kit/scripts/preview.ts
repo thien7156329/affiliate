@@ -1437,7 +1437,12 @@ const route = async (req: Request, url: URL): Promise<Response> => {
     if (method === "POST" && mNext) {
       if (req.headers.get("x-sk-preview") !== "1")
         return json({ error: "missing x-sk-preview header" }, 400);
-      const ok = continueJob(decodeURIComponent(mNext[2]), mNext[1] === "redo" ? "redo" : "next");
+      const body = (await req.json().catch(() => ({}))) as { edits?: { i: number; text: string }[] };
+      const ok = continueJob(
+        decodeURIComponent(mNext[2]),
+        mNext[1] === "redo" ? "redo" : "next",
+        Array.isArray(body.edits) ? body.edits : [],
+      );
       return json({ ok, error: ok ? undefined : "Job không đang chờ duyệt" }, ok ? 200 : 404);
     }
   }
@@ -1473,6 +1478,7 @@ const route = async (req: Request, url: URL): Promise<Response> => {
       model?: string;
       voiceId?: string;
       reviewMode?: "chapter" | "all";
+      chapterMinutes?: number;
     };
     if (!body.prompt?.trim())
       return json({ error: "Vui lòng nhập nội dung hoặc chủ đề video!" }, 400);
@@ -1486,6 +1492,7 @@ const route = async (req: Request, url: URL): Promise<Response> => {
       model: body.model ?? "claude-opus-5-5-medium",
       voiceId: body.voiceId ?? "vieneu:Mai Bé Phương",
       reviewMode: body.reviewMode === "chapter" ? "chapter" : "all",
+      chapterMinutes: body.chapterMinutes,
     });
     return json({ job });
   }

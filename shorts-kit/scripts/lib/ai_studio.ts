@@ -451,7 +451,9 @@ export type StudioJob = {
   /** "chapter": stop after every ~2 min chapter draft and wait for Next; "all" (default): run start to end. */
   reviewMode?: "chapter" | "all";
   /** Draft chapters for review (file is relative to shorts-kit/; v busts the browser cache after a re-render). */
-  chapters?: { n: number; from: number; to: number; file: string; v: number }[];
+  chapters?: { n: number; from: number; to: number; file: string; v: number; lines: { i: number; text: string }[] }[];
+  /** Chapter length the user picked, in minutes. */
+  chapterMinutes?: number;
   /** 1-based chapter currently waiting for review. */
   reviewIndex?: number;
 };
@@ -459,15 +461,17 @@ export type StudioJob = {
 const jobs = new Map<string, StudioJob>();
 
 // ── Chapter review gate: the job waits here until the user presses Next / Re-render / Stop ──
-type GateAnswer = "next" | "redo";
+/** Text the user changed while reviewing a chapter (i = line index over the whole video). */
+export type LineEdit = { i: number; text: string };
+type GateAnswer = { action: "next" | "redo"; edits: LineEdit[] };
 const gates = new Map<string, { resolve: (a: GateAnswer) => void; reject: (e: Error) => void }>();
 
 /** Resume a job that is waiting for chapter review. */
-export const continueJob = (id: string, action: GateAnswer = "next"): boolean => {
+export const continueJob = (id: string, action: GateAnswer["action"] = "next", edits: LineEdit[] = []): boolean => {
   const g = gates.get(id);
   if (!g) return false;
   gates.delete(id);
-  g.resolve(action);
+  g.resolve({ action, edits });
   return true;
 };
 
@@ -1077,7 +1081,7 @@ QUY TẮC BẮT BUỘC:
   };
 };
 
-const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","laugh_belly"]);
+const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","laugh_belly"]);
 const MOOD_SET = new Set(["happy","shock","serious","sad","cool","idea","celebrate","confused","scheming"]);
 const PROP_SET = new Set(["none","phone","money","coffee","laptop","chart","question","bulb","peach","scroll","fan","sword","checklist","magnifier","pointer","gold","bowl","wheel","book","notebook","megaphone","soccer_ball","frying_pan","dumbbell","microphone","trophy","soda_can","water_bottle"]);
 const MOVE_SET = new Set(["stay","forward","back","left","right","near","far"]);
@@ -1085,6 +1089,28 @@ const STORY_SFX_IDS = new Set(["stinger","footsteps","knock","creak","scream","h
 const STORY_AMB_IDS = new Set(["crickets","rain","wind","clock","none"]);
 
 /** Keep only known values so a creative AI answer can never break the render. */
+/** A character stays on stage: gaps shorter than 3 lines are filled, appearances shorter than 2 lines are dropped. */
+export const stabilizePresence = <T extends Record<string, any>>(beats: T[]): T[] => {
+  for (const side of ["left", "right", "third"] as const) {
+    const on = beats.map((b) => Boolean(b?.[side]) && !b[side].hidden);
+    if (!beats.some((b) => b?.[side])) continue;
+    const runs = (value: boolean, shorterThan: number) => {
+      for (let i = 0; i < on.length; ) {
+        let j = i;
+        while (j < on.length && on[j] === on[i]) j++;
+        if (on[i] === value && j - i < shorterThan && !(i === 0 && j === on.length)) for (let k = i; k < j; k++) on[k] = !value;
+        i = j;
+      }
+    };
+    runs(false, 3);
+    runs(true, 2);
+    beats.forEach((b, i) => {
+      if (b?.[side]) (b as any)[side] = { ...b[side], hidden: !on[i] };
+    });
+  }
+  return beats;
+};
+
 const sanitizeLineBeats = (raw: unknown): StickmanSceneAct["lineBeats"] => {
   if (!Array.isArray(raw)) return undefined;
   const one = (c: any) => {
@@ -1099,7 +1125,7 @@ const sanitizeLineBeats = (raw: unknown): StickmanSceneAct["lineBeats"] => {
     if (c.speak === true) o.speak = true;
     return Object.keys(o).length ? o : undefined;
   };
-  return raw.slice(0, 40).map((b: any) => ({
+  return stabilizePresence(raw.slice(0, 40).map((b: any) => ({
     left: one(b?.left),
     right: one(b?.right),
     third: one(b?.third),
@@ -1117,7 +1143,7 @@ const sanitizeLineBeats = (raw: unknown): StickmanSceneAct["lineBeats"] => {
           },
         }
       : {}),
-  })) as any;
+  }))) as any;
 };
 
 const noAoDai = (o: any): any => (o === "ao_dai" ? "ao_ba_ba" : o);
@@ -1157,7 +1183,10 @@ PHONG CÁCH "GIẢI MÃ TÂM LINH":
   · "dialogues" để chuỗi rỗng — không có bong bóng thoại.
   · KHÔNG dùng "shake" (không rung lắc) và KHÔNG dùng pose "step_back": sợ hãi thể hiện bằng nét mặt (mood shock/sad), thân người đứng yên. TUYỆT ĐỐI KHÔNG dùng pose think / slump / crouch_inspect / analyze (tay đặt lên mặt, cằm, trán) trừ khi truyện nói rõ nhân vật đang suy nghĩ, ôm đầu hay cúi xuống xem xét thứ gì. Mọi di chuyển là ĐI BỘ từ điểm A tới điểm B (mặt hướng về đích): "move" left/right (ngang), "near" (đi lại gần, về phía người xem), "far" (đi ra xa, vào sâu trong cảnh); "back"/"forward" chỉ là đổi chỗ ngang.
   · NHỊP CHẬM, TỪ TỐN: mọi hành động chậm rãi, điềm đạm. CHỈ đổi chỗ ("move") khi truyện NÓI RÕ nhân vật đi/đến/lùi/ra cửa/vào nhà; không đi qua đi lại vô nghĩa, không đổi pose liên tục. Nhân vật chỉ đang nghe thì đứng yên, không đổi pose lung tung.
+  · HÀNH ĐỘNG CỤ THỂ (bắt buộc): nhân vật phải LÀM đúng việc câu đang kể, không đứng chỉ tay. KHÔNG dùng "explain" và "point". Quét nhà/quét sân → "sweep" (cầm chổi); giặt giũ/rửa/vo gạo → "wash"; cuốc đất/làm ruộng → "hoe"; gánh nước/gánh hàng → "carry_pole"; nấu ăn → "cook_toss"; ăn cơm → "sit_eat"; ngồi nghỉ/ngồi kể → "sit"; cúi xem → "crouch_inspect"; QUỲ LẠY trước miếu/bàn thờ/mộ → "kneel_back" (nhìn từ sau lưng); quỳ nhìn từ trước → "kneel_pray"; thắp hương / chắp tay vái TRƯỚC miếu, bàn thờ, mộ → "bow_back" (nhìn từ sau lưng); chắp tay chào/vái một người → "bow_respect". ĐÚNG CHỖ: việc nhà (quét, giặt, nấu, ăn) chỉ diễn khi cảnh đang ở nhà/sân nhà; cuốc/cấy chỉ ở ruộng; vái/lạy chỉ ở miếu, bàn thờ, mộ. Một việc kéo dài nhiều câu thì GIỮ NGUYÊN pose đó liên tục các câu ấy.
+  · NHÂN VẬT Ở LẠI TRÊN SÂN KHẤU: không bật/tắt "hidden" liên tục. Đã xuất hiện thì ở lại ít nhất 3 câu; chỉ ẩn khi cả đoạn từ 3 câu trở lên không liên quan tới họ.
   · CẢNH KHÔNG CÓ NGƯỜI: câu tả khung cảnh, không khí, thời gian, thư từ / tin nhắn / bài viết, tiếng động, hoặc việc xảy ra ở nơi nhân vật không có mặt thì đặt "hidden": true cho TẤT CẢ nhân vật ở câu đó, để bối cảnh (hoặc tờ "note") đứng một mình. KHÔNG bắt nhân vật xuất hiện ở mọi câu.
+  · VỊ TRÍ CỐ ĐỊNH: nhân vật không đổi chỗ trên sân khấu ("move" luôn "stay"). KHÔNG dùng "walk". Câu đang tả việc ĐI ĐƯỜNG (đi bộ đến trường, băng rừng, trên đường về…) → pose "travel" cho tất cả người cùng đi, các câu đi đường liền nhau giữ "travel", camera "wide". ĐÚNG GIỜ: truyện nói buổi sáng thì cảnh phải là buổi sáng, tối thì cảnh tối.
   · KHÔNG DI CHUYỂN VÔ NGHĨA: nhân vật KHÔNG đi lại, bước tới bước lui, quay qua quay lại khi truyện không nói. Đứng yên là mặc định; chỉ khi truyện nói "đi vào / bước ra / chạy tới / lại gần" mới dùng "move".
   · ĐỒ VẬT & ĐIỆN THOẠI: tay không là mặc định. Chỉ cầm vật khi CÂU ĐÓ nói tới vật ấy. Nói chuyện điện thoại / gọi / nghe máy → pose "phone_call" (điện thoại áp lên TAI), không cầm điện thoại giơ ra trước. Xem điện thoại / đọc tin nhắn → pose "check_phone". Không có vật vô cớ trên tay.
   · HAI NGƯỜI NÓI CHUYỆN PHẢI Ở GẦN NHAU: khi có đối thoại giữa 2 nhân vật (câu {Tên vai}, hoặc người kể đang kể việc họ trò chuyện), cả hai phải cùng có mặt (không hidden), đứng SÁT cạnh nhau, quay mặt vào nhau — dùng "move": "near" cho người đứng xa để lại gần TRƯỚC khi nói. TUYỆT ĐỐI không để một người đi ngang qua mặt người kia hoặc đứng cách xa nói vọng.
@@ -2975,56 +3004,96 @@ const runStoryCreate = async (
   job.finishedAt = Date.now();
 };
 
-/** Cut the narration into chapters of about `targetSec` seconds, always at a line boundary. */
-export const planChapters = (lines: { start: number; end: number }[], total: number, targetSec = 120): { from: number; to: number }[] => {
-  if (!lines.length) return [{ from: 0, to: total }];
-  const out: { from: number; to: number }[] = [];
-  let from = 0;
+/**
+ * Cut the narration into chapters of about `targetSec` seconds, as LINE ranges [a, b] (always whole sentences).
+ * Ranges are kept for the whole review, so editing one chapter never moves an approved chapter's sentences.
+ */
+export const planChapters = (lines: { start: number; end: number }[], targetSec = 120): { a: number; b: number }[] => {
+  const out: { a: number; b: number }[] = [];
+  let a = 0;
   for (let i = 0; i < lines.length; i++) {
-    const last = i === lines.length - 1;
-    if (last || lines[i].end - from >= targetSec) {
-      const to = last ? total : (lines[i].end + lines[i + 1].start) / 2;
-      out.push({ from, to });
-      from = to;
+    if (i === lines.length - 1 || lines[i].end - lines[a].start >= targetSec) {
+      out.push({ a, b: i });
+      a = i + 1;
     }
   }
   // a short tail is folded into the previous chapter
-  if (out.length > 1 && out[out.length - 1].to - out[out.length - 1].from < targetSec * 0.35) {
-    const tail = out.pop()!;
-    out[out.length - 1].to = tail.to;
+  const tail = out[out.length - 1];
+  if (out.length > 1 && lines[tail.b].end - lines[tail.a].start < targetSec * 0.35) {
+    out.pop();
+    out[out.length - 1].b = tail.b;
   }
   return out;
 };
 
-/** Render a half-size draft per chapter and wait for the user's Next after each one. */
+type VoiceFile = { duration: number; lines: { start: number; end: number }[] };
+const chapterSeconds = (voice: VoiceFile, r: { a: number; b: number }) => {
+  const l = voice.lines;
+  const from = r.a === 0 ? 0 : (l[r.a - 1].end + l[r.a].start) / 2;
+  const to = r.b >= l.length - 1 ? voice.duration : (l[r.b].end + l[r.b + 1].start) / 2;
+  return { from: Math.round(from * 100) / 100, to: Math.round(to * 100) / 100 };
+};
+
+/** Render a half-size draft per chapter and wait for Next (or edited sentences → new voice → new draft). */
 const reviewChapters = async (job: StudioJob, id: string, aspectRatio: StudioAspectRatio) => {
-  const vpath = join(REPO, "src", "videos", id, "voice.json");
-  const voice = JSON.parse(readFileSync(vpath, "utf8")) as { duration: number; lines: { start: number; end: number }[] };
-  const plan = planChapters(voice.lines, voice.duration);
+  const dir = join(REPO, "src", "videos", id);
+  const readVoice = () => JSON.parse(readFileSync(join(dir, "voice.json"), "utf8")) as VoiceFile;
+  const readNar = () => JSON.parse(readFileSync(join(dir, "narration.json"), "utf8"));
+  const narLines = (nar: any): any[] => nar.scenes.flatMap((s: any) => s.lines);
+  const minutes = job.chapterMinutes ?? 2;
+  const plan = planChapters(readVoice().lines, minutes * 60);
   const folder = aspectRatio === "16:9" ? "out-long" : "out";
-  job.chapters = plan.map((c, i) => ({
-    n: i + 1,
-    from: Math.round(c.from * 10) / 10,
-    to: Math.round(c.to * 10) / 10,
-    file: `${folder}/${id}/chapters/ch${String(i + 1).padStart(2, "0")}.mp4`,
-    v: 0,
-  }));
-  job.logs.push(`[Duyệt chương] ${plan.length} chương (~2 phút/chương): ${job.chapters.map((c) => `${c.from}–${c.to}s`).join(", ")}`);
-  for (let i = 0; i < plan.length; i++) {
-    const ch = job.chapters[i];
+  const rendered = new Map<number, number>();
+  const publish = () => {
+    const voice = readVoice();
+    const all = narLines(readNar());
+    job.chapters = plan.map((r, i) => ({
+      n: i + 1,
+      ...chapterSeconds(voice, r),
+      file: `${folder}/${id}/chapters/ch${String(i + 1).padStart(2, "0")}.mp4`,
+      v: rendered.get(i + 1) ?? 0,
+      lines: all.slice(r.a, r.b + 1).map((l: any, k: number) => ({ i: r.a + k, text: String(l.text) })),
+    }));
+  };
+  publish();
+  job.logs.push(`[Duyệt chương] ${plan.length} chương (~${minutes} phút/chương)`);
+
+  for (let k = 0; k < plan.length; k++) {
     for (;;) {
       throwIfCancelled(job);
       job.status = "running";
       job.reviewIndex = undefined;
+      publish();
+      const ch = job.chapters![k];
       await runStepCmd(job, `Đang dựng bản xem thử chương ${ch.n}/${plan.length} (${ch.from}–${ch.to}s)…`, 64, [
         "run", "chapter", id, `--from=${ch.from}`, `--to=${ch.to}`, `--n=${ch.n}`,
       ]);
-      ch.v = Date.now();
+      rendered.set(ch.n, Date.now());
+      publish();
       job.status = "review";
       job.reviewIndex = ch.n;
-      job.step = `⏸ Chương ${ch.n}/${plan.length} đã xong, xem rồi bấm "Tiếp tục" (hoặc "Dựng lại chương")`;
+      job.step = `⏸ Chương ${ch.n}/${plan.length} đã xong, xem rồi bấm "Tiếp tục" (hoặc sửa chữ và "Tạo lại chương")`;
       const answer = await new Promise<GateAnswer>((resolve, reject) => gates.set(id, { resolve, reject }));
-      if (answer === "next") break;
+      if (answer.action === "next") break;
+
+      // apply the edited sentences of this chapter, read the voice again, then draft this chapter again
+      const nar = readNar();
+      const all = narLines(nar);
+      let changed = 0;
+      for (const e of answer.edits) {
+        const text = sanitizeSpoken(String(e.text ?? "").trim());
+        if (e.i < plan[k].a || e.i > plan[k].b || !all[e.i] || !text || text === all[e.i].text) continue;
+        all[e.i].text = text;
+        changed++;
+      }
+      if (changed) {
+        writeFileSync(join(dir, "narration.json"), `${JSON.stringify(nar, null, 2)}\n`);
+        job.status = "running";
+        job.reviewIndex = undefined;
+        job.logs.push(`[Duyệt chương] Chương ${k + 1}: sửa ${changed} câu → đọc lại giọng`);
+        await runStepCmd(job, `Đang đọc lại giọng (${changed} câu đã sửa)…`, 64, ["run", "tts", id, "--force"]);
+        syncStoryboard(id);
+      }
     }
   }
   job.status = "running";
@@ -3041,8 +3110,10 @@ export const startCreateAndRender = (opts: {
   aspectRatio?: StudioAspectRatio;
   voiceId?: string;
   model?: string;
-  /** "chapter": pause after every ~2 min draft chapter until the user presses Next. */
+  /** "chapter": pause after every draft chapter until the user presses Next. */
   reviewMode?: "chapter" | "all";
+  /** Chapter length in minutes (1–10, default 2). */
+  chapterMinutes?: number;
 }): StudioJob => {
   const style: StudioStyle = opts.style ?? "stickman";
   const mode: StudioMode = opts.mode ?? "ai";
@@ -3055,8 +3126,8 @@ export const startCreateAndRender = (opts: {
   const auto = opts.duration === "auto" ? resolveAutoDuration(opts.prompt, opts.style ?? "stickman", aspectRatio) : null;
   let duration: StudioDuration = auto?.duration ?? opts.duration ?? (aspectRatio === "16:9" ? "story" : "medium");
   const voiceId = opts.voiceId ?? "vieneu:Mai Bé Phương";
-  // Ghost-story flow: Anh Minh B is ALWAYS the narrator, whatever the dropdown says.
-  const chosenVoice = parseVoiceOption(style === "spirit" ? "vieneu:Anh Minh B" : voiceId);
+  // Long ghost-story videos: Anh Minh B is ALWAYS the narrator. Shorts keep the voice picked in the dropdown.
+  const chosenVoice = parseVoiceOption(style === "spirit" && aspectRatio === "16:9" ? "vieneu:Anh Minh B" : voiceId);
 
   let id = opts.id
     ? slugify(opts.id)
@@ -3079,6 +3150,7 @@ export const startCreateAndRender = (opts: {
     logs: [],
     startedAt: Date.now(),
     reviewMode: opts.reviewMode === "chapter" ? "chapter" : "all",
+    chapterMinutes: Math.min(10, Math.max(1, Number(opts.chapterMinutes) || 2)),
   };
   if (auto) {
     job.logs.push(

@@ -1371,6 +1371,14 @@ function getChromePath(): string {
   const macPath = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
   if (fs.existsSync(macPath)) return macPath;
 
+  if (process.platform === "win32") {
+    const winPath = [process.env.PROGRAMFILES, process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA]
+      .filter(Boolean)
+      .map((root) => path.join(root as string, "Google", "Chrome", "Application", "chrome.exe"))
+      .find((p) => fs.existsSync(p));
+    if (winPath) return winPath;
+  }
+
   console.warn("⚠️  Chrome not found at default path, using bundled Chromium (no saved session)");
   return "";
 }
