@@ -9,7 +9,7 @@
  */
 import {mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import {join, resolve} from "node:path";
-import type {MotionClip, MotionKey, P2} from "../../src/shared/figures/motion";
+import {solveIK2, type MotionClip, type MotionKey, type P2} from "../../src/shared/figures/motion";
 
 const [src, name, timing] = process.argv.slice(2);
 if (!src || !name) {
@@ -50,8 +50,16 @@ const keys: MotionKey[] = sheet.figures.map(({pts}) => {
 
   const hipMid = mid(P("l_hip"), P("r_hip"));
   const shMid = mid(P("l_sh"), P("r_sh"));
-  const spine = norm(f(sub(shMid, hipMid)));
-  const neck = norm(f(sub(earMid, shMid)));
+  let spine = norm(f(sub(shMid, hipMid)));
+  // a bow goes at most ~85° from upright (torso about level), never folded down to the floor
+  // kneeling (knees well below the hips' standing height) → the head must stay clear of the floor
+  const kneeling = Math.abs(P(`${F}_kn`)[1] - P(`${F}_an`)[1]) < Math.hypot(...sub(P(`${F}_kn`), P(`${F}_an`))) * 0.5;
+  const MAX_BOW = ((kneeling ? 60 : 90) * Math.PI) / 180;
+  const bowAng = Math.atan2(spine[0], -spine[1]);
+  if (Math.abs(bowAng) > MAX_BOW) spine = [Math.sin(Math.sign(bowAng) * MAX_BOW), -Math.cos(MAX_BOW)];
+  let neck = norm(f(sub(earMid, shMid)));
+  // when bowing the head follows the spine line (no head hanging below the back)
+  if (Math.abs(bowAng) > (40 * Math.PI) / 180) neck = norm([spine[0] * 0.8 + neck[0] * 0.2, spine[1] * 0.8 + neck[1] * 0.2]);
   const dir = (a: string, b: string) => norm(f(sub(P(b), P(a))));
 
   // build in a hip-at-origin frame
@@ -60,10 +68,17 @@ const keys: MotionKey[] = sheet.figures.map(({pts}) => {
   const head = add(sh, mul(neck, L.neck));
   const lRoot = add(sh, [-14, 8]);
   const rRoot = add(sh, [12, 10]);
-  const lElbow = add(lRoot, mul(dir(`${B}_sh`, `${B}_el`), L.upper));
-  const lHand = add(lElbow, mul(dir(`${B}_el`, `${B}_wr`), L.fore));
-  const rElbow = add(rRoot, mul(dir(`${F}_sh`, `${F}_el`), L.upper));
-  const rHand = add(rElbow, mul(dir(`${F}_el`, `${F}_wr`), L.fore));
+  let lElbow = add(lRoot, mul(dir(`${B}_sh`, `${B}_el`), L.upper));
+  let lHand = add(lElbow, mul(dir(`${B}_el`, `${B}_wr`), L.fore));
+  let rElbow = add(rRoot, mul(dir(`${F}_sh`, `${F}_el`), L.upper));
+  let rHand = add(rElbow, mul(dir(`${F}_el`, `${F}_wr`), L.fore));
+  // palms together in the photo (wrists almost touching) → both hands meet at one point in front of the chest
+  const bodyH = Math.hypot(...sub(P(`${F}_an`), earMid));
+  if (Math.hypot(...sub(P("l_wr"), P("r_wr"))) < bodyH * 0.07) {
+    const meet: P2 = [Math.max(lHand[0], rHand[0], sh[0] + 22), (lHand[1] + rHand[1]) / 2];
+    [lElbow, lHand] = solveIK2(lRoot, meet, L.upper, L.fore);
+    [rElbow, rHand] = solveIK2(rRoot, meet, L.upper, L.fore);
+  }
   const lKnee = add([-8, 4], mul(dir(`${B}_hip`, `${B}_kn`), L.thigh));
   const lFoot = add(lKnee, mul(dir(`${B}_kn`, `${B}_an`), L.shin));
   const rKnee = add([8, 4], mul(dir(`${F}_hip`, `${F}_kn`), L.thigh));

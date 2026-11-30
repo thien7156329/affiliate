@@ -468,6 +468,8 @@ export const Stickman: React.FC<{
   swapFrames?: number[];
   /** Optional custom bone/keyframe rig or MDM mocap override */
   customRig?: StickCustomRig;
+  /** Camera angle on the figure: side (profile, default), front (facing the viewer) or back (seen from behind). */
+  view?: "side" | "front" | "back";
   /** Optional AI-generated raw SVG for any custom handheld prop/weapon */
   customPropSvg?: string;
 }> = ({
@@ -502,6 +504,7 @@ export const Stickman: React.FC<{
   seed = 1,
   swapFrames = [],
   customRig,
+  view = "side",
   customPropSvg,
 }) => {
   const now = useCurrentFrame();
@@ -510,6 +513,28 @@ export const Stickman: React.FC<{
   if (eerie && (mood === "happy" || mood === "cool" || mood === "celebrate" || mood === "idea" || mood === "scheming")) mood = "serious";
   if (eerie && color === "#FFFFFF") color = "#E7E5E4";
   const look = eerie || storyLook;
+  // front / back views: a symmetric standing skeleton (arms hanging at both sides, feet apart)
+  const frontal = view === "front" || view === "back";
+  if (frontal && !customRig?.joints) {
+    const sway = Math.sin(f * 0.06 + (colorKey ? hashKey(colorKey) : 0)) * 1.5;
+    customRig = {
+      ...customRig,
+      joints: true,
+      leanX: 0,
+      hipY: -70,
+      shY: -144,
+      head: [0, -188],
+      headTiltDeg: 0,
+      lElbow: [-33, -112],
+      lHand: [-37 - sway, -76],
+      rElbow: [33, -112],
+      rHand: [37 + sway, -76],
+      lKnee: [-12, -34],
+      lFoot: [-14, 0],
+      rKnee: [12, -34],
+      rFoot: [14, 0],
+    };
+  }
   // no age/gender from the script → read it from the Vietnamese name ("Chị Lan", "Cụ Ông", "Bé Na")
   const guessed = look && colorKey ? guessAgeGender(colorKey) : {};
   const age: StickAge = ageProp ?? guessed.age ?? "adult";
@@ -773,10 +798,15 @@ export const Stickman: React.FC<{
   const legSegLen = 38;
   const lIK = solveLegIK([-8, hipY + 4], [lFootX, lFootY], legSegLen, legSegLen);
   const rIK = solveLegIK([8, hipY + 4], [rFootX, rFootY], legSegLen, legSegLen);
+  // limb roots: profile (3/4) body vs front/back (shoulders and hips spread to both sides)
+  const armRootL: [number, number] = frontal ? [shX - 24, shY + 10] : [shX - 14, shY + 8];
+  const armRootR: [number, number] = frontal ? [shX + 24, shY + 10] : [shX + 12, shY + 10];
+  const legRootL: [number, number] = frontal ? [-11, hipY + 4] : [-8, hipY + 4];
+  const legRootR: [number, number] = frontal ? [11, hipY + 4] : [8, hipY + 4];
   // a quadratic limb passes through its midpoint at (start + 2·control + end) / 4 → control = 2·joint − (start + end) / 2
   const ctrl = (j: [number, number], a: [number, number], b: [number, number]): [number, number] => [2 * j[0] - (a[0] + b[0]) / 2, 2 * j[1] - (a[1] + b[1]) / 2];
-  const lKneeRig = customRig?.lKnee && customRig.joints ? ctrl(customRig.lKnee, [-8, hipY + 4], [lFootX, lFootY]) : customRig?.lKnee;
-  const rKneeRig = customRig?.rKnee && customRig.joints ? ctrl(customRig.rKnee, [8, hipY + 4], [rFootX, rFootY]) : customRig?.rKnee;
+  const lKneeRig = customRig?.lKnee && customRig.joints ? ctrl(customRig.lKnee, legRootL, [lFootX, lFootY]) : customRig?.lKnee;
+  const rKneeRig = customRig?.rKnee && customRig.joints ? ctrl(customRig.rKnee, legRootR, [rFootX, rFootY]) : customRig?.rKnee;
   const lKneeX = lKneeRig ? lKneeRig[0] : isKneel ? 16 : isSeated ? 24 : isClimb ? 18 : pose === "crouch_inspect" ? 14 : isLocomotion ? lIK[0] : -8;
   const rKneeX = rKneeRig ? rKneeRig[0] : isKneel ? 26 : isSeated ? 30 : isClimb ? 28 : pose === "crouch_inspect" ? 24 : isLocomotion ? rIK[0] : 12;
   const lKneeY = lKneeRig ? lKneeRig[1] : isKneel ? -3 : isSeated ? -44 : isClimb ? hipY + 18 + lStep * 10 : pose === "crouch_inspect" ? -26 : isLocomotion ? lIK[1] : (hipY + lFootY) * 0.52;
@@ -1246,8 +1276,8 @@ export const Stickman: React.FC<{
 
   if (customRig?.lHand) lHand = customRig.lHand;
   if (customRig?.rHand) rHand = customRig.rHand;
-  if (customRig?.lElbow) lElbow = customRig.joints ? ctrl(customRig.lElbow, [shX - 14, shY + 8], lHand) : customRig.lElbow;
-  if (customRig?.rElbow) rElbow = customRig.joints ? ctrl(customRig.rElbow, [shX + 12, shY + 10], rHand) : customRig.rElbow;
+  if (customRig?.lElbow) lElbow = customRig.joints ? ctrl(customRig.lElbow, armRootL, lHand) : customRig.lElbow;
+  if (customRig?.rElbow) rElbow = customRig.joints ? ctrl(customRig.rElbow, armRootR, rHand) : customRig.rElbow;
 
   const dir = flip ? -1 : 1;
   const isChewing = pose === "sit_eat" && eatCycle > 0.45;
@@ -1333,6 +1363,22 @@ export const Stickman: React.FC<{
 
   const showUnderEyeBags = !look && (mood === "shock" || mood === "sad" || mood === "confused" || pose === "tired" || pose === "think");
 
+  // motion clips: the foot sits at a right angle to the shin (toes forward); kneeling → the foot lies flat behind
+  const footOval = (knee: [number, number] | undefined, fx: number, fy: number, off: number) => {
+    if (frontal) return {cx: fx + Math.sign(fx || 1) * 4, cy: fy + 1, rot: 0, flat: true};
+    if (!customRig?.joints || !knee) return null;
+    const dx = fx - knee[0];
+    const dy = fy - knee[1];
+    const l = Math.hypot(dx, dy) || 1;
+    if (knee[1] > -14 && dx < 0) return {cx: fx - 4, cy: fy - 3, rot: 0, flat: true}; // kneeling: instep down, behind
+    let ang = (Math.atan2(-dx / l, dy / l) * 180) / Math.PI; // 0 = level, toes forward
+    ang = Math.max(-35, Math.min(35, ang));
+    const r = (ang * Math.PI) / 180;
+    return {cx: fx + Math.cos(r) * off, cy: fy + 2 + Math.sin(r) * off, rot: ang, flat: false};
+  };
+  const lFootO = footOval(customRig?.lKnee, lFootX, lFootY, 5);
+  const rFootO = footOval(customRig?.rKnee, rFootX, rFootY, 6);
+
   // motion clips bend the back: draw the torso upright (same spine length) and rotate it about the hip
   const spineLen = Math.hypot(shX, shY - hipY);
   const torsoRot = customRig?.joints ? (Math.atan2(shX, hipY - shY) * 180) / Math.PI : 0;
@@ -1364,18 +1410,18 @@ export const Stickman: React.FC<{
         )}
 
         {/* Back Leg (trouser colour + dark outline) */}
-        <path d={`M -8 ${hipY + 4} Q ${lKneeX} ${lKneeY} ${lFootX} ${lFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? 16 : 6} strokeLinecap="round" fill="none" />
-        <path d={`M -8 ${hipY + 4} Q ${lKneeX} ${lKneeY} ${lFootX} ${lFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? 12 : 0} strokeLinecap="round" fill="none" />
+        <path d={`M ${legRootL[0]} ${legRootL[1]} Q ${lKneeX} ${lKneeY} ${lFootX} ${lFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? 16 : 6} strokeLinecap="round" fill="none" />
+        <path d={`M ${legRootL[0]} ${legRootL[1]} Q ${lKneeX} ${lKneeY} ${lFootX} ${lFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? 12 : 0} strokeLinecap="round" fill="none" />
         {bottom === "shorts" ? (
-          <path d={`M -8 ${hipY + 4} L ${(-8 + lKneeX) / 2} ${(hipY + 4 + lKneeY) / 2}`} stroke={PANTS_C} strokeWidth={14} strokeLinecap="butt" fill="none" />
+          <path d={`M ${legRootL[0]} ${legRootL[1]} L ${(legRootL[0] + lKneeX) / 2} ${(hipY + 4 + lKneeY) / 2}`} stroke={PANTS_C} strokeWidth={14} strokeLinecap="butt" fill="none" />
         ) : null}
         {/* Back Oval Cartoon Foot with Cycloid Ankle Pitch */}
         <ellipse
-          cx={lFootX + 5}
-          cy={lFootY + 2}
-          rx={12}
-          ry={5.5}
-          transform={lFootPitch ? `rotate(${lFootPitch.toFixed(1)} ${lFootX + 5} ${lFootY + 2})` : undefined}
+          cx={lFootO ? lFootO.cx : lFootX + 5}
+          cy={lFootO ? lFootO.cy : lFootY + 2}
+          rx={lFootO?.flat ? 10 : 12}
+          ry={lFootO?.flat ? 4.5 : 5.5}
+          transform={lFootO ? (lFootO.rot ? `rotate(${lFootO.rot.toFixed(1)} ${lFootO.cx} ${lFootO.cy})` : undefined) : lFootPitch ? `rotate(${lFootPitch.toFixed(1)} ${lFootX + 5} ${lFootY + 2})` : undefined}
           fill="#FFFFFF"
           stroke="#111827"
           strokeWidth={3.5}
@@ -1404,7 +1450,7 @@ export const Stickman: React.FC<{
               <path d={torsoD} fill={baseTorsoFill} />
 
               {/* Clipped 2D Cartoon Outfit Details (angled 3/4 inward +X toward the conversation partner) */}
-              <g clipPath={`url(#${torsoClipId})`}>
+              <g clipPath={`url(#${torsoClipId})`} display={view === "back" ? "none" : undefined}>
                 {shirtPattern === "stripes"
                   ? [0, 1, 2, 3, 4, 5].map((i) => (
                       <rect key={i} x={-60} y={shY + 6 + i * 16} width={120} height={6} fill="rgba(255,255,255,0.16)" />
@@ -1740,18 +1786,18 @@ export const Stickman: React.FC<{
         </g>
 
         {/* Front Leg (trouser colour + dark outline) */}
-        <path d={`M 8 ${hipY + 4} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? 16 : 6} strokeLinecap="round" fill="none" />
-        <path d={`M 8 ${hipY + 4} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? 12 : 0} strokeLinecap="round" fill="none" />
+        <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? 16 : 6} strokeLinecap="round" fill="none" />
+        <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? 12 : 0} strokeLinecap="round" fill="none" />
         {bottom === "shorts" ? (
-          <path d={`M 8 ${hipY + 4} L ${(8 + rKneeX) / 2} ${(hipY + 4 + rKneeY) / 2}`} stroke={PANTS_C} strokeWidth={14} strokeLinecap="butt" fill="none" />
+          <path d={`M ${legRootR[0]} ${legRootR[1]} L ${(legRootR[0] + rKneeX) / 2} ${(hipY + 4 + rKneeY) / 2}`} stroke={PANTS_C} strokeWidth={14} strokeLinecap="butt" fill="none" />
         ) : null}
         {/* Front Oval Cartoon Foot with Cycloid Ankle Pitch */}
         <ellipse
-          cx={rFootX + 6}
-          cy={rFootY + 2}
-          rx={12.5}
-          ry={5.8}
-          transform={rFootPitch ? `rotate(${rFootPitch.toFixed(1)} ${rFootX + 6} ${rFootY + 2})` : undefined}
+          cx={rFootO ? rFootO.cx : rFootX + 6}
+          cy={rFootO ? rFootO.cy : rFootY + 2}
+          rx={rFootO?.flat ? 10.5 : 12.5}
+          ry={rFootO?.flat ? 4.8 : 5.8}
+          transform={rFootO ? (rFootO.rot ? `rotate(${rFootO.rot.toFixed(1)} ${rFootO.cx} ${rFootO.cy})` : undefined) : rFootPitch ? `rotate(${rFootPitch.toFixed(1)} ${rFootX + 6} ${rFootY + 2})` : undefined}
           fill="#FFFFFF"
           stroke="#111827"
           strokeWidth={3.5}
@@ -1802,6 +1848,10 @@ export const Stickman: React.FC<{
           {/* Re-stroke head outline cleanly on top of shadow */}
           <circle cx={headX} cy={headY} r={42} fill="none" stroke="#111827" strokeWidth={4.5} />
 
+          {view === "back" && (
+            // seen from behind: the back of the head is all hair (grey for elders), round bun stays on top
+            <circle cx={headX} cy={headY + 2} r={40} fill={age === "elder" ? "#E5E7EB" : "#2A1D17"} stroke={age === "elder" ? "#6B7280" : "#0B0F17"} strokeWidth={3} />
+          )}
           {/* Hair (under any hat) */}
           {hair === "side_swoop" && (
             <g transform={`translate(${headX} ${headY})`}>
@@ -1855,7 +1905,7 @@ export const Stickman: React.FC<{
                   // hair cap (black)
                   <path d="M -40 -12 C -44 -50, 40 -54, 41 -12 Q 28 -30, 0 -30 Q -26 -30, -40 -12 Z" fill={fill} stroke="#111827" strokeWidth={2.5} strokeLinejoin="round" />
                 )}
-                {grey && !f ? (
+                {grey && !f && view !== "back" ? (
                   // grandpa (like the reference): short dark moustache right above the mouth + small pointed white goatee
                   // under the chin. The face is 3/4, so the mouth sits at (+15, +21) from the head centre.
                   <>
@@ -1998,7 +2048,7 @@ export const Stickman: React.FC<{
           )}
 
           {/* story mode: the face looks straight at the viewer — eyes + mouth centred on the head (the default is a 3/4 face) */}
-          <g transform={look ? "translate(-15 0)" : undefined}>
+          <g transform={look ? "translate(-15 0)" : undefined} display={view === "back" ? "none" : undefined}>
           {/* Expressive Cartoon Eyes + Lidded Half-Blink + Pupils + Eyebrows + Under-eye Bags */}
           {mood === "cool" || accessory === "scammer_bling" ? (
             <g>
@@ -2341,14 +2391,14 @@ export const Stickman: React.FC<{
 
         {/* Back Arm — drawn AFTER the torso so it is never hidden behind the body (the "one-armed" bug) */}
         <path
-          d={`M ${shX - 14} ${shY + 8} Q ${lElbow[0]} ${lElbow[1]} ${lHand[0]} ${lHand[1]}`}
+          d={`M ${armRootL[0]} ${armRootL[1]} Q ${lElbow[0]} ${lElbow[1]} ${lHand[0]} ${lHand[1]}`}
           stroke={LIMB_OUTLINE}
           strokeWidth={look ? 16 : 6}
           strokeLinecap="round"
           fill="none"
         />
         <path
-          d={`M ${shX - 14} ${shY + 8} Q ${lElbow[0]} ${lElbow[1]} ${lHand[0]} ${lHand[1]}`}
+          d={`M ${armRootL[0]} ${armRootL[1]} Q ${lElbow[0]} ${lElbow[1]} ${lHand[0]} ${lHand[1]}`}
           stroke={SLEEVE_BACK}
           strokeWidth={look ? 12 : 0}
           strokeLinecap="round"
@@ -2404,14 +2454,14 @@ export const Stickman: React.FC<{
 
         {/* Front Arm (drawn in front of body & head so chin-touching / checklist-holding looks natural) */}
         <path
-          d={`M ${shX + 12} ${shY + 10} Q ${rElbow[0]} ${rElbow[1]} ${rHand[0]} ${rHand[1]}`}
+          d={`M ${armRootR[0]} ${armRootR[1]} Q ${rElbow[0]} ${rElbow[1]} ${rHand[0]} ${rHand[1]}`}
           stroke={LIMB_OUTLINE}
           strokeWidth={look ? 16 : 6}
           strokeLinecap="round"
           fill="none"
         />
         <path
-          d={`M ${shX + 12} ${shY + 10} Q ${rElbow[0]} ${rElbow[1]} ${rHand[0]} ${rHand[1]}`}
+          d={`M ${armRootR[0]} ${armRootR[1]} Q ${rElbow[0]} ${rElbow[1]} ${rHand[0]} ${rHand[1]}`}
           stroke={SLEEVE}
           strokeWidth={look ? 12 : 0}
           strokeLinecap="round"

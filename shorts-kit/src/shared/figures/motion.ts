@@ -31,6 +31,21 @@ const bone = (root: P2, p: P2, len: number): P2 => {
   return [root[0] + ((p[0] - root[0]) / d) * len, root[1] + ((p[1] - root[1]) / d) * len];
 };
 
+/** 2-bone IK: elbow/knee for a limb from `root` reaching `target`, bending toward +y (down) unless `up`. */
+export const solveIK2 = (root: P2, target: P2, l1: number, l2: number, up = false): [P2, P2] => {
+  const dx = target[0] - root[0];
+  const dy = target[1] - root[1];
+  const d = Math.min(Math.hypot(dx, dy) || 0.001, l1 + l2 - 0.01);
+  const base = Math.atan2(dy, dx);
+  const a = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
+  const e1: P2 = [root[0] + Math.cos(base + a) * l1, root[1] + Math.sin(base + a) * l1];
+  const e2: P2 = [root[0] + Math.cos(base - a) * l1, root[1] + Math.sin(base - a) * l1];
+  const elbow = (e1[1] > e2[1]) !== up ? e1 : e2;
+  const end: P2 = [root[0] + Math.cos(base) * d, root[1] + Math.sin(base) * d];
+  return [elbow, end];
+};
+const close = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 4;
+
 export const motionDuration = (c: MotionClip) => c.holds.reduce((a, b) => a + b, 0) + c.moves.reduce((a, b) => a + b, 0);
 
 /** Pose at time `sec` (clamped to the clip; `loop` wraps around). */
@@ -67,8 +82,17 @@ export const blendKeys = (a: MotionKey, b: MotionKey, k: number): MotionKey => {
   const sh: P2 = bone([0, hipY], [lerp(a.shX, b.shX, k), lerp(a.shY, b.shY, k)], Math.hypot(a.shX, a.shY - a.hipY));
   const lRoot: P2 = [sh[0] - 14, sh[1] + 8];
   const rRoot: P2 = [sh[0] + 12, sh[1] + 10];
-  const lElbow = bone(lRoot, lp(a.lElbow, b.lElbow, k), 32);
-  const rElbow = bone(rRoot, lp(a.rElbow, b.rElbow, k), 32);
+  let lElbow = bone(lRoot, lp(a.lElbow, b.lElbow, k), 32);
+  let rElbow = bone(rRoot, lp(a.rElbow, b.rElbow, k), 32);
+  let lHand = bone(lElbow, lp(a.lHand, b.lHand, k), 32);
+  let rHand = bone(rElbow, lp(a.rHand, b.rHand, k), 32);
+  // palms pressed together in both keys → keep them together all the way (both arms reach one point)
+  if (close(a.lHand, a.rHand) && close(b.lHand, b.rHand)) {
+    const t0 = lp(a.rHand, b.rHand, k);
+    const tgt: P2 = [t0[0] - sh[0] + sh[0], t0[1]];
+    [lElbow, lHand] = solveIK2(lRoot, tgt, 32, 32);
+    [rElbow, rHand] = solveIK2(rRoot, tgt, 32, 32);
+  }
   const lKnee = bone([-8, hipY + 4], lp(a.lKnee, b.lKnee, k), 38);
   const rKnee = bone([8, hipY + 4], lp(a.rKnee, b.rKnee, k), 38);
   return {
@@ -77,9 +101,9 @@ export const blendKeys = (a: MotionKey, b: MotionKey, k: number): MotionKey => {
     shY: sh[1],
     head: bone(sh, lp(a.head, b.head, k), 44),
     lElbow,
-    lHand: bone(lElbow, lp(a.lHand, b.lHand, k), 32),
+    lHand,
     rElbow,
-    rHand: bone(rElbow, lp(a.rHand, b.rHand, k), 32),
+    rHand,
     lKnee,
     lFoot: bone(lKnee, lp(a.lFoot, b.lFoot, k), 38),
     rKnee,
