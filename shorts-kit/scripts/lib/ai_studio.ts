@@ -1,3 +1,4 @@
+import { tool } from "./proc";
 import "./proc"; // side effect: puts a bundled ffmpeg/ffprobe on PATH when the system has none
 import {MOTION_NAMES} from "../../src/shared/figures/motionLibrary";
 import { createHash } from "node:crypto";
@@ -367,7 +368,7 @@ export const synthesizeVoiceSample = async (
       throw new Error(await new Response(p1.stderr).text());
     const p2 = Bun.spawn(
       [
-        "ffmpeg",
+        tool("ffmpeg"),
         "-y",
         "-v",
         "error",
@@ -416,7 +417,7 @@ export const synthesizeVoiceSample = async (
   const wavFile = join(workDir, "line-0.wav");
   const ff = Bun.spawn(
     [
-      "ffmpeg",
+      tool("ffmpeg"),
       "-y",
       "-v",
       "error",

@@ -3898,7 +3898,16 @@ export const StickmanStage: React.FC<{
         ? rawActRightProp
         : autoContextualRightProp;
   // per-line acting (lineBeats) belongs to the story style only; the classic stickman keeps its own choreography
-  const lineBeat: StickmanLineBeat | undefined = minimalUi ? activeAct?.lineBeats?.[sceneLineIdx] : undefined;
+  const asClip = (b: StickmanLineBeat | undefined): StickmanLineBeat | undefined => {
+    if (!b) return b;
+    const out: any = {...b};
+    for (const k of ["left", "right", "third"]) {
+      const c = out[k];
+      if (c && c.pose === "kneel_pray") out[k] = {...c, pose: "stand", motion: "kneel-bow", face: undefined};
+    }
+    return out;
+  };
+  const lineBeat: StickmanLineBeat | undefined = minimalUi ? asClip(activeAct?.lineBeats?.[sceneLineIdx]) : undefined;
   // first line of a scene continues from the LAST beat of the previous scene (no pop-in / blink at scene changes)
   const prevActBeats = acts[activeSceneIdx - 1]?.lineBeats;
   const prevLineBeat: StickmanLineBeat | undefined = !minimalUi
@@ -4249,7 +4258,7 @@ export const StickmanStage: React.FC<{
   // classic style: two people walking together go the same way (no one walking backwards)
   const bothWalk = isLoco(dynamicLeftPose) && isLoco(dynamicRightPose);
   const beatAtK = (k: number): StickmanLineBeat | undefined =>
-    k >= 0 ? activeAct?.lineBeats?.[k] : k === -1 ? prevActBeats?.[prevActBeats.length - 1] : undefined;
+    asClip(k >= 0 ? activeAct?.lineBeats?.[k] : k === -1 ? prevActBeats?.[prevActBeats.length - 1] : undefined);
   const faceState = (side: "left" | "right", k: number, lf: number): FaceState => {
     const isR = side === "right";
     // story mode: toward the partner only while they are talking; on the road / praying everyone faces the same way
@@ -4302,7 +4311,12 @@ export const StickmanStage: React.FC<{
     const smooth = (k: number) => k * k * (3 - 2 * k);
     const clip = b?.motion ? MOTIONS[b.motion] : undefined;
     if (clip) {
-      const m = sampleMotion(clip, lf / fpsV, b?.motion === "talk");
+      // fit the whole clip into the time the sentence lasts (a 9 s kneel-bow in a 5 s line was cut before the bow)
+      const total = [...((clip as any).holds ?? []), ...((clip as any).moves ?? [])].reduce((s: number, x: number) => s + x, 0);
+      const here = sceneLines[sceneLineIdx];
+      const avail = Math.max(1, (sceneLines[sceneLineIdx + 1]?.start ?? (here?.end ?? 0) + 0.8) - (here?.start ?? 0));
+      const speed = b?.motion === "talk" ? 1 : Math.min(2.2, Math.max(1, total / avail));
+      const m = sampleMotion(clip, (lf / fpsV) * speed, b?.motion === "talk");
       // ease in from the drawn standing pose over the first half second (no snap / rushed hands into the first key)
       return rigFromMotion(lf < 24 ? groundKey(blendKeys(standKey(), m, smooth(lf / 24))) : m);
     }
@@ -4380,14 +4394,15 @@ export const StickmanStage: React.FC<{
       while (a > 0 && on(a - 1)) a--;
       while (b < sceneLines.length - 1 && on(b + 1)) b++;
       const t0 = sceneLines[a]?.start ?? 0;
-      const t1 = sceneLines[b]?.end ?? t0 + 1;
+      const t1 = sceneLines[b + 1]?.start ?? (sceneLines[b]?.end ?? t0 + 1) + 1.2; // includes the pause after it
       const p = Math.min(1, Math.max(0, (sec - t0) / Math.max(0.5, t1 - t0)));
-      return -560 + 920 * p;
+      return -620 + 1750 * p; // from the left part to just out of the frame, at an easy pace
     })();
     // at a shrine / altar the group stands to one side of it and all face it
     const prayDx = shot.prays ? -330 : 0;
-    const wideLeftX = clampX((minimalUi ? (isSolo ? 960 : 770) : isSolo ? 460 : 295) + leftBeatX * moveGain + travelDx + (shot.prays ? prayDx + 40 : 0));
-    const wideRightX = clampX((minimalUi ? 1150 : 1625) + rightBeatX * moveGain + travelDx + prayDx);
+    // travelDx is added outside clampX: a traveller is allowed to leave the picture
+    const wideLeftX = clampX((minimalUi ? (isSolo ? 960 : 770) : isSolo ? 460 : 295) + leftBeatX * moveGain + (shot.prays ? prayDx + 40 : 0)) + travelDx;
+    const wideRightX = clampX((minimalUi ? 1150 : 1625) + rightBeatX * moveGain + prayDx) + travelDx;
     const badgeText = activeAct?.badge || `PHẦN ${activeSceneIdx + 1}`;
     const badgeW = Math.max(240, Math.min(440, badgeText.length * 14 + 48));
 

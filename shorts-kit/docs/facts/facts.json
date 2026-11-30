@@ -1865,5 +1865,51 @@
         ]
       }
     ]
+  },
+  {
+    "id": "f-studio-test-nhanvat",
+    "claim": "Hồi tôi còn bé, nhà tôi ở cuối làng. Sáng nào bà nội cũng quét sân, còn mẹ ngồi giặt quần áo bên giếng. Ông nội ngồi trên hiên uống trà. Một",
+    "value": "test-nhanvat",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-11-30",
+    "usedIn": [
+      {
+        "video": "test-nhanvat",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-nguoi-dan-ba-be",
+    "claim": "Mọi người, chuyện này là mẹ em kể lại nhiều lần. Bản thân em chưa từng gặp chuyện gì kiểu vậy nên cũng không dám khẳng định là thật hay chỉ ",
+    "value": "nguoi-dan-ba-ben-mieu-v2",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-11-30",
+    "usedIn": [
+      {
+        "video": "nguoi-dan-ba-ben-mieu-v2",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
   }
 ]

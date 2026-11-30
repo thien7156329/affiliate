@@ -136,8 +136,17 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
     if (side === "left" && (a?.mode === "solo" || a?.charRight === "")) return layout.center;
     return layout[side];
   };
-  const c0 = camOf(prev);
-  const c1 = camOf(now);
+  // Sitting / kneeling / washing figures are low: a medium shot cuts them off behind the caption band
+  // (a seated child then looks standing, a bow disappears). Keep those lines wide.
+  const LOW = ["sit", "sit_eat", "sit_type", "kneel_back", "kneel_pray", "wash"];
+  const keepFeet = (b: typeof now, c: Cam): Cam => {
+    const low = [b?.left, b?.right, (b as any)?.third].some((p: any) => p && !p.hidden && LOW.includes(p.pose));
+    const moving = [b?.left, b?.right, (b as any)?.third].some((p: any) => p && !p.hidden && (p.pose === "travel" || p.motion === "kneel-bow" || p.motion === "fall"));
+    if (moving) return "wide"; // a traveller or a full bow needs the whole stage
+    return low && c.startsWith("medium") ? "wide" : c;
+  };
+  const c0 = keepFeet(prev, camOf(prev));
+  const c1 = keepFeet(now, camOf(now));
   // a barely visible drift keeps wide shots alive
   const drift = 1 + 0.015 * (0.5 + 0.5 * Math.sin(t / 5));
   // The scene is a fixed stage: the camera never zooms, pans or drifts — only the characters move inside it.
@@ -190,14 +199,15 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
             textAlign: "center",
             opacity: cardOpacity,
             color: "#F8F1E3",
-            fontFamily: "Georgia, 'Times New Roman', serif",
+            // Georgia renders Vietnamese stacked accents as separate marks in headless Chrome; Times has them precomposed
+            fontFamily: "'Times New Roman', serif",
             fontStyle: "italic",
             fontSize: 64 * u,
             letterSpacing: 1,
             textShadow: "0 3px 12px rgba(0,0,0,0.85)",
           }}
         >
-          {card}
+          {card.normalize("NFC")}
         </div>
       ) : null}
     </AbsoluteFill>

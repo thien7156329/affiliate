@@ -40,7 +40,9 @@
     "check": "bun scripts/check-boundaries.ts && tsc --noEmit",
     "setup:vieneu": "bash scripts/setup-vieneu.sh",
     "props:sync": "bun scripts/props-sync.ts",
-    "props:pull": "bun scripts/props-pull.ts"
+    "props:pull": "bun scripts/props-pull.ts",
+    "videos:push": "bun scripts/videos-sync.ts push",
+    "videos:pull": "bun scripts/videos-sync.ts pull"
   },
   "dependencies": {
     "@react-three/fiber": "9.8.2",

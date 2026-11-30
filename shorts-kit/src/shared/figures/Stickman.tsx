@@ -1472,23 +1472,87 @@ export const Stickman: React.FC<{
   const showUnderEyeBags = !look && (mood === "shock" || mood === "sad" || mood === "confused" || pose === "tired" || pose === "think");
 
   if (pose === "kneel_back") {
-    // Seen from behind: bowed back, hair (no face), soles of the feet, forearms hidden in front of the chest.
-    const bow = 0.5 + 0.5 * Math.sin(f * 0.05);
-    const headCy = -112 + bow * 22;
-    const hairColor = age === "elder" ? "#E5E7EB" : "#2B1B14";
+    // Kneeling lạy seen from behind, on a 2 s cycle: upright with the joined hands at the forehead (elbows out),
+    // fold down until the forehead touches the floor beyond (the back rounds over, the hands land flat), rise.
+    const cyc = f % 60;
+    const ramp = (a: number, b: number) => {
+      const k = Math.min(1, Math.max(0, (cyc - a) / (b - a)));
+      return k * k * (3 - 2 * k);
+    };
+    const p = ramp(10, 28) - ramp(40, 58); // 0 = upright, 1 = fully bowed
+    const mix = (a: number, b: number) => a + (b - a) * p;
+    const hair = age === "elder" ? "#D1D5DB" : "#17120F";
+    const shoulderY = mix(-104, -58);
+    const shoulderW = mix(30, 40);
+    const headY = mix(-140, -66);
+    const headR = mix(37, 29); // farther away when bowed
+    const elbowX = mix(52, 50);
+    const elbowY = mix(-92, -34);
+    const handX = mix(12, 46);
+    const handY = mix(-128, -12);
+    const arm = (sd: number) => `M ${sd * (shoulderW - 4)} ${shoulderY + 8} L ${sd * elbowX} ${elbowY} L ${sd * handX} ${handY}`;
+    const arms = [-1, 1].map((sd) => (
+      <g key={sd}>
+        <path d={arm(sd)} fill="none" stroke={LIMB_OUTLINE} strokeWidth={16} />
+        <path d={arm(sd)} fill="none" stroke={SLEEVE} strokeWidth={11} />
+        <circle cx={sd * handX} cy={handY} r={mix(0, 8)} fill={SKIN} stroke={LIMB_OUTLINE} strokeWidth={mix(0, 3)} />
+      </g>
+    ));
+    const ears = (
+      <>
+        {[-1, 1].map((sd) => (
+          <ellipse key={sd} cx={sd * 42} cy={6} rx={7} ry={10} fill={SKIN} stroke={LIMB_OUTLINE} strokeWidth={3} />
+        ))}
+      </>
+    );
+    // the same hair as seen from the front: ba chỏm is a shaved head with three tufts, not a dark ball of hair
+    const head = extraHair ? (
+      <g transform={`translate(0 ${headY}) scale(${headR / 42})`}>
+        <circle cx={0} cy={0} r={42} fill={SKIN} stroke={LIMB_OUTLINE} strokeWidth={4} />
+        {hairBack(extraHair, hairCtx(false), ((shoulderY - headY) * 42) / headR, ears)}
+      </g>
+    ) : (
+      <g>
+        <g transform={`translate(0 ${headY}) scale(${headR / 42})`}>{ears}</g>
+        <circle cx={0} cy={headY} r={headR} fill={hair} stroke={LIMB_OUTLINE} strokeWidth={3.6} />
+        {gender === "f" ? (
+          <circle cx={0} cy={headY - headR * 0.2} r={headR * 0.42} fill={hair} stroke="#4A3A30" strokeWidth={2.4} />
+        ) : age === "child" ? (
+          <path d={`M -7 ${headY - headR + 2} q 5 -18 14 -12 q -4 3 -2 12 Z`} fill={hair} stroke={LIMB_OUTLINE} strokeWidth={2.4} />
+        ) : null}
+      </g>
+    );
+    const torso = (
+      <path
+        d={`M -30 -34 C -40 ${mix(-70, -52)}, ${-shoulderW - 6} ${shoulderY + 14}, ${-shoulderW} ${shoulderY} Q 0 ${shoulderY - mix(10, 26)} ${shoulderW} ${shoulderY} C ${shoulderW + 6} ${shoulderY + 14}, 40 ${mix(-70, -52)}, 30 -34 Z`}
+        fill={SLEEVE}
+        stroke={LIMB_OUTLINE}
+        strokeWidth={3.6}
+      />
+    );
     return (
-      <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale * (look ? AGE_SCALE[age] : 1)})`} opacity={opacity}>
-        <ellipse cx={0} cy={5} rx={52} ry={10} fill="rgba(15, 23, 42, 0.3)" />
-        <g stroke={LIMB_OUTLINE} strokeWidth={3.6} strokeLinejoin="round">
-          <ellipse cx={-24} cy={-6} rx={14} ry={9} fill={SKIN} />
-          <ellipse cx={24} cy={-6} rx={14} ry={9} fill={SKIN} />
-          <path d="M -40 -4 Q -46 -34 -22 -40 L 22 -40 Q 46 -34 40 -4 Q 0 -18 -40 -4 Z" fill={PANTS_C} />
-          <path d={`M -28 -38 Q -36 ${headCy + 34} -14 ${headCy + 18} L 14 ${headCy + 18} Q 36 ${headCy + 34} 28 -38 Z`} fill={SLEEVE} />
-          <path d={`M -27 ${headCy + 40} Q -48 ${headCy + 56} -22 ${headCy + 58}`} fill="none" strokeWidth={13} stroke={SLEEVE} />
-          <path d={`M 27 ${headCy + 40} Q 48 ${headCy + 56} 22 ${headCy + 58}`} fill="none" strokeWidth={13} stroke={SLEEVE} />
-          <circle cx={0} cy={headCy} r={31} fill={hairColor} />
-          {gender === "f" ? <circle cx={0} cy={headCy - 30} r={13} fill={hairColor} /> : <ellipse cx={0} cy={headCy + 27} rx={9} ry={5} fill={SKIN} />}
-        </g>
+      <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale * (look ? AGE_SCALE[age] : 1)})`} opacity={opacity} strokeLinecap="round" strokeLinejoin="round">
+        <ellipse cx={0} cy={4} rx={mix(50, 62)} ry={10} fill="rgba(15, 23, 42, 0.35)" />
+        {/* once bowed, the head and hands are beyond the back: draw them first so the back covers them */}
+        {p > 0.45 ? (
+          <>
+            {arms}
+            {head}
+            {torso}
+          </>
+        ) : (
+          <>
+            {torso}
+            {arms}
+            {head}
+          </>
+        )}
+        {/* folded legs, hips resting on the heels, soles turned up */}
+        <path d="M -42 -4 C -50 -30, -30 -44, 0 -40 C 30 -44, 50 -30, 42 -4 Q 0 -16 -42 -4 Z" fill={PANTS_C} stroke={LIMB_OUTLINE} strokeWidth={3.6} />
+        <path d="M 0 -38 L 0 -14" stroke={LIMB_OUTLINE} strokeWidth={2.4} />
+        {[-1, 1].map((sd) => (
+          <ellipse key={sd} cx={sd * 21} cy={-3} rx={14} ry={8} fill={SKIN} stroke={LIMB_OUTLINE} strokeWidth={3.4} />
+        ))}
       </g>
     );
   }
@@ -1645,6 +1709,16 @@ export const Stickman: React.FC<{
         <path d={`M ${legRootL[0]} ${legRootL[1]} Q ${lKneeX} ${lKneeY} ${lFootX} ${lFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? (bottom === "trousers" ? 16.5 : 12) : 0} strokeLinecap="round" fill="none" />
         {bottom === "shorts" ? (
           <path d={shortsPath(legRootL, [lKneeX, lKneeY], [lFootX, lFootY])} stroke={PANTS_C} strokeWidth={17} strokeLinecap="butt" fill="none" />
+        ) : null}
+        {(bottom as string) === "shorts" ? (
+          <>
+        {/* Front leg of shorts: under the shirt */}
+        <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? (bottom === "trousers" ? 21 : 16) : 6} strokeLinecap="round" fill="none" />
+        <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? (bottom === "trousers" ? 16.5 : 12) : 0} strokeLinecap="round" fill="none" />
+        {bottom === "shorts" ? (
+          <path d={shortsPath(legRootR, [rKneeX, rKneeY], [rFootX, rFootY])} stroke={PANTS_C} strokeWidth={17} strokeLinecap="butt" fill="none" />
+        ) : null}
+          </>
         ) : null}
         {/* Back Oval Cartoon Foot with Cycloid Ankle Pitch */}
         <ellipse
@@ -2024,11 +2098,15 @@ export const Stickman: React.FC<{
         })(torsoUp[0], torsoUp[1])}
         </g>
 
+        {(bottom as string) !== "shorts" ? (
+          <>
         {/* Front Leg (trouser colour + dark outline) */}
         <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? (bottom === "trousers" ? 21 : 16) : 6} strokeLinecap="round" fill="none" />
         <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? (bottom === "trousers" ? 16.5 : 12) : 0} strokeLinecap="round" fill="none" />
         {bottom === "shorts" ? (
           <path d={shortsPath(legRootR, [rKneeX, rKneeY], [rFootX, rFootY])} stroke={PANTS_C} strokeWidth={17} strokeLinecap="butt" fill="none" />
+        ) : null}
+          </>
         ) : null}
         {/* Front Oval Cartoon Foot with Cycloid Ankle Pitch */}
         <ellipse

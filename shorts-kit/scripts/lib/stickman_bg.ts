@@ -12,6 +12,7 @@
 import {createHash} from "node:crypto";
 import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from "node:fs";
 import {join, resolve} from "node:path";
+import {tool} from "./proc";
 import {loadIndex, propsConfigured, putProp, saveIndex} from "./props_s3";
 
 const REPO = resolve(import.meta.dir, "../..");
@@ -250,7 +251,7 @@ const cloudflare = async (prompt: string, out: string): Promise<boolean> => {
  * the right and bottom edges. Cover it with the patch of picture just to its left (same floor texture), in place.
  */
 export const cleanGeminiMark = (absFile: string): boolean => {
-  const probe = Bun.spawnSync(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=s=x:p=0", absFile]);
+  const probe = Bun.spawnSync([tool("ffprobe"), "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=s=x:p=0", absFile]);
   const [w, h] = probe.stdout.toString().trim().split("x").map(Number);
   if (!w || !h) return false;
   const s = Math.min(w, h);
@@ -259,7 +260,7 @@ export const cleanGeminiMark = (absFile: string): boolean => {
   const y = Math.round(h - s * 0.156 - r);
   const tmp = absFile.replace(/(\.\w+)$/, ".clean$1");
   const res = Bun.spawnSync([
-    "ffmpeg", "-y", "-loglevel", "error", "-i", absFile,
+    tool("ffmpeg"), "-y", "-loglevel", "error", "-i", absFile,
     "-filter_complex", `[0]split[a][b];[b]crop=${2 * r}:${2 * r}:${x - 2 * r - 2}:${y}[p];[a][p]overlay=${x}:${y}[o];[o]split[o1][o2];[o2]crop=${2 * r + 8}:${2 * r + 8}:${x - 4}:${y - 4},gblur=sigma=1.0[s];[o1][s]overlay=${x - 4}:${y - 4}[f]`,
     "-map", "[f]",
     "-update", "1", "-frames:v", "1", tmp,
