@@ -1,4 +1,5 @@
 import "./proc"; // side effect: puts a bundled ffmpeg/ffprobe on PATH when the system has none
+import {MOTION_NAMES} from "../../src/shared/figures/motionLibrary";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -1111,6 +1112,7 @@ export const stabilizePresence = <T extends Record<string, any>>(beats: T[]): T[
   return beats;
 };
 
+const MOTION_NAME_SET = new Set(MOTION_NAMES);
 const sanitizeLineBeats = (raw: unknown): StickmanSceneAct["lineBeats"] => {
   if (!Array.isArray(raw)) return undefined;
   const one = (c: any) => {
@@ -1123,6 +1125,8 @@ const sanitizeLineBeats = (raw: unknown): StickmanSceneAct["lineBeats"] => {
     if (c.shake === true) o.shake = true;
     if (c.hidden === true) o.hidden = true;
     if (c.speak === true) o.speak = true;
+    if (["left", "right", "front", "back"].includes(c.face)) o.face = c.face;
+    if (typeof c.motion === "string" && MOTION_NAME_SET.has(c.motion)) o.motion = c.motion;
     return Object.keys(o).length ? o : undefined;
   };
   return stabilizePresence(raw.slice(0, 40).map((b: any) => ({
@@ -1158,6 +1162,17 @@ const pickAgeGender = (p: any) => {
   return o;
 };
 
+// Looks the renderer knows (src/shared/figures/hairStyles.tsx + StickCrowd.tsx); anything else from the AI is dropped.
+const HAIR_STYLES = new Set(["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald", "side_swoop", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft", "wavy_lob", "tousled", "headband_tail"]);
+const CROWD_KINDS = new Set(["village", "funeral", "market"]);
+const FIGURE_LOOK_RULE = `
+KIỂU TÓC (tuỳ chọn, "leftHair" | "rightHair" | "thirdHair" trong stickmanActs; bỏ trống thì máy tự chọn theo tên cho đa dạng; cùng một vai giữ nguyên kiểu ở mọi cảnh):
+  · nữ trẻ: "pigtails" (cột 2 bên), "bun_top" (búi cao), "bun_low" (búi thấp, xưa), "ponytail" (đuôi ngựa), "braid" (tóc tết, xưa), "long" (dài, mái xéo, đuôi vểnh), "wavy_lob" (ngang vai bồng, mái lệch — mẹ trẻ, chị nay)
+  · nam: "short_crop" (ngắn rẽ ngôi), "spiky" (tóc vuốt, thanh niên nay), "topknot" (búi tó, đàn ông xưa)
+  · bé trai: "ba_chom" (đầu ba chỏm, xưa), "trai_dao" (chỏm trái đào), "tousled" (tóc rối bồng, nay); bé gái: "mai_ngo" (mái ngố), "space_buns" (búi 2 bên), "top_tuft" (cột chỏm), "pigtails", "headband_tail" (bờm hồng + cột tóc, nay)
+  · cụ ông không đội gì → tự là ông hói râu bạc; cụ bà → búi tóc bạc ("bun_low" cũng được).
+NÓN CỤ ÔNG / CỤ BÀ: "khan_dong" chỉ lúc trang trọng (cúng giỗ, lễ, ra đình, đi đám, tiếp khách); "non_la" khi ra đồng, đi đường, trời nắng; ở nhà, ban đêm, ngồi kể chuyện, ốm đau, nằm ngủ → "none". KHÔNG BAO GIỜ "cap", "tophat", "headband", "chef_hat" cho người già.
+ĐÁM ĐÔNG ("crowd" trong stickmanActs, tuỳ chọn): cảnh có cả làng / nhiều người chứng kiến → "village"; đám tang, đám giỗ đông người → "funeral"; chợ, phiên chợ → "market". Họ đứng yên phía sau nhân vật chính (không thoại). "crowdCount": 6–12. Chỉ dùng khi câu chuyện thật sự có đông người; cảnh riêng tư thì bỏ trống.`;
 const AGE_GENDER_RULE = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | elder và "leftGender" | "rightGender" | "thirdGender": m | f — đúng với vai (bác sĩ nữ, chị, cô → f; ông bà → elder; con nhỏ → child). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.`;
 const LINE_BEATS_RULES = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | elder và "leftGender" | "rightGender" | "thirdGender": m | f — đúng với vai (ông bà → elder, má/ba → adult, con nhỏ → child; nữ có búi tóc/bím tóc). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.
 
@@ -1191,9 +1206,12 @@ PHONG CÁCH "GIẢI MÃ TÂM LINH":
   · ĐỒ VẬT & ĐIỆN THOẠI: tay không là mặc định. Chỉ cầm vật khi CÂU ĐÓ nói tới vật ấy. Nói chuyện điện thoại / gọi / nghe máy → pose "phone_call" (điện thoại áp lên TAI), không cầm điện thoại giơ ra trước. Xem điện thoại / đọc tin nhắn → pose "check_phone". Không có vật vô cớ trên tay.
   · HAI NGƯỜI NÓI CHUYỆN PHẢI Ở GẦN NHAU: khi có đối thoại giữa 2 nhân vật (câu {Tên vai}, hoặc người kể đang kể việc họ trò chuyện), cả hai phải cùng có mặt (không hidden), đứng SÁT cạnh nhau, quay mặt vào nhau — dùng "move": "near" cho người đứng xa để lại gần TRƯỚC khi nói. TUYỆT ĐỐI không để một người đi ngang qua mặt người kia hoặc đứng cách xa nói vọng.
   · HÀNH ĐỘNG SÁT NỘI DUNG TRUYỆN: mỗi câu diễn đúng việc câu đó kể, không thêm hành động truyện không nhắc. Thắp hương/chắp tay vái đứng → "bow_respect"; QUỲ LẠY / quỳ xin / dập đầu / ngồi bái → pose "kneel_pray" (quỳ gối, chắp tay, cúi lạy chậm); ngồi (hiên, ghế, giường, đất) → "sit". KHÔNG dùng "kneel_pray" nếu truyện không nhắc quỳ/lạy.
+  · CHUYỂN ĐỘNG THẬT ("motion" trong lineBeats của nhân vật, diễn từ đầu câu, chỉ khi câu đó kể đúng hành động): "kneel-bow" (quỳ xuống chắp tay vái lạy), "fall" (ngã ngồi xuống đất). Các hành động khác dùng "pose" như cũ. Đi lại vẫn dùng "move" (tự có dáng đi thật). Không dùng "motion" ở câu không có hành động đó.
+  · HƯỚNG NHÌN ("face"): "left" / "right" (nhìn ngang về phía đó), "front" (quay ra nhìn thẳng người xem — lúc kể lể, sợ hãi nhìn ra), "back" (quay lưng — nhìn vào trong nhà, nhìn ra cổng, đứng trước bàn thờ, bỏ đi). Nhân vật tự quay mặt theo hướng đi và giữ hướng đó khi tới nơi; chỉ đặt "face" khi truyện nói nhân vật quay lại / ngoảnh nhìn / quay lưng. Quay người được diễn mượt, không giật.
+  · HỒN MA / VONG: nếu truyện có người đã khuất hiện về, đặt tên vai bắt đầu bằng "Hồn ma …", "Ma nữ", "Vong …" (vd "Hồn ma ông Tư", "Ma nữ") — nhân vật tự hiện thành bóng trắng mờ, phát sáng nhẹ, lơ lửng. Người sống KHÔNG được đặt tên có chữ "ma", "hồn", "vong".
 - GIẤY TỜ VIẾT TAY: nếu truyện có di chúc, lá thư, bài thơ/văn thơ để lại, tờ giấy ghi chú, bùa chú viết trên giấy… thì ở (các) câu người kể đọc nội dung đó, thêm vào lineBeats "note": {"date": "Rằm tháng Bảy, 1980" (nếu có), "title": "Út ơi." (lời mở đầu, nếu có), "lines": ["dòng 1", "dòng 2", …]} — tối đa 6 dòng ngắn, đúng lời trong truyện (không bịa thêm); màn hình hiện tờ giấy viết tay, các dòng hiện dần theo giọng đọc. Lặp lại cùng "note" cho các câu liền nhau đang đọc tờ giấy.
 - THỜI ĐẠI: MẶC ĐỊNH là làng quê thời xưa ("xưa") — chỉ chọn "cũ"/"nay" khi truyện nói rõ có điện, xe máy, điện thoại… Xác định truyện xảy ra thời nào (ngày xưa / thời ông bà, chưa có điện → "xưa"; thập niên 70–90 ở quê → "cũ"; hiện nay → "nay") và giữ nhất quán.
-- TRANG PHỤC theo thời đại (leftOutfit/rightOutfit): truyện "xưa"/"cũ" → "ao_ba_ba" (áo bà ba, cả nam lẫn nữ, kể cả đám giỗ/lễ — TUYỆT ĐỐI KHÔNG dùng "ao_dai": hình váy dài bị lỗi), "ao_the" + leftHat/rightHat "khan_dong" (ông cụ, chức sắc làng); nón lá "non_la" khi ra đồng/đi đường. Truyện "nay" → "office_shirt", "hoodie". leftAccessory "none". KHÔNG dùng "suit"/"necktie"/"doctor_coat" trong truyện tâm linh.
+- TRANG PHỤC theo thời đại (leftOutfit/rightOutfit): truyện "xưa"/"cũ" → "ao_ba_ba" (áo bà ba, cả nam lẫn nữ, kể cả đám giỗ/lễ — TUYỆT ĐỐI KHÔNG dùng "ao_dai": hình váy dài bị lỗi), "ao_the" + leftHat/rightHat "khan_dong" (ông cụ, chức sắc làng); nón lá "non_la" khi ra đồng/đi đường. Theo vai: đám tang/để tang → "ao_tang" (tự có khăn tang trắng); thầy cúng/thầy pháp/bà đồng → "ao_thay_cung"; sư, ni, vãi chùa → "ao_nau_song"; người nghèo, ăn mày, làm thuê → "ao_va"; thiếu nữ thời xưa (rất xưa) → "ao_yem". Truyện "nay" → "office_shirt", "hoodie". leftAccessory "none". KHÔNG dùng "suit"/"necktie"/"doctor_coat" trong truyện tâm linh. Ông bà, cụ già (người lớn tuổi) LUÔN mặc đồ xưa ("ao_ba_ba", "ao_the", "ao_nau_song"), kể cả trong truyện "nay" — không bao giờ mặc đồ hiện đại.
 - TUỔI: luôn ghi leftAge/rightAge/thirdAge đúng vai (ông bà, cụ → elder: tóc bạc, râu, lưng còng; con nít → child: nhỏ hẳn; thanh niên → teen) và Gender (nữ có tóc dài).
 - ĐỒ CẦM TAY: mặc định TAY KHÔNG. Chỉ đặt "prop" trong lineBeats ở đúng câu mà cốt truyện nhắc nhân vật cầm/dùng vật gì (cầm sách, cầm điện thoại gọi…); không đặt leftProp/rightProp/leftCustomPropSvg cho cả phân cảnh. Hành động thể hiện bằng "pose"/"move"/"shake" theo diễn biến truyện.
 - BIỂU CẢM: TUYỆT ĐỐI không dùng mood "happy", "cool", "celebrate" trong phần kể chuyện; dùng serious, sad, shock, confused, scheming. Không pose cheer/dance/laugh_belly.
@@ -1252,7 +1270,7 @@ QUY TẮC SÁNG TẠO HÌNH ẢNH MỚI THEO KỊCH BẢN:
 5. Đạo cụ cầm tay ĐỘNG theo từng cảnh ("leftCustomPropSvg", "rightCustomPropSvg") + Thư viện chuẩn (leftProp, rightProp):
    - ƯU TIÊN SỐ 1 — AI TỰ VẼ ĐẠO CỤ CẦM TAY ĐỘNG ("leftCustomPropSvg", "rightCustomPropSvg"): Với mọi vật thể đặc trưng xuất hiện trong lời kể từng phân cảnh (ví dụ: lon nước ngọt Zero, bát đường, miếng bánh kem, viên thuốc/vi sinh, quả cam tươi, ly nước lọc, chìa khóa xe, biển số xe, thẻ căn cước/ngân hàng, sổ BHXH, hộp sữa, hóa đơn điện, chùm chìa khóa căn hộ...), HÃY TỰ VẼ thẻ SVG 2D sắc nét (tâm tại 0,0, tọa độ từ -22 đến 22, kết hợp từ 2-4 hình <path>/<polygon>/<circle>/<rect> có chi tiết rõ ràng, viền stroke='#111827' stroke-width='3') vào "leftCustomPropSvg" hoặc "rightCustomPropSvg" để đạo cụ trên tay nhân vật biến đổi linh hoạt 100% theo đúng mạch chuyện từng chặng!
    - Thư viện chuẩn có sẵn (dùng cho leftProp / rightProp khi nhân vật cầm công cụ phân tích phổ thông): "magnifier" (kính lúp), "chart" (bảng biểu đồ), "scroll" (bảng kẹp hồ sơ/hợp đồng), "money" (xấp tiền), "gold" (thỏi vàng), "phone" (điện thoại), "megaphone" (loa cảnh báo), "soda_can" (lon nước ngọt), "water_bottle" (chai nước lọc), "trophy" (cúp), "microphone" (mic), "fan" (quạt), "bowl" (CHỈ dùng cho tô phở/mì thực sự), "coffee" (CHỈ dùng cho ly trà sữa/cà phê thực sự).
-6. Danh sách mũ đội đầu (leftHat, rightHat, thirdHat): Mặc định là "none" hoặc "cap". Dùng "non_la" cho Cô Bán Hàng Rong; "headband" cho Kiếm khách / Võ sĩ / Gymer; "chef_hat" cho Đầu bếp; "three_tuft" cho Cậu bé đầu 3 chõm; CHỈ dùng "tophat" khi là Đại Gia / Tỷ Phú; "crown", "scholar", "official".
+6. Danh sách mũ đội đầu (leftHat, rightHat, thirdHat): Mặc định là "none" hoặc "cap" (người già: chỉ "none", "khan_dong", "non_la"). Dùng "non_la" cho Cô Bán Hàng Rong; "headband" cho Kiếm khách / Võ sĩ / Gymer; "chef_hat" cho Đầu bếp; "three_tuft" cho Cậu bé đầu 3 chõm; CHỈ dùng "tophat" khi là Đại Gia / Tỷ Phú; "crown", "scholar", "official".
 7. Danh sách phụ kiện đeo cổ (leftAccessory, rightAccessory): Mặc định là "none" hoặc "necktie". CHỈ đeo "gold_chain" khi câu thoại nhắc trực tiếp tới Đại Gia / Nhà Giàu / Tỷ Phú!
 8. Danh sách trang phục (leftOutfit, rightOutfit) & Hành động ("action"): Chọn trang phục chuẩn vai diễn ("suit" cho Chuyên gia/Giám đốc/Đại gia, "office_shirt" cho Dân công sở/Văn phòng, "hoodie" cho Người trẻ/Điềm đạm, "vendor_apron" cho Cô bán hàng, "doctor_coat" cho Bác sĩ, "uniform" cho Công an/CSGT/Trật tự, "royal_robe" cho Vua/Quan cổ trang, "martial_gi" cho Võ sư/Võ sĩ, "soccer_jersey" cho Cầu thủ, "chef_coat" cho Đầu bếp, "gym_tank" cho Gymer). "action" ưu tiên dùng "analyzing_board", "present_board", "compare_two", "relax_celebrate" để 2 nhân vật đối thoại tự nhiên (KHÔNG dùng "sword_duel" khi 2 nhân vật chỉ đang trò chuyện/giải thích kiến thức!).
 9. "dialogues" & "speakers" — QUY TẮC GIAO TIẾP HƯỚNG VỀ NHAU (BẮT BUỘC):
@@ -1280,7 +1298,7 @@ Trả về DUY NHẤT 1 JSON object hợp lệ (không bọc markdown):
   ]
 }`;
 
-  const visualFullPrompt = `${visualSys}\n\n${style === "spirit" ? LINE_BEATS_RULES + SPIRIT_VISUAL_RULES : AGE_GENDER_RULE}\n\nCHỦ ĐỀ / KỊCH BẢN GỐC: ${prompt.slice(0, 300)}\n\nKỊCH BẢN 7 PHÂN CẢNH:\n${JSON.stringify(scenes, null, 2)}`;
+  const visualFullPrompt = `${visualSys}\n\n${style === "spirit" ? LINE_BEATS_RULES + SPIRIT_VISUAL_RULES : AGE_GENDER_RULE}${FIGURE_LOOK_RULE}\n\nCHỦ ĐỀ / KỊCH BẢN GỐC: ${prompt.slice(0, 300)}\n\nKỊCH BẢN 7 PHÂN CẢNH:\n${JSON.stringify(scenes, null, 2)}`;
   let rawVisual = await runAgyPrompt(visualFullPrompt, argonModel, 600, job);
   const carbonFallback = process.env.CARBON_MODEL || "gemini-4-carbon-low";
   if (process.env.SCRIPTWRITER_FALLBACK === "1" && !rawVisual && argonModel !== carbonFallback) {
@@ -1875,6 +1893,11 @@ const buildDefaultStickmanActs = (plan: GeneratedPlan, soloDefault = false): Sti
       leftHat: provided?.leftHat,
       rightHat: provided?.rightHat,
       thirdHat: provided?.thirdHat,
+      leftHair: HAIR_STYLES.has((provided as any)?.leftHair) ? (provided as any).leftHair : undefined,
+      rightHair: HAIR_STYLES.has((provided as any)?.rightHair) ? (provided as any).rightHair : undefined,
+      thirdHair: HAIR_STYLES.has((provided as any)?.thirdHair) ? (provided as any).thirdHair : undefined,
+      crowd: CROWD_KINDS.has((provided as any)?.crowd) ? (provided as any).crowd : undefined,
+      crowdCount: typeof (provided as any)?.crowdCount === "number" ? Math.max(4, Math.min(14, Math.round((provided as any).crowdCount))) : undefined,
       leftAccessory: provided?.leftAccessory,
       rightAccessory: provided?.rightAccessory,
       // "ao_dai" renders as a stiff tube → use the soft áo bà ba instead
@@ -2877,7 +2900,7 @@ const buildStickmanBackdrops = async (
       perLine: style === "spirit",
     });
     if (!plan.length) return;
-    const items = await renderBackdrops(id, plan, aspectRatio, ui, from + 2, to, style === "spirit" ? "spirit" : "default", analyzeFloor);
+    const items = await renderBackdrops(id, plan, aspectRatio, ui, from + 2, to, style === "spirit" ? "spirit" : "default", analyzeBackdrop);
     writeBackdrops(dir, items);
   } catch (e) {
     job.logs.push(`[Backdrop] bỏ qua nền AI: ${(e as Error).message}`);
@@ -2885,16 +2908,25 @@ const buildStickmanBackdrops = async (
 };
 
 /**
- * Look at a background and return where its ground line is (0..1 from the top): the open floor nearest the viewer,
- * where a standing figure's feet go. Uses Claude with read access to that one image file; null when unsure.
+ * Look at one background (Claude with read access to that image only): where a standing figure's feet go (0..1 from
+ * the top), and whether the picture is usable — no people or text, an open floor for the cast, shows what was asked,
+ * one single frame. One call does both, so the quality check costs no more than the floor measurement did.
  */
 const FLOOR_MODEL = process.env.FLOOR_MODEL || "claude-sonnet-5-5";
-const analyzeFloor = async (absImage: string): Promise<number | null> => {
+const BG_ISSUES = new Set(["people", "text", "no_floor", "off_prompt", "panels"]);
+export const analyzeBackdrop = async (absImage: string, asked: string, tone: string) => {
   const prompt =
-    `Read the image file ${absImage}. It is a background for a 2D cartoon; small stick figures will be drawn standing on it.\n` +
-    `Find the open, walkable ground/floor area nearest the viewer (yard, road, floorboards, earth) that is NOT covered by furniture, beds, walls, water or bushes.\n` +
-    `Answer with ONE number only, between 0 and 1: the vertical position (fraction of the image height, 0 = top, 1 = bottom) ` +
-    `where a person standing in the middle of that open floor area would put their feet. No other text.`;
+    `Read the image file ${absImage}. It is a background for a 2D cartoon video; small stick figures will be drawn standing on it.\n` +
+    (asked ? `It was requested as: "${asked.slice(0, 400)}".\n` : "") +
+    (tone === "spirit" ? `It is for a Vietnamese ghost / spiritual story (eerie, mostly old village or family settings unless the request says modern).\n` : "") +
+    `Check it:\n` +
+    `- "people": any person, face or human body is drawn (a dark silhouette or shadow that the request itself asks for is fine)\n` +
+    `- "text": a caption, a big readable word or sign that stands out, a watermark, logo, signature or a sparkle/star mark in a corner (tiny labels on screens, devices, books or shop shelves are fine)\n` +
+    `- "no_floor": no open empty walkable ground (yard, road, floor, earth) across the lower part for the figures to stand on, or something big blocks the foreground\n` +
+    `- "off_prompt": clearly does not show the requested place / key objects / era (e.g. modern buildings for an old village)\n` +
+    `- "panels": a grid, several panels, borders or a collage instead of one full picture\n` +
+    `Also find where a person standing in the middle of the open floor would put their feet (0 = top, 1 = bottom).\n` +
+    `Answer ONLY JSON: {"floor": 0.xx, "issues": [...]} — issues empty when the picture is fine.`;
   try {
     const proc = Bun.spawn(
       [resolveClaudeBin(), "-p", "--model", FLOOR_MODEL, "--tools", "Read", "--allowedTools", "Read", "--output-format", "text", "--no-session-persistence"],
@@ -2903,10 +2935,12 @@ const analyzeFloor = async (absImage: string): Promise<number | null> => {
     const timer = setTimeout(() => proc.kill(), 120_000);
     const out = await new Response(proc.stdout).text();
     clearTimeout(timer);
-    // the answer may come with a sentence of reasoning: take the LAST 0.xx number
-    const all = out.match(/\b0?\.\d{1,4}\b/g) ?? [];
-    const v = all.length ? Number(all[all.length - 1]) : NaN;
-    return Number.isFinite(v) && v >= 0.35 && v <= 0.99 ? Math.round(v * 1000) / 1000 : null;
+    const m = out.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    const j = JSON.parse(m[0]);
+    const f = Number(j?.floor);
+    const issues = (Array.isArray(j?.issues) ? j.issues : []).map((x: unknown) => String(x)).filter((x: string) => BG_ISSUES.has(x));
+    return { floor: Number.isFinite(f) && f >= 0.35 && f <= 0.99 ? Math.round(f * 1000) / 1000 : null, ok: issues.length === 0, issues };
   } catch {
     return null;
   }

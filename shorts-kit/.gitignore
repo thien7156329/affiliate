@@ -43,3 +43,7 @@ public/img/stickman-bg/
 !public/sfx/**/*.wav
 !voices/
 !voices/**
+
+# motion reference sheets (pose source images)
+public/motion-src/
+vendor/motion-models/

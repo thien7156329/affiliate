@@ -1,13 +1,17 @@
 import React from "react";
 import {AiBackdrop, type AiBackdropItem} from "./AiBackdrop";
+import {blendKeys, groundKey, rigFromMotion, sampleMotion, standKey} from "./motion";
+import {MOTIONS} from "./motionLibrary";
 import {useCurrentFrame, useVideoConfig} from "remotion";
 import {fade, lerp, ramp} from "../motion/anim";
 import {Birds, Clouds, Land, Moon, Rain, Sea, Sky, SKIES, Stars, Sun} from "../nature";
 import {Campfire, Oak, Shade, Tent} from "../props";
 import {FPS, H, W} from "../theme";
 import type {SceneTiming, Voice} from "../timings";
+import {StickCrowd, type CrowdKind} from "./StickCrowd";
 import {
   Stickman,
+  type StickHair,
   type StickAccessory,
   type StickHat,
   type StickMood,
@@ -91,6 +95,14 @@ export type StickmanSceneAct = {
   charRight?: string;
   /** Left character headwear */
   leftHat?: StickHat;
+  /** Hair style (story body); unset → picked from the character's name */
+  leftHair?: StickHair;
+  rightHair?: StickHair;
+  thirdHair?: StickHair;
+  /** Background crowd behind the cast (villagers / mourners / market people), standing still */
+  crowd?: CrowdKind;
+  /** How many people in the crowd (default 9) */
+  crowdCount?: number;
   /** Right character headwear */
   rightHat?: StickHat;
   /** Left character neck/chest accessory ("gold_chain" for Đại Gia, "scammer_bling" for Ông Lùa Gà, "necktie" for Chuyên Gia) */
@@ -161,6 +173,12 @@ export type StickmanCharBeat = {
   hidden?: boolean;
   /** Story mode: this character is the one speaking this line (lip-sync + bubble-free). */
   speak?: boolean;
+  /** Story mode: which way the character looks on this line — left / right (profile), front (at the viewer),
+   *  back (turned away). Changes are animated as a turn. */
+  face?: "left" | "right" | "front" | "back";
+  /** Story mode: a real-body motion clip played from the start of the line (see src/shared/figures/motions):
+   *  kneel-bow | fall */
+  motion?: string;
 };
 export type StickmanLineBeat = {
   left?: StickmanCharBeat;
@@ -184,11 +202,20 @@ export type StickmanLineBeat = {
  * Pose change without a jump: the new pose is drawn at full strength while the previous pose fades out under it
  * (~10 frames), so limbs glide instead of snapping.
  */
-const BlendStickman: React.FC<React.ComponentProps<typeof Stickman> & {prevPose?: StickPose; blend?: number}> = ({
+const BlendStickman: React.FC<React.ComponentProps<typeof Stickman> & {prevPose?: StickPose; blend?: number; squash?: number}> = ({
   prevPose,
   blend = 1,
+  squash = 1,
   ...p
 }) => {
+  // turning round: the figure narrows to a sliver and opens up again facing the new way (classic 2D turn)
+  if (squash < 0.999) {
+    return (
+      <g transform={`translate(${p.x} 0) scale(${squash.toFixed(3)} 1) translate(${-p.x} 0)`}>
+        <Stickman {...p} />
+      </g>
+    );
+  }
   // The ghost cross-fade (old pose drawn faded under the new one) read as a trailing shadow while walking — removed.
   // Pose changes now land on line starts only; true joint interpolation would be the proper fix.
   void prevPose;
@@ -4027,11 +4054,14 @@ export const StickmanStage: React.FC<{
       activeSetting === "sidewalk_tea" ||
       /(đoàn kiểm tra|cả dãy|người mua kẻ bán|xếp hàng|đám đông|hàng xôi|hàng nước|nhiều người)/i.test(sentenceContext));
 
-  const hasFourthChar =
+  const hasFourthCharRaw =
     !isSolo &&
     (activeAct?.mode === "crowd" ||
       /(cả dãy|đám đông|xếp hàng|tấp nập|nhiều khách|mọi người xung quanh)/i.test(sentenceContext));
 
+  // story mode: the generic 4th extra (cap + hoodie) is replaced by a background crowd of era-appropriate villagers
+  const crowdKind: CrowdKind | undefined = activeAct?.crowd ?? (minimalUi && hasFourthCharRaw ? "village" : undefined);
+  const hasFourthChar = hasFourthCharRaw && !crowdKind;
   // Harmoniously space out characters (1, 2, 3, or 4) across the stage so nobody overlaps or blocks the visual showcase!
   if (activeSetting === "custom_scene" && !isSolo) {
     if (hasFourthChar) {
@@ -4176,8 +4206,6 @@ export const StickmanStage: React.FC<{
     : (minimalUi && (prevLineBeat?.right?.pose === "walk" || prevLineBeat?.right?.pose === "run") ? "stand" : prevLineBeat?.right?.pose) ?? (minimalUi ? "stand" : undefined);
   const hasBeats = minimalUi && Boolean(activeAct?.lineBeats?.length);
   const portraitGain = minimalUi ? 1.8 : 1;
-  // walkers face where they go (a reversed walk cycle reads as moon-walking); "back" keeps facing forward
-  const leftFaceFlip = minimalUi && leftWalking && leftDxNow < leftDxPrev;
   // Facing: two people look at each other only WHILE they are talking (a quoted line, or the narrator saying one
   // asks / tells / answers the other); otherwise, on the road or praying, everyone faces the same way.
   const shot = (() => {
@@ -4213,7 +4241,89 @@ export const StickmanStage: React.FC<{
       prays: range.some((i) => posesAt(i).some((p) => p === "bow_respect" || p === "bow_back" || p === "kneel_pray")),
     };
   })();
-  const rightFaceFlip = !minimalUi ? true : !shot.travels && !shot.prays && shot.talks;
+  // ── Facing ───────────────────────────────────────────────────────────────────────────────────────────────
+  // walkers face where they go and KEEP that way after arriving (no snap back); `face` on a beat turns the
+  // character left / right / to the viewer / away. Every change is played as a ~8-frame turn.
+  type FaceState = {flip: boolean; view: "side" | "front" | "back"};
+  const isLoco = (p?: StickPose) => p === "walk" || p === "run";
+  // classic style: two people walking together go the same way (no one walking backwards)
+  const bothWalk = isLoco(dynamicLeftPose) && isLoco(dynamicRightPose);
+  const beatAtK = (k: number): StickmanLineBeat | undefined =>
+    k >= 0 ? activeAct?.lineBeats?.[k] : k === -1 ? prevActBeats?.[prevActBeats.length - 1] : undefined;
+  const faceState = (side: "left" | "right", k: number, lf: number): FaceState => {
+    const isR = side === "right";
+    // story mode: toward the partner only while they are talking; on the road / praying everyone faces the same way
+    const deflt = minimalUi ? isR && shot.talks && !shot.travels && !shot.prays : isR && !bothWalk;
+    if (!minimalUi) return {flip: deflt, view: "side"};
+    const b = beatAtK(k)?.[side];
+    const pb = beatAtK(k - 1)?.[side];
+    const dN = minimalUi ? 0 : beatDx(b, isR);
+    const dP = minimalUi ? 0 : beatDx(pb, isR);
+    const moved = Math.abs(dN - dP) > 10;
+    if (moved && (lf < walkFrames || !b?.face)) return {flip: dN < dP, view: "side"};
+    if (b?.face === "left") return {flip: true, view: "side"};
+    if (b?.face === "right") return {flip: false, view: "side"};
+    if (b?.face === "front" || b?.face === "back") return {flip: deflt, view: b.face};
+    return {flip: deflt, view: "side"};
+  };
+  const TURN_FRAMES = 8;
+  const facing = (side: "left" | "right") => {
+    const key = (st: FaceState) => `${st.flip}|${st.view}`;
+    const at = (lf: number) => (lf >= 0 ? faceState(side, sceneLineIdx, lf) : faceState(side, sceneLineIdx - 1, 1e9));
+    const cur = at(sentenceLocalFrame);
+    for (let j = 1; j <= TURN_FRAMES; j++) {
+      const before = at(sentenceLocalFrame - j);
+      if (key(before) !== key(cur)) {
+        const t = (j - 1) / TURN_FRAMES;
+        // a profile figure simply turns (instant flip, like hand-drawn 2D); hold the old way for 2 frames so a
+        // turn right at a line change doesn't flicker
+        return {...(t < 0.25 ? before : cur), squash: 1};
+      }
+    }
+    return {...cur, squash: 1};
+  };
+  const leftFace = facing("left");
+  const rightFace = facing("right");
+  const leftFaceFlip = leftFace.flip;
+  const rightFaceFlip = rightFace.flip;
+
+  // ── Real-body motion clips (story mode) ─────────────────────────────────────────────────────────────────
+  // walking uses the captured walk cycle; `motion` on a beat plays its clip from the line start (after the walk);
+  // the line after a clip eases from the clip's last pose back to standing.
+  const fpsV = FPS;
+  const motionRig = (side: "left" | "right", walking: boolean, view: string) => {
+    if (!minimalUi || view !== "side") return undefined;
+    // walking keeps the drawn walk cycle (reads better on a stickman than the captured one)
+    if (walking) return undefined;
+    const b = lineBeat?.[side];
+    const pb = prevLineBeat?.[side];
+    const moved = Math.abs(beatDx(b, side === "right") - beatDx(pb, side === "right")) > 10 || beatDepth(b) !== beatDepth(pb);
+    const lf = Math.max(0, sentenceLocalFrame - (moved ? walkFrames : 0));
+    const smooth = (k: number) => k * k * (3 - 2 * k);
+    const clip = b?.motion ? MOTIONS[b.motion] : undefined;
+    if (clip) {
+      const m = sampleMotion(clip, lf / fpsV, b?.motion === "talk");
+      // ease in from the drawn standing pose over the first half second (no snap / rushed hands into the first key)
+      return rigFromMotion(lf < 24 ? groundKey(blendKeys(standKey(), m, smooth(lf / 24))) : m);
+    }
+    const prevClip = pb?.motion ? MOTIONS[pb.motion] : undefined;
+    if (prevClip && lf < 24) {
+      // the next line: rise smoothly from the clip's last pose back to the drawn standing pose
+      return rigFromMotion(groundKey(blendKeys(sampleMotion(prevClip, 1e6), standKey(), smooth(Math.min(1, lf / 24)))));
+    }
+    return undefined;
+  };
+  const leftRig = motionRig("left", leftWalking, leftFace.view);
+  const rightRig = motionRig("right", rightWalking, rightFace.view);
+
+  // ── Colours: each person in the video gets a different shirt / trouser colour (cast order) ──────────────
+  const castOrder = Array.from(new Set(acts.flatMap((a: any) => [a.charLeft, a.charRight, a.charThird]).filter(Boolean))) as string[];
+  const sceneCast = [finalCharLeft, finalCharRight, thirdLabel];
+  const slotOf = (n?: string) => {
+    if (!n) return undefined;
+    const i = castOrder.indexOf(n);
+    return i >= 0 ? i : castOrder.length + sceneCast.indexOf(n);
+  };
   const choreographedLeftX = Math.min(W - 90, Math.max(90, leftX + (hasBeats ? 0 : leftStepOffset * stepBlend) + leftBeatX * portraitGain));
   const choreographedRightX = Math.min(W - 90, Math.max(90, rightX + (hasBeats ? 0 : rightStepOffset * stepBlend) + rightBeatX * portraitGain));
   if (lineBeat?.left?.mood) leftMood = lineBeat.left.mood;
@@ -5995,17 +6105,25 @@ export const StickmanStage: React.FC<{
             )}
           </g>
 
+          {crowdKind && (
+            <StickCrowd kind={crowdKind} count={activeAct?.crowdCount ?? 12} width={lw} floorY={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} clear={[wideLeftX - 90, wideRightX + 90]} eerie={minimalUi} />
+          )}
           {/* Expressive Widescreen Main Cast on Left & Right Sides (Open Stage, Clean 2-Speaker Layout) */}
           <BlendStickman
             x={wideLeftX}
             y={(floorY - 6) + leftDepth * 46}
             scale={(minimalUi ? 1.75 : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth)}
-            pose={activeLeftPose}
+            pose={leftRig ? "stand" : activeLeftPose}
             mood={leftMood}
             prop={wideLeftProp}
             hat={finalLeftHat}
+            hair={activeAct?.leftHair}
             flip={leftFaceFlip}
             colorKey={finalCharLeft}
+            colorSlot={slotOf(finalCharLeft)}
+            view={leftFace.view}
+            squash={leftFace.squash}
+            customRig={leftRig}
             age={activeAct?.leftAge}
             gender={activeAct?.leftGender}
             accessory={finalLeftAccessory}
@@ -6033,11 +6151,16 @@ export const StickmanStage: React.FC<{
               x={wideRightX}
               y={(floorY - 6) + rightDepth * 46}
               scale={(minimalUi ? 1.75 : 1.38) * (1 + 0.2 * rightDepth)}
-              pose={activeRightPose}
+              pose={rightRig ? "stand" : activeRightPose}
               mood={rightMood}
               prop={wideRightProp}
               hat={finalRightHat}
+              hair={activeAct?.rightHair}
             colorKey={finalCharRight}
+            colorSlot={slotOf(finalCharRight)}
+            view={rightFace.view}
+            squash={rightFace.squash}
+            customRig={rightRig}
             age={activeAct?.rightAge}
             gender={activeAct?.rightGender}
               accessory={finalRightAccessory}
@@ -6199,6 +6322,10 @@ export const StickmanStage: React.FC<{
           sentenceLocalFrame
         )}
 
+        {/* background crowd (behind everyone): era villagers standing still, only breathing / blinking */}
+        {crowdKind && (
+          <StickCrowd kind={crowdKind} count={activeAct?.crowdCount ?? 9} width={W} floorY={FLOOR_Y} scale={1.5} frame={f} clear={[Math.min(leftX, rightX) - 60, Math.max(leftX, rightX) + 60]} eerie={minimalUi} />
+        )}
         {/* Expressive 2D Comic Characters acting out the mini-story (1, 2, 3, or 4 Stickmen!) */}
         {hasFourthChar && (
           <Stickman
@@ -6231,12 +6358,17 @@ export const StickmanStage: React.FC<{
           x={choreographedLeftX}
           y={(leftY) + leftDepth * 46}
           scale={(isSolo ? 1.62 : hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * leftDepth)}
-          pose={finalLeftPose}
+          pose={leftRig ? "stand" : finalLeftPose}
           mood={leftMood}
           prop={finalLeftProp}
           hat={finalLeftHat}
+          hair={activeAct?.leftHair}
             flip={leftFaceFlip}
             colorKey={finalCharLeft}
+            colorSlot={slotOf(finalCharLeft)}
+            view={leftFace.view}
+            squash={leftFace.squash}
+            customRig={leftRig}
             age={activeAct?.leftAge}
             gender={activeAct?.leftGender}
           accessory={finalLeftAccessory}
@@ -6264,11 +6396,16 @@ export const StickmanStage: React.FC<{
             x={choreographedRightX}
             y={(rightY) + rightDepth * 46}
             scale={(hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * rightDepth)}
-            pose={finalRightPose}
+            pose={rightRig ? "stand" : finalRightPose}
             mood={rightMood}
             prop={finalRightProp}
             hat={finalRightHat}
+            hair={activeAct?.rightHair}
             colorKey={finalCharRight}
+            colorSlot={slotOf(finalCharRight)}
+            view={rightFace.view}
+            squash={rightFace.squash}
+            customRig={rightRig}
             age={activeAct?.rightAge}
             gender={activeAct?.rightGender}
             accessory={finalRightAccessory}
@@ -6302,14 +6439,17 @@ export const StickmanStage: React.FC<{
             mood={thirdMood}
             prop={thirdProp}
             hat={thirdHat}
+            hair={activeAct?.thirdHair}
             colorKey={thirdLabel}
+            colorSlot={slotOf(thirdLabel)}
+            view={lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side"}
             age={activeAct?.thirdAge}
             gender={activeAct?.thirdGender}
             outfit={activeAct?.thirdOutfit ?? (isInspectionMoment ? "uniform" : "hoodie")}
             talking={minimalUi ? false : false}
             color="#FFFFFF"
             accent="#A78BFA"
-            flip
+            flip={lineBeat?.third?.face !== "right"}
             label={minimalUi ? undefined : thirdLabel}
             seed={3}
             swapFrames={swapFrames}

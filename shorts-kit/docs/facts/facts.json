@@ -1796,5 +1796,74 @@
         ]
       }
     ]
+  },
+  {
+    "id": "f-studio-loi-ich-khi-di-",
+    "claim": "Lợi ích khi đi bộ lùi 10 phút mỗi ngày. Đi bộ lùi 10 phút mỗi ngày có thể giúp tăng cường sức mạnh cơ chân, cải thiện thăng bằng, hỗ trợ giả",
+    "value": "loi-ich-khi-di-bo-lui-10",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-11-26",
+    "usedIn": [
+      {
+        "video": "loi-ich-khi-di-bo-lui-10",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-nghien-cuu-tren",
+    "claim": "Nghiên cứu trên gần 500.000 người chỉ ra lợi ích của cà phê với tim mạch. (Dân trí) - Nghiên cứu trên gần 500.000 người cho thấy những người",
+    "value": "nghien-cuu-tren-gan-500-000-nguoi",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-11-27",
+    "usedIn": [
+      {
+        "video": "nghien-cuu-tren-gan-500-000-nguoi",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-de-co-luong-huu",
+    "claim": "Để có lương hưu, đóng BHXH tự nguyện hay gửi tiết kiệm lợi hơn?. Cùng số tiền bỏ ra, cùng thời gian tích lũy, nhưng BHXH tự nguyện còn mang ",
+    "value": "de-co-luong-huu-dong-bhxh-tu",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-11-30",
+    "usedIn": [
+      {
+        "video": "de-co-luong-huu-dong-bhxh-tu",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
   }
 ]

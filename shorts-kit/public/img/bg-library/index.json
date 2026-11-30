@@ -184,9 +184,12 @@
   ],
   "aspect": "9:16",
   "tone": "spirit",
-  "uses": 1,
+  "uses": 2,
   "createdAt": "2026-11-23T11:37:54.561Z",
-  "v": 2
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
  },
  {
   "id": "b92d9f4e5e76",
@@ -222,7 +225,10 @@
   "tone": "spirit",
   "uses": 2,
   "createdAt": "2026-11-23T11:38:23.694Z",
-  "v": 2
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.85
  },
  {
   "id": "463fbd20d65c",
@@ -349,7 +355,10 @@
   "tone": "spirit",
   "uses": 1,
   "createdAt": "2026-11-23T11:58:30.357Z",
-  "v": 2
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.78
  },
  {
   "id": "8ddb11bae9d4",
@@ -368,7 +377,10 @@
   "tone": "spirit",
   "uses": 1,
   "createdAt": "2026-11-23T11:58:44.066Z",
-  "v": 2
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.75
  },
  {
   "id": "31a6c0ba3b97",
@@ -482,8 +494,7 @@
   "tone": "spirit",
   "uses": 1,
   "createdAt": "2026-11-23T15:29:30.647Z",
-  "v": 2,
-  "floor": 0.8
+  "v": 2
  },
  {
   "id": "220f98ad13ad",
@@ -501,8 +512,7 @@
   "tone": "spirit",
   "uses": 1,
   "createdAt": "2026-11-23T15:29:46.585Z",
-  "v": 2,
-  "floor": 0.82
+  "v": 2
  },
  {
   "id": "c923fc1aa307",
@@ -540,8 +550,7 @@
   "tone": "spirit",
   "uses": 1,
   "createdAt": "2026-11-23T15:30:15.519Z",
-  "v": 2,
-  "floor": 0.82
+  "v": 2
  },
  {
   "id": "4ceb693fd598",
@@ -635,8 +644,7 @@
   "tone": "spirit",
   "uses": 1,
   "createdAt": "2026-11-23T15:32:59.317Z",
-  "v": 2,
-  "floor": 0.84
+  "v": 2
  },
  {
   "id": "d5bc76b0de63",
@@ -804,8 +812,7 @@
   "tone": "spirit",
   "uses": 1,
   "createdAt": "2026-11-23T15:47:58.201Z",
-  "v": 2,
-  "floor": 0.82
+  "v": 2
  },
  {
   "id": "2bb7bedb6eef",
@@ -1156,8 +1163,7 @@
   "tone": "spirit",
   "uses": 1,
   "createdAt": "2026-11-24T09:32:20.441Z",
-  "v": 2,
-  "floor": 0.86
+  "v": 2
  },
  {
   "id": "de5a69e94621",
@@ -1376,7 +1382,7 @@
   "v": 2
  },
  {
-  "id": "5dbbafa8d487",
+  "id": "d87bf464849a",
   "file": "img/bg-library/t-d87bf464849a.png",
   "prompt": "Eye-level straight-on view of a city park path in early morning, tall trees and a wooden bench in the middle distance, a distant elderly man's shadow on the path, soft golden light, empty paved ground in the foreground",
   "tags": [
@@ -1389,14 +1395,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-26T04:14:18.881Z",
+  "uses": 1,
+  "createdAt": "2026-11-26T04:14:14.998Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5dbbafa8d4-t-d87bf464849a.png",
   "floor": 0.82
  },
  {
-  "id": "bf58523687f2",
+  "id": "dbb2111e1928",
   "file": "img/bg-library/t-dbb2111e1928.png",
   "prompt": "Eye-level straight-on view of a quiet park lawn edge with a stone footpath, a small signboard with a footprint arrow pointing backward in the middle distance, overcast soft light, open empty ground across the bottom",
   "tags": [
@@ -1409,14 +1414,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-26T04:14:33.693Z",
+  "uses": 1,
+  "createdAt": "2026-11-26T04:14:29.998Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/bf58523687-t-dbb2111e1928.png",
   "floor": 0.8
  },
  {
-  "id": "d70b99ef0a20",
+  "id": "aeece29df954",
   "file": "img/bg-library/t-aeece29df954.png",
   "prompt": "Eye-level straight-on view of a flat empty sidewalk beside a low wall and a few street trees, early morning light, long clear pavement stretching back, no people, clean open pavement across the bottom third",
   "tags": [
@@ -1429,14 +1433,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-26T04:14:47.470Z",
+  "uses": 1,
+  "createdAt": "2026-11-26T04:14:43.843Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d70b99ef0a-t-aeece29df954.png",
   "floor": 0.82
  },
  {
-  "id": "acba981ee29e",
+  "id": "e68de98cef50",
   "file": "img/bg-library/t-e68de98cef50.png",
   "prompt": "Eye-level straight-on view of the same flat sidewalk with faint footprints trailing backward on dusty pavement, warm midday sun, tired muted mood, trees and low wall behind, open empty pavement in the foreground",
   "tags": [
@@ -1449,14 +1452,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-26T04:15:01.676Z",
+  "uses": 1,
+  "createdAt": "2026-11-26T04:14:57.817Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/acba981ee2-t-e68de98cef50.png",
   "floor": 0.82
  },
  {
-  "id": "15f6bdf9bf2b",
+  "id": "9fa5df455d0a",
   "file": "img/bg-library/t-9fa5df455d0a.png",
   "prompt": "Eye-level straight-on view of a long flat park path in soft morning mist, a tall tree and a lamp post behind, faint backward footprints on the ground, focused quiet mood, empty path across the bottom",
   "tags": [
@@ -1469,14 +1471,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-26T04:16:51.979Z",
+  "uses": 1,
+  "createdAt": "2026-11-26T04:16:47.697Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/15f6bdf9bf-t-9fa5df455d0a.png",
   "floor": 0.85
  },
  {
-  "id": "0836d519f1e2",
+  "id": "e4bcdef897a1",
   "file": "img/bg-library/t-e4bcdef897a1.png",
   "prompt": "Eye-level straight-on view of a tidy home hallway with a wet-floor warning sign and a slipper rack against the back wall, bright daylight, clean tiled floor empty across the bottom third, safe gentle mood",
   "tags": [
@@ -1489,14 +1490,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-26T04:17:06.439Z",
+  "uses": 1,
+  "createdAt": "2026-11-26T04:17:01.833Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/0836d519f1-t-e4bcdef897a1.png",
   "floor": 0.84
  },
  {
-  "id": "08f426d45640",
+  "id": "d26c30847d64",
   "file": "img/bg-library/t-d26c30847d64.png",
   "prompt": "Eye-level straight-on view of a park staircase and a handrail in the middle distance, soft afternoon light, a faint glowing warm patch on a stone step, hopeful mood, empty flat paved ground across the bottom third",
   "tags": [
@@ -1509,14 +1509,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-26T04:17:19.959Z",
+  "uses": 1,
+  "createdAt": "2026-11-26T04:17:16.082Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/08f426d456-t-d26c30847d64.png",
   "floor": 0.8
  },
  {
-  "id": "6a7d71f261e8",
+  "id": "da16db78ffad",
   "file": "img/bg-library/t-da16db78ffad.png",
   "prompt": "Eye-level straight-on view of a sunrise park path with long soft shadows, a bench and blossoming trees in the distance, warm golden light, peaceful reflective mood, open empty paved ground in the foreground",
   "tags": [
@@ -1529,14 +1528,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-26T04:17:34.614Z",
+  "uses": 1,
+  "createdAt": "2026-11-26T04:17:30.482Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/6a7d71f261-t-da16db78ffad.png",
   "floor": 0.79
  },
  {
-  "id": "54c838b54b05",
+  "id": "11c111c5d9bd",
   "file": "img/bg-library/t-11c111c5d9bd.png",
   "prompt": "Eye-level straight-on view of a wide flat open plaza with a smooth paved surface, a few cones and a bench at the far edge, clear bright morning, no obstacles, large empty ground across the bottom third",
   "tags": [
@@ -1549,14 +1547,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-26T04:17:57.472Z",
+  "uses": 1,
+  "createdAt": "2026-11-26T04:17:45.703Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/54c838b54b-t-11c111c5d9bd.png",
   "floor": 0.82
  },
  {
-  "id": "dd81d12e3754",
+  "id": "0796bd11e62d",
   "file": "img/bg-library/t-0796bd11e62d.png",
   "prompt": "Eye-level straight-on view of a warm family living room with a sofa and a phone glowing on a side table against the back wall, evening lamp light, clean empty tiled floor across the bottom third, friendly mood",
   "tags": [
@@ -1569,611 +1566,10 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-26T04:19:45.483Z",
+  "uses": 1,
+  "createdAt": "2026-11-26T04:19:40.586Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/dd81d12e37-t-0796bd11e62d.png",
   "floor": 0.8
- },
- {
-  "id": "c7d879213358",
-  "file": "img/bg-library/w-c7d879213358.png",
-  "prompt": "Old poor Vietnamese countryside house with wooden walls and tiled roof, front yard of packed earth, quiet evening, warm oil lamp glowing through the open door, an empty bamboo chair where stories are told",
-  "tags": [
-   "countryside",
-   "old house",
-   "evening",
-   "oil lamp",
-   "storytelling",
-   "vietnam"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:22:35.506Z",
-  "v": 2
- },
- {
-  "id": "c3bdf7a06d0b",
-  "file": "img/bg-library/w-c3bdf7a06d0b.png",
-  "prompt": "Long dirt path from a poor Vietnamese village, passing rice paddies, then vegetable gardens, leading into a dense overgrown forest in the distance, soft early morning light, light mist, clear sky",
-  "tags": [
-   "dirt path",
-   "rice field",
-   "vegetable garden",
-   "forest",
-   "morning"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:22:49.951Z",
-  "v": 2
- },
- {
-  "id": "b3357e3d98ac",
-  "file": "img/bg-library/w-b3357e3d98ac.png",
-  "prompt": "Huge ancient tree deep in a dense forest beside a dirt path, a small weathered wooden shrine at its roots, thick canopy, dim green filtered daylight, still air",
-  "tags": [
-   "ancient tree",
-   "wooden shrine",
-   "forest",
-   "dirt path",
-   "daylight"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:23:04.215Z",
-  "v": 2
- },
- {
-  "id": "8be92056ab9d",
-  "file": "img/bg-library/w-8be92056ab9d.png",
-  "prompt": "The huge ancient tree and small weathered wooden shrine at dusk, darkening forest dirt path, a long human shadow falling beside the shrine, dim blue-grey twilight, uneasy stillness",
-  "tags": [
-   "shrine",
-   "ancient tree",
-   "dusk",
-   "shadow",
-   "forest",
-   "eerie"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:23:18.613Z",
-  "v": 2
- },
- {
-  "id": "f286f9fd804a",
-  "file": "img/bg-library/w-f286f9fd804a.png",
-  "prompt": "Close view beside the weathered wooden shrine at twilight, a pair of cold pale eyes faintly glinting from the darkness next to the ancient tree trunk, forest path, deep blue shadows",
-  "tags": [
-   "eyes",
-   "shrine",
-   "twilight",
-   "tree trunk",
-   "horror"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:23:32.654Z",
-  "v": 2
- },
- {
-  "id": "2863006b828c",
-  "file": "img/bg-library/w-2863006b828c.png",
-  "prompt": "Bedroom inside the old Vietnamese countryside house, wooden bed with mosquito net, rumpled blanket, wet cloth and water basin on a stool, pale morning light through a wooden window",
-  "tags": [
-   "bedroom",
-   "sickbed",
-   "mosquito net",
-   "morning",
-   "fever",
-   "basin"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:23:46.867Z",
-  "v": 2
- },
- {
-  "id": "bee0cf008f35",
-  "file": "img/bg-library/w-bee0cf008f35.png",
-  "prompt": "Bedroom of the old countryside house at night, wooden bed with mosquito net flung open, blanket thrown aside, weak oil lamp, a dark standing shadow on the wooden wall close to the bed",
-  "tags": [
-   "night",
-   "bedroom",
-   "shadow",
-   "oil lamp",
-   "mosquito net",
-   "fear"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:24:01.066Z",
-  "v": 2
- },
- {
-  "id": "474cfa70d867",
-  "file": "img/bg-library/w-474cfa70d867.png",
-  "prompt": "Beside the wooden bed in the old countryside house, late afternoon light, an old herbalist's cloth bag, bundles of dried medicinal leaves and a small wrist cushion on a low stool, mosquito net tied back",
-  "tags": [
-   "herbalist",
-   "herbs",
-   "bedside",
-   "afternoon",
-   "medicine"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:24:15.451Z",
-  "v": 2
- },
- {
-  "id": "cc56f3400633",
-  "file": "img/bg-library/w-cc56f3400633.png",
-  "prompt": "Front porch of the old Vietnamese countryside house in late afternoon, wooden door half closed, two low stools set close together for a private talk, long shadows across the earthen yard, overcast sky",
-  "tags": [
-   "porch",
-   "private talk",
-   "afternoon",
-   "stools",
-   "long shadows"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:24:29.762Z",
-  "v": 2
- },
- {
-  "id": "25bcd3fd7512",
-  "file": "img/bg-library/w-25bcd3fd7512.png",
-  "prompt": "Middle room of the old countryside house, afternoon, front door wide open, several pairs of old sandals and conical hats left by visitors, the sickbed with mosquito net visible inside",
-  "tags": [
-   "visitors",
-   "middle room",
-   "doorway",
-   "sandals",
-   "conical hats"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:24:43.969Z",
-  "v": 2
- },
- {
-  "id": "89216c96a22e",
-  "file": "img/bg-library/w-89216c96a22e.png",
-  "prompt": "Open front doorway of the old countryside house seen from inside, a dark motionless elderly shadow stretching across the threshold from outside, cold late afternoon light, mosquito net edge trembling",
-  "tags": [
-   "doorway",
-   "threshold",
-   "shadow",
-   "stranger",
-   "tension"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:24:58.007Z",
-  "v": 2
- },
- {
-  "id": "b7aa4ca1345c",
-  "file": "img/bg-library/w-b7aa4ca1345c.png",
-  "prompt": "Earthen lane leading away from the old countryside house at fading afternoon, a distant dark long shadow trailing along the ground, bare trees, faint image of the forest shrine merging into the gloomy sky",
-  "tags": [
-   "lane",
-   "shadow",
-   "memory",
-   "shrine",
-   "dusk"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:25:12.377Z",
-  "v": 2
- },
- {
-  "id": "1bafeb41f1e0",
-  "file": "img/bg-library/w-1bafeb41f1e0.png",
-  "prompt": "Low view under the wooden bed in the old countryside house, a small old knife lying on the earthen floor, mosquito net hanging down, dim oil lamp light at evening",
-  "tags": [
-   "knife",
-   "under bed",
-   "folk custom",
-   "oil lamp",
-   "mosquito net"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:25:26.652Z",
-  "v": 2
- },
- {
-  "id": "ffb68fb3d788",
-  "file": "img/bg-library/w-ffb68fb3d788.png",
-  "prompt": "Dark kitchen of the old countryside house at midnight, wood stove with dying embers, a bowl of raw chicken entrails spilled on the earthen floor, bloody smears, thin moonlight through bamboo slats",
-  "tags": [
-   "kitchen",
-   "midnight",
-   "raw entrails",
-   "wood stove",
-   "moonlight",
-   "horror"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:25:44.247Z",
-  "v": 2
- },
- {
-  "id": "6e148442cfcc",
-  "file": "img/bg-library/w-6e148442cfcc.png",
-  "prompt": "Bedroom of the old countryside house in bright morning, mosquito net fully drawn closed around the wooden bed, a dim shape of rumpled blanket inside, an untouched bowl of porridge on a stool",
-  "tags": [
-   "bedroom",
-   "morning",
-   "mosquito net",
-   "porridge",
-   "withdrawn"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:25:58.161Z",
-  "v": 2
- },
- {
-  "id": "b4160d210546",
-  "file": "img/bg-library/w-b4160d210546.png",
-  "prompt": "Back door of the old countryside house standing open at three in the morning, dark vegetable garden outside, cold moonlight, distant village roofs with silhouettes of howling dogs",
-  "tags": [
-   "back door",
-   "night",
-   "howling dogs",
-   "garden",
-   "moonlight"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:26:12.583Z",
-  "v": 2
- },
- {
-  "id": "fc6bb149ceb2",
-  "file": "img/bg-library/w-fc6bb149ceb2.png",
-  "prompt": "Tall bamboo grove behind the old countryside house near midnight, small bare footprints leading from the back door to the bamboo, cold moonlight, thin ground mist",
-  "tags": [
-   "bamboo",
-   "midnight",
-   "bare footprints",
-   "moonlight",
-   "mist"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:26:26.995Z",
-  "v": 2
- },
- {
-  "id": "6c0cdccdfd8a",
-  "file": "img/bg-library/w-6c0cdccdfd8a.png",
-  "prompt": "Vegetable garden at night, a flashlight beam cutting through darkness toward a distant dark-clothed shadow with loose long hair, bamboo bending hard in sudden wind, flying leaves",
-  "tags": [
-   "flashlight",
-   "vegetable garden",
-   "wind",
-   "dark figure",
-   "night"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:26:41.042Z",
-  "v": 2
- },
- {
-  "id": "378a01039fc0",
-  "file": "img/bg-library/w-378a01039fc0.png",
-  "prompt": "Soft garden soil lit by a flashlight circle at night, only two deep bare footprints side by side, no other tracks leading to or away, vegetable beds around",
-  "tags": [
-   "footprints",
-   "soil",
-   "flashlight",
-   "mystery",
-   "night"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:26:55.237Z",
-  "v": 2
- },
- {
-  "id": "66c0a6bbe67a",
-  "file": "img/bg-library/w-66c0a6bbe67a.png",
-  "prompt": "Yard of the old countryside house at evening, a small offering tray of rice and food with burning incense, a pot of boiled medicinal leaves steaming beside a basin, calm quiet sky",
-  "tags": [
-   "offering tray",
-   "incense",
-   "herbal water",
-   "ritual",
-   "evening"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:27:09.410Z",
-  "v": 2
- },
- {
-  "id": "0521c4cb12f7",
-  "file": "img/bg-library/w-0521c4cb12f7.png",
-  "prompt": "The huge ancient tree and small weathered wooden shrine at twilight months later, nobody beside it, dark hollow space behind the massive trunk, fallen leaves on the dirt path",
-  "tags": [
-   "ancient tree",
-   "shrine",
-   "twilight",
-   "empty",
-   "laughter"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:27:23.808Z",
-  "v": 2
- },
- {
-  "id": "5e6d66bbdee9",
-  "file": "img/bg-library/w-5e6d66bbdee9.png",
-  "prompt": "Wooden table by a window at night with an open notebook, small sketches of a shrine, a thermometer, a bed and a garden arranged in a row, warm desk lamp",
-  "tags": [
-   "notebook",
-   "timeline",
-   "sketches",
-   "desk lamp",
-   "analysis"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:27:38.174Z",
-  "v": 2
- },
- {
-  "id": "7ef23e161b72",
-  "file": "img/bg-library/w-7ef23e161b72.png",
-  "prompt": "Quiet modern bedroom at night, empty bed with blanket pushed back, slippers left behind, door ajar to a dim hallway, research papers with simple charts on a bedside table",
-  "tags": [
-   "sleepwalking",
-   "bedroom",
-   "research",
-   "night",
-   "open door"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:27:52.280Z",
-  "v": 2
- },
- {
-  "id": "a44ebb23c6d4",
-  "file": "img/bg-library/w-a44ebb23c6d4.png",
-  "prompt": "Dim bedroom between sleep and waking, view toward the foot of an empty bed, a faint hazy human-shaped shadow on the wall, blurred bluish dawn light through curtains",
-  "tags": [
-   "hallucination",
-   "half asleep",
-   "shadow",
-   "dawn",
-   "bedroom"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:28:06.444Z",
-  "v": 2
- },
- {
-  "id": "02ccae2b2f7a",
-  "file": "img/bg-library/w-02ccae2b2f7a.png",
-  "prompt": "Doctor's examination room at daytime, a brain scan film glowing on a light box, thermometer and medical charts on the desk, clean cool white light",
-  "tags": [
-   "brain scan",
-   "doctor office",
-   "fever",
-   "medical",
-   "daylight"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:28:20.644Z",
-  "v": 2
- },
- {
-  "id": "c17cd8811a0f",
-  "file": "img/bg-library/w-c17cd8811a0f.png",
-  "prompt": "Doctor's desk with stethoscope, medical textbooks, a thermometer and a damp cloth, night window behind, soft lamp light, calm clinical mood",
-  "tags": [
-   "stethoscope",
-   "textbooks",
-   "delirium",
-   "desk",
-   "night"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:28:34.900Z",
-  "v": 2
- },
- {
-  "id": "04fba83d2c65",
-  "file": "img/bg-library/w-04fba83d2c65.png",
-  "prompt": "Medical laboratory with a large illustrated brain poster showing inflamed red areas, microscope and sample tubes on a bench, antibody diagrams on the wall, cool white light",
-  "tags": [
-   "encephalitis",
-   "brain",
-   "laboratory",
-   "microscope",
-   "antibodies"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:28:48.995Z",
-  "v": 2
- },
- {
-  "id": "a74101411438",
-  "file": "img/bg-library/w-a74101411438.png",
-  "prompt": "Home kitchen in the middle of the night, refrigerator door left open spilling cold light, raw food scattered on the table, a chair pulled out, dark hallway behind",
-  "tags": [
-   "sleep eating",
-   "kitchen",
-   "night",
-   "raw food",
-   "fridge light"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:29:03.549Z",
-  "v": 2
- },
- {
-  "id": "653974c114b6",
-  "file": "img/bg-library/w-653974c114b6.png",
-  "prompt": "Lonely small thatched hut at the village edge at dusk, a dark long dress and black blouse hanging on a line, overgrown yard, dim hazy light making shapes hard to see",
-  "tags": [
-   "lonely hut",
-   "dark clothes",
-   "dusk",
-   "village edge",
-   "rumor"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:29:17.339Z",
-  "v": 2
- },
- {
-  "id": "2d1874c761d8",
-  "file": "img/bg-library/w-2d1874c761d8.png",
-  "prompt": "Dim wooden room at night, an old film reel unspooling across a table with faded broken frames of a tree, a shrine and a bamboo grove, single lamp",
-  "tags": [
-   "memory",
-   "film reel",
-   "faded frames",
-   "lamp",
-   "psychology"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:29:31.380Z",
-  "v": 2
- },
- {
-  "id": "6c1a61f2a553",
-  "file": "img/bg-library/w-6c1a61f2a553.png",
-  "prompt": "Vegetable garden soil under grey daylight, two deep bare footprints in a soft damp patch surrounded by hard cracked dry earth, bamboo grove behind",
-  "tags": [
-   "footprints",
-   "soil",
-   "garden",
-   "daylight",
-   "doubt"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:29:45.544Z",
-  "v": 2
- },
- {
-  "id": "26ff887f9e16",
-  "file": "img/bg-library/w-26ff887f9e16.png",
-  "prompt": "Entrance of a modern Vietnamese hospital emergency department in the evening, bright glowing doors, a waiting wheelchair and stretcher, wet pavement reflecting light",
-  "tags": [
-   "hospital",
-   "emergency",
-   "evening",
-   "stretcher",
-   "urgent care"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:30:00.086Z",
-  "v": 2
- },
- {
-  "id": "f14fbfa3a23d",
-  "file": "img/bg-library/w-f14fbfa3a23d.png",
-  "prompt": "Safe home hallway at night, front door securely locked, a closed gate across the staircase, kitchen drawer shut with a latch, warm small night light",
-  "tags": [
-   "home safety",
-   "locked door",
-   "stair gate",
-   "night light",
-   "hallway"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:30:13.907Z",
-  "v": 2
- },
- {
-  "id": "b4b7a5817969",
-  "file": "img/bg-library/w-b4b7a5817969.png",
-  "prompt": "Middle room of the old countryside house at night, a still-burning oil lamp beside the wooden bed with mosquito net, two small stools drawn close for keeping watch, warm gentle light",
-  "tags": [
-   "family care",
-   "oil lamp",
-   "night watch",
-   "warmth",
-   "old house"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:30:28.000Z",
-  "v": 2
- },
- {
-  "id": "7d5a7b3e3e48",
-  "file": "img/bg-library/w-7d5a7b3e3e48.png",
-  "prompt": "The huge ancient tree and small weathered wooden shrine at deep twilight, wind stirring leaves across the dirt path, darkness behind the trunk, a last strip of fading sky",
-  "tags": [
-   "ancient tree",
-   "shrine",
-   "wind",
-   "twilight",
-   "ending"
-  ],
-  "aspect": "16:9",
-  "tone": "spirit",
-  "uses": 1,
-  "createdAt": "2026-11-26T16:30:41.740Z",
-  "v": 2
  },
  {
   "id": "90de893ab707",
@@ -2811,7 +2207,7 @@
   "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/e8809aac36-w-7d5a7b3e3e48.png"
  },
  {
-  "id": "215adb02ede8",
+  "id": "de82247f9778",
   "file": "img/bg-library/t-de82247f9778.png",
   "prompt": "Eye-level Vietnamese home kitchen in morning light, back wall with shelves holding three coffee cups, a metal phin filter and coffee packets, steam rising, a cupboard door ajar, empty clean tiled floor across the bottom third, warm and slightly tense mood",
   "tags": [
@@ -2824,14 +2220,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-27T06:47:51.679Z",
+  "uses": 1,
+  "createdAt": "2026-11-27T06:47:47.313Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/215adb02ed-t-de82247f9778.png",
   "floor": 0.82
  },
  {
-  "id": "79511d9c904a",
+  "id": "617acb0a9369",
   "file": "img/bg-library/t-617acb0a9369.png",
   "prompt": "Eye-level Vietnamese living room in afternoon, a coffee cup on a low shelf against the back wall, a red pulsing heart-shaped glow and fast heartbeat zigzag marks on the wall, worried mood, empty wooden floor in the bottom third",
   "tags": [
@@ -2844,14 +2239,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-27T06:48:07.354Z",
+  "uses": 1,
+  "createdAt": "2026-11-27T06:48:01.278Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/79511d9c90-t-617acb0a9369.png",
   "floor": 0.78
  },
  {
-  "id": "481ea666aeaf",
+  "id": "98e4e54d67cf",
   "file": "img/bg-library/t-98e4e54d67cf.png",
   "prompt": "Eye-level hospital corridor, a heart monitor on the back wall showing an irregular erratic ECG line in red, cold white fluorescent light, closed doors in the distance, empty polished floor across the bottom third, anxious mood",
   "tags": [
@@ -2864,14 +2258,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-27T06:48:19.853Z",
+  "uses": 1,
+  "createdAt": "2026-11-27T06:48:15.499Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/481ea666ae-t-98e4e54d67cf.png",
   "floor": 0.8
  },
  {
-  "id": "ad04e28b6a25",
+  "id": "c74c6111e88f",
   "file": "img/bg-library/t-c74c6111e88f.png",
   "prompt": "Eye-level modern research office, back wall with large screens full of data charts and numbers, shelves of folders and a server rack in the distance, bright cool light, empty clean floor across the bottom third, analytical mood",
   "tags": [
@@ -2884,14 +2277,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-27T06:48:33.783Z",
+  "uses": 1,
+  "createdAt": "2026-11-27T06:48:29.621Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ad04e28b6a-t-c74c6111e88f.png",
   "floor": 0.72
  },
  {
-  "id": "d0793bb0b599",
+  "id": "781e40e7da38",
   "file": "img/bg-library/t-781e40e7da38.png",
   "prompt": "Eye-level wide plaza at dusk with a dense city skyline of thousands of lit windows on the horizon, a crowd shown only as a faint sea of tiny silhouettes far away, empty paved ground across the bottom third, awe-inspiring mood",
   "tags": [
@@ -2904,14 +2296,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-27T06:48:48.116Z",
+  "uses": 1,
+  "createdAt": "2026-11-27T06:48:43.703Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d0793bb0b5-t-781e40e7da38.png",
   "floor": 0.8
  },
  {
-  "id": "7c331e8a94c8",
+  "id": "52fdd13bd8a7",
   "file": "img/bg-library/t-52fdd13bd8a7.png",
   "prompt": "Eye-level presentation room, a big screen on the back wall showing a bar chart with the coffee-drinker bar clearly lower than the other, a coffee cup on a side stand, bright light, empty floor across the bottom third, revealing mood",
   "tags": [
@@ -2924,14 +2315,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-27T06:49:01.972Z",
+  "uses": 1,
+  "createdAt": "2026-11-27T06:48:58.142Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7c331e8a94-t-52fdd13bd8a7.png",
   "floor": 0.78
  },
  {
-  "id": "b879c6623bbe",
+  "id": "6a91c0879d1f",
   "file": "img/bg-library/t-6a91c0879d1f.png",
   "prompt": "Eye-level Vietnamese kitchen, an open wooden cupboard on the back wall with a coffee packet being placed back on the shelf among jars, soft warm afternoon light, quiet mood, empty tiled floor in the bottom third",
   "tags": [
@@ -2944,14 +2334,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-27T06:49:16.429Z",
+  "uses": 1,
+  "createdAt": "2026-11-27T06:49:12.295Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b879c6623b-t-6a91c0879d1f.png",
   "floor": 0.86
  },
  {
-  "id": "bad52195fa04",
+  "id": "a34a613a2826",
   "file": "img/bg-library/t-a34a613a2826.png",
   "prompt": "Eye-level doctor's clinic room, back wall with a medical poster of a heart, a desk with stethoscope and a small coffee cup far behind, a white cross sign, calm cool light, empty floor across the bottom third, serious mood",
   "tags": [
@@ -2964,14 +2353,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-27T06:49:30.233Z",
+  "uses": 1,
+  "createdAt": "2026-11-27T06:49:26.265Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/bad52195fa-t-a34a613a2826.png",
   "floor": 0.82
  },
  {
-  "id": "31829f4ad75c",
+  "id": "a5542b360966",
   "file": "img/bg-library/t-a5542b360966.png",
   "prompt": "Eye-level Vietnamese street coffee shop, back counter with cans of condensed milk, sugar jars and a tall glass of sweet iced milk coffee, warm lamp light, small stools pushed to the sides, empty tiled floor across the bottom third, cautionary mood",
   "tags": [
@@ -2984,14 +2372,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-27T06:49:46.383Z",
+  "uses": 1,
+  "createdAt": "2026-11-27T06:49:40.553Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/31829f4ad7-t-a5542b360966.png",
   "floor": 0.82
  },
  {
-  "id": "b7504caf5ce8",
+  "id": "a5a65ac42237",
   "file": "img/bg-library/t-a5a65ac42237.png",
   "prompt": "Eye-level home kitchen at sunrise, a single steaming coffee cup glowing on the back counter with golden light and a soft red heart-shaped glow on the wall behind it, peaceful mood, empty tiled floor in the bottom third",
   "tags": [
@@ -3004,14 +2391,13 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-27T06:49:58.519Z",
+  "uses": 1,
+  "createdAt": "2026-11-27T06:49:54.684Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b7504caf5c-t-a5a65ac42237.png",
   "floor": 0.8
  },
  {
-  "id": "d155b09da159",
+  "id": "ebd052e53972",
   "file": "img/bg-library/t-ebd052e53972.png",
   "prompt": "Eye-level cozy Vietnamese living room in the evening, a sofa and a lamp against the back wall, a smartphone glowing on a side table, warm light through a window, friendly mood, empty wooden floor across the bottom third",
   "tags": [
@@ -3024,10 +2410,818 @@
   ],
   "aspect": "9:16",
   "tone": "default",
-  "uses": 0,
-  "createdAt": "2026-11-27T06:50:16.255Z",
+  "uses": 1,
+  "createdAt": "2026-11-27T06:50:08.813Z",
   "v": 2,
-  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d155b09da1-t-ebd052e53972.png",
   "floor": 0.78
+ },
+ {
+  "id": "b23198bcec81",
+  "file": "img/bg-library/t-b23198bcec81.png",
+  "prompt": "Eye-level straight-on view of a small Vietnamese market grocery stall, shelves of instant noodles, fish sauce bottles and snacks along the back, a tin cash box with a few banknotes on the counter, morning light, empty tiled walkway across the bottom third",
+  "tags": [
+   "market",
+   "grocery stall",
+   "cash box",
+   "morning",
+   "busy",
+   "warm"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T04:18:56.790Z",
+  "v": 2,
+  "floor": 0.86
+ },
+ {
+  "id": "af1f9a18538f",
+  "file": "img/bg-library/t-af1f9a18538f.png",
+  "prompt": "Eye-level view of a Vietnamese bank interior, teller counter against the back wall with a savings passbook and neat stacks of banknotes, interest rate board glowing above, bright daytime fluorescent light, empty polished floor across the bottom third",
+  "tags": [
+   "bank",
+   "savings book",
+   "banknotes",
+   "interest board",
+   "daytime",
+   "calm"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T04:19:10.622Z",
+  "v": 2,
+  "floor": 0.82
+ },
+ {
+  "id": "fad32ec14dc2",
+  "file": "img/bg-library/t-fad32ec14dc2.png",
+  "prompt": "Eye-level view of a Vietnamese social insurance office, service counter at the back with a registration form, a stamp and a percentage chart poster on the wall, blue plastic chairs along the wall, daylight through windows, empty tiled floor across the bottom third",
+  "tags": [
+   "social insurance office",
+   "counter",
+   "form",
+   "chart",
+   "daytime",
+   "official"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T04:19:24.197Z",
+  "v": 2,
+  "floor": 0.8
+ },
+ {
+  "id": "3b0093952eb1",
+  "file": "img/bg-library/t-3b0093952eb1.png",
+  "prompt": "Eye-level view of a simple Vietnamese living room, wall calendar showing many years flipped, a small birthday cake with candles shaped '60' on a cabinet against the back wall, soft afternoon light, empty tiled floor across the bottom third",
+  "tags": [
+   "living room",
+   "calendar",
+   "birthday cake",
+   "age 60",
+   "afternoon",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T04:19:38.076Z",
+  "v": 2,
+  "floor": 0.82
+ },
+ {
+  "id": "d65e7669ba85",
+  "file": "img/bg-library/t-d65e7669ba85.png",
+  "prompt": "Eye-level view of a Vietnamese post office pension payout counter, envelopes of cash lined up on the back counter, a wall board showing rising rice and market prices beside a faded old savings book, warm morning light, empty floor across the bottom third",
+  "tags": [
+   "post office",
+   "pension",
+   "cash envelopes",
+   "price board",
+   "morning",
+   "steady"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T04:19:52.365Z",
+  "v": 2,
+  "floor": 0.82
+ },
+ {
+  "id": "ac8479a30329",
+  "file": "img/bg-library/t-ac8479a30329.png",
+  "prompt": "Eye-level view of a Vietnamese hospital reception, clean counter at the back with a large green health insurance card displayed, medical cross sign on the wall, bright white daylight, empty glossy floor across the bottom third",
+  "tags": [
+   "hospital",
+   "reception",
+   "health insurance card",
+   "daytime",
+   "clean",
+   "reassuring"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T04:20:06.667Z",
+  "v": 2,
+  "floor": 0.82
+ },
+ {
+  "id": "c19fc8242b9e",
+  "file": "img/bg-library/t-c19fc8242b9e.png",
+  "prompt": "Eye-level view of a dim hospital ward, an empty bed with IV drip stand against the back wall, an open savings book with almost no pages left and a few coins on the bedside cabinet, grey rainy evening light, empty floor across the bottom third",
+  "tags": [
+   "hospital ward",
+   "iv drip",
+   "empty savings book",
+   "evening",
+   "rain",
+   "worried"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T04:20:20.946Z",
+  "v": 2,
+  "floor": 0.82
+ },
+ {
+  "id": "5fe4764fa8b8",
+  "file": "img/bg-library/t-5fe4764fa8b8.png",
+  "prompt": "Eye-level view of a sunny Vietnamese courtyard house, a bonsai tree and a wooden rocking chair by the back wall, a growing stack of pension envelopes on a small shelf, golden late-morning light, empty packed-earth yard across the bottom third",
+  "tags": [
+   "courtyard",
+   "rocking chair",
+   "bonsai",
+   "pension envelopes",
+   "sunny",
+   "peaceful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T04:20:34.750Z",
+  "v": 2,
+  "floor": 0.82
+ },
+ {
+  "id": "5122257ec4ad",
+  "file": "img/bg-library/t-5122257ec4ad.png",
+  "prompt": "Eye-level view of a tidy Vietnamese living room, a cabinet against the back wall holding a blue social insurance book on one side and a savings passbook with a small emergency money jar on the other, warm lamp light, empty tiled floor across the bottom third",
+  "tags": [
+   "living room",
+   "insurance book",
+   "savings book",
+   "money jar",
+   "evening",
+   "balanced"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T04:20:48.333Z",
+  "v": 2,
+  "floor": 0.82
+ },
+ {
+  "id": "7df8cac8a762",
+  "file": "img/bg-library/t-7df8cac8a762.png",
+  "prompt": "Eye-level view of a Vietnamese house porch at sunset, an old wooden armchair and a cake with candles shaped '80' on a low table by the back wall, pension envelope beside it, orange sky, empty brick yard across the bottom third",
+  "tags": [
+   "porch",
+   "armchair",
+   "birthday cake",
+   "age 80",
+   "sunset",
+   "reflective"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T04:21:03.031Z",
+  "v": 2,
+  "floor": 0.86
+ },
+ {
+  "id": "869d2a406c96",
+  "file": "img/bg-library/t-869d2a406c96.png",
+  "prompt": "Eye-level view of a Vietnamese market grocery stall at dusk, goods on the back shelves, a smartphone glowing on the counter with a share icon, string lights turning on, empty tiled walkway across the bottom third",
+  "tags": [
+   "market",
+   "grocery stall",
+   "smartphone",
+   "dusk",
+   "string lights",
+   "friendly"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T04:21:17.181Z",
+  "v": 2,
+  "floor": 0.86
+ },
+ {
+  "id": "c7d879213358",
+  "file": "img/bg-library/w-c7d879213358.png",
+  "prompt": "Old poor Vietnamese countryside house with wooden walls and tiled roof, front yard of packed earth, quiet evening, warm oil lamp glowing through the open door, an empty bamboo chair where stories are told",
+  "tags": [
+   "countryside",
+   "old house",
+   "evening",
+   "oil lamp",
+   "storytelling",
+   "vietnam"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:22:35.506Z",
+  "v": 2
+ },
+ {
+  "id": "c3bdf7a06d0b",
+  "file": "img/bg-library/w-c3bdf7a06d0b.png",
+  "prompt": "Long dirt path from a poor Vietnamese village, passing rice paddies, then vegetable gardens, leading into a dense overgrown forest in the distance, soft early morning light, light mist, clear sky",
+  "tags": [
+   "dirt path",
+   "rice field",
+   "vegetable garden",
+   "forest",
+   "morning"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:22:49.951Z",
+  "v": 2
+ },
+ {
+  "id": "b3357e3d98ac",
+  "file": "img/bg-library/w-b3357e3d98ac.png",
+  "prompt": "Huge ancient tree deep in a dense forest beside a dirt path, a small weathered wooden shrine at its roots, thick canopy, dim green filtered daylight, still air",
+  "tags": [
+   "ancient tree",
+   "wooden shrine",
+   "forest",
+   "dirt path",
+   "daylight"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:23:04.215Z",
+  "v": 2
+ },
+ {
+  "id": "8be92056ab9d",
+  "file": "img/bg-library/w-8be92056ab9d.png",
+  "prompt": "The huge ancient tree and small weathered wooden shrine at dusk, darkening forest dirt path, a long human shadow falling beside the shrine, dim blue-grey twilight, uneasy stillness",
+  "tags": [
+   "shrine",
+   "ancient tree",
+   "dusk",
+   "shadow",
+   "forest",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:23:18.613Z",
+  "v": 2
+ },
+ {
+  "id": "f286f9fd804a",
+  "file": "img/bg-library/w-f286f9fd804a.png",
+  "prompt": "Close view beside the weathered wooden shrine at twilight, a pair of cold pale eyes faintly glinting from the darkness next to the ancient tree trunk, forest path, deep blue shadows",
+  "tags": [
+   "eyes",
+   "shrine",
+   "twilight",
+   "tree trunk",
+   "horror"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:23:32.654Z",
+  "v": 2
+ },
+ {
+  "id": "2863006b828c",
+  "file": "img/bg-library/w-2863006b828c.png",
+  "prompt": "Bedroom inside the old Vietnamese countryside house, wooden bed with mosquito net, rumpled blanket, wet cloth and water basin on a stool, pale morning light through a wooden window",
+  "tags": [
+   "bedroom",
+   "sickbed",
+   "mosquito net",
+   "morning",
+   "fever",
+   "basin"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:23:46.867Z",
+  "v": 2
+ },
+ {
+  "id": "bee0cf008f35",
+  "file": "img/bg-library/w-bee0cf008f35.png",
+  "prompt": "Bedroom of the old countryside house at night, wooden bed with mosquito net flung open, blanket thrown aside, weak oil lamp, a dark standing shadow on the wooden wall close to the bed",
+  "tags": [
+   "night",
+   "bedroom",
+   "shadow",
+   "oil lamp",
+   "mosquito net",
+   "fear"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:24:01.066Z",
+  "v": 2
+ },
+ {
+  "id": "474cfa70d867",
+  "file": "img/bg-library/w-474cfa70d867.png",
+  "prompt": "Beside the wooden bed in the old countryside house, late afternoon light, an old herbalist's cloth bag, bundles of dried medicinal leaves and a small wrist cushion on a low stool, mosquito net tied back",
+  "tags": [
+   "herbalist",
+   "herbs",
+   "bedside",
+   "afternoon",
+   "medicine"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:24:15.451Z",
+  "v": 2
+ },
+ {
+  "id": "cc56f3400633",
+  "file": "img/bg-library/w-cc56f3400633.png",
+  "prompt": "Front porch of the old Vietnamese countryside house in late afternoon, wooden door half closed, two low stools set close together for a private talk, long shadows across the earthen yard, overcast sky",
+  "tags": [
+   "porch",
+   "private talk",
+   "afternoon",
+   "stools",
+   "long shadows"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:24:29.762Z",
+  "v": 2
+ },
+ {
+  "id": "25bcd3fd7512",
+  "file": "img/bg-library/w-25bcd3fd7512.png",
+  "prompt": "Middle room of the old countryside house, afternoon, front door wide open, several pairs of old sandals and conical hats left by visitors, the sickbed with mosquito net visible inside",
+  "tags": [
+   "visitors",
+   "middle room",
+   "doorway",
+   "sandals",
+   "conical hats"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:24:43.969Z",
+  "v": 2
+ },
+ {
+  "id": "89216c96a22e",
+  "file": "img/bg-library/w-89216c96a22e.png",
+  "prompt": "Open front doorway of the old countryside house seen from inside, a dark motionless elderly shadow stretching across the threshold from outside, cold late afternoon light, mosquito net edge trembling",
+  "tags": [
+   "doorway",
+   "threshold",
+   "shadow",
+   "stranger",
+   "tension"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:24:58.007Z",
+  "v": 2
+ },
+ {
+  "id": "b7aa4ca1345c",
+  "file": "img/bg-library/w-b7aa4ca1345c.png",
+  "prompt": "Earthen lane leading away from the old countryside house at fading afternoon, a distant dark long shadow trailing along the ground, bare trees, faint image of the forest shrine merging into the gloomy sky",
+  "tags": [
+   "lane",
+   "shadow",
+   "memory",
+   "shrine",
+   "dusk"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:25:12.377Z",
+  "v": 2
+ },
+ {
+  "id": "1bafeb41f1e0",
+  "file": "img/bg-library/w-1bafeb41f1e0.png",
+  "prompt": "Low view under the wooden bed in the old countryside house, a small old knife lying on the earthen floor, mosquito net hanging down, dim oil lamp light at evening",
+  "tags": [
+   "knife",
+   "under bed",
+   "folk custom",
+   "oil lamp",
+   "mosquito net"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:25:26.652Z",
+  "v": 2
+ },
+ {
+  "id": "ffb68fb3d788",
+  "file": "img/bg-library/w-ffb68fb3d788.png",
+  "prompt": "Dark kitchen of the old countryside house at midnight, wood stove with dying embers, a bowl of raw chicken entrails spilled on the earthen floor, bloody smears, thin moonlight through bamboo slats",
+  "tags": [
+   "kitchen",
+   "midnight",
+   "raw entrails",
+   "wood stove",
+   "moonlight",
+   "horror"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:25:44.247Z",
+  "v": 2
+ },
+ {
+  "id": "6e148442cfcc",
+  "file": "img/bg-library/w-6e148442cfcc.png",
+  "prompt": "Bedroom of the old countryside house in bright morning, mosquito net fully drawn closed around the wooden bed, a dim shape of rumpled blanket inside, an untouched bowl of porridge on a stool",
+  "tags": [
+   "bedroom",
+   "morning",
+   "mosquito net",
+   "porridge",
+   "withdrawn"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:25:58.161Z",
+  "v": 2
+ },
+ {
+  "id": "b4160d210546",
+  "file": "img/bg-library/w-b4160d210546.png",
+  "prompt": "Back door of the old countryside house standing open at three in the morning, dark vegetable garden outside, cold moonlight, distant village roofs with silhouettes of howling dogs",
+  "tags": [
+   "back door",
+   "night",
+   "howling dogs",
+   "garden",
+   "moonlight"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:26:12.583Z",
+  "v": 2
+ },
+ {
+  "id": "fc6bb149ceb2",
+  "file": "img/bg-library/w-fc6bb149ceb2.png",
+  "prompt": "Tall bamboo grove behind the old countryside house near midnight, small bare footprints leading from the back door to the bamboo, cold moonlight, thin ground mist",
+  "tags": [
+   "bamboo",
+   "midnight",
+   "bare footprints",
+   "moonlight",
+   "mist"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:26:26.995Z",
+  "v": 2
+ },
+ {
+  "id": "6c0cdccdfd8a",
+  "file": "img/bg-library/w-6c0cdccdfd8a.png",
+  "prompt": "Vegetable garden at night, a flashlight beam cutting through darkness toward a distant dark-clothed shadow with loose long hair, bamboo bending hard in sudden wind, flying leaves",
+  "tags": [
+   "flashlight",
+   "vegetable garden",
+   "wind",
+   "dark figure",
+   "night"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:26:41.042Z",
+  "v": 2
+ },
+ {
+  "id": "378a01039fc0",
+  "file": "img/bg-library/w-378a01039fc0.png",
+  "prompt": "Soft garden soil lit by a flashlight circle at night, only two deep bare footprints side by side, no other tracks leading to or away, vegetable beds around",
+  "tags": [
+   "footprints",
+   "soil",
+   "flashlight",
+   "mystery",
+   "night"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:26:55.237Z",
+  "v": 2
+ },
+ {
+  "id": "66c0a6bbe67a",
+  "file": "img/bg-library/w-66c0a6bbe67a.png",
+  "prompt": "Yard of the old countryside house at evening, a small offering tray of rice and food with burning incense, a pot of boiled medicinal leaves steaming beside a basin, calm quiet sky",
+  "tags": [
+   "offering tray",
+   "incense",
+   "herbal water",
+   "ritual",
+   "evening"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:27:09.410Z",
+  "v": 2
+ },
+ {
+  "id": "0521c4cb12f7",
+  "file": "img/bg-library/w-0521c4cb12f7.png",
+  "prompt": "The huge ancient tree and small weathered wooden shrine at twilight months later, nobody beside it, dark hollow space behind the massive trunk, fallen leaves on the dirt path",
+  "tags": [
+   "ancient tree",
+   "shrine",
+   "twilight",
+   "empty",
+   "laughter"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:27:23.808Z",
+  "v": 2
+ },
+ {
+  "id": "5e6d66bbdee9",
+  "file": "img/bg-library/w-5e6d66bbdee9.png",
+  "prompt": "Wooden table by a window at night with an open notebook, small sketches of a shrine, a thermometer, a bed and a garden arranged in a row, warm desk lamp",
+  "tags": [
+   "notebook",
+   "timeline",
+   "sketches",
+   "desk lamp",
+   "analysis"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:27:38.174Z",
+  "v": 2
+ },
+ {
+  "id": "7ef23e161b72",
+  "file": "img/bg-library/w-7ef23e161b72.png",
+  "prompt": "Quiet modern bedroom at night, empty bed with blanket pushed back, slippers left behind, door ajar to a dim hallway, research papers with simple charts on a bedside table",
+  "tags": [
+   "sleepwalking",
+   "bedroom",
+   "research",
+   "night",
+   "open door"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:27:52.280Z",
+  "v": 2
+ },
+ {
+  "id": "a44ebb23c6d4",
+  "file": "img/bg-library/w-a44ebb23c6d4.png",
+  "prompt": "Dim bedroom between sleep and waking, view toward the foot of an empty bed, a faint hazy human-shaped shadow on the wall, blurred bluish dawn light through curtains",
+  "tags": [
+   "hallucination",
+   "half asleep",
+   "shadow",
+   "dawn",
+   "bedroom"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:28:06.444Z",
+  "v": 2
+ },
+ {
+  "id": "02ccae2b2f7a",
+  "file": "img/bg-library/w-02ccae2b2f7a.png",
+  "prompt": "Doctor's examination room at daytime, a brain scan film glowing on a light box, thermometer and medical charts on the desk, clean cool white light",
+  "tags": [
+   "brain scan",
+   "doctor office",
+   "fever",
+   "medical",
+   "daylight"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:28:20.644Z",
+  "v": 2
+ },
+ {
+  "id": "c17cd8811a0f",
+  "file": "img/bg-library/w-c17cd8811a0f.png",
+  "prompt": "Doctor's desk with stethoscope, medical textbooks, a thermometer and a damp cloth, night window behind, soft lamp light, calm clinical mood",
+  "tags": [
+   "stethoscope",
+   "textbooks",
+   "delirium",
+   "desk",
+   "night"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:28:34.900Z",
+  "v": 2
+ },
+ {
+  "id": "04fba83d2c65",
+  "file": "img/bg-library/w-04fba83d2c65.png",
+  "prompt": "Medical laboratory with a large illustrated brain poster showing inflamed red areas, microscope and sample tubes on a bench, antibody diagrams on the wall, cool white light",
+  "tags": [
+   "encephalitis",
+   "brain",
+   "laboratory",
+   "microscope",
+   "antibodies"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:28:48.995Z",
+  "v": 2
+ },
+ {
+  "id": "a74101411438",
+  "file": "img/bg-library/w-a74101411438.png",
+  "prompt": "Home kitchen in the middle of the night, refrigerator door left open spilling cold light, raw food scattered on the table, a chair pulled out, dark hallway behind",
+  "tags": [
+   "sleep eating",
+   "kitchen",
+   "night",
+   "raw food",
+   "fridge light"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:29:03.549Z",
+  "v": 2
+ },
+ {
+  "id": "653974c114b6",
+  "file": "img/bg-library/w-653974c114b6.png",
+  "prompt": "Lonely small thatched hut at the village edge at dusk, a dark long dress and black blouse hanging on a line, overgrown yard, dim hazy light making shapes hard to see",
+  "tags": [
+   "lonely hut",
+   "dark clothes",
+   "dusk",
+   "village edge",
+   "rumor"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:29:17.339Z",
+  "v": 2
+ },
+ {
+  "id": "2d1874c761d8",
+  "file": "img/bg-library/w-2d1874c761d8.png",
+  "prompt": "Dim wooden room at night, an old film reel unspooling across a table with faded broken frames of a tree, a shrine and a bamboo grove, single lamp",
+  "tags": [
+   "memory",
+   "film reel",
+   "faded frames",
+   "lamp",
+   "psychology"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:29:31.380Z",
+  "v": 2
+ },
+ {
+  "id": "6c1a61f2a553",
+  "file": "img/bg-library/w-6c1a61f2a553.png",
+  "prompt": "Vegetable garden soil under grey daylight, two deep bare footprints in a soft damp patch surrounded by hard cracked dry earth, bamboo grove behind",
+  "tags": [
+   "footprints",
+   "soil",
+   "garden",
+   "daylight",
+   "doubt"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:29:45.544Z",
+  "v": 2
+ },
+ {
+  "id": "26ff887f9e16",
+  "file": "img/bg-library/w-26ff887f9e16.png",
+  "prompt": "Entrance of a modern Vietnamese hospital emergency department in the evening, bright glowing doors, a waiting wheelchair and stretcher, wet pavement reflecting light",
+  "tags": [
+   "hospital",
+   "emergency",
+   "evening",
+   "stretcher",
+   "urgent care"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:30:00.086Z",
+  "v": 2
+ },
+ {
+  "id": "f14fbfa3a23d",
+  "file": "img/bg-library/w-f14fbfa3a23d.png",
+  "prompt": "Safe home hallway at night, front door securely locked, a closed gate across the staircase, kitchen drawer shut with a latch, warm small night light",
+  "tags": [
+   "home safety",
+   "locked door",
+   "stair gate",
+   "night light",
+   "hallway"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:30:13.907Z",
+  "v": 2
+ },
+ {
+  "id": "b4b7a5817969",
+  "file": "img/bg-library/w-b4b7a5817969.png",
+  "prompt": "Middle room of the old countryside house at night, a still-burning oil lamp beside the wooden bed with mosquito net, two small stools drawn close for keeping watch, warm gentle light",
+  "tags": [
+   "family care",
+   "oil lamp",
+   "night watch",
+   "warmth",
+   "old house"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:30:28.000Z",
+  "v": 2
+ },
+ {
+  "id": "7d5a7b3e3e48",
+  "file": "img/bg-library/w-7d5a7b3e3e48.png",
+  "prompt": "The huge ancient tree and small weathered wooden shrine at deep twilight, wind stirring leaves across the dirt path, darkness behind the trunk, a last strip of fading sky",
+  "tags": [
+   "ancient tree",
+   "shrine",
+   "wind",
+   "twilight",
+   "ending"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-11-26T16:30:41.740Z",
+  "v": 2
  }
 ]
