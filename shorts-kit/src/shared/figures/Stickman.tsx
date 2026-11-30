@@ -1878,9 +1878,10 @@ export const Stickman: React.FC<{
             // seen from behind (like a picture-book back view): hair covers the crown and the back of the head down to a
             // soft wavy nape line; the neck skin shows below it and the ears peek out at both sides
             const grey = age === "elder";
-            const hairC = grey ? "#E5E7EB" : "#2A1D17";
-            const lineC = grey ? "#6B7280" : "#0B0F17";
             const f = gender === "f";
+            // exactly the colours of the front hair: grandma #E5E7EB, grandpa #D1D5DB, men black, women / kids dark brown
+            const hairC = grey ? (f ? "#E5E7EB" : "#D1D5DB") : (!f && age !== "child") || (f && age === "child") ? "#111827" : "#2A1D17";
+            const lineC = grey ? "#6B7280" : "#0B0F17";
             return (
               <g transform={`translate(${headX} ${headY})`}>
                 {f && age !== "elder" && age !== "child" && (
@@ -1901,7 +1902,7 @@ export const Stickman: React.FC<{
                   strokeLinejoin="round"
                 />
                 {/* a few strands so it reads as hair, not a cap */}
-                <path d="M -18 -40 Q -22 -14 -16 12 M 2 -46 Q 0 -16 2 14 M 20 -40 Q 24 -14 18 12" fill="none" stroke={grey ? "#C4C8CE" : "#4A3A30"} strokeWidth={2.2} strokeLinecap="round" />
+                <path d="M -18 -40 Q -22 -14 -16 12 M 2 -46 Q 0 -16 2 14 M 20 -40 Q 24 -14 18 12" fill="none" stroke={grey ? "#B8BDC4" : hairC === "#111827" ? "#2B3442" : "#4A3A30"} strokeWidth={2.2} strokeLinecap="round" />
                 {f && age === "child" && (
                   // little girl: two braids with red ties, hanging over the shoulders
                   <>
