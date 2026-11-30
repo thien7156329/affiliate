@@ -1457,6 +1457,15 @@ export const Stickman: React.FC<{
   const spineLen = Math.hypot(shX, shY - hipY);
   const torsoRot = customRig?.joints ? (Math.atan2(shX, hipY - shY) * 180) / Math.PI : 0;
   const torsoUp: [number, number] = customRig?.joints ? [0, hipY - spineLen] : [shX, shY];
+  // bowing deeply (motion clips): the head tucks onto the shoulders, and a front arm drawn over it would cross the
+  // face like a hand over the mouth — draw that arm under the head instead
+  const armUnderHead = !!customRig?.joints && Math.abs(torsoRot) > 22;
+  const frontArm = (
+    <>
+      <path d={`M ${armRootR[0]} ${armRootR[1]} Q ${rElbow[0]} ${rElbow[1]} ${rHand[0]} ${rHand[1]}`} stroke={LIMB_OUTLINE} strokeWidth={look ? 16 : 6} strokeLinecap="round" fill="none" />
+      <path d={`M ${armRootR[0]} ${armRootR[1]} Q ${rElbow[0]} ${rElbow[1]} ${rHand[0]} ${rHand[1]}`} stroke={SLEEVE} strokeWidth={look ? 12 : 0} strokeLinecap="round" fill="none" />
+    </>
+  );
   return (
     <g
       transform={`translate(${Math.round(x)} ${Math.round(y - (ghost ? 14 + Math.sin(f * 0.05 + seed) * 5 : 0))}) scale(${scale * (look ? AGE_SCALE[age] : 1)})${look && age === "elder" ? " rotate(5)" : ""}`}
@@ -1898,6 +1907,7 @@ export const Stickman: React.FC<{
           );
         })() : null}
 
+        {armUnderHead && frontArm}
         {/* Large Expressive Cartoon Head with 3D Crescent Shading & Subtle Nod */}
         <g transform={`rotate(${(headTiltDeg * 0.35).toFixed(2)} ${headX} ${headY + 34})`}>
           {/* Women's long hair BEHIND the head: falls to the shoulders without covering the face */}
@@ -2526,20 +2536,7 @@ export const Stickman: React.FC<{
         })()}
 
         {/* Front Arm (drawn in front of body & head so chin-touching / checklist-holding looks natural) */}
-        <path
-          d={`M ${armRootR[0]} ${armRootR[1]} Q ${rElbow[0]} ${rElbow[1]} ${rHand[0]} ${rHand[1]}`}
-          stroke={LIMB_OUTLINE}
-          strokeWidth={look ? 16 : 6}
-          strokeLinecap="round"
-          fill="none"
-        />
-        <path
-          d={`M ${armRootR[0]} ${armRootR[1]} Q ${rElbow[0]} ${rElbow[1]} ${rHand[0]} ${rHand[1]}`}
-          stroke={SLEEVE}
-          strokeWidth={look ? 12 : 0}
-          strokeLinecap="round"
-          fill="none"
-        />
+        {!armUnderHead && frontArm}
 
         {/* Handheld Props (Strictly 1 exclusive activeProp at a time, ALWAYS clamped below chin/face level shY + 32!) */}
         {activeProp === "checklist" && (

@@ -246,12 +246,23 @@ export const hangArm = (root: P2, side: -1 | 1): [P2, P2] => {
   return [e, [e[0] + Math.sin(b) * 35, e[1] + Math.cos(b) * 35]];
 };
 
+/** Bowing: the big cartoon head on a full-length neck juts out in front of the shoulders and looks like it is
+ *  falling off. Shorten the neck as the back tips forward (44 → 28 at 40°+), so the head tucks down onto the
+ *  shoulders — lower, and still attached. */
+const tuckHead = (k: MotionKey): MotionKey => {
+  const back = Math.abs(Math.atan2(k.shX, k.hipY - k.shY));
+  const t = sstep((back - 0.12) / 0.58);
+  if (t <= 0) return k;
+  const len = 44 - 16 * t;
+  return {...k, head: bone([k.shX, k.shY], k.head, len)};
+};
+
 /** Turn a motion pose into the Stickman's customRig (joints, not bezier controls). */
 export const rigFromMotion = (m0: MotionKey): StickCustomRig => {
-  const m = separateArms(m0);
+  const m = tuckHead(separateArms(m0));
   return {
-  // the head leans with the neck (bowing → head tips forward)
-  headTiltDeg: Math.max(-35, Math.min(35, (Math.atan2(m.head[0] - m.shX, m.shY - m.head[1]) * 180) / Math.PI * 0.5)),
+  // the head leans with the neck (bowing → face turns down toward the floor, the head stays on the neck)
+  headTiltDeg: Math.max(-35, Math.min(35, (Math.atan2(m.head[0] - m.shX, m.shY - m.head[1]) * 180) / Math.PI * 0.75)),
   leanX: m.shX,
   hipY: m.hipY,
   shY: m.shY,

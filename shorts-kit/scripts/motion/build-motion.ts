@@ -68,10 +68,11 @@ const keys: MotionKey[] = sheet.figures.map(({pts}) => {
   neck = norm([spine[0] * 0.8 + neck[0] * 0.2, spine[1] * 0.8 + neck[1] * 0.2]);
   // when bowing the head follows the spine line (no head hanging below the back)
   if (Math.abs(bowAng) > (40 * Math.PI) / 180) neck = norm([spine[0] * 0.8 + neck[0] * 0.2, spine[1] * 0.8 + neck[1] * 0.2]);
-  // kneeling bow: the head drops below the line of the back (up to +30°, growing with the bow)
+  // kneeling bow: the head dips a little below the line of the back (up to +12°, growing with the bow); more
+  // than that pushes the big cartoon head off the shoulders — the face tilting down (rig headTilt) does the rest
   if (kneeling) {
     const back = Math.atan2(spine[0], -spine[1]);
-    const extra = (30 * Math.PI) / 180 * Math.max(0, Math.min(1, (Math.abs(back) - 0.17) / 0.52));
+    const extra = (12 * Math.PI) / 180 * Math.max(0, Math.min(1, (Math.abs(back) - 0.17) / 0.52));
     const a = Math.atan2(neck[0], -neck[1]) + Math.sign(back) * extra;
     neck = [Math.sin(a), -Math.cos(a)];
   }
