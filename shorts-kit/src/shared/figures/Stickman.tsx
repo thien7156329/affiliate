@@ -1443,9 +1443,7 @@ export const Stickman: React.FC<{
           // grandpa: short thin grey hair, clean nape, ears showing
           <>
             {ears}
-{/* bald crown; a thin wavy fringe of white-grey hair from ear to ear round the back of the head */}
-            <path d="M -44 4 Q 0 22 44 4 C 44 14, 38 24, 30 28 Q 20 32 12 30 Q 6 36 0 33 Q -6 36 -12 30 Q -20 32 -30 28 C -38 24, -44 14, -44 4 Z" fill="#E5E7EB" stroke="#9CA3AF" strokeWidth={2.2} strokeLinejoin="round" />
-            {ears}
+            <path d="M -43 2 C -44 -38, -24 -45, 0 -45 C 24 -45, 44 -38, 43 2 Q 40 20 28 24 Q 0 29 -28 24 Q -40 20 -43 2 Z" fill={hairC} stroke={lineC} strokeWidth={2.6} strokeLinejoin="round" />
           </>
         ) : (
           // men / boys / little girls: hair to a soft wavy nape, ears showing
@@ -2027,15 +2025,7 @@ export const Stickman: React.FC<{
                   </>
                 ) : grey ? (
                   // grandpa: one clean grey cap, receding at the front (a bald grandpa keeps only his beard)
-                  extraHair ? null : (
-                    // grandpa: bald crown, soft white-grey puffs above the ears, a few thin wisps on top
-                    <>
-                      {[-1, 1].map((sd) => (
-                        <path key={sd} transform={`scale(${sd} 1)`} d="M -36 -26 C -50 -28, -56 -12, -50 -4 C -58 2, -54 18, -42 16 C -40 4, -38 -10, -36 -26 Z" fill="#E5E7EB" stroke="#9CA3AF" strokeWidth={2.2} strokeLinejoin="round" />
-                      ))}
-                      <path d="M -8 -42 Q -6 -52 4 -54 M 4 -42 Q 8 -50 16 -50" fill="none" stroke="#9CA3AF" strokeWidth={2.4} strokeLinecap="round" />
-                    </>
-                  )
+                  extraHair ? null : <path d="M -42 -4 C -43 -42, 42 -45, 42 -4 Q 37 -24, 24 -30 Q 0 -38, -24 -30 Q -37 -24, -42 -4 Z" fill={fill} stroke="#6B7280" strokeWidth={2.5} strokeLinejoin="round" />
                 ) : (
                   // hair cap (black)
                   <path d="M -40 -12 C -44 -50, 40 -54, 41 -12 Q 28 -30, 0 -30 Q -26 -30, -40 -12 Z" fill={fill} stroke="#111827" strokeWidth={2.5} strokeLinejoin="round" />

@@ -279,7 +279,7 @@ export const autoHair = (key: string | undefined, hash: (k: string) => number, a
       : age === "elder"
         ? gender === "f"
           ? ["none", "bun_low"]
-          : ["none", "bald"]
+          : ["bald"] // grandpas: always the bald look (thin grey sides + beard) when no hat
         : gender === "f"
           ? old
             ? ["none", "bun_low", "bun_top", "braid", "long"]
