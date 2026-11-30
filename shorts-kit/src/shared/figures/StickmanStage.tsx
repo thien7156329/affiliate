@@ -4249,8 +4249,8 @@ export const StickmanStage: React.FC<{
     const clip = b?.motion ? MOTIONS[b.motion] : undefined;
     if (clip) {
       const m = sampleMotion(clip, lf / fpsV, b?.motion === "talk");
-      // ease in from the drawn standing pose over the first 8 frames (no snap into the clip's first key)
-      return rigFromMotion(lf < 8 ? groundKey(blendKeys(standKey(), m, smooth(lf / 8))) : m);
+      // ease in from the drawn standing pose over the first half second (no snap / rushed hands into the first key)
+      return rigFromMotion(lf < 24 ? groundKey(blendKeys(standKey(), m, smooth(lf / 24))) : m);
     }
     const prevClip = pb?.motion ? MOTIONS[pb.motion] : undefined;
     if (prevClip && lf < 24) {

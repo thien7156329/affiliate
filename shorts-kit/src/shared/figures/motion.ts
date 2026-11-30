@@ -72,7 +72,11 @@ const breathe = (k: MotionKey, sec: number): MotionKey => {
   // hands drift a little apart / together — but joined hands move as one (they must not separate)
   const sw = Math.sin(sec * 1.7 + 0.8) * 1.2 * sstep((Math.hypot(k.lHand[0] - k.rHand[0], k.lHand[1] - k.rHand[1]) - 6) / 14);
   const up = (p: P2, k2 = 1): P2 => [p[0], p[1] - b * k2];
-  const hand = (p: P2, s: number): P2 => (p[1] > -12 ? p : [p[0] + sw * s, p[1] - b]); // a hand on the floor stays put
+  // a hand on the floor stays put (faded in smoothly near the floor, no on/off switch)
+  const hand = (p: P2, s: number): P2 => {
+    const w = sstep((-p[1] - 10) / 14);
+    return [p[0] + sw * s * w, p[1] - b * w];
+  };
   return {
     ...k,
     shY: k.shY - b,
@@ -151,7 +155,29 @@ export const blendKeys = (a: MotionKey, b: MotionKey, k: number): MotionKey => {
     rKnee: lp(a.rKnee, b.rKnee, k),
     rFoot: lp(a.rFoot, b.rFoot, k),
   };
-  return fitBones(raw, a, close(a.lHand, a.rHand) && close(b.lHand, b.rHand));
+  const palms = close(a.lHand, a.rHand) && close(b.lHand, b.rHand);
+  const out = fitBones(raw, a, palms);
+  if (palms) return out;
+  // arms blend by joint ANGLE (shoulder, elbow), not by position: a position blend squeezes a big swing into a
+  // few frames and folds the forearm mid-way; angles turn evenly the whole way
+  const ang = (p: P2, q: P2) => Math.atan2(q[0] - p[0], q[1] - p[1]);
+  const la = (x: number, y: number) => {
+    let d = y - x;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    return x + d * k;
+  };
+  const arm = (ra: P2, ea: P2, ha: P2, rb: P2, eb: P2, hb: P2, root: P2): [P2, P2] => {
+    const u = la(ang(ra, ea), ang(rb, eb));
+    const f = la(ang(ea, ha), ang(eb, hb));
+    const e: P2 = [root[0] + Math.sin(u) * 37, root[1] + Math.cos(u) * 37];
+    return [e, [e[0] + Math.sin(f) * 35, e[1] + Math.cos(f) * 35]];
+  };
+  const lr = (m: MotionKey): P2 => [m.shX - 14, m.shY + 8];
+  const rr = (m: MotionKey): P2 => [m.shX + 12, m.shY + 10];
+  [out.lElbow, out.lHand] = arm(lr(a), a.lElbow, a.lHand, lr(b), b.lElbow, b.lHand, lr(out));
+  [out.rElbow, out.rHand] = arm(rr(a), a.rElbow, a.rHand, rr(b), b.rElbow, b.rHand, rr(out));
+  return out;
 };
 
 /** Interpolated joints → the same pose with every bone back at its stickman length (no stretching limbs). */
@@ -261,7 +287,9 @@ const tuckHead = (k: MotionKey): MotionKey => {
 
 /** Turn a motion pose into the Stickman's customRig (joints, not bezier controls). */
 export const rigFromMotion = (m0: MotionKey): StickCustomRig => {
-  const m = tuckHead(separateArms(m0));
+  // every key pose now places its arms explicitly (build-motion), so no runtime arm correction: re-placing arms
+  // while blending between poses made an arm shoot out for a frame or two
+  const m = tuckHead(m0);
   return {
   // the head leans with the neck (bowing → face turns down toward the floor, the head stays on the neck)
   headTiltDeg: Math.max(-35, Math.min(35, (Math.atan2(m.head[0] - m.shX, m.shY - m.head[1]) * 180) / Math.PI * 0.75)),
