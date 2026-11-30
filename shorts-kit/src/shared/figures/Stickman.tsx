@@ -468,6 +468,8 @@ export const Stickman: React.FC<{
   swapFrames?: number[];
   /** Optional custom bone/keyframe rig or MDM mocap override */
   customRig?: StickCustomRig;
+  /** Index of this character in the video's cast: gives each person a different shirt / trouser colour. */
+  colorSlot?: number;
   /** Camera angle on the figure: side (profile, default), front (facing the viewer) or back (seen from behind). */
   view?: "side" | "front" | "back";
   /** Optional AI-generated raw SVG for any custom handheld prop/weapon */
@@ -505,6 +507,7 @@ export const Stickman: React.FC<{
   swapFrames = [],
   customRig,
   view = "side",
+  colorSlot,
   customPropSvg,
 }) => {
   const now = useCurrentFrame();
@@ -551,7 +554,7 @@ export const Stickman: React.FC<{
   // everyday shirts get a per-character colour; costume outfits use their own palettes indexed by the same seed
   const SLEEVE = tone(
     colorKey && (outfit === "office_shirt" || outfit === "hoodie" || outfit === "none")
-      ? SHIRT_PALETTE[colorSeed % SHIRT_PALETTE.length]
+      ? SHIRT_PALETTE[colorSlot !== undefined ? (colorSlot * 3) % SHIRT_PALETTE.length : colorSeed % SHIRT_PALETTE.length]
       : outfitFill(outfit, colorSeed, color),
   );
   const PANTS_C = tone(
@@ -560,7 +563,7 @@ export const Stickman: React.FC<{
     : outfit === "ao_nau_song" ? "#5E4630"
     : outfit === "ao_thay_cung" ? "#1F2933"
     : outfit === "ao_yem" ? "#3A2E2A"
-    : colorKey ? PANTS_PALETTE[Math.floor(colorSeed / 97) % PANTS_PALETTE.length] : PANTS,
+    : colorKey ? PANTS_PALETTE[colorSlot !== undefined ? (colorSlot * 5 + 2) % PANTS_PALETTE.length : Math.floor(colorSeed / 97) % PANTS_PALETTE.length] : PANTS,
   );
   // per-character silhouette: women trousers / knee skirt / long skirt, little boys shorts
   const bottom: "trousers" | "shorts" | "skirt" | "long_skirt" =
@@ -1531,6 +1534,9 @@ export const Stickman: React.FC<{
                         <circle key={i} cx={-30 + (i % 6) * 13 + (Math.floor(i / 6) % 2) * 6} cy={shY + 12 + Math.floor(i / 6) * 22} r={2.6} fill="rgba(255,255,255,0.22)" />
                       ))
                     : null}
+              </g>
+              {/* buttons, pockets, collars… are on the front: a back view shows plain cloth (same colour + pattern) */}
+              <g clipPath={`url(#${torsoClipId})`} display={view === "back" ? "none" : undefined}>
                 {outfit === "suit" && (
                   <g>
                     {/* Crisp White V-Shirt Insert */}

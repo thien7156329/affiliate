@@ -1,4 +1,5 @@
 import "./proc"; // side effect: puts a bundled ffmpeg/ffprobe on PATH when the system has none
+import {MOTION_NAMES} from "../../src/shared/figures/motionLibrary";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -1085,6 +1086,7 @@ const STORY_SFX_IDS = new Set(["stinger","footsteps","knock","creak","scream","h
 const STORY_AMB_IDS = new Set(["crickets","rain","wind","clock","none"]);
 
 /** Keep only known values so a creative AI answer can never break the render. */
+const MOTION_NAME_SET = new Set(MOTION_NAMES);
 const sanitizeLineBeats = (raw: unknown): StickmanSceneAct["lineBeats"] => {
   if (!Array.isArray(raw)) return undefined;
   const one = (c: any) => {
@@ -1097,6 +1099,8 @@ const sanitizeLineBeats = (raw: unknown): StickmanSceneAct["lineBeats"] => {
     if (c.shake === true) o.shake = true;
     if (c.hidden === true) o.hidden = true;
     if (c.speak === true) o.speak = true;
+    if (["left", "right", "front", "back"].includes(c.face)) o.face = c.face;
+    if (typeof c.motion === "string" && MOTION_NAME_SET.has(c.motion)) o.motion = c.motion;
     return Object.keys(o).length ? o : undefined;
   };
   return raw.slice(0, 40).map((b: any) => ({
@@ -1162,6 +1166,9 @@ PHONG CÁCH "GIẢI MÃ TÂM LINH":
   · ĐỒ VẬT & ĐIỆN THOẠI: tay không là mặc định. Chỉ cầm vật khi CÂU ĐÓ nói tới vật ấy. Nói chuyện điện thoại / gọi / nghe máy → pose "phone_call" (điện thoại áp lên TAI), không cầm điện thoại giơ ra trước. Xem điện thoại / đọc tin nhắn → pose "check_phone". Không có vật vô cớ trên tay.
   · HAI NGƯỜI NÓI CHUYỆN PHẢI Ở GẦN NHAU: khi có đối thoại giữa 2 nhân vật (câu {Tên vai}, hoặc người kể đang kể việc họ trò chuyện), cả hai phải cùng có mặt (không hidden), đứng SÁT cạnh nhau, quay mặt vào nhau — dùng "move": "near" cho người đứng xa để lại gần TRƯỚC khi nói. TUYỆT ĐỐI không để một người đi ngang qua mặt người kia hoặc đứng cách xa nói vọng.
   · HÀNH ĐỘNG SÁT NỘI DUNG TRUYỆN: mỗi câu diễn đúng việc câu đó kể, không thêm hành động truyện không nhắc. Thắp hương/chắp tay vái đứng → "bow_respect"; QUỲ LẠY / quỳ xin / dập đầu / ngồi bái → pose "kneel_pray" (quỳ gối, chắp tay, cúi lạy chậm); ngồi (hiên, ghế, giường, đất) → "sit". KHÔNG dùng "kneel_pray" nếu truyện không nhắc quỳ/lạy.
+  · CHUYỂN ĐỘNG THẬT ("motion" trong lineBeats của nhân vật, diễn từ đầu câu, chỉ khi câu đó kể đúng hành động): "kneel-bow" (quỳ xuống chắp tay vái lạy), "startle" (giật mình, co người lùi lại), "fall" (ngã ngồi xuống đất), "talk" (đứng kể/giải thích có cử chỉ tay — chỉ ở câu nhân vật tự nói, "speak": true). Đi lại vẫn dùng "move" (tự có dáng đi thật). Không dùng "motion" ở câu không có hành động đó.
+  · HƯỚNG NHÌN ("face"): "left" / "right" (nhìn ngang về phía đó), "front" (quay ra nhìn thẳng người xem — lúc kể lể, sợ hãi nhìn ra), "back" (quay lưng — nhìn vào trong nhà, nhìn ra cổng, đứng trước bàn thờ, bỏ đi). Nhân vật tự quay mặt theo hướng đi và giữ hướng đó khi tới nơi; chỉ đặt "face" khi truyện nói nhân vật quay lại / ngoảnh nhìn / quay lưng. Quay người được diễn mượt, không giật.
+  · HỒN MA / VONG: nếu truyện có người đã khuất hiện về, đặt tên vai bắt đầu bằng "Hồn ma …", "Ma nữ", "Vong …" (vd "Hồn ma ông Tư", "Ma nữ") — nhân vật tự hiện thành bóng trắng mờ, phát sáng nhẹ, lơ lửng. Người sống KHÔNG được đặt tên có chữ "ma", "hồn", "vong".
 - GIẤY TỜ VIẾT TAY: nếu truyện có di chúc, lá thư, bài thơ/văn thơ để lại, tờ giấy ghi chú, bùa chú viết trên giấy… thì ở (các) câu người kể đọc nội dung đó, thêm vào lineBeats "note": {"date": "Rằm tháng Bảy, 1980" (nếu có), "title": "Út ơi." (lời mở đầu, nếu có), "lines": ["dòng 1", "dòng 2", …]} — tối đa 6 dòng ngắn, đúng lời trong truyện (không bịa thêm); màn hình hiện tờ giấy viết tay, các dòng hiện dần theo giọng đọc. Lặp lại cùng "note" cho các câu liền nhau đang đọc tờ giấy.
 - THỜI ĐẠI: MẶC ĐỊNH là làng quê thời xưa ("xưa") — chỉ chọn "cũ"/"nay" khi truyện nói rõ có điện, xe máy, điện thoại… Xác định truyện xảy ra thời nào (ngày xưa / thời ông bà, chưa có điện → "xưa"; thập niên 70–90 ở quê → "cũ"; hiện nay → "nay") và giữ nhất quán.
 - TRANG PHỤC theo thời đại (leftOutfit/rightOutfit): truyện "xưa"/"cũ" → "ao_ba_ba" (áo bà ba, cả nam lẫn nữ, kể cả đám giỗ/lễ — TUYỆT ĐỐI KHÔNG dùng "ao_dai": hình váy dài bị lỗi), "ao_the" + leftHat/rightHat "khan_dong" (ông cụ, chức sắc làng); nón lá "non_la" khi ra đồng/đi đường. Theo vai: đám tang/để tang → "ao_tang" (tự có khăn tang trắng); thầy cúng/thầy pháp/bà đồng → "ao_thay_cung"; sư, ni, vãi chùa → "ao_nau_song"; người nghèo, ăn mày, làm thuê → "ao_va"; thiếu nữ thời xưa (rất xưa) → "ao_yem". Truyện "nay" → "office_shirt", "hoodie". leftAccessory "none". KHÔNG dùng "suit"/"necktie"/"doctor_coat" trong truyện tâm linh.

@@ -1,5 +1,7 @@
 import React from "react";
 import {AiBackdrop, type AiBackdropItem} from "./AiBackdrop";
+import {blendKeys, groundKey, rigFromMotion, sampleMotion} from "./motion";
+import {MOTIONS} from "./motionLibrary";
 import {useCurrentFrame, useVideoConfig} from "remotion";
 import {fade, lerp, ramp} from "../motion/anim";
 import {Birds, Clouds, Land, Moon, Rain, Sea, Sky, SKIES, Stars, Sun} from "../nature";
@@ -161,6 +163,12 @@ export type StickmanCharBeat = {
   hidden?: boolean;
   /** Story mode: this character is the one speaking this line (lip-sync + bubble-free). */
   speak?: boolean;
+  /** Story mode: which way the character looks on this line — left / right (profile), front (at the viewer),
+   *  back (turned away). Changes are animated as a turn. */
+  face?: "left" | "right" | "front" | "back";
+  /** Story mode: a real-body motion clip played from the start of the line (see src/shared/figures/motions):
+   *  kneel-bow | talk | fall | startle | walk */
+  motion?: string;
 };
 export type StickmanLineBeat = {
   left?: StickmanCharBeat;
@@ -184,11 +192,20 @@ export type StickmanLineBeat = {
  * Pose change without a jump: the new pose is drawn at full strength while the previous pose fades out under it
  * (~10 frames), so limbs glide instead of snapping.
  */
-const BlendStickman: React.FC<React.ComponentProps<typeof Stickman> & {prevPose?: StickPose; blend?: number}> = ({
+const BlendStickman: React.FC<React.ComponentProps<typeof Stickman> & {prevPose?: StickPose; blend?: number; squash?: number}> = ({
   prevPose,
   blend = 1,
+  squash = 1,
   ...p
 }) => {
+  // turning round: the figure narrows to a sliver and opens up again facing the new way (classic 2D turn)
+  if (squash < 0.999) {
+    return (
+      <g transform={`translate(${p.x} 0) scale(${squash.toFixed(3)} 1) translate(${-p.x} 0)`}>
+        <Stickman {...p} />
+      </g>
+    );
+  }
   // The ghost cross-fade (old pose drawn faded under the new one) read as a trailing shadow while walking — removed.
   // Pose changes now land on line starts only; true joint interpolation would be the proper fix.
   void prevPose;
@@ -4171,9 +4188,81 @@ export const StickmanStage: React.FC<{
     : prevLineBeat?.right?.pose ?? (minimalUi ? "stand" : undefined);
   const hasBeats = minimalUi && Boolean(activeAct?.lineBeats?.length);
   const portraitGain = minimalUi ? 1.8 : 1;
-  // walkers face where they go (a reversed walk cycle reads as moon-walking); "back" keeps facing forward
-  const leftFaceFlip = minimalUi && leftWalking && leftDxNow < leftDxPrev;
-  const rightFaceFlip = !(minimalUi && rightWalking && rightDxNow > rightDxPrev);
+  // ── Facing ───────────────────────────────────────────────────────────────────────────────────────────────
+  // walkers face where they go and KEEP that way after arriving (no snap back); `face` on a beat turns the
+  // character left / right / to the viewer / away. Every change is played as a ~8-frame turn.
+  type FaceState = {flip: boolean; view: "side" | "front" | "back"};
+  const isLoco = (p?: StickPose) => p === "walk" || p === "run";
+  // classic style: two people walking together go the same way (no one walking backwards)
+  const bothWalk = isLoco(dynamicLeftPose) && isLoco(dynamicRightPose);
+  const beatAtK = (k: number): StickmanLineBeat | undefined =>
+    k >= 0 ? activeAct?.lineBeats?.[k] : k === -1 ? prevActBeats?.[prevActBeats.length - 1] : undefined;
+  const faceState = (side: "left" | "right", k: number, lf: number): FaceState => {
+    const isR = side === "right";
+    const deflt = isR && !bothWalk; // right-hand cast faces left (toward the partner)
+    if (!minimalUi) return {flip: deflt, view: "side"};
+    const b = beatAtK(k)?.[side];
+    const pb = beatAtK(k - 1)?.[side];
+    const dN = beatDx(b, isR);
+    const dP = beatDx(pb, isR);
+    const moved = Math.abs(dN - dP) > 10;
+    if (moved && (lf < walkFrames || !b?.face)) return {flip: dN < dP, view: "side"};
+    if (b?.face === "left") return {flip: true, view: "side"};
+    if (b?.face === "right") return {flip: false, view: "side"};
+    if (b?.face === "front" || b?.face === "back") return {flip: deflt, view: b.face};
+    return {flip: deflt, view: "side"};
+  };
+  const TURN_FRAMES = 8;
+  const facing = (side: "left" | "right") => {
+    const key = (st: FaceState) => `${st.flip}|${st.view}`;
+    const at = (lf: number) => (lf >= 0 ? faceState(side, sceneLineIdx, lf) : faceState(side, sceneLineIdx - 1, 1e9));
+    const cur = at(sentenceLocalFrame);
+    for (let j = 1; j <= TURN_FRAMES; j++) {
+      const before = at(sentenceLocalFrame - j);
+      if (key(before) !== key(cur)) {
+        const t = (j - 1) / TURN_FRAMES;
+        return {...(t < 0.5 ? before : cur), squash: Math.max(0.08, Math.abs(1 - 2 * t))};
+      }
+    }
+    return {...cur, squash: 1};
+  };
+  const leftFace = facing("left");
+  const rightFace = facing("right");
+  const leftFaceFlip = leftFace.flip;
+  const rightFaceFlip = rightFace.flip;
+
+  // ── Real-body motion clips (story mode) ─────────────────────────────────────────────────────────────────
+  // walking uses the captured walk cycle; `motion` on a beat plays its clip from the line start (after the walk);
+  // the line after a clip eases from the clip's last pose back to standing.
+  const fpsV = FPS;
+  const motionRig = (side: "left" | "right", walking: boolean, view: string) => {
+    if (!minimalUi || view !== "side") return undefined;
+    if (walking && MOTIONS.walk) return rigFromMotion(sampleMotion(MOTIONS.walk, f / fpsV, true));
+    const b = lineBeat?.[side];
+    const pb = prevLineBeat?.[side];
+    const moved = Math.abs(beatDx(b, side === "right") - beatDx(pb, side === "right")) > 10 || beatDepth(b) !== beatDepth(pb);
+    const lf = Math.max(0, sentenceLocalFrame - (moved ? walkFrames : 0));
+    const clip = b?.motion ? MOTIONS[b.motion] : undefined;
+    if (clip) return rigFromMotion(sampleMotion(clip, lf / fpsV, b?.motion === "talk"));
+    const prevClip = pb?.motion ? MOTIONS[pb.motion] : undefined;
+    if (prevClip && lf < 24) {
+      const k = Math.min(1, lf / 24);
+      const e = k * k * (3 - 2 * k);
+      return rigFromMotion(groundKey(blendKeys(sampleMotion(prevClip, 1e6), prevClip.keys[0], e)));
+    }
+    return undefined;
+  };
+  const leftRig = motionRig("left", leftWalking, leftFace.view);
+  const rightRig = motionRig("right", rightWalking, rightFace.view);
+
+  // ── Colours: each person in the video gets a different shirt / trouser colour (cast order) ──────────────
+  const castOrder = Array.from(new Set(acts.flatMap((a: any) => [a.charLeft, a.charRight, a.charThird]).filter(Boolean))) as string[];
+  const sceneCast = [finalCharLeft, finalCharRight, thirdLabel];
+  const slotOf = (n?: string) => {
+    if (!n) return undefined;
+    const i = castOrder.indexOf(n);
+    return i >= 0 ? i : castOrder.length + sceneCast.indexOf(n);
+  };
   const choreographedLeftX = Math.min(W - 90, Math.max(90, leftX + (hasBeats ? 0 : leftStepOffset * stepBlend) + leftBeatX * portraitGain));
   const choreographedRightX = Math.min(W - 90, Math.max(90, rightX + (hasBeats ? 0 : rightStepOffset * stepBlend) + rightBeatX * portraitGain));
   if (lineBeat?.left?.mood) leftMood = lineBeat.left.mood;
@@ -5943,12 +6032,16 @@ export const StickmanStage: React.FC<{
             x={wideLeftX}
             y={(floorY - 6) + leftDepth * 46}
             scale={(minimalUi ? 1.75 : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth)}
-            pose={activeLeftPose}
+            pose={leftRig ? "stand" : activeLeftPose}
             mood={leftMood}
             prop={wideLeftProp}
             hat={finalLeftHat}
             flip={leftFaceFlip}
             colorKey={finalCharLeft}
+            colorSlot={slotOf(finalCharLeft)}
+            view={leftFace.view}
+            squash={leftFace.squash}
+            customRig={leftRig}
             age={activeAct?.leftAge}
             gender={activeAct?.leftGender}
             accessory={finalLeftAccessory}
@@ -5976,11 +6069,15 @@ export const StickmanStage: React.FC<{
               x={wideRightX}
               y={(floorY - 6) + rightDepth * 46}
               scale={(minimalUi ? 1.75 : 1.38) * (1 + 0.2 * rightDepth)}
-              pose={activeRightPose}
+              pose={rightRig ? "stand" : activeRightPose}
               mood={rightMood}
               prop={wideRightProp}
               hat={finalRightHat}
             colorKey={finalCharRight}
+            colorSlot={slotOf(finalCharRight)}
+            view={rightFace.view}
+            squash={rightFace.squash}
+            customRig={rightRig}
             age={activeAct?.rightAge}
             gender={activeAct?.rightGender}
               accessory={finalRightAccessory}
@@ -6174,12 +6271,16 @@ export const StickmanStage: React.FC<{
           x={choreographedLeftX}
           y={(leftY) + leftDepth * 46}
           scale={(isSolo ? 1.62 : hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * leftDepth)}
-          pose={finalLeftPose}
+          pose={leftRig ? "stand" : finalLeftPose}
           mood={leftMood}
           prop={finalLeftProp}
           hat={finalLeftHat}
             flip={leftFaceFlip}
             colorKey={finalCharLeft}
+            colorSlot={slotOf(finalCharLeft)}
+            view={leftFace.view}
+            squash={leftFace.squash}
+            customRig={leftRig}
             age={activeAct?.leftAge}
             gender={activeAct?.leftGender}
           accessory={finalLeftAccessory}
@@ -6207,11 +6308,15 @@ export const StickmanStage: React.FC<{
             x={choreographedRightX}
             y={(rightY) + rightDepth * 46}
             scale={(hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * rightDepth)}
-            pose={finalRightPose}
+            pose={rightRig ? "stand" : finalRightPose}
             mood={rightMood}
             prop={finalRightProp}
             hat={finalRightHat}
             colorKey={finalCharRight}
+            colorSlot={slotOf(finalCharRight)}
+            view={rightFace.view}
+            squash={rightFace.squash}
+            customRig={rightRig}
             age={activeAct?.rightAge}
             gender={activeAct?.rightGender}
             accessory={finalRightAccessory}
@@ -6246,13 +6351,15 @@ export const StickmanStage: React.FC<{
             prop={thirdProp}
             hat={thirdHat}
             colorKey={thirdLabel}
+            colorSlot={slotOf(thirdLabel)}
+            view={lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side"}
             age={activeAct?.thirdAge}
             gender={activeAct?.thirdGender}
             outfit={activeAct?.thirdOutfit ?? (isInspectionMoment ? "uniform" : "hoodie")}
             talking={minimalUi ? false : false}
             color="#FFFFFF"
             accent="#A78BFA"
-            flip
+            flip={lineBeat?.third?.face !== "right"}
             label={minimalUi ? undefined : thirdLabel}
             seed={3}
             swapFrames={swapFrames}
