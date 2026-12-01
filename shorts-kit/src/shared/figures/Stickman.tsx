@@ -1680,6 +1680,27 @@ export const Stickman: React.FC<{
   // bowing deeply (motion clips): the head tucks onto the shoulders, and a front arm drawn over it would cross the
   // face like a hand over the mouth — draw that arm under the head instead
   const armUnderHead = !!customRig?.joints && Math.abs(torsoRot) > 22;
+  // Kneeling / bowing / sitting on the floor (motion clips): a robe or long skirt is ONE piece — it leaves the waist
+  // along the leaning back and falls over the folded legs to the floor, instead of hanging as if standing.
+  const drape = (() => {
+    if (!customRig?.joints || !(Math.abs(torsoRot) > 12 || hipY > -62)) return null;
+    const len = Math.hypot(shX, shY - hipY) || 1;
+    const u: [number, number] = [shX / len, (shY - hipY) / len]; // up the spine
+    const n: [number, number] = [-u[1], u[0]]; // across the body (front = +x side when upright)
+    const at = (k: number, w: number): [number, number] => [u[0] * k + n[0] * w, hipY + u[1] * k + n[1] * w];
+    const pts = [customRig.lKnee, customRig.rKnee, customRig.lFoot, customRig.rFoot].filter(Boolean) as [number, number][];
+    const xs = pts.map((q) => q[0]);
+    const front = Math.max(...xs, 24) + 8;
+    const back = Math.min(...xs, -24) - 6;
+    const kneeTop = pts.length ? pts.slice(0, 2).reduce((a, b) => (b[1] < a[1] ? b : a)) : ([20, -20] as [number, number]);
+    const wA = at(16, -26);
+    const wB = at(16, 26);
+    const frontW = wA[0] > wB[0] ? wA : wB;
+    const backW = wA[0] > wB[0] ? wB : wA;
+    const d = `M ${backW[0]} ${backW[1]} L ${frontW[0]} ${frontW[1]} Q ${Math.max(frontW[0], kneeTop[0]) + 10} ${Math.min(frontW[1], kneeTop[1]) - 6} ${front} -3 Q ${(front + back) / 2} 2 ${back} -3 Q ${back - 4} ${(backW[1] - 3) / 2} ${backW[0]} ${backW[1]} Z`;
+    const belt = [at(6, -27), at(6, 27)];
+    return {d, belt};
+  })();
   const backArm = (
     <>
         <path
@@ -2152,7 +2173,10 @@ export const Stickman: React.FC<{
         />
 
         {/* Skirts (per-character silhouette) */}
-        {(bottom === "skirt" || bottom === "long_skirt") && !isSeated ? (() => {
+        {(bottom === "skirt" || bottom === "long_skirt") && !isSeated && drape ? (
+          <path d={drape.d} fill={PANTS_C} stroke={LIMB_OUTLINE} strokeWidth={3} strokeLinejoin="round" />
+        ) : null}
+        {(bottom === "skirt" || bottom === "long_skirt") && !isSeated && !drape ? (() => {
           const hem = bottom === "skirt" ? hipY * 0.45 : hipY * 0.12;
           const flare = bottom === "skirt" ? 36 : 40;
           const sway = Math.sin(f * 0.1 + colorSeed) * 2;
@@ -2687,7 +2711,8 @@ export const Stickman: React.FC<{
         </g>
 
         {/* Neck & Chest Accessories: Moderate, well-proportioned Gold Chain & Pendant for Đại Gia / Nhà Giàu, or Corporate Necktie */}
-        {(accessory === "gold_chain" || accessory === "scammer_bling") && (
+        {/* chest accessories are on the front: hidden when the figure is seen from behind */}
+        {view !== "back" && (accessory === "gold_chain" || accessory === "scammer_bling") && (
           <g>
             {/* Neat Gold Chain Curve around the collarbone */}
             <path
@@ -2736,7 +2761,7 @@ export const Stickman: React.FC<{
             </g>
           </g>
         )}
-        {accessory === "necktie" && outfit !== "suit" && (
+        {view !== "back" && accessory === "necktie" && outfit !== "suit" && (
           <g transform={`translate(${shX + 2} ${shY + 4})`}>
             <polygon points="-5,0 5,0 3,8 -3,8" fill="#EF4444" stroke="#111827" strokeWidth={2.4} />
             <polygon points="-3,8 3,8 7,34 0,42 -7,34" fill="#DC2626" stroke="#111827" strokeWidth={2.6} />
@@ -2747,7 +2772,15 @@ export const Stickman: React.FC<{
         {!armUnderHead && backArm}
 
         {/* Long tunic panels (áo dài / áo the) falling from the hip toward the knees, over the legs */}
-        {ROBES.has(outfit) && !isSeated && (() => {
+        {ROBES.has(outfit) && !isSeated && drape && (
+          <g>
+            <path d={drape.d} fill={SLEEVE} stroke={ghost ? "rgba(120,140,170,0.6)" : "#111827"} strokeWidth={2.6} strokeLinejoin="round" />
+            {(outfit === "ao_tang" || outfit === "ao_thay_cung") && !ghost && (
+              <path d={`M ${drape.belt[0][0]} ${drape.belt[0][1]} L ${drape.belt[1][0]} ${drape.belt[1][1]}`} stroke={outfit === "ao_tang" ? "#B8A57A" : "#C9A646"} strokeWidth={outfit === "ao_tang" ? 4 : 8} strokeLinecap="round" />
+            )}
+          </g>
+        )}
+        {ROBES.has(outfit) && !isSeated && !drape && (() => {
           const fill = SLEEVE;
           const edge = ghost ? "rgba(120,140,170,0.6)" : "#111827";
           const y0 = hipY - 24; // starts inside the torso → one continuous garment

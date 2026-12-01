@@ -94,13 +94,17 @@ const jaccard = (a: string[], b: string[]) => {
   const inter = b.filter((x) => A.has(x)).length;
   return inter / Math.max(1, new Set([...a, ...b]).size);
 };
+/** Pictures with a bed in the room: not reused for a lying-in-bed beat (a second bed next to the stickman's own). */
+const LYING = /\b(sleep|sleeping|asleep|sick|ill|fever|lying|lies|lie|dream|dreaming|nightmare|wakes?|waking|awake|bedridden)\b/i;
+const HAS_BED = /\b(bed|beds|mattress|mosquito net|sleeping mat|hammock|four-poster)\b/i;
 /** Best library image for these tags (same frame shape and tone), not yet used in this video. */
-const findInLibrary = (tags: string[], aspect: "9:16" | "16:9", tone: string, usedHere: Set<string>, min = LIB_MATCH): LibEntry | null => {
+const findInLibrary = (tags: string[], aspect: "9:16" | "16:9", tone: string, usedHere: Set<string>, min = LIB_MATCH, noBed = false): LibEntry | null => {
   let best: LibEntry | null = null;
   let score = 0;
   let spare: LibEntry | null = null; // least-used image of the right shape, for the last-resort fallback
   for (const e of readLib()) {
     if ((e.v ?? 1) < LIB_VERSION || e.rejected || e.aspect !== aspect || e.tone !== tone || usedHere.has(e.file)) continue;
+    if (noBed && HAS_BED.test(`${e.prompt} ${e.tags.join(" ")}`)) continue; // the lying stickman brings its own bed
     if (!spare || e.uses < spare.uses) spare = e;
     const sc = jaccard(tags, e.tags);
     if (sc > score) [best, score] = [e, sc];
@@ -194,7 +198,7 @@ export const planBackdrops = async (
 Stickman characters are drawn ON TOP of your backgrounds, so backgrounds are EMPTY places (no people).
 For each beat below write ONE English prompt (20–45 words) that ILLUSTRATES WHAT THE BEAT SAYS — the exact moment, not just the location:
 the place PLUS the thing being described in that line (e.g. "a dark human silhouette standing in the doorway", "two small earth graves with incense smoke", "a firefly glowing on an old man's fingertip" — shown as objects/marks/shadows since the stickmen are drawn separately), time of day, weather, lighting, mood.
-STAGING (important): characters are drawn standing on the floor in the BOTTOM THIRD of the image, about 78% down from the top. So every place must be shown eye-level and straight-on, with an EMPTY walkable floor/ground across the bottom third (floor tiles, packed earth, a yard, a road) and all furniture/objects behind that, against the back wall or in the middle distance. Never put a table, bed, desk or bush in the foreground, never a top-down or close-up view.${opts.aspectRatio === "16:9" ? "" : " Tall vertical composition: main subject in the upper half, open floor in the lower half."}
+STAGING (important): characters are drawn standing on the floor in the BOTTOM THIRD of the image, about 78% down from the top. So every place must be shown eye-level and straight-on, with an EMPTY walkable floor/ground across the bottom third (floor tiles, packed earth, a yard, a road) and all furniture/objects behind that, against the back wall or in the middle distance. Never put a table, bed, desk or bush in the foreground, never a top-down or close-up view. BEDS: when someone lies, sleeps, is sick in bed, has a dream or wakes up, the stickman brings its OWN bed (drawn on top of your picture) — so draw the bedroom WITHOUT any bed, mattress, sleeping mat or hammock (walls, window, lamp, wardrobe, altar are fine). Never show a bed anywhere in the picture.${opts.aspectRatio === "16:9" ? "" : " Tall vertical composition: main subject in the upper half, open floor in the lower half."}
 ${opts.toneHint ? `TONE: ${opts.toneHint}\n` : ""}${opts.recurringSets ? `RECURRING SETS: the story uses only a few fixed LOCATIONS (the family house, the back garden, the pond…). Give every beat a short "loc" key (e.g. "back_garden") and describe the SAME house/garden with the same words each time so it looks like one place. STORY ORDER: a place stays on screen for as long as the story stays there (a whole conversation, a whole night in one room) — do NOT change the picture for variety. Return "same" for every line that is only dialogue, a thought, a feeling, an explanation or a transition. Give a NEW prompt only when (a) the story moves to another place or time, or (b) the line makes something NEW and important visible that the picture must show (a figure at the door, graves, a letter, a lit candle…). A line that only talks ABOUT something elsewhere does not move the picture.\nTIME OF DAY FITS THE LINE: when the text says morning / sáng, noon, afternoon / chiều or night / đêm, the picture shows that light; never keep a night picture for a morning line.\nPLACE FITS THE ACTION: a line about housework (sweeping, washing, cooking, eating) must show the family house or its front yard, never a field, road or forest — give it that picture even if the next line moves elsewhere. A line about praying or bowing shows the shrine/altar/grave it happens at.\nLITERAL FIDELITY: draw only what the story text actually says — never invent a place, object, person or era that is not in it. Modern story (phone, Facetime, hospital, school, highway, lockdown) → modern settings; old village story → thatched/old houses. Never reuse a setting that contradicts the line (no graveyard for a phone call, no bedroom for a school yard).\n` : ""}If a beat clearly stays in the same place as the previous beat, return "same" instead of a prompt (saves images), but ${opts.recurringSets ? "keep the place for as long as the story stays there." : "change the place at least every 3 beats."}
 Use at most ${STICKMAN_BG_MAX} distinct prompts in total.
 For every new prompt also give "tags": 4–8 lowercase English keywords (place type, key objects, time of day, weather, mood),
@@ -331,9 +335,10 @@ export const renderBackdrops = async (
 
   const drawOne = async (p: (typeof todo)[number]) => {
     const tags = p.tags?.length ? p.tags : normTags((p.prompt as string).split(/[,.]/).slice(0, 6));
+    const lying = LYING.test(`${p.prompt} ${tags.join(" ")}`);
     // 1) channel library: same kind of place already drawn for an earlier video → reuse it (if it passes the check)
     for (let k = 0; k < 3; k++) {
-      const hit = findInLibrary(tags, aspectRatio, tone, usedHere);
+      const hit = findInLibrary(tags, aspectRatio, tone, usedHere, LIB_MATCH, lying);
       if (!hit) break;
       if (!(await ensureLocal(hit))) {
         usedHere.add(hit.file); // file missing here and not downloadable: skip it, try the next best
@@ -409,7 +414,7 @@ export const renderBackdrops = async (
       // nothing usable was drawn: the closest good library image, else the last drawing (better than an empty stage)
       let fb: LibEntry | null = null;
       for (let k = 0; k < 4; k++) {
-        const c = findInLibrary(tags, aspectRatio, tone, usedHere, Number(process.env.BG_FALLBACK_MIN ?? 0.15));
+        const c = findInLibrary(tags, aspectRatio, tone, usedHere, Number(process.env.BG_FALLBACK_MIN ?? 0.15), lying);
         if (!c) break;
         if ((await ensureLocal(c)) && (await verdict(c.file, c.prompt || (p.prompt as string)))) {
           fb = c;
