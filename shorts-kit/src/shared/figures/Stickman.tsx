@@ -1561,6 +1561,24 @@ export const Stickman: React.FC<{
         ) : null}
       </g>
     );
+    // headwear seen from behind (the head is drawn on its own here, so the hat must be too)
+    const hatBack =
+      hat === "khan_dong" ? (
+        <g transform={`translate(0 ${headY}) scale(${headR / 42})`}>
+          <path d="M -42 -12 Q -44 -48 0 -50 Q 44 -48 42 -12 Q 0 -4 -42 -12 Z" fill="#1F2430" stroke={LIMB_OUTLINE} strokeWidth={3.4} />
+          <path d="M -40 -22 Q 0 -14 40 -22 M -38 -33 Q 0 -26 38 -33 M -30 -43 Q 0 -38 30 -43" fill="none" stroke="#3A4152" strokeWidth={2.4} />
+        </g>
+      ) : hat === "non_la" || hat === "non_la_back" ? (
+        <g transform={`translate(0 ${headY}) scale(${headR / 42})`}>
+          <path d="M -70 -6 L 0 -70 L 70 -6 Q 0 6 -70 -6 Z" fill="#E8C77A" stroke={LIMB_OUTLINE} strokeWidth={3.4} />
+          <path d="M -40 -30 L 40 -30 M -20 -50 L 20 -50" stroke="#C9A24E" strokeWidth={2.4} />
+        </g>
+      ) : hat === "scholar" || hat === "official" ? (
+        <g transform={`translate(0 ${headY}) scale(${headR / 42})`}>
+          <path d="M -40 -14 Q -42 -52 0 -54 Q 42 -52 40 -14 Z" fill="#111827" stroke={LIMB_OUTLINE} strokeWidth={3.4} />
+          {hat === "official" ? <path d="M -40 -26 L -78 -34 M 40 -26 L 78 -34" stroke="#111827" strokeWidth={9} strokeLinecap="round" /> : null}
+        </g>
+      ) : null;
     const torso = (
       <path
         d={`M -30 -34 C -40 ${mix(-70, -52)}, ${-shoulderW - 6} ${shoulderY + 14}, ${-shoulderW} ${shoulderY} Q 0 ${shoulderY - mix(10, 26)} ${shoulderW} ${shoulderY} C ${shoulderW + 6} ${shoulderY + 14}, 40 ${mix(-70, -52)}, 30 -34 Z`}
@@ -1577,6 +1595,7 @@ export const Stickman: React.FC<{
           <>
             {arms}
             {head}
+            {hatBack}
             {torso}
           </>
         ) : (
@@ -1584,6 +1603,7 @@ export const Stickman: React.FC<{
             {torso}
             {arms}
             {head}
+            {hatBack}
           </>
         )}
         {/* folded legs, hips resting on the heels, soles turned up */}
