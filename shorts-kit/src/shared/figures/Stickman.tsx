@@ -576,11 +576,12 @@ export const Stickman: React.FC<{
       lHand: floorEat ? bowl : [sh[0] + 20, -22],
       rElbow: floorEat ? [sh[0] + 20, sh[1] + 34 - eat * 18] : [sh[0] + 16, sh[1] + 36],
       rHand: rHandP,
-      // cross-legged: knees out in front near the floor, feet tucked back under the other leg
-      lKnee: [36, -12],
-      lFoot: [8, -6],
-      rKnee: [40, -16],
-      rFoot: [14, -8],
+      // cross-legged: knees out in front near the floor, feet tucked back under the other leg; seen from behind the
+      // folded legs spread to both sides of the hips
+      lKnee: view === "back" ? [-34, -8] : [36, -12],
+      lFoot: view === "back" ? [-6, -4] : [8, -6],
+      rKnee: view === "back" ? [34, -8] : [40, -16],
+      rFoot: view === "back" ? [6, -4] : [14, -8],
     };
     if (floorEat) {
       floorBowl = bowl;
@@ -590,6 +591,9 @@ export const Stickman: React.FC<{
   }
   // front / back views: a symmetric standing skeleton (arms hanging at both sides, feet apart)
   const frontal = view === "front" || view === "back";
+  if (view === "back" && !customRig?.joints && (pose === "sit" || pose === "sit_eat" || pose === "sit_type")) {
+    customRig = {...customRig, lKnee: [-11, -30], lFoot: [-13, 0], rKnee: [11, -30], rFoot: [13, 0]};
+  }
   // seated / kneeling poses keep their own legs (a front / back view only turns the face): never the standing rig
   if (frontal && !customRig?.joints && !/^(sit|sit_eat|sit_type|drive|kneel_pray|kneel_back|lie_bed)$/.test(pose)) {
     const sway = Math.sin(f * 0.06 + (colorKey ? hashKey(colorKey) : 0)) * 1.5;
@@ -908,7 +912,10 @@ export const Stickman: React.FC<{
   const lIK = solveLegIK([-8, hipY + 4], [lFootX, lFootY], legSegLen, legSegLen);
   const rIK = solveLegIK([8, hipY + 4], [rFootX, rFootY], legSegLen, legSegLen);
   // limb roots: profile (3/4) body vs front/back (shoulders and hips spread to both sides)
-  const lShift = customRig?.lArmShift ?? [0, 0];
+  // drawn joined-hands poses (vái, khấn): the back shoulder sits next to the front one so the back arm runs parallel
+  // just behind the front arm — from the far shoulder it would cross the chest and look twisted
+  const joinedHands = look && !customRig?.joints && (pose === "bow_respect" || isBow) && view === "side";
+  const lShift = customRig?.lArmShift ?? (joinedHands ? [21, 0] : [0, 0]);
   const armRootL: [number, number] = frontal ? [shX - 24, shY + 10] : [shX - 14 + lShift[0], shY + 8 + lShift[1]];
   const armRootR: [number, number] = frontal ? [shX + 24, shY + 10] : [shX + 12, shY + 10];
   const legRootL: [number, number] = frontal ? [-11, hipY + 4] : [-8, hipY + 4];
@@ -1244,19 +1251,20 @@ export const Stickman: React.FC<{
   } else if (pose === "bow_respect") {
     // Vái: elbows down by the ribs, both palms pressed together in front of the chin, dipping with each bow
     const nod = Math.max(0, Math.sin(f * 0.09));
-    lElbow = [shX + 4, shY + 40];
-    lHand = [shX + 36, shY + 12 + nod * 8];
     rElbow = [shX + 20, shY + 44];
     rHand = [shX + 40, shY + 14 + nod * 8];
+    // the back arm is a copy of the front one, a little behind and above (parallel, never crossing)
+    lElbow = joinedHands ? [rElbow[0] - 5, rElbow[1] - 3] : [shX + 4, shY + 40];
+    lHand = joinedHands ? [rHand[0] - 3, rHand[1] - 3] : [shX + 36, shY + 12 + nod * 8];
     lGesture = "chest";
     rGesture = "chest";
   } else if (isBow) {
     // Clasped hands in front of chest while bowing respectfully
-    lElbow = [shX + 8, shY + 24];
-    lHand = [shX + 36, shY + 14];
-    lGesture = "chest";
     rElbow = [shX + 18, shY + 24];
     rHand = [shX + 38, shY + 14];
+    lElbow = joinedHands ? [rElbow[0] - 5, rElbow[1] - 3] : [shX + 8, shY + 24];
+    lHand = joinedHands ? [rHand[0] - 3, rHand[1] - 3] : [shX + 36, shY + 14];
+    lGesture = "chest";
     rGesture = "chest";
   } else if (pose === "phone_call") {
     // Phone against the ear (right hand), left arm relaxed — not a phone held out in front of the body
@@ -1439,6 +1447,16 @@ export const Stickman: React.FC<{
   if (customRig?.rHand) rHand = customRig.rHand;
   if (customRig?.lElbow) lElbow = customRig.joints ? ctrl(customRig.lElbow, armRootL, lHand) : customRig.lElbow;
   if (customRig?.rElbow) rElbow = customRig.joints ? ctrl(customRig.rElbow, armRootR, rHand) : customRig.rElbow;
+  // seen from behind while sitting (eating, at a table / tray): both forearms reach forward IN FRONT of the body —
+  // the hands, bowl and chopsticks are hidden by the back, only the elbows show out at the sides
+  const armsInFront = view === "back" && (pose === "sit" || pose === "sit_eat" || pose === "sit_type" || floorSit);
+  if (armsInFront) {
+    const lift = (floorEat || pose === "sit_eat" ? eatCycle || 0 : 0) * 8;
+    lHand = [shX - 4, shY + 34];
+    lElbow = ctrl([shX - 34, shY + 40], armRootL, lHand);
+    rHand = [shX + 8, shY + 30 - lift];
+    rElbow = ctrl([shX + 36, shY + 38 - lift], armRootR, rHand);
+  }
 
   const dir = flip ? -1 : 1;
   const isChewing = pose === "sit_eat" && eatCycle > 0.45;
@@ -1912,6 +1930,8 @@ export const Stickman: React.FC<{
             <g transform={`translate(${headX} ${headY})`}>{hairFront("long", hairCtx(view === "side"))[0]}</g>
           </g>
         )}
+        {armsInFront && backArm}
+        {armsInFront && frontArm}
         {/* Plump Marshmallow / Bean Torso with 3D Cel-Shading & Role Outfit (`StickOutfit`) */}
         <g transform={torsoRot ? `rotate(${torsoRot.toFixed(2)} 0 ${hipY})` : undefined}>
         {((shX: number, shY: number) => {
@@ -2890,7 +2910,7 @@ export const Stickman: React.FC<{
         )}
 
         {/* Back Arm — drawn AFTER the torso so it is never hidden behind the body (the "one-armed" bug) */}
-        {!armUnderHead && backArm}
+        {!armUnderHead && !armsInFront && backArm}
 
         {/* Long tunic panels (áo dài / áo the) falling from the hip toward the knees, over the legs */}
         {ROBES.has(outfit) && !isSeated && drape && (
@@ -2946,7 +2966,7 @@ export const Stickman: React.FC<{
 
         {/* rice bowl held in the back hand (eating on the floor) */}
         {(() => {
-          const b = floorBowl ?? (look && pose === "sit_eat" ? lHand : null);
+          const b = armsInFront ? null : floorBowl ?? (look && pose === "sit_eat" ? lHand : null);
           return b ? (
           <g transform={`translate(${b[0]} ${b[1] - 6})`}>
             <path d="M -16 -4 Q -14 12 0 13 Q 14 12 16 -4 Z" fill="#F3EFE6" stroke="#111827" strokeWidth={3} />
@@ -2956,10 +2976,10 @@ export const Stickman: React.FC<{
           ) : null;
         })()}
         {/* Front Arm (drawn in front of body & head so chin-touching / checklist-holding looks natural) */}
-        {!armUnderHead && frontArm}
+        {!armUnderHead && !armsInFront && frontArm}
         {/* chopsticks in the front hand */}
         {(() => {
-          const c = floorChop ?? (look && pose === "sit_eat" ? ([rHand[0], rHand[1], -30 - eatCycle * 100] as [number, number, number]) : null);
+          const c = armsInFront ? null : floorChop ?? (look && pose === "sit_eat" ? ([rHand[0], rHand[1], -30 - eatCycle * 100] as [number, number, number]) : null);
           return c ? (
             <g transform={`translate(${c[0]} ${c[1]}) rotate(${c[2]})`}>
               <path d="M -4 0 L 30 -3 M -4 4 L 30 3" stroke="#8B5A2B" strokeWidth={3} />
@@ -3368,7 +3388,7 @@ export const Stickman: React.FC<{
         {customRig?.customPropNode}
 
         {/* Front Cartoon Hand with Fingers */}
-        {look ? (
+        {armsInFront ? null : look ? (
           <circle cx={rHand[0]} cy={rHand[1]} r={9} fill={color} stroke={LIMB_OUTLINE} strokeWidth={3.5} />
         ) : (
           <CartoonHand x={rHand[0]} y={rHand[1]} angle={rHandAngle} gesture={rGesture} />
