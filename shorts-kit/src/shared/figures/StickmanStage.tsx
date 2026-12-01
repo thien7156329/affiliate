@@ -9,6 +9,7 @@ import {Campfire, Oak, Shade, Tent} from "../props";
 import {FPS, H, W} from "../theme";
 import type {SceneTiming, Voice} from "../timings";
 import {StickCrowd, type CrowdKind} from "./StickCrowd";
+import {SetPiece, type SetPieceKind} from "./MealSet";
 import {
   Stickman,
   type StickHair,
@@ -103,6 +104,8 @@ export type StickmanSceneAct = {
   crowd?: CrowdKind;
   /** How many people in the crowd (default 9) */
   crowdCount?: number;
+  /** Ready-made set piece between the cast: family meal on a mat / at a table, tea tray on a mat, ancestor altar */
+  setPiece?: SetPieceKind;
   /** Right character headwear */
   rightHat?: StickHat;
   /** Left character neck/chest accessory ("gold_chain" for Đại Gia, "scammer_bling" for Ông Lùa Gà, "necktie" for Chuyên Gia) */
@@ -4092,15 +4095,23 @@ export const StickmanStage: React.FC<{
       rightX = activeSetting === "sidewalk_tea" ? 640 : 665;
     }
   }
-  const thirdX =
-    activeSetting === "custom_scene"
+  // sitting round a meal / tea tray: the pair draws in close on both sides, the third person sits behind it facing us
+  const gathered = activeAct?.setPiece && activeAct.setPiece !== "altar";
+  const setCenter = (leftX + rightX) / 2;
+  if (gathered) {
+    leftX = setCenter - 215;
+    rightX = setCenter + 215;
+  }
+  const thirdX = gathered
+    ? setCenter + 20
+    : activeSetting === "custom_scene"
       ? hasFourthChar
         ? 915
         : 865
       : hasFourthChar
         ? 920
         : 905;
-  const thirdY = FLOOR_Y;
+  const thirdY = gathered ? FLOOR_Y - 70 : FLOOR_Y;
   const thirdLabel =
     activeAct?.charThird ||
     (isInspectionMoment
@@ -6123,6 +6134,7 @@ export const StickmanStage: React.FC<{
           {crowdKind && (
             <StickCrowd kind={crowdKind} count={activeAct?.crowdCount ?? 12} width={lw} floorY={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} clear={[wideLeftX - 90, wideRightX + 90]} eerie={minimalUi} />
           )}
+          {activeAct?.setPiece && <SetPiece kind={activeAct.setPiece} x={(wideLeftX + wideRightX) / 2} y={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} />}
           {/* Expressive Widescreen Main Cast on Left & Right Sides (Open Stage, Clean 2-Speaker Layout) */}
           <BlendStickman
             x={wideLeftX}
@@ -6341,6 +6353,7 @@ export const StickmanStage: React.FC<{
         {crowdKind && (
           <StickCrowd kind={crowdKind} count={activeAct?.crowdCount ?? 9} width={W} floorY={FLOOR_Y} scale={1.5} frame={f} clear={[Math.min(leftX, rightX) - 60, Math.max(leftX, rightX) + 60]} eerie={minimalUi} />
         )}
+        {gathered && hasThirdChar ? null : activeAct?.setPiece && <SetPiece kind={activeAct.setPiece} x={(leftX + rightX) / 2} y={FLOOR_Y} scale={1.45} frame={f} />}
         {/* Expressive 2D Comic Characters acting out the mini-story (1, 2, 3, or 4 Stickmen!) */}
         {hasFourthChar && (
           <Stickman
@@ -6457,7 +6470,7 @@ export const StickmanStage: React.FC<{
             hair={activeAct?.thirdHair}
             colorKey={thirdLabel}
             colorSlot={slotOf(thirdLabel)}
-            view={lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side"}
+            view={gathered ? "front" : lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side"}
             age={activeAct?.thirdAge}
             gender={activeAct?.thirdGender}
             outfit={activeAct?.thirdOutfit ?? (isInspectionMoment ? "uniform" : "hoodie")}
@@ -6474,6 +6487,7 @@ export const StickmanStage: React.FC<{
             opacity={thirdVis}
           />
         )}
+        {gathered && hasThirdChar && activeAct?.setPiece ? <SetPiece kind={activeAct.setPiece} x={(leftX + rightX) / 2} y={FLOOR_Y} scale={1.45} frame={f} /> : null}
       </svg>
     </div>
   );

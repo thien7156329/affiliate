@@ -20,6 +20,10 @@ export type StickPose =
   | "present_check"
   | "drive"
   | "sit_eat"
+  /** Sitting cross-legged on the floor / a mat (no chair) */
+  | "sit_floor"
+  /** Sitting on the floor eating: rice bowl in one hand, chopsticks to the mouth */
+  | "sit_floor_eat"
   | "sit_type"
   | "climb"
   | "analyze"
@@ -433,6 +437,14 @@ const mixHex = (c: string, t: string, k: number) => {
 /** Ghost-story names: "Hồn ma", "Ma nữ", "Vong hồn", "Bóng ma", "Oan hồn"… */
 export const isGhostName = (name?: string) =>
   Boolean(name && /(^|\s)(ma|hồn|vong|quỷ|bóng ma|oan hồn|hồn ma|ma nữ)(\s|$)/i.test(name.normalize("NFC")));
+/** Eating rhythm: chopsticks rest at the bowl, a quick lift to the mouth (~0.6 s) every 2.5 s. 0 = bowl, 1 = mouth. */
+const bitePulse = (f: number) => {
+  const c = ((f % 75) + 75) % 75;
+  const up = Math.min(1, Math.max(0, c / 9));
+  const down = Math.min(1, Math.max(0, (c - 15) / 9));
+  const k = up - down;
+  return k * k * (3 - 2 * k);
+};
 const hashKey = (k: string) => {
   let h = 7;
   for (const ch of k) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
@@ -538,9 +550,48 @@ export const Stickman: React.FC<{
   // story mode: characters do things; they do not stand there lecturing with a pointing hand
   if (eerie && (pose === "explain" || pose === "point")) pose = "stand";
   const look = eerie || storyLook;
+  // sitting on the floor (mat / chiếu): a jointed skeleton, legs folded cross-legged in front, back upright
+  const floorEat = pose === "sit_floor_eat";
+  const floorSit = floorEat || pose === "sit_floor";
+  let floorBowl: [number, number] | null = null;
+  let floorChop: [number, number, number] | null = null;
+  if (floorSit) {
+    const hipY = -18;
+    const breathe = Math.sin(f * 0.08 + seed) * 1.2;
+    const shY = hipY - 72 + breathe;
+    const sh: [number, number] = [4, shY];
+    const eat = floorEat ? bitePulse(f + seed * 23) : 0; // 0 = chopsticks at the bowl, 1 = a bite
+    const bowl: [number, number] = [sh[0] + 34, sh[1] + 52];
+    const mouth: [number, number] = [sh[0] + 40, sh[1] - 2]; // hand below the chin; the chopstick tips reach the mouth
+    const rHandP: [number, number] = floorEat ? [bowl[0] + 10 + (mouth[0] - bowl[0] - 10) * eat, bowl[1] - 12 + (mouth[1] - bowl[1] + 12) * eat] : [sh[0] + 26, -24];
+    customRig = {
+      ...customRig,
+      joints: true,
+      leanX: sh[0],
+      hipY,
+      shY,
+      head: [sh[0] + 2, shY - 44],
+      headTiltDeg: floorEat ? 8 - eat * 6 : 0,
+      lElbow: floorEat ? [sh[0] - 4, sh[1] + 36] : [sh[0] - 6, sh[1] + 36],
+      lHand: floorEat ? bowl : [sh[0] + 20, -22],
+      rElbow: floorEat ? [sh[0] + 20, sh[1] + 34 - eat * 18] : [sh[0] + 16, sh[1] + 36],
+      rHand: rHandP,
+      // cross-legged: knees out in front near the floor, feet tucked back under the other leg
+      lKnee: [36, -12],
+      lFoot: [8, -6],
+      rKnee: [40, -16],
+      rFoot: [14, -8],
+    };
+    if (floorEat) {
+      floorBowl = bowl;
+      floorChop = [rHandP[0], rHandP[1], -30 - eat * 100];
+    }
+    pose = "stand";
+  }
   // front / back views: a symmetric standing skeleton (arms hanging at both sides, feet apart)
   const frontal = view === "front" || view === "back";
-  if (frontal && !customRig?.joints) {
+  // seated / kneeling poses keep their own legs (a front / back view only turns the face): never the standing rig
+  if (frontal && !customRig?.joints && !/^(sit|sit_eat|sit_type|drive|kneel_pray|kneel_back|lie_bed)$/.test(pose)) {
     const sway = Math.sin(f * 0.06 + (colorKey ? hashKey(colorKey) : 0)) * 1.5;
     customRig = {
       ...customRig,
@@ -882,7 +933,7 @@ export const Stickman: React.FC<{
   let rHandAngle = 10;
 
   // Eating cycle (0 = resting near table, 1 = lifting food/drink right up to mouth)
-  const eatCycle = pose === "sit_eat" ? (Math.sin(f * 0.16) + 1) * 0.5 : 0;
+  const eatCycle = pose === "sit_eat" ? bitePulse(f + seed * 23) : 0;
 
   if (pose === "drive") {
     const steer = Math.sin(f * 0.22) * 7;
@@ -925,8 +976,8 @@ export const Stickman: React.FC<{
     lHandAngle = 10;
     rElbow = [shX + 28, shY + 22 - eatCycle * 12];
     rHand = [
-      shX + 50 - (shX + 50 - (headX + 22)) * eatCycle,
-      shY + 32 - (shY + 32 - (headY + 22)) * eatCycle,
+      shX + 50 - (shX + 50 - (headX + 40)) * eatCycle,
+      shY + 32 - (shY + 32 - (headY + 54)) * eatCycle,
     ];
     rGesture = "grip";
     rHandAngle = -20 - eatCycle * 25;
@@ -1816,13 +1867,13 @@ export const Stickman: React.FC<{
         {(pose === "sit" || pose === "sit_eat" || pose === "sit_type") && (
           <g>
             {/* Chair backrest */}
-            <rect x={-32} y={hipY - 56} width={10} height={62} rx={3} fill="#D97706" stroke="#111827" strokeWidth={3.2} />
-            <rect x={-36} y={hipY - 62} width={28} height={18} rx={4} fill="#F59E0B" stroke="#111827" strokeWidth={3.2} />
+            <rect x={-32} y={hipY - 56} width={10} height={62} rx={3} fill={look ? "#5A3720" : "#D97706"} stroke="#111827" strokeWidth={3.2} />
+            <rect x={-36} y={hipY - 62} width={28} height={18} rx={4} fill={look ? "#7A4A2A" : "#F59E0B"} stroke="#111827" strokeWidth={3.2} />
             {/* Chair seat */}
-            <rect x={-32} y={hipY + 2} width={58} height={9} rx={3} fill="#F59E0B" stroke="#111827" strokeWidth={3.2} />
+            <rect x={-32} y={hipY + 2} width={58} height={9} rx={3} fill={look ? "#7A4A2A" : "#F59E0B"} stroke="#111827" strokeWidth={3.2} />
             {/* Chair legs */}
-            <rect x={-28} y={hipY + 11} width={8} height={Math.max(18, -hipY - 9)} fill="#B45309" stroke="#111827" strokeWidth={2.8} />
-            <rect x={14} y={hipY + 11} width={8} height={Math.max(18, -hipY - 9)} fill="#B45309" stroke="#111827" strokeWidth={2.8} />
+            <rect x={-28} y={hipY + 11} width={8} height={Math.max(18, -hipY - 9)} fill={look ? "#5A3720" : "#B45309"} stroke="#111827" strokeWidth={2.8} />
+            <rect x={14} y={hipY + 11} width={8} height={Math.max(18, -hipY - 9)} fill={look ? "#5A3720" : "#B45309"} stroke="#111827" strokeWidth={2.8} />
           </g>
         )}
 
@@ -2893,8 +2944,28 @@ export const Stickman: React.FC<{
           );
         })()}
 
+        {/* rice bowl held in the back hand (eating on the floor) */}
+        {(() => {
+          const b = floorBowl ?? (look && pose === "sit_eat" ? lHand : null);
+          return b ? (
+          <g transform={`translate(${b[0]} ${b[1] - 6})`}>
+            <path d="M -16 -4 Q -14 12 0 13 Q 14 12 16 -4 Z" fill="#F3EFE6" stroke="#111827" strokeWidth={3} />
+            <path d="M -13 -4 Q 0 -14 13 -4 Z" fill="#FFFFFF" stroke="#111827" strokeWidth={2.4} />
+            <path d="M -14 2 H 14" stroke="#3B82F6" strokeWidth={2.2} />
+          </g>
+          ) : null;
+        })()}
         {/* Front Arm (drawn in front of body & head so chin-touching / checklist-holding looks natural) */}
         {!armUnderHead && frontArm}
+        {/* chopsticks in the front hand */}
+        {(() => {
+          const c = floorChop ?? (look && pose === "sit_eat" ? ([rHand[0], rHand[1], -30 - eatCycle * 100] as [number, number, number]) : null);
+          return c ? (
+            <g transform={`translate(${c[0]} ${c[1]}) rotate(${c[2]})`}>
+              <path d="M -4 0 L 30 -3 M -4 4 L 30 3" stroke="#8B5A2B" strokeWidth={3} />
+            </g>
+          ) : null;
+        })()}
 
         {/* Handheld Props (Strictly 1 exclusive activeProp at a time, ALWAYS clamped below chin/face level shY + 32!) */}
         {activeProp === "checklist" && (

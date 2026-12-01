@@ -1083,7 +1083,7 @@ QUY TẮC BẮT BUỘC:
   };
 };
 
-const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","lie_bed","laugh_belly"]);
+const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","lie_bed","sit_floor","sit_floor_eat","laugh_belly"]);
 const MOOD_SET = new Set(["happy","shock","serious","sad","cool","idea","celebrate","confused","scheming"]);
 const PROP_SET = new Set(["none","phone","money","coffee","laptop","chart","question","bulb","peach","scroll","fan","sword","checklist","magnifier","pointer","gold","bowl","wheel","book","notebook","megaphone","soccer_ball","frying_pan","dumbbell","microphone","trophy","soda_can","water_bottle"]);
 const MOVE_SET = new Set(["stay","forward","back","left","right","near","far"]);
@@ -1167,6 +1167,7 @@ const pickAgeGender = (p: any) => {
 // Looks the renderer knows (src/shared/figures/hairStyles.tsx + StickCrowd.tsx); anything else from the AI is dropped.
 const HAIR_STYLES = new Set(["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald", "side_swoop", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft", "wavy_lob", "tousled", "headband_tail"]);
 const CROWD_KINDS = new Set(["village", "funeral", "market"]);
+const SET_PIECE_KINDS = new Set(["meal_floor", "meal_table", "tea_floor", "altar"]);
 const FIGURE_LOOK_RULE = `
 KIỂU TÓC (tuỳ chọn, "leftHair" | "rightHair" | "thirdHair" trong stickmanActs; bỏ trống thì máy tự chọn theo tên cho đa dạng; cùng một vai giữ nguyên kiểu ở mọi cảnh):
   · nữ trẻ: "pigtails" (cột 2 bên), "bun_top" (búi cao), "bun_low" (búi thấp, xưa), "ponytail" (đuôi ngựa), "braid" (tóc tết, xưa), "long" (dài, mái xéo, đuôi vểnh), "wavy_lob" (ngang vai bồng, mái lệch — mẹ trẻ, chị nay)
@@ -1174,7 +1175,8 @@ KIỂU TÓC (tuỳ chọn, "leftHair" | "rightHair" | "thirdHair" trong stickman
   · bé trai: "ba_chom" (đầu ba chỏm, xưa), "trai_dao" (chỏm trái đào), "tousled" (tóc rối bồng, nay); bé gái: "mai_ngo" (mái ngố), "space_buns" (búi 2 bên), "top_tuft" (cột chỏm), "pigtails", "headband_tail" (bờm hồng + cột tóc, nay)
   · cụ ông không đội gì → tự là ông hói râu bạc; cụ bà → búi tóc bạc ("bun_low" cũng được).
 NÓN CỤ ÔNG / CỤ BÀ: "khan_dong" chỉ lúc trang trọng (cúng giỗ, lễ, ra đình, đi đám, tiếp khách); "non_la" khi ra đồng, đi đường, trời nắng; ở nhà, ban đêm, ngồi kể chuyện, ốm đau, nằm ngủ → "none". KHÔNG BAO GIỜ "cap", "tophat", "headband", "chef_hat" cho người già.
-ĐÁM ĐÔNG ("crowd" trong stickmanActs, tuỳ chọn): cảnh có cả làng / nhiều người chứng kiến → "village"; đám tang, đám giỗ đông người → "funeral"; chợ, phiên chợ → "market". Họ đứng yên phía sau nhân vật chính (không thoại). "crowdCount": 6–12. Chỉ dùng khi câu chuyện thật sự có đông người; cảnh riêng tư thì bỏ trống.`;
+ĐÁM ĐÔNG ("crowd" trong stickmanActs, tuỳ chọn): cảnh có cả làng / nhiều người chứng kiến → "village"; đám tang, đám giỗ đông người → "funeral"; chợ, phiên chợ → "market". Họ đứng yên phía sau nhân vật chính (không thoại). "crowdCount": 6–12. Chỉ dùng khi câu chuyện thật sự có đông người; cảnh riêng tư thì bỏ trống.
+CẢNH DỰNG SẴN ("setPiece" trong stickmanActs, tuỳ chọn, đặt giữa các nhân vật): "meal_floor" (mâm cơm trên chiếu — nhà quê / ngày xưa, ngồi pose "sit_floor" hoặc "sit_floor_eat"), "meal_table" (bàn ăn — nhà phố / nay, ngồi "sit" hoặc "sit_eat"), "tea_floor" (khay trà trên chiếu, ngồi "sit_floor"), "altar" (bàn thờ có nhang đèn — cúng giỗ, khấn vái, đứng "bow_respect" hoặc quỳ "kneel_pray"). NGỒI: không phải lúc nào cũng ngồi ghế — ngồi bệt dưới đất / trên chiếu → "sit_floor" ("sit_floor_eat" khi đang ăn); ngồi ghế / bàn → "sit" ("sit_eat" khi ăn). Chọn theo bối cảnh câu chuyện.`;
 const AGE_GENDER_RULE = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | elder và "leftGender" | "rightGender" | "thirdGender": m | f — đúng với vai (bác sĩ nữ, chị, cô → f; ông bà → elder; con nhỏ → child). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.`;
 const LINE_BEATS_RULES = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | elder và "leftGender" | "rightGender" | "thirdGender": m | f — đúng với vai (ông bà → elder, má/ba → adult, con nhỏ → child; nữ có búi tóc/bím tóc). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.
 
@@ -1902,6 +1904,7 @@ const buildDefaultStickmanActs = (plan: GeneratedPlan, soloDefault = false): Sti
       rightHair: HAIR_STYLES.has((provided as any)?.rightHair) ? (provided as any).rightHair : undefined,
       thirdHair: HAIR_STYLES.has((provided as any)?.thirdHair) ? (provided as any).thirdHair : undefined,
       crowd: CROWD_KINDS.has((provided as any)?.crowd) ? (provided as any).crowd : undefined,
+      setPiece: SET_PIECE_KINDS.has((provided as any)?.setPiece) ? (provided as any).setPiece : undefined,
       crowdCount: typeof (provided as any)?.crowdCount === "number" ? Math.max(4, Math.min(14, Math.round((provided as any).crowdCount))) : undefined,
       leftAccessory: provided?.leftAccessory,
       rightAccessory: provided?.rightAccessory,
