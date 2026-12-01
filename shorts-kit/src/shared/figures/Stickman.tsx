@@ -1762,9 +1762,9 @@ export const Stickman: React.FC<{
         {bottom === "shorts" ? (
           <path d={shortsPath(legRootL, [lKneeX, lKneeY], [lFootX, lFootY])} stroke={PANTS_C} strokeWidth={17} strokeLinecap="butt" fill="none" />
         ) : null}
-        {(bottom as string) === "shorts" ? (
+        {(bottom as string) === "shorts" || (look && (bottom as string) === "trousers") ? (
           <>
-        {/* Front leg of shorts: under the shirt */}
+        {/* Front leg of shorts / trousers: under the shirt, so its rounded top never pokes over the hem */}
         <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? (bottom === "trousers" ? 21 : 16) : 6} strokeLinecap="round" fill="none" />
         <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : LIMB_OUTLINE} strokeWidth={look ? (bottom === "trousers" ? 16.5 : 12) : 0} strokeLinecap="round" fill="none" />
         {bottom === "shorts" ? (
@@ -2150,7 +2150,7 @@ export const Stickman: React.FC<{
         })(torsoUp[0], torsoUp[1])}
         </g>
 
-        {(bottom as string) !== "shorts" ? (
+        {!((bottom as string) === "shorts" || (look && (bottom as string) === "trousers")) ? (
           <>
         {/* Front Leg (trouser colour + dark outline) */}
         <path d={`M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rFootY}`} stroke={LIMB_OUTLINE} strokeWidth={look ? (bottom === "trousers" ? 21 : 16) : 6} strokeLinecap="round" fill="none" />
