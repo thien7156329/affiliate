@@ -3051,8 +3051,8 @@ export const Stickman: React.FC<{
             ))}
           </g>
         )}
-        {(pose === "bow_respect" || pose === "kneel_pray") && (
-          // pressed palms pointing up
+        {!look && (pose === "bow_respect" || pose === "kneel_pray") && (
+          // pressed palms pointing up (classic body; the story body draws its own joined mittens below)
           <path
             d={`M ${rHand[0] - 11} ${rHand[1] + 9} Q ${rHand[0] - 12} ${rHand[1] - 8} ${rHand[0] + 2} ${rHand[1] - 24} Q ${rHand[0] + 13} ${rHand[1] - 6} ${rHand[0] + 8} ${rHand[1] + 9} Z M ${rHand[0] + 1} ${rHand[1] - 21} L ${rHand[0] - 1} ${rHand[1] + 8}`}
             fill={SKIN}
@@ -3388,7 +3388,27 @@ export const Stickman: React.FC<{
         {customRig?.customPropNode}
 
         {/* Front Cartoon Hand with Fingers */}
-        {armsInFront ? null : look ? (
+        {armsInFront ? null : look && (pose === "bow_respect" || pose === "kneel_pray") ? (
+          // joined hands holding three incense sticks (glowing tips, a thin curl of smoke)
+          <g>
+            {[-1, 0, 1].map((k) => {
+              const bx = rHand[0] + 2 + k * 2;
+              const by = rHand[1] - 6;
+              // tipped forward, away from the face
+              const tx = rHand[0] + 34 + k * 5;
+              const ty = rHand[1] - 44 + k * 4;
+              const sway = Math.sin(f * 0.07 + k * 1.7) * 4;
+              return (
+                <g key={k}>
+                  <path d={`M ${bx} ${by} L ${tx} ${ty}`} stroke="#7F1D1D" strokeWidth={3} strokeLinecap="round" />
+                  <circle cx={tx} cy={ty} r={2.6} fill="#FB923C" stroke="none" />
+                  <path d={`M ${tx} ${ty - 3} q ${6 + sway} -10 0 -20 q ${-6 - sway} -10 ${2} -22`} fill="none" stroke="rgba(226,232,240,0.55)" strokeWidth={2.2} strokeLinecap="round" />
+                </g>
+              );
+            })}
+            <circle cx={rHand[0]} cy={rHand[1]} r={10} fill={color} stroke={LIMB_OUTLINE} strokeWidth={3.5} />
+          </g>
+        ) : look ? (
           <circle cx={rHand[0]} cy={rHand[1]} r={9} fill={color} stroke={LIMB_OUTLINE} strokeWidth={3.5} />
         ) : (
           <CartoonHand x={rHand[0]} y={rHand[1]} angle={rHandAngle} gesture={rGesture} />
