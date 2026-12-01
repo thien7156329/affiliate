@@ -1475,10 +1475,56 @@ export const Stickman: React.FC<{
 
   if (pose === "lie_bed") {
     const breath = Math.sin(f * 0.09) * 3;
-    const closed = mood === "sad" || mood === "serious"; // asleep / exhausted; otherwise the eyes are wide open
+    // faces: asleep / exhausted (sad, serious) = eyes shut; shock = eyes wide + O mouth; otherwise calmly awake
+    const asleep = mood === "sad" || mood === "serious";
+    const shock = mood === "shock";
+    const smile = mood === "happy" || mood === "celebrate" || mood === "idea" || mood === "cool";
     const hairFill = age === "elder" ? "#D1D5DB" : "#241812";
+    // the bed is always a grown-up's bed at the cast's scale; only the sleeper shrinks with age (a child lies small
+    // in it), anchored at the pillow
+    const ageK = look ? AGE_SCALE[age] : 1;
+    const HX = -114;
+    const HY = -98;
+    const headHair = extraHair ? hairFront(extraHair, {...hairColours(age === "elder", gender === "f"), side: false, hatOn: false}) : null;
+    const face = (
+      <g>
+        {/* hair behind the head (long hair spread on the pillow, buns, tails) */}
+        {headHair?.[0] ? <g transform={`translate(${HX} ${HY}) scale(${36 / 42})`}>{headHair[0]}</g> : null}
+        {!extraHair && gender === "f" ? <path d="M -158 -78 Q -170 -140 -114 -142 Q -62 -140 -74 -74 Q -110 -56 -158 -78 Z" fill={hairFill} strokeWidth={3.5} /> : null}
+        {!extraHair && gender === "f" && age === "elder" ? <circle cx={-150} cy={-104} r={13} fill={hairFill} stroke="#6B7280" strokeWidth={2.6} /> : null}
+        <circle cx={HX} cy={HY} r={36} fill={SKIN} strokeWidth={4} />
+        {headHair?.[1] ? (
+          <g transform={`translate(${HX} ${HY}) scale(${36 / 42})`}>{headHair[1]}</g>
+        ) : (
+          <path d="M -150 -104 Q -142 -138 -112 -135 Q -82 -134 -78 -106 Q -96 -122 -116 -121 Q -138 -120 -150 -104 Z" fill={hairFill} strokeWidth={3} />
+        )}
+        {/* eyes + brows */}
+        {[-126, -102].map((ex) =>
+          asleep ? (
+            <path key={ex} d={`M ${ex - 7} -97 q 7 6 14 0`} fill="none" strokeWidth={3.5} />
+          ) : (
+            <g key={ex}>
+              <circle cx={ex} cy={-98} r={shock ? 7 : 4.5} fill="#111827" stroke="none" />
+              <path d={shock ? `M ${ex - 8} -116 q 8 -6 16 0` : `M ${ex - 7} -110 q 7 -3 14 0`} fill="none" strokeWidth={3} />
+            </g>
+          ),
+        )}
+        {/* mouth */}
+        {shock ? (
+          <ellipse cx={-114} cy={-80} rx={7} ry={8.5} fill="#3B1D1D" strokeWidth={3} />
+        ) : asleep ? (
+          <path d="M -119 -81 Q -114 -78 -109 -81" fill="none" strokeWidth={3} />
+        ) : smile ? (
+          <path d="M -123 -83 Q -114 -76 -105 -83" fill="none" strokeWidth={3.5} />
+        ) : (
+          <path d="M -121 -81 L -107 -81" fill="none" strokeWidth={3.5} />
+        )}
+        {/* grandpa's white goatee */}
+        {age === "elder" && gender !== "f" ? <path d="M -120 -74 Q -114 -71 -108 -74 C -108 -64 -111 -57 -114 -54 C -117 -57 -120 -64 -120 -74 Z" fill="#F3F4F6" stroke="#9CA3AF" strokeWidth={1.8} /> : null}
+      </g>
+    );
     return (
-      <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale * (look ? AGE_SCALE[age] : 1)})`} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" stroke={LIMB_OUTLINE}>
+      <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale})`} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" stroke={LIMB_OUTLINE}>
         <g transform="scale(1.15)">
         <ellipse cx={0} cy={6} rx={196} ry={15} fill="rgba(15, 23, 42, 0.35)" stroke="none" />
         {/* a tall old wooden bed: high legs, carved arched headboard, footboard */}
@@ -1492,18 +1538,14 @@ export const Stickman: React.FC<{
         <path d="M -150 -34 H 140" stroke="#5A3720" strokeWidth={3} />
         <rect x={-166} y={-62} width={332} height={18} rx={7} fill="#C9A66B" strokeWidth={3.5} />
         <ellipse cx={-122} cy={-70} rx={44} ry={17} fill="#E8E2D0" strokeWidth={3.5} />
-        {/* head on the pillow, turned to the viewer */}
-        {gender === "f" ? <path d="M -158 -78 Q -170 -140 -114 -142 Q -62 -140 -74 -74 Q -110 -56 -158 -78 Z" fill={hairFill} strokeWidth={3.5} /> : null}
-        <circle cx={-114} cy={-98} r={36} fill={SKIN} strokeWidth={4} />
-        <path d="M -150 -104 Q -142 -138 -112 -135 Q -82 -134 -78 -106 Q -96 -122 -116 -121 Q -138 -120 -150 -104 Z" fill={hairFill} strokeWidth={3} />
-        {[-126, -100].map((ex) =>
-          closed ? <path key={ex} d={`M ${ex - 7} -98 q 7 6 14 0`} fill="none" strokeWidth={3.5} /> : <circle key={ex} cx={ex} cy={-98} r={mood === "shock" ? 7 : 5} fill="#111827" stroke="none" />,
-        )}
-        {mood === "shock" ? <ellipse cx={-113} cy={-78} rx={8} ry={9} fill="#3B1D1D" strokeWidth={3} /> : <path d="M -122 -80 Q -113 -84 -104 -80" fill="none" strokeWidth={3.5} />}
-        {/* blanket over the body, rising and falling with the breath */}
-        <path d={`M -84 -62 Q -70 ${-104 - breath} -20 ${-96 - breath} Q 40 ${-90 - breath} 96 -82 Q 120 -92 142 -78 Q 164 -64 166 -52 L -86 -50 Z`} fill="#7C3F3F" strokeWidth={4} />
-        <path d={`M -66 -66 Q -50 ${-92 - breath} -30 ${-84 - breath}`} fill="none" stroke="#A86060" strokeWidth={5} />
-        <circle cx={-52} cy={-70} r={9} fill={SKIN} strokeWidth={3} />
+        {/* the sleeper: head on the pillow turned to the viewer, blanket rising and falling with the breath */}
+        <g transform={ageK !== 1 ? `translate(-122 -62) scale(${ageK}) translate(122 62)` : undefined}>
+          {face}
+          <path d={`M -84 -62 Q -70 ${-104 - breath} -20 ${-96 - breath} Q 40 ${-90 - breath} 96 -82 Q 120 -92 142 -78 Q 164 -64 166 -52 L -86 -50 Z`} fill="#7C3F3F" strokeWidth={4} />
+          <path d={`M -66 -66 Q -50 ${-92 - breath} -30 ${-84 - breath}`} fill="none" stroke="#A86060" strokeWidth={5} />
+          <circle cx={-52} cy={-70} r={9} fill={SKIN} strokeWidth={3} />
+        </g>
+        {/* a small sleeper's blanket ends early: the rest of the mattress stays bare */}
         </g>
         </g>
       </g>
