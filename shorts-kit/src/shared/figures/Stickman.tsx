@@ -445,6 +445,11 @@ const bitePulse = (f: number) => {
   const k = up - down;
   return k * k * (3 - 2 * k);
 };
+/** The scoop before each bite: chopsticks dip into the bowl (0..1) just before they lift. */
+const biteDip = (f: number) => {
+  const c = ((f % 75) + 75) % 75;
+  return c >= 58 && c < 74 ? Math.sin((Math.PI * (c - 58)) / 16) : 0;
+};
 const hashKey = (k: string) => {
   let h = 7;
   for (const ch of k) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
@@ -563,7 +568,9 @@ export const Stickman: React.FC<{
     const eat = floorEat ? bitePulse(f + seed * 23) : 0; // 0 = chopsticks at the bowl, 1 = a bite
     const bowl: [number, number] = [sh[0] + 34, sh[1] + 52];
     const mouth: [number, number] = [sh[0] + 40, sh[1] - 2]; // hand below the chin; the chopstick tips reach the mouth
-    const rHandP: [number, number] = floorEat ? [bowl[0] + 10 + (mouth[0] - bowl[0] - 10) * eat, bowl[1] - 12 + (mouth[1] - bowl[1] + 12) * eat] : [sh[0] + 26, -24];
+    const dip = floorEat ? biteDip(f + seed * 23) * 6 : 0;
+    const rest: [number, number] = [bowl[0] + 14, bowl[1] - 22 + dip];
+    const rHandP: [number, number] = floorEat ? [rest[0] + (mouth[0] - rest[0]) * eat, rest[1] + (mouth[1] - rest[1]) * eat] : [sh[0] + 26, -24];
     customRig = {
       ...customRig,
       joints: true,
@@ -585,7 +592,7 @@ export const Stickman: React.FC<{
     };
     if (floorEat) {
       floorBowl = bowl;
-      floorChop = [rHandP[0], rHandP[1], -30 - eat * 100];
+      floorChop = [rHandP[0], rHandP[1], 120 + eat * 80]; // into the bowl → up to the mouth
     }
     pose = "stand";
   }
@@ -982,10 +989,11 @@ export const Stickman: React.FC<{
     lGesture = "open";
     lHandAngle = 10;
     rElbow = [shX + 28, shY + 22 - eatCycle * 12];
-    rHand = [
-      shX + 50 - (shX + 50 - (headX + 40)) * eatCycle,
-      shY + 32 - (shY + 32 - (headY + 54)) * eatCycle,
-    ];
+    {
+      // rest above the bowl with the chopsticks in it, a quick scoop, then up to the mouth
+      const rest: [number, number] = [shX + 32, shY + 16 + biteDip(f + seed * 23) * 6];
+      rHand = [rest[0] + (headX + 40 - rest[0]) * eatCycle, rest[1] + (headY + 54 - rest[1]) * eatCycle];
+    }
     rGesture = "grip";
     rHandAngle = -20 - eatCycle * 25;
   } else if (pose === "sit_type") {
@@ -2979,7 +2987,7 @@ export const Stickman: React.FC<{
         {!armUnderHead && !armsInFront && frontArm}
         {/* chopsticks in the front hand */}
         {(() => {
-          const c = armsInFront ? null : floorChop ?? (look && pose === "sit_eat" ? ([rHand[0], rHand[1], -30 - eatCycle * 100] as [number, number, number]) : null);
+          const c = armsInFront ? null : floorChop ?? (look && pose === "sit_eat" ? ([rHand[0], rHand[1], 120 + eatCycle * 80] as [number, number, number]) : null);
           return c ? (
             <g transform={`translate(${c[0]} ${c[1]}) rotate(${c[2]})`}>
               <path d="M -4 0 L 30 -3 M -4 4 L 30 3" stroke="#8B5A2B" strokeWidth={3} />
