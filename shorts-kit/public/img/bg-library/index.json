@@ -1366,7 +1366,7 @@
  {
   "id": "6f4334682520",
   "file": "img/bg-library/t-6f4334682520.png",
-  "prompt": "Cozy caf\u00e9 at golden hour, chalkboard menu on back wall doodled with math symbols and a small robot, warm sunlight through windows, cheerful mood, empty wooden floor in bottom third",
+  "prompt": "Cozy café at golden hour, chalkboard menu on back wall doodled with math symbols and a small robot, warm sunlight through windows, cheerful mood, empty wooden floor in bottom third",
   "tags": [
    "cafe",
    "chalkboard",
@@ -2623,5 +2623,215 @@
   "createdAt": "2026-11-30T04:21:17.181Z",
   "v": 2,
   "floor": 0.86
+ },
+ {
+  "id": "a6df4fdbca7b",
+  "file": "img/bg-library/t-a6df4fdbca7b.png",
+  "prompt": "Modern corporate office lobby of a big tall glass tower, polished floor, company logo wall, framed promotion certificates and a trophy shelf on the back wall, bright morning sunlight, confident hopeful mood, empty open marble floor in the bottom third",
+  "tags": [
+   "corporate office",
+   "lobby",
+   "glass tower",
+   "certificates",
+   "morning",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T09:17:27.045Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "219486e2bc58",
+  "file": "img/bg-library/t-219486e2bc58.png",
+  "prompt": "Glass-walled meeting room seen straight-on, long table against the back wall, a wall clock showing fifteen minutes passed, projector screen with a list of names and one highlighted in red, cold fluorescent light, tense mood, empty grey carpet floor in front",
+  "tags": [
+   "meeting room",
+   "layoff list",
+   "projector",
+   "clock",
+   "fluorescent",
+   "tense"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T09:17:48.820Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "b4dbbe04d1d1",
+  "file": "img/bg-library/t-b4dbbe04d1d1.png",
+  "prompt": "Open-plan office at dusk, an empty desk against the back wall with a computer monitor glowing with an email, a cardboard box of personal belongings beside it, dim blue light, lonely sad mood, empty tiled floor in the bottom third",
+  "tags": [
+   "office",
+   "empty desk",
+   "email",
+   "cardboard box",
+   "dusk",
+   "sad"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T09:18:10.330Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.78
+ },
+ {
+  "id": "f79e06ccbc16",
+  "file": "img/bg-library/t-f79e06ccbc16.png",
+  "prompt": "Old-fashioned 1990s company office, wooden desks and filing cabinets against the back wall, a staircase of rising steps painted on the wall chart, a retirement clock gift on a shelf, warm golden afternoon light, nostalgic steady mood, empty wooden floor",
+  "tags": [
+   "old office",
+   "1990s",
+   "filing cabinets",
+   "career ladder",
+   "afternoon",
+   "nostalgic"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T09:18:30.911Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.72
+ },
+ {
+  "id": "02ceb0a5e357",
+  "file": "img/bg-library/t-02ceb0a5e357.png",
+  "prompt": "Futuristic tech office with server racks and big screens showing falling graphs and merging company logos, robotic arms at empty workstations along the back wall, cool neon blue lighting, night, anxious fast-changing mood, empty glossy floor in front",
+  "tags": [
+   "tech office",
+   "servers",
+   "screens",
+   "robots",
+   "night",
+   "anxious"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T09:18:52.935Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.78
+ },
+ {
+  "id": "0a1c779691cb",
+  "file": "img/bg-library/t-0a1c779691cb.png",
+  "prompt": "Dim office corridor at night, a large torn contract paper pinned on the back wall ripped in half, scattered paper pieces near the wall, single flickering ceiling light, betrayed eerie mood, empty corridor floor in the bottom third",
+  "tags": [
+   "corridor",
+   "torn contract",
+   "paper",
+   "night",
+   "flickering light",
+   "betrayal"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T09:19:13.668Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.78
+ },
+ {
+  "id": "3c192c2200a2",
+  "file": "img/bg-library/t-3c192c2200a2.png",
+  "prompt": "Crowded job fair hall seen straight-on, recruitment booths along the back with banners demanding new digital skills, rejected CV papers on a counter, harsh white daylight, overwhelmed lost mood, empty grey floor across the bottom third",
+  "tags": [
+   "job fair",
+   "booths",
+   "banners",
+   "cv",
+   "daylight",
+   "lost"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T09:19:36.373Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "42587496e78c",
+  "file": "img/bg-library/t-42587496e78c.png",
+  "prompt": "Quiet small apartment living room at night, a comfortable armchair against the back wall under a single lamp, a calendar and dusty unopened books on a shelf, rain on the window, reflective regretful mood, empty tiled floor in front",
+  "tags": [
+   "apartment",
+   "armchair",
+   "bookshelf",
+   "night",
+   "rain",
+   "regretful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T09:19:58.144Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.75
+ },
+ {
+  "id": "ce195c14233a",
+  "file": "img/bg-library/t-ce195c14233a.png",
+  "prompt": "Bright home study at morning, desk against the back wall with laptop showing an online course, a piggy bank and savings jar on the shelf, a corkboard with business cards and connections, sunny hopeful mood, empty wooden floor below",
+  "tags": [
+   "home study",
+   "laptop",
+   "savings jar",
+   "learning",
+   "morning",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T09:20:19.375Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "f199ec44fcf6",
+  "file": "img/bg-library/t-f199ec44fcf6.png",
+  "prompt": "Empty office with a single office chair against the back wall lit by a sunbeam, the window behind opening onto a bright city skyline at sunrise, an open door to the side, inspiring uplifting mood, empty polished floor in the bottom third",
+  "tags": [
+   "office",
+   "empty chair",
+   "sunrise",
+   "city skyline",
+   "open door",
+   "inspiring"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-11-30T09:20:41.365Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
  }
 ]

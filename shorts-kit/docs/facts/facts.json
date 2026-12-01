@@ -1865,5 +1865,28 @@
         ]
       }
     ]
+  },
+  {
+    "id": "f-studio-su-nghiep-on-di",
+    "claim": "Sự nghiệp ổn định trở thành khái niệm ngày càng xa xỉ. Khái niệm sự nghiệp ổn định như làm ở công ty tên tuổi, được thăng chức và gắn bó lâu",
+    "value": "su-nghiep-on-dinh-tro-thanh-khai",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-11-30",
+    "usedIn": [
+      {
+        "video": "su-nghiep-on-dinh-tro-thanh-khai",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
   }
 ]

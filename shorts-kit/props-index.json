@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-11-30T09:10:03.972Z",
+ "updatedAt": "2026-11-30T09:20:53.351Z",
  "bucket": "s3-affiliate",
  "prefix": "dao-cu-tao-video/",
  "items": {
@@ -7302,6 +7302,216 @@
    "floor": 0.8,
    "source": "shorts-kit/public/img/bg-library/t-zz-test-bad.png",
    "addedAt": "2026-11-30T09:09:19.753Z"
+  },
+  "eb02229e28c419d8a2a11752c41d45e8ec4606c8": {
+   "key": "dao-cu-tao-video/bg-library/eb02229e28-t-a6df4fdbca7b.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/eb02229e28-t-a6df4fdbca7b.png",
+   "category": "bg-library",
+   "sha1": "eb02229e28c419d8a2a11752c41d45e8ec4606c8",
+   "bytes": 1346218,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-a6df4fdbca7b.png",
+   "addedAt": "2026-11-30T09:17:37.282Z",
+   "tags": [
+    "corporate office",
+    "lobby",
+    "glass tower",
+    "certificates",
+    "morning",
+    "hopeful"
+   ],
+   "prompt": "Modern corporate office lobby of a big tall glass tower, polished floor, company logo wall, framed promotion certificates and a trophy shelf on the back wall, bright morning sunlight, confident hopeful mood, empty open marble floor in the bottom third",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "3114f225185a945f58c9445059cff32b23e68194": {
+   "key": "dao-cu-tao-video/bg-library/3114f22518-t-219486e2bc58.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/3114f22518-t-219486e2bc58.png",
+   "category": "bg-library",
+   "sha1": "3114f225185a945f58c9445059cff32b23e68194",
+   "bytes": 1396982,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-219486e2bc58.png",
+   "addedAt": "2026-11-30T09:17:59.607Z",
+   "tags": [
+    "meeting room",
+    "layoff list",
+    "projector",
+    "clock",
+    "fluorescent",
+    "tense"
+   ],
+   "prompt": "Glass-walled meeting room seen straight-on, long table against the back wall, a wall clock showing fifteen minutes passed, projector screen with a list of names and one highlighted in red, cold fluorescent light, tense mood, empty grey carpet floor in front",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "b77e37247aacf706882a4a23dbac961750de74f1": {
+   "key": "dao-cu-tao-video/bg-library/b77e37247a-t-b4dbbe04d1d1.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b77e37247a-t-b4dbbe04d1d1.png",
+   "category": "bg-library",
+   "sha1": "b77e37247aacf706882a4a23dbac961750de74f1",
+   "bytes": 1154073,
+   "floor": 0.78,
+   "source": "shorts-kit/public/img/bg-library/t-b4dbbe04d1d1.png",
+   "addedAt": "2026-11-30T09:18:20.687Z",
+   "tags": [
+    "office",
+    "empty desk",
+    "email",
+    "cardboard box",
+    "dusk",
+    "sad"
+   ],
+   "prompt": "Open-plan office at dusk, an empty desk against the back wall with a computer monitor glowing with an email, a cardboard box of personal belongings beside it, dim blue light, lonely sad mood, empty tiled floor in the bottom third",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "2c453924c40814b7c18b2ddf8294c8da73034683": {
+   "key": "dao-cu-tao-video/bg-library/2c453924c4-t-f79e06ccbc16.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/2c453924c4-t-f79e06ccbc16.png",
+   "category": "bg-library",
+   "sha1": "2c453924c40814b7c18b2ddf8294c8da73034683",
+   "bytes": 1282887,
+   "floor": 0.72,
+   "source": "shorts-kit/public/img/bg-library/t-f79e06ccbc16.png",
+   "addedAt": "2026-11-30T09:18:41.116Z",
+   "tags": [
+    "old office",
+    "1990s",
+    "filing cabinets",
+    "career ladder",
+    "afternoon",
+    "nostalgic"
+   ],
+   "prompt": "Old-fashioned 1990s company office, wooden desks and filing cabinets against the back wall, a staircase of rising steps painted on the wall chart, a retirement clock gift on a shelf, warm golden afternoon light, nostalgic steady mood, empty wooden floor",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "3437d7056f31afa3a75eec027b63b2255b6c8549": {
+   "key": "dao-cu-tao-video/bg-library/3437d7056f-t-02ceb0a5e357.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/3437d7056f-t-02ceb0a5e357.png",
+   "category": "bg-library",
+   "sha1": "3437d7056f31afa3a75eec027b63b2255b6c8549",
+   "bytes": 1425941,
+   "floor": 0.78,
+   "source": "shorts-kit/public/img/bg-library/t-02ceb0a5e357.png",
+   "addedAt": "2026-11-30T09:19:03.668Z",
+   "tags": [
+    "tech office",
+    "servers",
+    "screens",
+    "robots",
+    "night",
+    "anxious"
+   ],
+   "prompt": "Futuristic tech office with server racks and big screens showing falling graphs and merging company logos, robotic arms at empty workstations along the back wall, cool neon blue lighting, night, anxious fast-changing mood, empty glossy floor in front",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "4d36895af7d47b3066025d90e1e7efdd6d7a8215": {
+   "key": "dao-cu-tao-video/bg-library/4d36895af7-t-0a1c779691cb.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4d36895af7-t-0a1c779691cb.png",
+   "category": "bg-library",
+   "sha1": "4d36895af7d47b3066025d90e1e7efdd6d7a8215",
+   "bytes": 1169165,
+   "floor": 0.78,
+   "source": "shorts-kit/public/img/bg-library/t-0a1c779691cb.png",
+   "addedAt": "2026-11-30T09:19:25.001Z",
+   "tags": [
+    "corridor",
+    "torn contract",
+    "paper",
+    "night",
+    "flickering light",
+    "betrayal"
+   ],
+   "prompt": "Dim office corridor at night, a large torn contract paper pinned on the back wall ripped in half, scattered paper pieces near the wall, single flickering ceiling light, betrayed eerie mood, empty corridor floor in the bottom third",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "d5c9d061afa77559706e403af659e2aceb4711ff": {
+   "key": "dao-cu-tao-video/bg-library/d5c9d061af-t-3c192c2200a2.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d5c9d061af-t-3c192c2200a2.png",
+   "category": "bg-library",
+   "sha1": "d5c9d061afa77559706e403af659e2aceb4711ff",
+   "bytes": 1337886,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-3c192c2200a2.png",
+   "addedAt": "2026-11-30T09:19:48.161Z",
+   "tags": [
+    "job fair",
+    "booths",
+    "banners",
+    "cv",
+    "daylight",
+    "lost"
+   ],
+   "prompt": "Crowded job fair hall seen straight-on, recruitment booths along the back with banners demanding new digital skills, rejected CV papers on a counter, harsh white daylight, overwhelmed lost mood, empty grey floor across the bottom third",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "07f4995729881a95df9df93ad45b627bfbb4e514": {
+   "key": "dao-cu-tao-video/bg-library/07f4995729-t-42587496e78c.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/07f4995729-t-42587496e78c.png",
+   "category": "bg-library",
+   "sha1": "07f4995729881a95df9df93ad45b627bfbb4e514",
+   "bytes": 1164318,
+   "floor": 0.75,
+   "source": "shorts-kit/public/img/bg-library/t-42587496e78c.png",
+   "addedAt": "2026-11-30T09:20:08.907Z",
+   "tags": [
+    "apartment",
+    "armchair",
+    "bookshelf",
+    "night",
+    "rain",
+    "regretful"
+   ],
+   "prompt": "Quiet small apartment living room at night, a comfortable armchair against the back wall under a single lamp, a calendar and dusty unopened books on a shelf, rain on the window, reflective regretful mood, empty tiled floor in front",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "7444a4e3cf0aaad4498734fb90bf97d3a422b9ae": {
+   "key": "dao-cu-tao-video/bg-library/7444a4e3cf-t-ce195c14233a.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7444a4e3cf-t-ce195c14233a.png",
+   "category": "bg-library",
+   "sha1": "7444a4e3cf0aaad4498734fb90bf97d3a422b9ae",
+   "bytes": 1159960,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-ce195c14233a.png",
+   "addedAt": "2026-11-30T09:20:31.612Z",
+   "tags": [
+    "home study",
+    "laptop",
+    "savings jar",
+    "learning",
+    "morning",
+    "hopeful"
+   ],
+   "prompt": "Bright home study at morning, desk against the back wall with laptop showing an online course, a piggy bank and savings jar on the shelf, a corkboard with business cards and connections, sunny hopeful mood, empty wooden floor below",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "7ceaaeab7117dc18d649abcdb03141fb7be8289a": {
+   "key": "dao-cu-tao-video/bg-library/7ceaaeab71-t-f199ec44fcf6.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7ceaaeab71-t-f199ec44fcf6.png",
+   "category": "bg-library",
+   "sha1": "7ceaaeab7117dc18d649abcdb03141fb7be8289a",
+   "bytes": 1214328,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-f199ec44fcf6.png",
+   "addedAt": "2026-11-30T09:20:52.257Z",
+   "tags": [
+    "office",
+    "empty chair",
+    "sunrise",
+    "city skyline",
+    "open door",
+    "inspiring"
+   ],
+   "prompt": "Empty office with a single office chair against the back wall lit by a sunbeam, the window behind opening onto a bright city skyline at sunrise, an open door to the side, inspiring uplifting mood, empty polished floor in the bottom third",
+   "aspect": "9:16",
+   "tone": "default"
   }
  }
 }
