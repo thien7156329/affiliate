@@ -95,8 +95,11 @@ async function waitForElementState(
  */
 function hasChromeAutoTikTokCookies(): boolean {
   try {
-    const cookiePath = path.join(os.homedir(), "ChromeAuto/Default/Cookies");
-    if (!fs.existsSync(cookiePath)) return false;
+    // newer Chrome (and Windows) keeps cookies under Default/Network/
+    const cookiePath = ["ChromeAuto/Default/Network/Cookies", "ChromeAuto/Default/Cookies"]
+      .map((p) => path.join(os.homedir(), p))
+      .find((p) => fs.existsSync(p));
+    if (!cookiePath) return false;
     const buffer = fs.readFileSync(cookiePath);
     return buffer.includes(Buffer.from("tiktok.com")) && buffer.includes(Buffer.from("sessionid"));
   } catch {
@@ -457,9 +460,11 @@ export async function uploadVideoToTikTokViaBot(
       const editorHandle = await page.$(".notranslate.public-DraftEditor-content");
       if (editorHandle) {
         await editorHandle.click().catch(() => {});
-        await page.keyboard.down("Meta");
+        // select-all is Cmd+A on macOS, Ctrl+A elsewhere
+        const selectAllKey = process.platform === "darwin" ? "Meta" : "Control";
+        await page.keyboard.down(selectAllKey);
         await page.keyboard.press("KeyA");
-        await page.keyboard.up("Meta");
+        await page.keyboard.up(selectAllKey);
         await page.keyboard.press("Backspace");
         await page.keyboard.type(fullCaptionText, { delay: 10 });
       }

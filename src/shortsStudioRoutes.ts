@@ -255,10 +255,12 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
         startedAt: j.startedAt,
         reviewMode: j.reviewMode || "all",
         reviewIndex: j.reviewIndex,
+        chapterMinutes: j.chapterMinutes,
         chapters: (j.chapters || []).map((c: any) => ({
           n: c.n,
           from: c.from,
           to: c.to,
+          lines: c.lines || [],
           // ready once its draft has been rendered (v is set then)
           url: c.v ? `/api/shorts-studio/file/${c.file}?v=${c.v}` : null,
         })),
@@ -407,6 +409,7 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
         model: b.model || process.env.SCRIPTWRITER_MODEL || "claude-opus-5-5-medium",
         voiceId,
         reviewMode: b.reviewMode === "chapter" ? "chapter" : "all",
+        chapterMinutes: Number(b.chapterMinutes) || 2,
       });
       const j = data.job;
       saveRequest(j.id, {
@@ -418,6 +421,7 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
         voiceId,
         model: b.model,
         reviewMode: b.reviewMode === "chapter" ? "chapter" : "all",
+        chapterMinutes: Number(b.chapterMinutes) || 2,
       });
       res.json({ ok: true, job: { jobId: j.id, videoId: j.id, topic: j.prompt, style: j.style, aspectRatio: j.aspectRatio, status: j.status, step: j.step, progress: j.progress, logs: j.logs } });
     } catch (err: any) {
@@ -429,7 +433,7 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
   for (const action of ["next", "redo"] as const) {
     app.post(`/api/shorts-studio/${action}/:id`, async (req: any, res: any) => {
       try {
-        await preview("post", `/api/studio/${action}/${encodeURIComponent(req.params.id)}`, {});
+        await preview("post", `/api/studio/${action}/${encodeURIComponent(req.params.id)}`, { edits: req.body?.edits || [] });
         res.json({ ok: true });
       } catch (err: any) {
         res.status(500).json({ ok: false, error: err.message });

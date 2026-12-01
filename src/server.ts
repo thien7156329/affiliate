@@ -6459,81 +6459,39 @@ app.post("/api/videos/:id/publish", async (req: any, res: any) => {
 
 // ── REST: TikTok Studio – Check Chrome login status ──────────────────────────
 app.get("/api/tiktok/status", async (_req: any, res: any) => {
-  const debugPort = process.env.CHROME_DEBUG_PORT || "9222";
-  let running = false;
-  let browserInfo = "";
-  let tiktokLoggedIn = false;
-  let username: string | undefined;
-
+  // Logged in = the ChromeAuto session really holds a TikTok session cookie (an existing profile folder proves nothing).
+  const debugPort = Number(process.env.CHROME_DEBUG_PORT || 9222);
   try {
-    const r = await fetch(`http://localhost:${debugPort}/json/version`, {
-      signal: AbortSignal.timeout(2000),
+    const { checkTikTokConnection } = await import("./tiktokUploader.js");
+    const st = await checkTikTokConnection(debugPort, false);
+    const info = st.connected
+      ? await fetch(`http://127.0.0.1:${debugPort}/json/version`, { signal: AbortSignal.timeout(2000) })
+          .then((r) => r.json() as Promise<any>)
+          .catch(() => ({}))
+      : {};
+    res.json({
+      success: true,
+      connected: st.connected,
+      loggedIn: st.loggedIn,
+      username: st.username,
+      browser: (info as any).Browser || "",
+      message: st.message,
     });
-    if (r.ok) {
-      const info = (await r.json()) as any;
-      running = true;
-      browserInfo = info.Browser || "";
-    }
-  } catch {
-    /* Chrome not running */
+  } catch (err: any) {
+    res.json({ success: false, connected: false, loggedIn: false, message: err.message });
   }
-
-  // Try to detect TikTok login by checking open tabs
-  if (running) {
-    try {
-      const r2 = await fetch(`http://localhost:${debugPort}/json`, {
-        signal: AbortSignal.timeout(2000),
-      });
-      if (r2.ok) {
-        const tabs = (await r2.json()) as any[];
-        const tiktokTab = tabs.find(
-          (t) =>
-            t.url &&
-            (t.url.includes("studio.tiktok.com") ||
-              t.url.includes("tiktok.com/@")),
-        );
-        if (tiktokTab) {
-          tiktokLoggedIn = true;
-          const m = tiktokTab.url.match(/tiktok\.com\/@([^/?#]+)/);
-          if (m) username = m[1];
-        } else {
-          // Chrome is running and has a profile → assume logged in if ChromeAuto exists
-          const chromeAutoDir = path.join(
-            process.env.HOME || "",
-            "ChromeAuto",
-            "Default",
-          );
-          if (existsSync(chromeAutoDir)) tiktokLoggedIn = true;
-        }
-      }
-    } catch {
-      /* ignore */
-    }
-  }
-
-  res.json({
-    success: true,
-    connected: running,
-    loggedIn: tiktokLoggedIn,
-    username,
-    browser: browserInfo,
-    message: running
-      ? tiktokLoggedIn
-        ? `Đã kết nối Chrome và đăng nhập TikTok${username ? ": @" + username : ""}`
-        : "Chrome đang chạy nhưng chưa mở TikTok Studio"
-      : "Chrome chưa khởi động – nhấn 'Mở Chrome TikTok'",
-  });
 });
 
 // ── REST: TikTok Studio – Launch Chrome to TikTok Studio ─────────────────────
 app.post("/api/tiktok/launch-chrome", async (_req: any, res: any) => {
   try {
-    const chromeAutoDir = path.join(process.env.HOME || "~", "ChromeAuto");
+    // os.homedir(): Windows has no HOME variable
+    const chromeAutoDir = path.join(require("os").homedir(), "ChromeAuto");
     const debugPort = process.env.CHROME_DEBUG_PORT || "9222";
 
     // Check if Chrome already running
     const alreadyRunning = await fetch(
-      `http://localhost:${debugPort}/json/version`,
+      `http://127.0.0.1:${debugPort}/json/version`,
     )
       .then((r) => r.ok)
       .catch(() => false);
@@ -6572,13 +6530,20 @@ app.post("/api/tiktok/launch-chrome", async (_req: any, res: any) => {
     }
 
     // Launch Chrome with TikTok Studio
-    const chromePath =
-      process.env.CHROME_PATH ||
-      (process.platform === "darwin"
-        ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-        : process.platform === "win32"
-          ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
-          : "/usr/bin/google-chrome");
+    // Windows installs Chrome under Program Files, Program Files (x86) or the user's LocalAppData.
+    const winCandidates = [process.env.PROGRAMFILES, process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA]
+      .filter(Boolean)
+      .map((root) => path.join(root as string, "Google", "Chrome", "Application", "chrome.exe"));
+    const chromePath = [
+      process.env.CHROME_PATH,
+      process.env.CHROME_EXECUTABLE_PATH,
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      ...winCandidates,
+      "/usr/bin/google-chrome",
+    ].find((p) => p && existsSync(p)) as string | undefined;
+    if (!chromePath) {
+      return res.status(500).json({ success: false, error: "Không tìm thấy Chrome trên máy này (đặt CHROME_PATH trong .env)." });
+    }
 
     const { spawn } = await import("child_process");
     spawn(
@@ -6592,6 +6557,16 @@ app.post("/api/tiktok/launch-chrome", async (_req: any, res: any) => {
       ],
       { detached: true, stdio: "ignore" },
     ).unref();
+
+    // report success only once the debugging port actually answers
+    let up = false;
+    for (let i = 0; i < 20 && !up; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      up = await fetch(`http://127.0.0.1:${debugPort}/json/version`).then((r) => r.ok).catch(() => false);
+    }
+    if (!up) {
+      return res.status(500).json({ success: false, error: "Đã gọi Chrome nhưng cổng debug không mở. Hãy tắt hết cửa sổ Chrome dùng hồ sơ ChromeAuto rồi bấm lại." });
+    }
 
     res.json({
       success: true,

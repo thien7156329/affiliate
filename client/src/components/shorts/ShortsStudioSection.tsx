@@ -26,7 +26,7 @@ interface ShortsJob {
   startedAt?: number;
   reviewMode?: 'chapter' | 'all';
   reviewIndex?: number;
-  chapters?: { n: number; from: number; to: number; url: string | null }[];
+  chapters?: { n: number; from: number; to: number; url: string | null; lines?: { i: number; text: string }[] }[];
 }
 
 interface ShortsVideoEntry {
@@ -295,9 +295,10 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
   const targetAspectRatio: '9:16' | '16:9' = isLongStudio ? '16:9' : '9:16';
 
   // Studio Form State
-  const [style, setStyle] = useState('spirit');
-  const [mode, setMode] = useState('content');
-  const [duration, setDuration] = useState('auto');
+  // The long-video studio has its own defaults; Shorts Studio keeps the classic ones.
+  const [style, setStyle] = useState(isLongStudio ? 'spirit' : 'stickman');
+  const [mode, setMode] = useState(isLongStudio ? 'content' : 'auto');
+  const [duration, setDuration] = useState(isLongStudio ? 'auto' : 'medium');
   // "chapter": pause after every ~2 min chapter for review; "all": create straight through
   const [reviewMode, setReviewMode] = useState<'chapter' | 'all'>(() => {
     try {
@@ -306,6 +307,23 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
       return 'chapter';
     }
   });
+  const [chapterMinutes, setChapterMinutes] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem('shortsStudio.chapterMinutes')) || 2;
+    } catch {
+      return 2;
+    }
+  });
+  const changeChapterMinutes = (n: number) => {
+    setChapterMinutes(n);
+    try {
+      localStorage.setItem('shortsStudio.chapterMinutes', String(n));
+    } catch {
+      /* private mode */
+    }
+  };
+  // sentences edited while reviewing: "<videoId>:<lineIndex>" → new text
+  const [lineEdits, setLineEdits] = useState<Record<string, string>>({});
   const changeReviewMode = (m: 'chapter' | 'all') => {
     setReviewMode(m);
     try {
@@ -317,21 +335,21 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
   // AI model for script + visual direction; remembered per browser.
   const [aiModel, setAiModelState] = useState<string>(() => {
     try {
-      return localStorage.getItem('shortsStudio.aiModel') || 'claude-sonnet-5-5-medium';
+      return localStorage.getItem(isLongStudio ? 'shortsStudio.aiModel.long' : 'shortsStudio.aiModel') || (isLongStudio ? 'claude-sonnet-5-5-medium' : 'claude-opus-5-5-medium');
     } catch {
-      return 'claude-sonnet-5-5-medium';
+      return isLongStudio ? 'claude-sonnet-5-5-medium' : 'claude-opus-5-5-medium';
     }
   });
   const setAiModel = (m: string) => {
     setAiModelState(m);
     try {
-      localStorage.setItem('shortsStudio.aiModel', m);
+      localStorage.setItem(isLongStudio ? 'shortsStudio.aiModel.long' : 'shortsStudio.aiModel', m);
     } catch {
       /* private mode */
     }
   };
   const [customId, setCustomId] = useState('');
-  const [voice, setVoice] = useState('vieneu:Anh Minh B');
+  const [voice, setVoice] = useState(isLongStudio ? 'vieneu:Anh Minh B' : 'vieneu:Mai Bé Phương');
   const [sampleText, setSampleText] = useState('Xin chào các bạn! Hôm nay chúng ta cùng khám phá một sự thật cực kỳ thú vị nhé.');
   const playlistTag = isLongStudio ? '[Video Dài]' : '[Shorts]';
   const defaultStudioPlaylist = `🍿 ${playlistTag} Hóng Hớt & Giải Mã Sự Thật`;
@@ -624,7 +642,9 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
           voiceId: voice,
           voice,
           model: aiModel,
-          reviewMode,
+          // chapter review is a long-video feature; Shorts always run start to end
+          reviewMode: isLongStudio ? reviewMode : 'all',
+          chapterMinutes,
         }),
       });
       const data = await res.json();
@@ -809,14 +829,19 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
     }
   };
   const [chapterBusy, setChapterBusy] = useState(false);
-  const handleChapterAction = async (shortId: string, action: 'next' | 'redo') => {
+  const handleChapterAction = async (shortId: string, action: 'next' | 'redo', edits: { i: number; text: string }[] = []) => {
     if (chapterBusy) return;
     setChapterBusy(true);
     try {
-      const res = await fetch(`/api/shorts-studio/${action}/${encodeURIComponent(shortId)}`, { method: 'POST' });
+      const res = await fetch(`/api/shorts-studio/${action}/${encodeURIComponent(shortId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ edits }),
+      });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Không thể gửi lệnh');
-      showToast(action === 'next' ? '▶ Đang tạo tiếp…' : '🔁 Đang dựng lại chương này…');
+      showToast(action === 'next' ? '▶ Đang tạo tiếp…' : edits.length ? `🔁 Đang đọc lại ${edits.length} câu và dựng lại chương…` : '🔁 Đang dựng lại chương này…');
+      setLineEdits({});
       await loadOverview();
     } catch (err: any) {
       showToast('❌ ' + err.message);
@@ -1144,6 +1169,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
             </select>
           </div>
 
+          {isLongStudio && (
           <div>
             <div style={{ fontSize: '11px', color: '#8b949e', marginBottom: '4px' }}>📋 Chế độ tạo</div>
             <select
@@ -1160,10 +1186,22 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                 fontWeight: 600,
               }}
             >
-              <option value="chapter">👀 Duyệt từng chương (~2 phút/chương, bấm Tiếp tục mới tạo tiếp)</option>
+              <option value="chapter">👀 Duyệt từng chương (bấm Tiếp tục mới dựng tiếp)</option>
               <option value="all">⚡ Tự động toàn bộ (tạo từ đầu tới cuối, không cần duyệt)</option>
             </select>
+            {reviewMode === 'chapter' && (
+              <select
+                value={chapterMinutes}
+                onChange={(e) => changeChapterMinutes(Number(e.target.value))}
+                style={{ width: '100%', marginTop: '6px', background: '#0b0f17', border: '1px solid #263042', borderRadius: '8px', padding: '8px 10px', color: '#e6edf3', fontSize: '13px', fontWeight: 600 }}
+              >
+                {[1, 2, 3, 4, 5, 7, 10].map((n) => (
+                  <option key={n} value={n}>⏱️ {n} phút / chương</option>
+                ))}
+              </select>
+            )}
           </div>
+          )}
 
           <div>
             <div style={{ fontSize: '11px', color: '#8b949e', marginBottom: '4px' }}>🧠 Model AI (Kịch bản + Đạo diễn hình)</div>
@@ -1704,6 +1742,11 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                   const cur = chs.find((c) => c.n === activeJob.reviewIndex);
                   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
                   const isLast = cur ? cur.n === chs.length : false;
+                  const keyOf = (i: number) => `${activeJob.videoId}:${i}`;
+                  const edits = (cur?.lines || [])
+                    .filter((l) => (lineEdits[keyOf(l.i)] ?? l.text).trim() !== l.text)
+                    .map((l) => ({ i: l.i, text: lineEdits[keyOf(l.i)].trim() }))
+                    .filter((e) => e.text);
                   return (
                     <>
                       <div style={{ fontSize: '13px', fontWeight: 700, color: '#79c0ff', marginBottom: '8px' }}>
@@ -1712,10 +1755,26 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                       {cur?.url ? (
                         <video key={cur.url} src={cur.url} controls style={{ width: '100%', maxHeight: '420px', borderRadius: '8px', background: '#000' }} />
                       ) : null}
+                      {(cur?.lines?.length ?? 0) > 0 && (
+                        <div style={{ marginTop: '10px', maxHeight: '260px', overflowY: 'auto', display: 'grid', gap: '6px' }}>
+                          <div style={{ fontSize: '12px', color: '#8b949e' }}>✏️ Câu thoại của chương này — sửa chỗ sai rồi bấm “Tạo lại chương”:</div>
+                          {cur!.lines!.map((l) => (
+                            <div key={l.i} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                              <span style={{ fontSize: '11px', color: '#64748b', width: '34px' }}>#{l.i + 1}</span>
+                              <input
+                                value={lineEdits[keyOf(l.i)] ?? l.text}
+                                onChange={(e) => setLineEdits((m) => ({ ...m, [keyOf(l.i)]: e.target.value }))}
+                                style={{ flex: 1, background: '#0b0f17', border: `1px solid ${(lineEdits[keyOf(l.i)] ?? l.text).trim() !== l.text ? '#d29922' : '#263042'}`, borderRadius: '6px', padding: '6px 8px', color: '#e6edf3', fontSize: '12px' }}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' }}>
                         <button
                           type="button"
-                          disabled={chapterBusy}
+                          disabled={chapterBusy || edits.length > 0}
+                          title={edits.length ? 'Bạn đang có câu đã sửa: bấm Tạo lại chương trước' : undefined}
                           onClick={() => handleChapterAction(activeJob.videoId, 'next')}
                           style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: '#238636', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
                         >
@@ -1724,11 +1783,11 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                         <button
                           type="button"
                           disabled={chapterBusy}
-                          onClick={() => handleChapterAction(activeJob.videoId, 'redo')}
-                          title="Dựng lại bản nháp chương này (dùng sau khi đã chỉnh sửa)"
+                          onClick={() => handleChapterAction(activeJob.videoId, 'redo', edits)}
+                          title="Đọc lại các câu đã sửa rồi dựng lại bản nháp chương này"
                           style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #30363d', background: '#161b22', color: '#c9d1d9', fontWeight: 700, cursor: 'pointer' }}
                         >
-                          🔁 Dựng lại chương này
+                          🔁 Tạo lại chương{edits.length ? ` (${edits.length} câu đã sửa)` : ''}
                         </button>
                       </div>
                       {chs.filter((c) => c.url && c.n !== activeJob.reviewIndex).length > 0 && (

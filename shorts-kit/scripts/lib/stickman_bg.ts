@@ -12,6 +12,7 @@
 import {createHash} from "node:crypto";
 import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from "node:fs";
 import {join, resolve} from "node:path";
+import {tool} from "./proc";
 import {loadIndex, propsConfigured, putProp, saveIndex} from "./props_s3";
 
 const REPO = resolve(import.meta.dir, "../..");
@@ -194,7 +195,7 @@ Stickman characters are drawn ON TOP of your backgrounds, so backgrounds are EMP
 For each beat below write ONE English prompt (20–45 words) that ILLUSTRATES WHAT THE BEAT SAYS — the exact moment, not just the location:
 the place PLUS the thing being described in that line (e.g. "a dark human silhouette standing in the doorway", "two small earth graves with incense smoke", "a firefly glowing on an old man's fingertip" — shown as objects/marks/shadows since the stickmen are drawn separately), time of day, weather, lighting, mood.
 STAGING (important): characters are drawn standing on the floor in the BOTTOM THIRD of the image, about 78% down from the top. So every place must be shown eye-level and straight-on, with an EMPTY walkable floor/ground across the bottom third (floor tiles, packed earth, a yard, a road) and all furniture/objects behind that, against the back wall or in the middle distance. Never put a table, bed, desk or bush in the foreground, never a top-down or close-up view.${opts.aspectRatio === "16:9" ? "" : " Tall vertical composition: main subject in the upper half, open floor in the lower half."}
-${opts.toneHint ? `TONE: ${opts.toneHint}\n` : ""}${opts.recurringSets ? `RECURRING SETS: the story uses only a few fixed LOCATIONS (the family house, the back garden, the pond…). Give every beat a short "loc" key (e.g. "back_garden") and describe the SAME house/garden with the same words each time so it looks like one place. STORY ORDER: a place stays on screen for as long as the story stays there (a whole conversation, a whole night in one room) — do NOT change the picture for variety. Return "same" for every line that is only dialogue, a thought, a feeling, an explanation or a transition. Give a NEW prompt only when (a) the story moves to another place or time, or (b) the line makes something NEW and important visible that the picture must show (a figure at the door, graves, a letter, a lit candle…). A line that only talks ABOUT something elsewhere does not move the picture.\nLITERAL FIDELITY: draw only what the story text actually says — never invent a place, object, person or era that is not in it. Modern story (phone, Facetime, hospital, school, highway, lockdown) → modern settings; old village story → thatched/old houses. Never reuse a setting that contradicts the line (no graveyard for a phone call, no bedroom for a school yard).\n` : ""}If a beat clearly stays in the same place as the previous beat, return "same" instead of a prompt (saves images), but ${opts.recurringSets ? "keep the place for as long as the story stays there." : "change the place at least every 3 beats."}
+${opts.toneHint ? `TONE: ${opts.toneHint}\n` : ""}${opts.recurringSets ? `RECURRING SETS: the story uses only a few fixed LOCATIONS (the family house, the back garden, the pond…). Give every beat a short "loc" key (e.g. "back_garden") and describe the SAME house/garden with the same words each time so it looks like one place. STORY ORDER: a place stays on screen for as long as the story stays there (a whole conversation, a whole night in one room) — do NOT change the picture for variety. Return "same" for every line that is only dialogue, a thought, a feeling, an explanation or a transition. Give a NEW prompt only when (a) the story moves to another place or time, or (b) the line makes something NEW and important visible that the picture must show (a figure at the door, graves, a letter, a lit candle…). A line that only talks ABOUT something elsewhere does not move the picture.\nTIME OF DAY FITS THE LINE: when the text says morning / sáng, noon, afternoon / chiều or night / đêm, the picture shows that light; never keep a night picture for a morning line.\nPLACE FITS THE ACTION: a line about housework (sweeping, washing, cooking, eating) must show the family house or its front yard, never a field, road or forest — give it that picture even if the next line moves elsewhere. A line about praying or bowing shows the shrine/altar/grave it happens at.\nLITERAL FIDELITY: draw only what the story text actually says — never invent a place, object, person or era that is not in it. Modern story (phone, Facetime, hospital, school, highway, lockdown) → modern settings; old village story → thatched/old houses. Never reuse a setting that contradicts the line (no graveyard for a phone call, no bedroom for a school yard).\n` : ""}If a beat clearly stays in the same place as the previous beat, return "same" instead of a prompt (saves images), but ${opts.recurringSets ? "keep the place for as long as the story stays there." : "change the place at least every 3 beats."}
 Use at most ${STICKMAN_BG_MAX} distinct prompts in total.
 For every new prompt also give "tags": 4–8 lowercase English keywords (place type, key objects, time of day, weather, mood),
 e.g. ["village road","banyan tree","night","fog","eerie"] — they are used to reuse backgrounds from the channel library.
@@ -250,7 +251,7 @@ const cloudflare = async (prompt: string, out: string): Promise<boolean> => {
  * the right and bottom edges. Cover it with the patch of picture just to its left (same floor texture), in place.
  */
 export const cleanGeminiMark = (absFile: string): boolean => {
-  const probe = Bun.spawnSync(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=s=x:p=0", absFile]);
+  const probe = Bun.spawnSync([tool("ffprobe"), "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=s=x:p=0", absFile]);
   const [w, h] = probe.stdout.toString().trim().split("x").map(Number);
   if (!w || !h) return false;
   const s = Math.min(w, h);
@@ -259,7 +260,7 @@ export const cleanGeminiMark = (absFile: string): boolean => {
   const y = Math.round(h - s * 0.156 - r);
   const tmp = absFile.replace(/(\.\w+)$/, ".clean$1");
   const res = Bun.spawnSync([
-    "ffmpeg", "-y", "-loglevel", "error", "-i", absFile,
+    tool("ffmpeg"), "-y", "-loglevel", "error", "-i", absFile,
     "-filter_complex", `[0]split[a][b];[b]crop=${2 * r}:${2 * r}:${x - 2 * r - 2}:${y}[p];[a][p]overlay=${x}:${y}[o];[o]split[o1][o2];[o2]crop=${2 * r + 8}:${2 * r + 8}:${x - 4}:${y - 4},gblur=sigma=1.0[s];[o1][s]overlay=${x - 4}:${y - 4}[f]`,
     "-map", "[f]",
     "-update", "1", "-frames:v", "1", tmp,

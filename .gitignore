@@ -22,3 +22,7 @@ scratch/
 
 # secrets copied by hand
 /env
+
+# local exports / accidental npm lockfile (shorts-kit uses bun)
+affiliate-db-export-*.zip
+shorts-kit/package-lock.json

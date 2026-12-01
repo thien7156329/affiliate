@@ -103,9 +103,9 @@ if (mode === "chapter") {
   // never past the last frame of the composition (the final chapter ends at the voice end)
   const lastFrame = voice ? Math.ceil(spokenEndSeconds(voice) * FPS) - 1 : Infinity;
   const f1 = Math.min(Math.ceil(toS * FPS) - 1, lastFrame);
-  await remotion(["render", relEntry, "Video", file, "--codec=h264", "--scale=0.5", "--crf=30", `--frames=${f0}-${f1}`, `--props=${props}`], 60 * MIN);
+  await remotion(["render", relEntry, "Video", file, "--codec=h264", `--scale=${process.env.CHAPTER_SCALE || 1}`, `--crf=${process.env.CHAPTER_CRF || 20}`, `--frames=${f0}-${f1}`, `--props=${props}`], 60 * MIN);
   mustExist(file, started);
-  console.log(`+ ${file}  frames ${f0}-${f1} (draft, half size)`);
+  console.log(`+ ${file}  frames ${f0}-${f1} (review copy)`);
 }
 
 if (mode === "cover") {

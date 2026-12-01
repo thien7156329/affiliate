@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-11-30T09:20:53.351Z",
+ "updatedAt": "2026-11-30T17:04:07.439Z",
  "bucket": "s3-affiliate",
  "prefix": "dao-cu-tao-video/",
  "items": {
@@ -5695,7 +5695,7 @@
     "friendly",
     "math"
    ],
-   "prompt": "Cozy café at golden hour, chalkboard menu on back wall doodled with math symbols and a small robot, warm sunlight through windows, cheerful mood, empty wooden floor in bottom third",
+   "prompt": "Cozy caf\u00e9 at golden hour, chalkboard menu on back wall doodled with math symbols and a small robot, warm sunlight through windows, cheerful mood, empty wooden floor in bottom third",
    "aspect": "9:16",
    "tone": "default",
    "source": "shorts-kit/public/img/bg-library/t-6f4334682520.png",
@@ -7512,6 +7512,1789 @@
    "prompt": "Empty office with a single office chair against the back wall lit by a sunbeam, the window behind opening onto a bright city skyline at sunrise, an open door to the side, inspiring uplifting mood, empty polished floor in the bottom third",
    "aspect": "9:16",
    "tone": "default"
+  },
+  "8f3fdddc775710ffb715b6a10b9a617ed7255d70": {
+   "key": "dao-cu-tao-video/bg-library/8f3fdddc77-w-114d5003fefa.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/8f3fdddc77-w-114d5003fefa.png",
+   "category": "bg-library",
+   "sha1": "8f3fdddc775710ffb715b6a10b9a617ed7255d70",
+   "bytes": 924497,
+   "floor": 0.87,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-114d5003fefa.png",
+   "addedAt": "2026-11-30T15:17:47.215Z"
+  },
+  "399298fbbc663a57cf42915586e659e82a608155": {
+   "key": "dao-cu-tao-video/bg-library/399298fbbc-w-3bf2898087fa.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/399298fbbc-w-3bf2898087fa.png",
+   "category": "bg-library",
+   "sha1": "399298fbbc663a57cf42915586e659e82a608155",
+   "bytes": 865368,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-3bf2898087fa.png",
+   "addedAt": "2026-11-30T15:18:08.145Z"
+  },
+  "fe9cd99d79afe348bdfe4db5142f86839908e735": {
+   "key": "dao-cu-tao-video/bg-library/fe9cd99d79-w-6a7dba3cc777.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/fe9cd99d79-w-6a7dba3cc777.png",
+   "category": "bg-library",
+   "sha1": "fe9cd99d79afe348bdfe4db5142f86839908e735",
+   "bytes": 871762,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-6a7dba3cc777.png",
+   "addedAt": "2026-11-30T15:18:28.549Z"
+  },
+  "80c78c5789b750fc4f48eecd1b4135c221c734be": {
+   "key": "dao-cu-tao-video/bg-library/80c78c5789-w-23e1e308bbec.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/80c78c5789-w-23e1e308bbec.png",
+   "category": "bg-library",
+   "sha1": "80c78c5789b750fc4f48eecd1b4135c221c734be",
+   "bytes": 628693,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-23e1e308bbec.png",
+   "addedAt": "2026-11-30T15:18:49.487Z"
+  },
+  "86c8e01c5620289a49ed5291ec1aa0e23e989570": {
+   "key": "dao-cu-tao-video/bg-library/86c8e01c56-w-ae65cc5f183e.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/86c8e01c56-w-ae65cc5f183e.png",
+   "category": "bg-library",
+   "sha1": "86c8e01c5620289a49ed5291ec1aa0e23e989570",
+   "bytes": 608551,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-ae65cc5f183e.png",
+   "addedAt": "2026-11-30T15:18:50.968Z"
+  },
+  "25078018d69ac023836c7631b276b396d28d06d8": {
+   "key": "dao-cu-tao-video/bg-library/25078018d6-w-687fe78c3085.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/25078018d6-w-687fe78c3085.png",
+   "category": "bg-library",
+   "sha1": "25078018d69ac023836c7631b276b396d28d06d8",
+   "bytes": 724526,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-687fe78c3085.png",
+   "addedAt": "2026-11-30T16:06:47.735Z"
+  },
+  "21dbbb16301f85c25bcc11db989ff835da89d806": {
+   "key": "dao-cu-tao-video/bg-library/21dbbb1630-w-48203f43b0f0.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/21dbbb1630-w-48203f43b0f0.png",
+   "category": "bg-library",
+   "sha1": "21dbbb16301f85c25bcc11db989ff835da89d806",
+   "bytes": 703344,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-48203f43b0f0.png",
+   "addedAt": "2026-11-30T16:09:55.640Z"
+  },
+  "c337bde3d1b9e46d847aad3209c829519ec35a4d": {
+   "key": "dao-cu-tao-video/bg-library/c337bde3d1-w-4ceb693fd598.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c337bde3d1-w-4ceb693fd598.png",
+   "category": "bg-library",
+   "sha1": "c337bde3d1b9e46d847aad3209c829519ec35a4d",
+   "bytes": 694904,
+   "floor": 0.86,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-4ceb693fd598.png",
+   "addedAt": "2026-11-30T16:10:46.686Z"
+  },
+  "4d4b9b5c9a1c1e96288b2a44622e7554e6258e78": {
+   "key": "dao-cu-tao-video/bg-library/4d4b9b5c9a-w-220f98ad13ad.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4d4b9b5c9a-w-220f98ad13ad.png",
+   "category": "bg-library",
+   "sha1": "4d4b9b5c9a1c1e96288b2a44622e7554e6258e78",
+   "bytes": 767652,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-220f98ad13ad.png",
+   "addedAt": "2026-11-30T16:11:02.316Z"
+  },
+  "72867189bfc50c959f0f4bbbd64c1562313d6907": {
+   "key": "dao-cu-tao-video/bg-library/72867189bf-w-d2299a9df4b5.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/72867189bf-w-d2299a9df4b5.png",
+   "category": "bg-library",
+   "sha1": "72867189bfc50c959f0f4bbbd64c1562313d6907",
+   "bytes": 833417,
+   "floor": 0.83,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-d2299a9df4b5.png",
+   "addedAt": "2026-11-30T16:11:30.375Z"
+  },
+  "922d7550da60db58db512e5385a4b60b7fda530b": {
+   "key": "dao-cu-tao-video/bg-library/922d7550da-w-808696b67bcb.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/922d7550da-w-808696b67bcb.png",
+   "category": "bg-library",
+   "sha1": "922d7550da60db58db512e5385a4b60b7fda530b",
+   "bytes": 708888,
+   "floor": 0.86,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-808696b67bcb.png",
+   "addedAt": "2026-11-30T16:11:57.616Z"
+  },
+  "431699169d17963655c79d7dea503684996e7ebb": {
+   "key": "dao-cu-tao-video/bg-library/431699169d-w-3e82fd3f2118.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/431699169d-w-3e82fd3f2118.png",
+   "category": "bg-library",
+   "sha1": "431699169d17963655c79d7dea503684996e7ebb",
+   "bytes": 687564,
+   "floor": 0.8,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-3e82fd3f2118.png",
+   "addedAt": "2026-11-30T16:12:19.476Z"
+  },
+  "2e310ed620b90439305da2dbe05e096a75a94221": {
+   "key": "dao-cu-tao-video/bg-library/2e310ed620-w-5eda0e5227c6.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/2e310ed620-w-5eda0e5227c6.png",
+   "category": "bg-library",
+   "sha1": "2e310ed620b90439305da2dbe05e096a75a94221",
+   "bytes": 650011,
+   "floor": 0.8,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-5eda0e5227c6.png",
+   "addedAt": "2026-11-30T16:12:42.018Z"
+  },
+  "25edebf7ff492eaaa264ddbb3463d0c6b5aa5ac9": {
+   "key": "dao-cu-tao-video/bg-library/25edebf7ff-w-25b760aff335.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/25edebf7ff-w-25b760aff335.png",
+   "category": "bg-library",
+   "sha1": "25edebf7ff492eaaa264ddbb3463d0c6b5aa5ac9",
+   "bytes": 1492636,
+   "tags": [
+    "old house",
+    "oil lamp",
+    "evening",
+    "countryside",
+    "memory"
+   ],
+   "prompt": "Old poor rural Vietnamese house with clay-tile roof, wooden walls and packed-earth floor, decades ago, evening, a lit oil lamp beside an empty wooden stool, soft warm light, quiet storytelling mood, bare floor in front",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-25b760aff335.png",
+   "addedAt": "2026-11-30T16:15:55.271Z"
+  },
+  "717d13a6fc3a3cdee8f592a262b51b6fa643caf6": {
+   "key": "dao-cu-tao-video/bg-library/717d13a6fc-w-cb9685f93e7e.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/717d13a6fc-w-cb9685f93e7e.png",
+   "category": "bg-library",
+   "sha1": "717d13a6fc3a3cdee8f592a262b51b6fa643caf6",
+   "bytes": 1793830,
+   "tags": [
+    "dirt road",
+    "rice fields",
+    "morning",
+    "vegetable garden",
+    "school path"
+   ],
+   "prompt": "Poor Vietnamese countryside decades ago, early morning, a long dirt road leaving the old clay-tile wooden house, passing rice paddies and vegetable gardens toward a distant school, pale golden sunlight, light mist, wide empty road in foreground",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-cb9685f93e7e.png",
+   "addedAt": "2026-11-30T16:16:11.553Z"
+  },
+  "55d8fdf3fbc63ce122d92d478ef4a916a9a074ff": {
+   "key": "dao-cu-tao-video/bg-library/55d8fdf3fb-w-232585ee8381.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/55d8fdf3fb-w-232585ee8381.png",
+   "category": "bg-library",
+   "sha1": "55d8fdf3fbc63ce122d92d478ef4a916a9a074ff",
+   "bytes": 2106130,
+   "tags": [
+    "ancient tree",
+    "wooden shrine",
+    "dirt road",
+    "dense forest",
+    "daytime"
+   ],
+   "prompt": "Dirt road running through dense overgrown trees, a huge ancient tree with thick roots, an old weathered wooden shrine at its foot, daytime, dappled green light, still air, empty packed-earth road across the foreground",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-232585ee8381.png",
+   "addedAt": "2026-11-30T16:16:30.250Z"
+  },
+  "1c9d17c3fd46fd207a4803b5e5f4b9c8fd551629": {
+   "key": "dao-cu-tao-video/bg-library/1c9d17c3fd-w-20af174e370b.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/1c9d17c3fd-w-20af174e370b.png",
+   "category": "bg-library",
+   "sha1": "1c9d17c3fd46fd207a4803b5e5f4b9c8fd551629",
+   "bytes": 1598946,
+   "tags": [
+    "shrine",
+    "cold eyes",
+    "dusk",
+    "horror",
+    "tree roots"
+   ],
+   "prompt": "Close eye-level view of the old weathered wooden shrine under the huge ancient tree at dusk, darkness beside it with two faint cold glints like watching eyes, chilling blue light, twisted roots, bare earth below",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-20af174e370b.png",
+   "addedAt": "2026-11-30T16:16:48.320Z"
+  },
+  "b7a6cfa7c63362cf6fc45460814eb16d9933556a": {
+   "key": "dao-cu-tao-video/bg-library/b7a6cfa7c6-w-4fc09c2bd474.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b7a6cfa7c6-w-4fc09c2bd474.png",
+   "category": "bg-library",
+   "sha1": "b7a6cfa7c63362cf6fc45460814eb16d9933556a",
+   "bytes": 1610611,
+   "tags": [
+    "dinner",
+    "interior",
+    "oil lamp",
+    "family meal",
+    "evening"
+   ],
+   "prompt": "Inside the old clay-tile wooden house with packed-earth floor, ordinary evening, a low wooden table with rice bowls and chopsticks, an oil lamp, bamboo beds behind, calm warm light, clear floor in front",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-4fc09c2bd474.png",
+   "addedAt": "2026-11-30T16:17:04.806Z"
+  },
+  "758e1e263641ebc45fb89791f7a6008b818c131a": {
+   "key": "dao-cu-tao-video/bg-library/758e1e2636-w-b53f1b73a860.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/758e1e2636-w-b53f1b73a860.png",
+   "category": "bg-library",
+   "sha1": "758e1e263641ebc45fb89791f7a6008b818c131a",
+   "bytes": 1343150,
+   "tags": [
+    "sickbed",
+    "night",
+    "mosquito net",
+    "shadow",
+    "fever"
+   ],
+   "prompt": "Inside the old clay-tile wooden house at night, a wooden bed with a thin mosquito net, blanket thrown back suddenly, a vague shadow standing close to the bed, dim oil lamp, cold darkness, empty earthen floor",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-b53f1b73a860.png",
+   "addedAt": "2026-11-30T16:17:21.025Z"
+  },
+  "07994be196c8607153b5aabbec1c1eb38ae5fd30": {
+   "key": "dao-cu-tao-video/bg-library/07994be196-w-79c72a7db242.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/07994be196-w-79c72a7db242.png",
+   "category": "bg-library",
+   "sha1": "07994be196c8607153b5aabbec1c1eb38ae5fd30",
+   "bytes": 1619001,
+   "tags": [
+    "medicine pot",
+    "sickbed",
+    "daytime",
+    "illness",
+    "interior"
+   ],
+   "prompt": "Inside the old clay-tile wooden house, daytime, wooden sickbed with mosquito net, a clay medicine pot on a small charcoal stove, bowls of dark medicine, damp cloth in a basin, weak grey window light, clear floor",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-79c72a7db242.png",
+   "addedAt": "2026-11-30T16:17:37.786Z"
+  },
+  "b3972256770b7fa74ae1d0a5a44f4586318b10f2": {
+   "key": "dao-cu-tao-video/bg-library/b397225677-w-44b518e2d900.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b397225677-w-44b518e2d900.png",
+   "category": "bg-library",
+   "sha1": "b3972256770b7fa74ae1d0a5a44f4586318b10f2",
+   "bytes": 1701535,
+   "tags": [
+    "herbalist",
+    "dried herbs",
+    "sickbed",
+    "afternoon",
+    "traditional medicine"
+   ],
+   "prompt": "Late afternoon inside the old clay-tile wooden house, beside the wooden sickbed an empty stool, a cloth herb bag, bundles of dried southern medicinal leaves and a small pulse cushion, amber light through the door, clear floor",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-44b518e2d900.png",
+   "addedAt": "2026-11-30T16:17:57.456Z"
+  },
+  "c026bbe2d0916f2edfdbc87516d7415a73e8edfe": {
+   "key": "dao-cu-tao-video/bg-library/c026bbe2d0-w-e4b66e0ee92d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c026bbe2d0-w-e4b66e0ee92d.png",
+   "category": "bg-library",
+   "sha1": "c026bbe2d0916f2edfdbc87516d7415a73e8edfe",
+   "bytes": 1257766,
+   "tags": [
+    "veranda",
+    "private talk",
+    "afternoon",
+    "tea",
+    "warning"
+   ],
+   "prompt": "Front veranda of the old clay-tile wooden house, late afternoon turning grey, two low stools set apart for a private talk, a teapot, herb bag, half-closed wooden door, long shadows, quiet tense light, empty yard",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-e4b66e0ee92d.png",
+   "addedAt": "2026-11-30T16:18:12.984Z"
+  },
+  "cf0680fc37727ce2f5b1af41cbc0188e76ce02e1": {
+   "key": "dao-cu-tao-video/bg-library/cf0680fc37-w-36e9ce0ba444.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/cf0680fc37-w-36e9ce0ba444.png",
+   "category": "bg-library",
+   "sha1": "cf0680fc37727ce2f5b1af41cbc0188e76ce02e1",
+   "bytes": 1747445,
+   "tags": [
+    "path",
+    "long shadow",
+    "leaving",
+    "bamboo",
+    "afternoon"
+   ],
+   "prompt": "Dirt path leading away from the front door of the old clay-tile wooden house, late afternoon, bare footprints and a long retreating shadow on the ground, bamboo hedge, sickly yellow light, empty foreground",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-36e9ce0ba444.png",
+   "addedAt": "2026-11-30T16:18:36.704Z"
+  },
+  "582594a38dbb531e7417db83749e4acfffc3581d": {
+   "key": "dao-cu-tao-video/bg-library/582594a38d-w-4a27c6263f73.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/582594a38d-w-4a27c6263f73.png",
+   "category": "bg-library",
+   "sha1": "582594a38dbb531e7417db83749e4acfffc3581d",
+   "bytes": 1473711,
+   "tags": [
+    "back door",
+    "knife",
+    "dusk",
+    "clothesline",
+    "protection"
+   ],
+   "prompt": "Back door of the old clay-tile wooden house at dusk, wooden door being barred, an empty clothesline in the back yard, bamboo clumps behind, a small knife lying under the wooden bed visible inside, fading light",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-4a27c6263f73.png",
+   "addedAt": "2026-11-30T16:18:52.589Z"
+  },
+  "c87e2b955c9af96ef48a1c42e78fdac71263d3e6": {
+   "key": "dao-cu-tao-video/bg-library/c87e2b955c-w-d31ff6e38a76.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c87e2b955c-w-d31ff6e38a76.png",
+   "category": "bg-library",
+   "sha1": "c87e2b955c9af96ef48a1c42e78fdac71263d3e6",
+   "bytes": 1354487,
+   "tags": [
+    "mosquito net",
+    "night",
+    "empty bed",
+    "kitchen passage",
+    "moonlight"
+   ],
+   "prompt": "Night inside the old clay-tile wooden house seen through a thin mosquito net, the other wooden bed empty with blanket pushed aside, dark passage leading to the kitchen, faint moonlight, bare earthen floor",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-d31ff6e38a76.png",
+   "addedAt": "2026-11-30T16:19:10.055Z"
+  },
+  "ce2bbe529bada2a8e6169054da47e80624aaa421": {
+   "key": "dao-cu-tao-video/bg-library/ce2bbe529b-w-51b772f1fdd2.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ce2bbe529b-w-51b772f1fdd2.png",
+   "category": "bg-library",
+   "sha1": "ce2bbe529bada2a8e6169054da47e80624aaa421",
+   "bytes": 1413293,
+   "tags": [
+    "kitchen",
+    "raw offal",
+    "basket",
+    "night",
+    "shadow"
+   ],
+   "prompt": "Dark kitchen of the old clay-tile wooden house at night, wood-fire stove with dying embers, a bamboo basket tipped open holding raw chicken innards, small smears on the packed-earth floor, a hunched shadow on the wall",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-51b772f1fdd2.png",
+   "addedAt": "2026-11-30T16:19:27.265Z"
+  },
+  "b8d077084059013aebbf79b56583fbf9dc2b9798": {
+   "key": "dao-cu-tao-video/bg-library/b8d0770840-w-b3ece6af9078.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b8d0770840-w-b3ece6af9078.png",
+   "category": "bg-library",
+   "sha1": "b8d077084059013aebbf79b56583fbf9dc2b9798",
+   "bytes": 1522220,
+   "tags": [
+    "morning",
+    "closed net",
+    "sickbed",
+    "strange behavior",
+    "untouched food"
+   ],
+   "prompt": "Morning inside the old clay-tile wooden house, the wooden sickbed with mosquito net kept tightly closed, a dark shape of shadow behind the netting, untouched rice bowl and unused broom nearby, dull daylight, clear floor",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-b3ece6af9078.png",
+   "addedAt": "2026-11-30T16:19:45.181Z"
+  },
+  "a722a8b72935dff2a7b4449cf148494aedcd7ad5": {
+   "key": "dao-cu-tao-video/bg-library/a722a8b729-w-fad971d5ecf8.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a722a8b729-w-fad971d5ecf8.png",
+   "category": "bg-library",
+   "sha1": "a722a8b72935dff2a7b4449cf148494aedcd7ad5",
+   "bytes": 1349837,
+   "tags": [
+    "back door",
+    "night",
+    "howling dogs",
+    "garden",
+    "moonlight"
+   ],
+   "prompt": "Back door of the old clay-tile wooden house standing open at three in the morning, dark back garden with bamboo clumps, distant village silhouettes with dogs howling, thin cold moonlight spilling onto the packed-earth floor",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-fad971d5ecf8.png",
+   "addedAt": "2026-11-30T16:20:03.399Z"
+  },
+  "a49a34941b1ec160ce3b2f7ba36364d20f4ca402": {
+   "key": "dao-cu-tao-video/bg-library/a49a34941b-w-4a69efcd3066.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a49a34941b-w-4a69efcd3066.png",
+   "category": "bg-library",
+   "sha1": "a49a34941b1ec160ce3b2f7ba36364d20f4ca402",
+   "bytes": 1045842,
+   "tags": [
+    "midnight",
+    "back door",
+    "footprints",
+    "watching",
+    "dark interior"
+   ],
+   "prompt": "Near midnight in the old clay-tile wooden house, oil lamp out, three sleeping mats with blankets thrown aside, the back door creaking slightly open, small bare footprints leading out, blue darkness, empty floor",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-4a69efcd3066.png",
+   "addedAt": "2026-11-30T16:20:20.890Z"
+  },
+  "5d58b97db5ff0a36b8d9c12d51abdb233a8c6fef": {
+   "key": "dao-cu-tao-video/bg-library/5d58b97db5-w-6244c8dd8a68.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5d58b97db5-w-6244c8dd8a68.png",
+   "category": "bg-library",
+   "sha1": "5d58b97db5ff0a36b8d9c12d51abdb233a8c6fef",
+   "bytes": 1308289,
+   "tags": [
+    "flashlight",
+    "bamboo",
+    "wind",
+    "shadow",
+    "garden"
+   ],
+   "prompt": "Back garden of the old clay-tile wooden house at night, a flashlight beam cutting through darkness to a distant dark silhouette-like shadow among bamboo clumps bending in sudden wind, flying leaves, empty soil foreground",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-6244c8dd8a68.png",
+   "addedAt": "2026-11-30T16:20:39.638Z"
+  },
+  "ecdfc7837bd0e334f9cdbeb525d3f22a613f3328": {
+   "key": "dao-cu-tao-video/bg-library/ecdfc7837b-w-0dca37593629.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ecdfc7837b-w-0dca37593629.png",
+   "category": "bg-library",
+   "sha1": "ecdfc7837bd0e334f9cdbeb525d3f22a613f3328",
+   "bytes": 1293881,
+   "tags": [
+    "two footprints",
+    "flashlight",
+    "soft soil",
+    "mystery",
+    "night"
+   ],
+   "prompt": "Back garden at night, flashlight circle on soft soil showing exactly two deep bare footprints, smooth untouched earth all around them, bamboo clumps behind, no other tracks, cold pale light",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-0dca37593629.png",
+   "addedAt": "2026-11-30T16:20:55.843Z"
+  },
+  "0a06364370cd7f675ba71644bd4af729db09dd77": {
+   "key": "dao-cu-tao-video/bg-library/0a06364370-w-7a4c037d7b02.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/0a06364370-w-7a4c037d7b02.png",
+   "category": "bg-library",
+   "sha1": "0a06364370cd7f675ba71644bd4af729db09dd77",
+   "bytes": 1911752,
+   "tags": [
+    "herbal water",
+    "salt and ash",
+    "offering tray",
+    "incense",
+    "morning"
+   ],
+   "prompt": "Morning in the yard of the old clay-tile wooden house, a pot of steaming pomelo leaves, lemongrass and basil, salt and wood ash along the back doorstep, a small offering tray of rice, incense smoke",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-7a4c037d7b02.png",
+   "addedAt": "2026-11-30T16:21:14.636Z"
+  },
+  "3c79ba29f7837473b101e10cb762a62e9c2877a6": {
+   "key": "dao-cu-tao-video/bg-library/3c79ba29f7-w-536e80da2137.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/3c79ba29f7-w-536e80da2137.png",
+   "category": "bg-library",
+   "sha1": "3c79ba29f7837473b101e10cb762a62e9c2877a6",
+   "bytes": 1726247,
+   "tags": [
+    "shrine",
+    "twilight",
+    "behind tree",
+    "empty",
+    "eerie"
+   ],
+   "prompt": "The huge ancient tree and old weathered wooden shrine beside the dirt road months later, reddish twilight, nobody at the shrine, deep black hollow shadow behind the trunk, a few falling leaves, empty road in foreground",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-536e80da2137.png",
+   "addedAt": "2026-11-30T16:21:29.337Z"
+  },
+  "3a791397f02d53fc82ae872811c28fcc9783070a": {
+   "key": "dao-cu-tao-video/bg-library/3a791397f0-w-832349245205.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/3a791397f0-w-832349245205.png",
+   "category": "bg-library",
+   "sha1": "3a791397f02d53fc82ae872811c28fcc9783070a",
+   "bytes": 1345749,
+   "tags": [
+    "thermometer",
+    "fever",
+    "delirium",
+    "hallucination",
+    "hypothesis"
+   ],
+   "prompt": "Quiet study of the mystery: the wooden sickbed in the old clay-tile wooden house, an old glass thermometer and damp cloth on a stool, faint distorted shadows on the wall, night, dim lamp, clear floor",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-832349245205.png",
+   "addedAt": "2026-11-30T16:21:51.898Z"
+  },
+  "90529b8d71276b180aeff039d241b02e91491dbc": {
+   "key": "dao-cu-tao-video/bg-library/90529b8d71-w-c473014b6a2e.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/90529b8d71-w-c473014b6a2e.png",
+   "category": "bg-library",
+   "sha1": "90529b8d71276b180aeff039d241b02e91491dbc",
+   "bytes": 1353781,
+   "tags": [
+    "sleepwalking",
+    "footprints",
+    "moonlight",
+    "kitchen",
+    "night"
+   ],
+   "prompt": "Night inside the old clay-tile wooden house, wooden bed empty with mosquito net lifted, a trail of bare footprints walking calmly to the kitchen, a bowl and basket disturbed, soft blue moonlight, clear earthen floor",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-c473014b6a2e.png",
+   "addedAt": "2026-11-30T16:22:02.340Z"
+  },
+  "0efacdbf8bc4259bd2e12f134afd3e89e12e26a5": {
+   "key": "dao-cu-tao-video/bg-library/0efacdbf8b-w-8faa600febae.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/0efacdbf8b-w-8faa600febae.png",
+   "category": "bg-library",
+   "sha1": "0efacdbf8bc4259bd2e12f134afd3e89e12e26a5",
+   "bytes": 1266341,
+   "tags": [
+    "brain",
+    "encephalitis",
+    "antibodies",
+    "medical",
+    "science"
+   ],
+   "prompt": "Clean medical illustration wall display of a glowing human brain with inflamed red areas and small Y-shaped antibodies surrounding it, calm dark blue room, soft clinical light, plain empty floor across the bottom",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-8faa600febae.png",
+   "addedAt": "2026-11-30T16:22:19.354Z"
+  },
+  "e72de847d2d894ecdc457410c4ea09780fe337a3": {
+   "key": "dao-cu-tao-video/bg-library/e72de847d2-w-992498bef80e.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/e72de847d2-w-992498bef80e.png",
+   "category": "bg-library",
+   "sha1": "e72de847d2d894ecdc457410c4ea09780fe337a3",
+   "bytes": 1205656,
+   "tags": [
+    "hospital",
+    "recovery",
+    "treatment",
+    "morning",
+    "hope"
+   ],
+   "prompt": "Bright simple hospital room at morning, a clean empty bed with white sheets, intravenous drip stand, medical chart and open window with sunlight, hopeful warm light, plain empty tiled floor in foreground",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-992498bef80e.png",
+   "addedAt": "2026-11-30T16:22:36.888Z"
+  },
+  "25760a1c5af366642b070cbc2cdfa10aee130619": {
+   "key": "dao-cu-tao-video/bg-library/25760a1c5a-w-3fe236a0727e.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/25760a1c5a-w-3fe236a0727e.png",
+   "category": "bg-library",
+   "sha1": "25760a1c5af366642b070cbc2cdfa10aee130619",
+   "bytes": 1223765,
+   "tags": [
+    "moonless",
+    "flashlight",
+    "illusion",
+    "vague shape",
+    "bamboo"
+   ],
+   "prompt": "Moonless night in the back garden of the old clay-tile wooden house, a single flashlight beam, bamboo and hanging cloth forming a vague human-like shape in the darkness, deceptive shadows, empty soil foreground",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-3fe236a0727e.png",
+   "addedAt": "2026-11-30T16:22:55.340Z"
+  },
+  "7b3f5ed03b4b807a006ae9b03f1e864b90b7bf97": {
+   "key": "dao-cu-tao-video/bg-library/7b3f5ed03b-w-c5b837d8b0d5.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7b3f5ed03b-w-c5b837d8b0d5.png",
+   "category": "bg-library",
+   "sha1": "7b3f5ed03b4b807a006ae9b03f1e864b90b7bf97",
+   "bytes": 1563491,
+   "tags": [
+    "footprints",
+    "night bird",
+    "wind",
+    "unexplained",
+    "mist"
+   ],
+   "prompt": "Night view of two bare footprints in soil near the huge ancient tree's twisted roots, wind stirring leaves, a night bird on a branch, faint mist, uncertain pale light, empty ground across the foreground",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-c5b837d8b0d5.png",
+   "addedAt": "2026-11-30T16:23:14.523Z"
+  },
+  "cb87f12f756e74f22d539386c762108f26032538": {
+   "key": "dao-cu-tao-video/bg-library/cb87f12f75-w-5d1c34bc48d6.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/cb87f12f75-w-5d1c34bc48d6.png",
+   "category": "bg-library",
+   "sha1": "cb87f12f756e74f22d539386c762108f26032538",
+   "bytes": 1552554,
+   "tags": [
+    "thermometer",
+    "calendar",
+    "fever days",
+    "go to doctor",
+    "safety"
+   ],
+   "prompt": "Daytime inside the old clay-tile wooden house, wooden sickbed, a glass thermometer on a stool, a wall calendar with several days crossed off, a packed cloth bag by the open door, clear morning light",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-5d1c34bc48d6.png",
+   "addedAt": "2026-11-30T16:23:32.031Z"
+  },
+  "ce002b2fb774c6882239b4a1fa9a8a7db8215bd0": {
+   "key": "dao-cu-tao-video/bg-library/ce002b2fb7-w-b4108f91523c.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ce002b2fb7-w-b4108f91523c.png",
+   "category": "bg-library",
+   "sha1": "ce002b2fb774c6882239b4a1fa9a8a7db8215bd0",
+   "bytes": 1465345,
+   "tags": [
+    "notebook",
+    "clock",
+    "recording symptoms",
+    "district road",
+    "daylight"
+   ],
+   "prompt": "A small wooden table beside the sickbed in the old clay-tile wooden house, an open notebook with pencil and a clock, the road to the district clinic visible through the open door, daylight, clear floor",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-b4108f91523c.png",
+   "addedAt": "2026-11-30T16:23:49.050Z"
+  },
+  "5b786feed1d6dceff06fd00829c6bc353286013b": {
+   "key": "dao-cu-tao-video/bg-library/5b786feed1-w-f8ca5cc3e722.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5b786feed1-w-f8ca5cc3e722.png",
+   "category": "bg-library",
+   "sha1": "5b786feed1d6dceff06fd00829c6bc353286013b",
+   "bytes": 1413290,
+   "tags": [
+    "knife stored",
+    "locked door",
+    "well",
+    "home safety",
+    "evening"
+   ],
+   "prompt": "Evening in the old clay-tile wooden house, a small knife being stored in a closed wooden box on a high shelf, back door firmly latched, a lamp by the stairs and covered well outside the window",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-f8ca5cc3e722.png",
+   "addedAt": "2026-11-30T16:24:05.774Z"
+  },
+  "84afd57057614902d99972f653c5532ecb5944b1": {
+   "key": "dao-cu-tao-video/bg-library/84afd57057-w-bfdb58fc4045.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/84afd57057-w-bfdb58fc4045.png",
+   "category": "bg-library",
+   "sha1": "84afd57057614902d99972f653c5532ecb5944b1",
+   "bytes": 1759195,
+   "tags": [
+    "raw food",
+    "kitchen",
+    "hygiene",
+    "boiling pot",
+    "daytime"
+   ],
+   "prompt": "Kitchen of the old clay-tile wooden house, daytime, raw chicken innards covered in a basket with flies kept off by a lid, a washing basin and clean boiling pot on the wood stove, natural light",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-bfdb58fc4045.png",
+   "addedAt": "2026-11-30T16:24:23.370Z"
+  },
+  "b593f0357722e1d92eb5d9f4ae66ecf73b58f85d": {
+   "key": "dao-cu-tao-video/bg-library/b593f03577-w-c778dd26b33b.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b593f03577-w-c778dd26b33b.png",
+   "category": "bg-library",
+   "sha1": "b593f0357722e1d92eb5d9f4ae66ecf73b58f85d",
+   "bytes": 1452250,
+   "tags": [
+    "lonely hut",
+    "sunset",
+    "old woman",
+    "empathy",
+    "village edge"
+   ],
+   "prompt": "A small lonely thatched hut at the village edge at sunset, a single stool by the door, a bundle of firewood and one worn sandal pair, soft sorrowful orange light, empty bare yard in foreground",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-c778dd26b33b.png",
+   "addedAt": "2026-11-30T16:24:50.594Z"
+  },
+  "aa0c5caed05c81a49c26de595c964d2286ab6373": {
+   "key": "dao-cu-tao-video/bg-library/aa0c5caed0-w-64fe8fbcb390.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/aa0c5caed0-w-64fe8fbcb390.png",
+   "category": "bg-library",
+   "sha1": "aa0c5caed05c81a49c26de595c964d2286ab6373",
+   "bytes": 1586892,
+   "tags": [
+    "sisterhood",
+    "sandals",
+    "warm lamp",
+    "family",
+    "comfort"
+   ],
+   "prompt": "Inside the old clay-tile wooden house at night, three small pairs of sandals side by side near the wooden bed, mosquito net tied open, a warm oil lamp and flashlight on a stool, gentle comforting light",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-64fe8fbcb390.png",
+   "addedAt": "2026-11-30T16:25:08.689Z"
+  },
+  "bf21deced04fa1aca42553d765bc8c7fa8833f68": {
+   "key": "dao-cu-tao-video/bg-library/bf21deced0-w-afb8d587e723.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/bf21deced0-w-afb8d587e723.png",
+   "category": "bg-library",
+   "sha1": "bf21deced04fa1aca42553d765bc8c7fa8833f68",
+   "bytes": 1495133,
+   "tags": [
+    "shrine",
+    "incense",
+    "dusk",
+    "open ending",
+    "question"
+   ],
+   "prompt": "The huge ancient tree and old weathered wooden shrine beside the dirt road at blue dusk, one thin incense stick glowing, distant warm window of the old clay-tile wooden house, quiet open ending, empty road foreground",
+   "aspect": "16:9",
+   "tone": "spirit",
+   "source": "shorts-kit\\public\\img\\bg-library\\w-afb8d587e723.png",
+   "addedAt": "2026-11-30T16:25:19.706Z"
+  },
+  "1376696faaf29be7a4c78df439179efdb051ea91": {
+   "key": "dao-cu-tao-video/bg-library/1376696faa-t-0418887c4c11.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/1376696faa-t-0418887c4c11.png",
+   "category": "bg-library",
+   "sha1": "1376696faaf29be7a4c78df439179efdb051ea91",
+   "bytes": 1361419,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-0418887c4c11.png",
+   "addedAt": "2026-11-30T17:03:35.308Z"
+  },
+  "7be9fd5d01563ab3d6de359d7c8ad6c834afe023": {
+   "key": "dao-cu-tao-video/bg-library/7be9fd5d01-t-2767862fd7a6.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7be9fd5d01-t-2767862fd7a6.png",
+   "category": "bg-library",
+   "sha1": "7be9fd5d01563ab3d6de359d7c8ad6c834afe023",
+   "bytes": 710377,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-2767862fd7a6.png",
+   "addedAt": "2026-11-30T17:03:35.789Z"
+  },
+  "e62d9842e0594dc9710580b3efacf06462c8c399": {
+   "key": "dao-cu-tao-video/bg-library/e62d9842e0-t-1629d3e02b05.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/e62d9842e0-t-1629d3e02b05.png",
+   "category": "bg-library",
+   "sha1": "e62d9842e0594dc9710580b3efacf06462c8c399",
+   "bytes": 797351,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-1629d3e02b05.png",
+   "addedAt": "2026-11-30T17:03:35.795Z"
+  },
+  "378484e781f1c594fc2a1f67a2f4a0f4cbf4a095": {
+   "key": "dao-cu-tao-video/bg-library/378484e781-t-0f0628096c04.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/378484e781-t-0f0628096c04.png",
+   "category": "bg-library",
+   "sha1": "378484e781f1c594fc2a1f67a2f4a0f4cbf4a095",
+   "bytes": 837435,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-0f0628096c04.png",
+   "addedAt": "2026-11-30T17:03:35.816Z"
+  },
+  "a11f7981106779e290967778d75e6bac31aae110": {
+   "key": "dao-cu-tao-video/bg-library/a11f798110-t-1fa2fba2f28e.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a11f798110-t-1fa2fba2f28e.png",
+   "category": "bg-library",
+   "sha1": "a11f7981106779e290967778d75e6bac31aae110",
+   "bytes": 791134,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-1fa2fba2f28e.png",
+   "addedAt": "2026-11-30T17:03:35.816Z"
+  },
+  "5111688c848b2f13a4b9e40ff30c336373a35112": {
+   "key": "dao-cu-tao-video/bg-library/5111688c84-t-1f6bba5f780f.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5111688c84-t-1f6bba5f780f.png",
+   "category": "bg-library",
+   "sha1": "5111688c848b2f13a4b9e40ff30c336373a35112",
+   "bytes": 1330889,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-1f6bba5f780f.png",
+   "addedAt": "2026-11-30T17:03:35.866Z"
+  },
+  "c72e46b29f5fbbf5f7b5390e7ebcd7d708a46442": {
+   "key": "dao-cu-tao-video/bg-library/c72e46b29f-t-11c111c5d9bd.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c72e46b29f-t-11c111c5d9bd.png",
+   "category": "bg-library",
+   "sha1": "c72e46b29f5fbbf5f7b5390e7ebcd7d708a46442",
+   "bytes": 1003607,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-11c111c5d9bd.png",
+   "addedAt": "2026-11-30T17:03:35.966Z"
+  },
+  "44122b9f0884035a5c16582a75487105b1f05dba": {
+   "key": "dao-cu-tao-video/bg-library/44122b9f08-t-0796bd11e62d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/44122b9f08-t-0796bd11e62d.png",
+   "category": "bg-library",
+   "sha1": "44122b9f0884035a5c16582a75487105b1f05dba",
+   "bytes": 1295200,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-0796bd11e62d.png",
+   "addedAt": "2026-11-30T17:03:36.253Z"
+  },
+  "d834b8d59136992d5bdd0da866e9936ba58ec694": {
+   "key": "dao-cu-tao-video/bg-library/d834b8d591-t-3655d7698ec4.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d834b8d591-t-3655d7698ec4.png",
+   "category": "bg-library",
+   "sha1": "d834b8d59136992d5bdd0da866e9936ba58ec694",
+   "bytes": 654609,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-3655d7698ec4.png",
+   "addedAt": "2026-11-30T17:03:36.953Z"
+  },
+  "6c742dc0fb2e3429eb39239c61387b19c1192cbc": {
+   "key": "dao-cu-tao-video/bg-library/6c742dc0fb-t-31a6c0ba3b97.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/6c742dc0fb-t-31a6c0ba3b97.png",
+   "category": "bg-library",
+   "sha1": "6c742dc0fb2e3429eb39239c61387b19c1192cbc",
+   "bytes": 858887,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-31a6c0ba3b97.png",
+   "addedAt": "2026-11-30T17:03:36.959Z"
+  },
+  "87706b2335880f52ef8bbd42892626b84a0f965f": {
+   "key": "dao-cu-tao-video/bg-library/87706b2335-t-39fffd1318b8.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/87706b2335-t-39fffd1318b8.png",
+   "category": "bg-library",
+   "sha1": "87706b2335880f52ef8bbd42892626b84a0f965f",
+   "bytes": 888105,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-39fffd1318b8.png",
+   "addedAt": "2026-11-30T17:03:36.967Z"
+  },
+  "5e4d052bcaa8c0821d4648c6b2669e6d85e4eb84": {
+   "key": "dao-cu-tao-video/bg-library/5e4d052bca-t-463fbd20d65c.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5e4d052bca-t-463fbd20d65c.png",
+   "category": "bg-library",
+   "sha1": "5e4d052bcaa8c0821d4648c6b2669e6d85e4eb84",
+   "bytes": 622132,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-463fbd20d65c.png",
+   "addedAt": "2026-11-30T17:03:36.978Z"
+  },
+  "d62017ce8832297f084e0386b4840fe78cc2fe2f": {
+   "key": "dao-cu-tao-video/bg-library/d62017ce88-t-52c2ee205e10.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d62017ce88-t-52c2ee205e10.png",
+   "category": "bg-library",
+   "sha1": "d62017ce8832297f084e0386b4840fe78cc2fe2f",
+   "bytes": 945685,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-52c2ee205e10.png",
+   "addedAt": "2026-11-30T17:03:36.994Z"
+  },
+  "2b5bfea80fdbff2e30799cb5085896bac0ea30b8": {
+   "key": "dao-cu-tao-video/bg-library/2b5bfea80f-t-452412da7e17.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/2b5bfea80f-t-452412da7e17.png",
+   "category": "bg-library",
+   "sha1": "2b5bfea80fdbff2e30799cb5085896bac0ea30b8",
+   "bytes": 800346,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-452412da7e17.png",
+   "addedAt": "2026-11-30T17:03:37.205Z"
+  },
+  "de4826a2dae5afb2e5a5e8760de22436fd4cac5a": {
+   "key": "dao-cu-tao-video/bg-library/de4826a2da-t-5122257ec4ad.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/de4826a2da-t-5122257ec4ad.png",
+   "category": "bg-library",
+   "sha1": "de4826a2dae5afb2e5a5e8760de22436fd4cac5a",
+   "bytes": 1134157,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-5122257ec4ad.png",
+   "addedAt": "2026-11-30T17:03:37.220Z"
+  },
+  "00c177e98508658bd967fb279f71c13a78f02214": {
+   "key": "dao-cu-tao-video/bg-library/00c177e985-t-3b0093952eb1.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/00c177e985-t-3b0093952eb1.png",
+   "category": "bg-library",
+   "sha1": "00c177e98508658bd967fb279f71c13a78f02214",
+   "bytes": 1574025,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-3b0093952eb1.png",
+   "addedAt": "2026-11-30T17:03:37.302Z"
+  },
+  "799794505224670723d0a4a3f5ab2bb1734d0821": {
+   "key": "dao-cu-tao-video/bg-library/7997945052-t-52fdd13bd8a7.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7997945052-t-52fdd13bd8a7.png",
+   "category": "bg-library",
+   "sha1": "799794505224670723d0a4a3f5ab2bb1734d0821",
+   "bytes": 947497,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-52fdd13bd8a7.png",
+   "addedAt": "2026-11-30T17:03:37.632Z"
+  },
+  "1bd1db876c93d13acf8ab8c5b6d6b3423b1a8051": {
+   "key": "dao-cu-tao-video/bg-library/1bd1db876c-t-5fe4764fa8b8.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/1bd1db876c-t-5fe4764fa8b8.png",
+   "category": "bg-library",
+   "sha1": "1bd1db876c93d13acf8ab8c5b6d6b3423b1a8051",
+   "bytes": 1477629,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-5fe4764fa8b8.png",
+   "addedAt": "2026-11-30T17:03:37.643Z"
+  },
+  "ea0d18f6206019b3385133b3e5d71f9feaf7308a": {
+   "key": "dao-cu-tao-video/bg-library/ea0d18f620-t-66239c697a6d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ea0d18f620-t-66239c697a6d.png",
+   "category": "bg-library",
+   "sha1": "ea0d18f6206019b3385133b3e5d71f9feaf7308a",
+   "bytes": 615887,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-66239c697a6d.png",
+   "addedAt": "2026-11-30T17:03:37.653Z"
+  },
+  "fba6a422a638df4e4f54cd323c7829b73683ef65": {
+   "key": "dao-cu-tao-video/bg-library/fba6a422a6-t-617acb0a9369.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/fba6a422a6-t-617acb0a9369.png",
+   "category": "bg-library",
+   "sha1": "fba6a422a638df4e4f54cd323c7829b73683ef65",
+   "bytes": 1181401,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-617acb0a9369.png",
+   "addedAt": "2026-11-30T17:03:37.656Z"
+  },
+  "78b5c41a260e63e0860896ca51ddb2be06ae8d64": {
+   "key": "dao-cu-tao-video/bg-library/78b5c41a26-t-6f4334682520.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/78b5c41a26-t-6f4334682520.png",
+   "category": "bg-library",
+   "sha1": "78b5c41a260e63e0860896ca51ddb2be06ae8d64",
+   "bytes": 1534940,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-6f4334682520.png",
+   "addedAt": "2026-11-30T17:03:37.708Z"
+  },
+  "9c969ef8661da99c83f428555b4391765ca7ca5a": {
+   "key": "dao-cu-tao-video/bg-library/9c969ef866-t-70e23a7c60d8.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9c969ef866-t-70e23a7c60d8.png",
+   "category": "bg-library",
+   "sha1": "9c969ef8661da99c83f428555b4391765ca7ca5a",
+   "bytes": 1312423,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-70e23a7c60d8.png",
+   "addedAt": "2026-11-30T17:03:37.711Z"
+  },
+  "7c37f66c99c51cb13da18d81887293c36e074c8b": {
+   "key": "dao-cu-tao-video/bg-library/7c37f66c99-t-6a91c0879d1f.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7c37f66c99-t-6a91c0879d1f.png",
+   "category": "bg-library",
+   "sha1": "7c37f66c99c51cb13da18d81887293c36e074c8b",
+   "bytes": 1385257,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-6a91c0879d1f.png",
+   "addedAt": "2026-11-30T17:03:37.897Z"
+  },
+  "94fcb365bdea0eacd74e9f69aac9be52549122fd": {
+   "key": "dao-cu-tao-video/bg-library/94fcb365bd-t-781e40e7da38.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/94fcb365bd-t-781e40e7da38.png",
+   "category": "bg-library",
+   "sha1": "94fcb365bdea0eacd74e9f69aac9be52549122fd",
+   "bytes": 1449281,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-781e40e7da38.png",
+   "addedAt": "2026-11-30T17:03:37.961Z"
+  },
+  "2e1fbb5201e2de78091429a2bdf2224b9bfb4ad1": {
+   "key": "dao-cu-tao-video/bg-library/2e1fbb5201-t-7b438a3b15ab.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/2e1fbb5201-t-7b438a3b15ab.png",
+   "category": "bg-library",
+   "sha1": "2e1fbb5201e2de78091429a2bdf2224b9bfb4ad1",
+   "bytes": 845803,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-7b438a3b15ab.png",
+   "addedAt": "2026-11-30T17:03:38.269Z"
+  },
+  "e32e4fa2ecac2ccdb795d40e86e32fca243d2756": {
+   "key": "dao-cu-tao-video/bg-library/e32e4fa2ec-t-78cbc196fba4.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/e32e4fa2ec-t-78cbc196fba4.png",
+   "category": "bg-library",
+   "sha1": "e32e4fa2ecac2ccdb795d40e86e32fca243d2756",
+   "bytes": 1333177,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-78cbc196fba4.png",
+   "addedAt": "2026-11-30T17:03:38.270Z"
+  },
+  "49fe6fbd388d0fd92c8ecc8da14bd3ff9f30c42a": {
+   "key": "dao-cu-tao-video/bg-library/49fe6fbd38-t-838381a25087.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/49fe6fbd38-t-838381a25087.png",
+   "category": "bg-library",
+   "sha1": "49fe6fbd388d0fd92c8ecc8da14bd3ff9f30c42a",
+   "bytes": 714597,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-838381a25087.png",
+   "addedAt": "2026-11-30T17:03:38.285Z"
+  },
+  "c35612afb5f38d581007d394d0b2fdf685732808": {
+   "key": "dao-cu-tao-video/bg-library/c35612afb5-t-7df8cac8a762.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c35612afb5-t-7df8cac8a762.png",
+   "category": "bg-library",
+   "sha1": "c35612afb5f38d581007d394d0b2fdf685732808",
+   "bytes": 1275716,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-7df8cac8a762.png",
+   "addedAt": "2026-11-30T17:03:38.303Z"
+  },
+  "fa1a03df8c614e6d2cddf7d8c43c72f4cf23d2db": {
+   "key": "dao-cu-tao-video/bg-library/fa1a03df8c-t-945cbb541356.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/fa1a03df8c-t-945cbb541356.png",
+   "category": "bg-library",
+   "sha1": "fa1a03df8c614e6d2cddf7d8c43c72f4cf23d2db",
+   "bytes": 742012,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-945cbb541356.png",
+   "addedAt": "2026-11-30T17:03:38.316Z"
+  },
+  "6492ed81f92827cfd17dbb808c0b127500fd1ffb": {
+   "key": "dao-cu-tao-video/bg-library/6492ed81f9-t-869d2a406c96.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/6492ed81f9-t-869d2a406c96.png",
+   "category": "bg-library",
+   "sha1": "6492ed81f92827cfd17dbb808c0b127500fd1ffb",
+   "bytes": 1682603,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-869d2a406c96.png",
+   "addedAt": "2026-11-30T17:03:38.539Z"
+  },
+  "02c24c465f5f02749388deea7795f75d23a0441a": {
+   "key": "dao-cu-tao-video/bg-library/02c24c465f-t-986880510729.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/02c24c465f-t-986880510729.png",
+   "category": "bg-library",
+   "sha1": "02c24c465f5f02749388deea7795f75d23a0441a",
+   "bytes": 903847,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-986880510729.png",
+   "addedAt": "2026-11-30T17:03:38.860Z"
+  },
+  "fb9d127a9c53f3aea043387fbf53cb049056314e": {
+   "key": "dao-cu-tao-video/bg-library/fb9d127a9c-t-99ea2b9e854a.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/fb9d127a9c-t-99ea2b9e854a.png",
+   "category": "bg-library",
+   "sha1": "fb9d127a9c53f3aea043387fbf53cb049056314e",
+   "bytes": 718754,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-99ea2b9e854a.png",
+   "addedAt": "2026-11-30T17:03:38.874Z"
+  },
+  "9a37d23789a4e44c0f6f76196d81cbe9dfd6a2ee": {
+   "key": "dao-cu-tao-video/bg-library/9a37d23789-t-98e4e54d67cf.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9a37d23789-t-98e4e54d67cf.png",
+   "category": "bg-library",
+   "sha1": "9a37d23789a4e44c0f6f76196d81cbe9dfd6a2ee",
+   "bytes": 1266140,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-98e4e54d67cf.png",
+   "addedAt": "2026-11-30T17:03:38.885Z"
+  },
+  "810e74560132be6bc3d6f4a21022e2b56fc89be1": {
+   "key": "dao-cu-tao-video/bg-library/810e745601-t-9bffed774836.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/810e745601-t-9bffed774836.png",
+   "category": "bg-library",
+   "sha1": "810e74560132be6bc3d6f4a21022e2b56fc89be1",
+   "bytes": 1301013,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-9bffed774836.png",
+   "addedAt": "2026-11-30T17:03:38.898Z"
+  },
+  "a9b7f3b636e0b172cd89aec6a2b61a0e2a83ddac": {
+   "key": "dao-cu-tao-video/bg-library/a9b7f3b636-t-9c969155b12f.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a9b7f3b636-t-9c969155b12f.png",
+   "category": "bg-library",
+   "sha1": "a9b7f3b636e0b172cd89aec6a2b61a0e2a83ddac",
+   "bytes": 1363214,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-9c969155b12f.png",
+   "addedAt": "2026-11-30T17:03:38.908Z"
+  },
+  "dd727f7308e7a652033bf5ea3755741780b42f77": {
+   "key": "dao-cu-tao-video/bg-library/dd727f7308-t-9fa5df455d0a.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/dd727f7308-t-9fa5df455d0a.png",
+   "category": "bg-library",
+   "sha1": "dd727f7308e7a652033bf5ea3755741780b42f77",
+   "bytes": 1299725,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-9fa5df455d0a.png",
+   "addedAt": "2026-11-30T17:03:38.925Z"
+  },
+  "7c3adb73861bf6793a0dddd8eaba7b67fb0c6853": {
+   "key": "dao-cu-tao-video/bg-library/7c3adb7386-t-9c05206f66b5.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7c3adb7386-t-9c05206f66b5.png",
+   "category": "bg-library",
+   "sha1": "7c3adb73861bf6793a0dddd8eaba7b67fb0c6853",
+   "bytes": 565618,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-9c05206f66b5.png",
+   "addedAt": "2026-11-30T17:03:38.939Z"
+  },
+  "f0279e2fdbbbebcb7245d41669f9aabf9d99d1f6": {
+   "key": "dao-cu-tao-video/bg-library/f0279e2fdb-t-a1f9768f827d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/f0279e2fdb-t-a1f9768f827d.png",
+   "category": "bg-library",
+   "sha1": "f0279e2fdbbbebcb7245d41669f9aabf9d99d1f6",
+   "bytes": 1558601,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-a1f9768f827d.png",
+   "addedAt": "2026-11-30T17:03:38.955Z"
+  },
+  "f16ad991a893c9ab5f34c7c7c1e818cacc144f65": {
+   "key": "dao-cu-tao-video/bg-library/f16ad991a8-t-a5542b360966.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/f16ad991a8-t-a5542b360966.png",
+   "category": "bg-library",
+   "sha1": "f16ad991a893c9ab5f34c7c7c1e818cacc144f65",
+   "bytes": 1525358,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-a5542b360966.png",
+   "addedAt": "2026-11-30T17:03:39.299Z"
+  },
+  "9f4b045b4ac01a2c2f011f4bdc8ac8ebb3bcc61c": {
+   "key": "dao-cu-tao-video/bg-library/9f4b045b4a-t-ac8479a30329.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9f4b045b4a-t-ac8479a30329.png",
+   "category": "bg-library",
+   "sha1": "9f4b045b4ac01a2c2f011f4bdc8ac8ebb3bcc61c",
+   "bytes": 1044098,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-ac8479a30329.png",
+   "addedAt": "2026-11-30T17:03:39.317Z"
+  },
+  "5d2b5d191ed28dd9f8f850844e66c1bc27dc8a95": {
+   "key": "dao-cu-tao-video/bg-library/5d2b5d191e-t-a34a613a2826.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5d2b5d191e-t-a34a613a2826.png",
+   "category": "bg-library",
+   "sha1": "5d2b5d191ed28dd9f8f850844e66c1bc27dc8a95",
+   "bytes": 1030632,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-a34a613a2826.png",
+   "addedAt": "2026-11-30T17:03:39.317Z"
+  },
+  "057a53ce12cec61a68d8050c7f471fa95a41f818": {
+   "key": "dao-cu-tao-video/bg-library/057a53ce12-t-a5a65ac42237.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/057a53ce12-t-a5a65ac42237.png",
+   "category": "bg-library",
+   "sha1": "057a53ce12cec61a68d8050c7f471fa95a41f818",
+   "bytes": 1116922,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-a5a65ac42237.png",
+   "addedAt": "2026-11-30T17:03:39.326Z"
+  },
+  "a1dcbf9e7ee241947242909258c6ea7a91869519": {
+   "key": "dao-cu-tao-video/bg-library/a1dcbf9e7e-t-aeece29df954.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a1dcbf9e7e-t-aeece29df954.png",
+   "category": "bg-library",
+   "sha1": "a1dcbf9e7ee241947242909258c6ea7a91869519",
+   "bytes": 1372487,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-aeece29df954.png",
+   "addedAt": "2026-11-30T17:03:39.340Z"
+  },
+  "790ffa02bcc1da2bbd8bf3d2382903856fa45256": {
+   "key": "dao-cu-tao-video/bg-library/790ffa02bc-t-af1f9a18538f.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/790ffa02bc-t-af1f9a18538f.png",
+   "category": "bg-library",
+   "sha1": "790ffa02bcc1da2bbd8bf3d2382903856fa45256",
+   "bytes": 1177524,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-af1f9a18538f.png",
+   "addedAt": "2026-11-30T17:03:39.356Z"
+  },
+  "fd2faf7f8d822254ff32c93e29796951c1eaabed": {
+   "key": "dao-cu-tao-video/bg-library/fd2faf7f8d-t-b23198bcec81.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/fd2faf7f8d-t-b23198bcec81.png",
+   "category": "bg-library",
+   "sha1": "fd2faf7f8d822254ff32c93e29796951c1eaabed",
+   "bytes": 1630354,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-b23198bcec81.png",
+   "addedAt": "2026-11-30T17:03:39.597Z"
+  },
+  "ec88474ff2666cbf08e769974a647559aee26a77": {
+   "key": "dao-cu-tao-video/bg-library/ec88474ff2-t-c19fc8242b9e.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ec88474ff2-t-c19fc8242b9e.png",
+   "category": "bg-library",
+   "sha1": "ec88474ff2666cbf08e769974a647559aee26a77",
+   "bytes": 1383492,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-c19fc8242b9e.png",
+   "addedAt": "2026-11-30T17:03:39.930Z"
+  },
+  "02cf7746f118c5f22b9863216c0b56cd699ac55a": {
+   "key": "dao-cu-tao-video/bg-library/02cf7746f1-t-c74c6111e88f.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/02cf7746f1-t-c74c6111e88f.png",
+   "category": "bg-library",
+   "sha1": "02cf7746f118c5f22b9863216c0b56cd699ac55a",
+   "bytes": 1218095,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-c74c6111e88f.png",
+   "addedAt": "2026-11-30T17:03:39.952Z"
+  },
+  "8407f2ece277698d158cd836ca4682a3e3a0e045": {
+   "key": "dao-cu-tao-video/bg-library/8407f2ece2-t-ba6f45d0426d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/8407f2ece2-t-ba6f45d0426d.png",
+   "category": "bg-library",
+   "sha1": "8407f2ece277698d158cd836ca4682a3e3a0e045",
+   "bytes": 1107170,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-ba6f45d0426d.png",
+   "addedAt": "2026-11-30T17:03:39.966Z"
+  },
+  "464ae0e62c738f387cf97a36ac01ce036aed778d": {
+   "key": "dao-cu-tao-video/bg-library/464ae0e62c-t-d26c30847d64.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/464ae0e62c-t-d26c30847d64.png",
+   "category": "bg-library",
+   "sha1": "464ae0e62c738f387cf97a36ac01ce036aed778d",
+   "bytes": 1500129,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-d26c30847d64.png",
+   "addedAt": "2026-11-30T17:03:39.970Z"
+  },
+  "46adb8650434333068dad6fe817e1d8ee02148e7": {
+   "key": "dao-cu-tao-video/bg-library/46adb86504-t-c82e348cebb1.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/46adb86504-t-c82e348cebb1.png",
+   "category": "bg-library",
+   "sha1": "46adb8650434333068dad6fe817e1d8ee02148e7",
+   "bytes": 1471867,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-c82e348cebb1.png",
+   "addedAt": "2026-11-30T17:03:39.975Z"
+  },
+  "296c0209c59d82219b1634f4dcd2e5cbf89e96c5": {
+   "key": "dao-cu-tao-video/bg-library/296c0209c5-t-b92d9f4e5e76.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/296c0209c5-t-b92d9f4e5e76.png",
+   "category": "bg-library",
+   "sha1": "296c0209c59d82219b1634f4dcd2e5cbf89e96c5",
+   "bytes": 693029,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-b92d9f4e5e76.png",
+   "addedAt": "2026-11-30T17:03:39.975Z"
+  },
+  "a881979d4e14c70411528bf23ddf4a40d785177f": {
+   "key": "dao-cu-tao-video/bg-library/a881979d4e-t-d7584eea67d7.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a881979d4e-t-d7584eea67d7.png",
+   "category": "bg-library",
+   "sha1": "a881979d4e14c70411528bf23ddf4a40d785177f",
+   "bytes": 1417059,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-d7584eea67d7.png",
+   "addedAt": "2026-11-30T17:03:39.993Z"
+  },
+  "a8a0ed481e35c164ebadc1d8e18f5e5cae3f92ba": {
+   "key": "dao-cu-tao-video/bg-library/a8a0ed481e-t-d65e7669ba85.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a8a0ed481e-t-d65e7669ba85.png",
+   "category": "bg-library",
+   "sha1": "a8a0ed481e35c164ebadc1d8e18f5e5cae3f92ba",
+   "bytes": 1129235,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-d65e7669ba85.png",
+   "addedAt": "2026-11-30T17:03:40.003Z"
+  },
+  "720924e5f774cc81e1fbc979997c960d2a5fd9ed": {
+   "key": "dao-cu-tao-video/bg-library/720924e5f7-t-d87148e21ed1.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/720924e5f7-t-d87148e21ed1.png",
+   "category": "bg-library",
+   "sha1": "720924e5f774cc81e1fbc979997c960d2a5fd9ed",
+   "bytes": 771094,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-d87148e21ed1.png",
+   "addedAt": "2026-11-30T17:03:40.314Z"
+  },
+  "49192011c34e66f48bffffb45a176cd1bdb0330a": {
+   "key": "dao-cu-tao-video/bg-library/49192011c3-t-da16db78ffad.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/49192011c3-t-da16db78ffad.png",
+   "category": "bg-library",
+   "sha1": "49192011c34e66f48bffffb45a176cd1bdb0330a",
+   "bytes": 1537977,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-da16db78ffad.png",
+   "addedAt": "2026-11-30T17:03:40.345Z"
+  },
+  "e59073c33aa168f373ebf46c8bbf41ba13c675ac": {
+   "key": "dao-cu-tao-video/bg-library/e59073c33a-t-d87bf464849a.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/e59073c33a-t-d87bf464849a.png",
+   "category": "bg-library",
+   "sha1": "e59073c33aa168f373ebf46c8bbf41ba13c675ac",
+   "bytes": 1474954,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-d87bf464849a.png",
+   "addedAt": "2026-11-30T17:03:40.351Z"
+  },
+  "7ebf19cd3fc596eb5af8592de9b836176398fced": {
+   "key": "dao-cu-tao-video/bg-library/7ebf19cd3f-t-dbb2111e1928.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7ebf19cd3f-t-dbb2111e1928.png",
+   "category": "bg-library",
+   "sha1": "7ebf19cd3fc596eb5af8592de9b836176398fced",
+   "bytes": 1422402,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-dbb2111e1928.png",
+   "addedAt": "2026-11-30T17:03:40.354Z"
+  },
+  "dbbeb649a607f534daa13c044139c92cd658027d": {
+   "key": "dao-cu-tao-video/bg-library/dbbeb649a6-t-de5a69e94621.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/dbbeb649a6-t-de5a69e94621.png",
+   "category": "bg-library",
+   "sha1": "dbbeb649a607f534daa13c044139c92cd658027d",
+   "bytes": 1231715,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-de5a69e94621.png",
+   "addedAt": "2026-11-30T17:03:40.364Z"
+  },
+  "c55cae5c9d86e5a14baabab1fc94b8a917f77357": {
+   "key": "dao-cu-tao-video/bg-library/c55cae5c9d-t-de82247f9778.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c55cae5c9d-t-de82247f9778.png",
+   "category": "bg-library",
+   "sha1": "c55cae5c9d86e5a14baabab1fc94b8a917f77357",
+   "bytes": 1374889,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-de82247f9778.png",
+   "addedAt": "2026-11-30T17:03:40.377Z"
+  },
+  "686b098389f74d69981b444294912f13bde4e515": {
+   "key": "dao-cu-tao-video/bg-library/686b098389-t-e4bcdef897a1.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/686b098389-t-e4bcdef897a1.png",
+   "category": "bg-library",
+   "sha1": "686b098389f74d69981b444294912f13bde4e515",
+   "bytes": 1171547,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-e4bcdef897a1.png",
+   "addedAt": "2026-11-30T17:03:40.390Z"
+  },
+  "e03e5f7b8ab13d027bb390cc81a547b6acca44f7": {
+   "key": "dao-cu-tao-video/bg-library/e03e5f7b8a-t-e575626c1393.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/e03e5f7b8a-t-e575626c1393.png",
+   "category": "bg-library",
+   "sha1": "e03e5f7b8ab13d027bb390cc81a547b6acca44f7",
+   "bytes": 1473547,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-e575626c1393.png",
+   "addedAt": "2026-11-30T17:03:40.398Z"
+  },
+  "618c6106f864b9d8bf3f669dac1d1937527ae205": {
+   "key": "dao-cu-tao-video/bg-library/618c6106f8-t-e68de98cef50.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/618c6106f8-t-e68de98cef50.png",
+   "category": "bg-library",
+   "sha1": "618c6106f864b9d8bf3f669dac1d1937527ae205",
+   "bytes": 1413819,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-e68de98cef50.png",
+   "addedAt": "2026-11-30T17:03:40.722Z"
+  },
+  "3e7cc0926448451ea7813888a4b9edeec084ec6a": {
+   "key": "dao-cu-tao-video/bg-library/3e7cc09264-t-f63f0d2e3da7.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/3e7cc09264-t-f63f0d2e3da7.png",
+   "category": "bg-library",
+   "sha1": "3e7cc0926448451ea7813888a4b9edeec084ec6a",
+   "bytes": 669332,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-f63f0d2e3da7.png",
+   "addedAt": "2026-11-30T17:03:40.733Z"
+  },
+  "89f81688bd66d44db59283c355561e960f36bc90": {
+   "key": "dao-cu-tao-video/bg-library/89f81688bd-t-f4495e11ad37.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/89f81688bd-t-f4495e11ad37.png",
+   "category": "bg-library",
+   "sha1": "89f81688bd66d44db59283c355561e960f36bc90",
+   "bytes": 739057,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-f4495e11ad37.png",
+   "addedAt": "2026-11-30T17:03:40.733Z"
+  },
+  "386120d12f692ac9861d01fc7f8979be73f08907": {
+   "key": "dao-cu-tao-video/bg-library/386120d12f-t-ebd052e53972.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/386120d12f-t-ebd052e53972.png",
+   "category": "bg-library",
+   "sha1": "386120d12f692ac9861d01fc7f8979be73f08907",
+   "bytes": 1388344,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-ebd052e53972.png",
+   "addedAt": "2026-11-30T17:03:40.741Z"
+  },
+  "d060b1f91e3dbf3493320b93f02809c29b20b130": {
+   "key": "dao-cu-tao-video/bg-library/d060b1f91e-t-fcdbf72ca2ee.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d060b1f91e-t-fcdbf72ca2ee.png",
+   "category": "bg-library",
+   "sha1": "d060b1f91e3dbf3493320b93f02809c29b20b130",
+   "bytes": 719665,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-fcdbf72ca2ee.png",
+   "addedAt": "2026-11-30T17:03:40.753Z"
+  },
+  "f7c5c1abef11f6c3b6e2e31e740f05ecac5b2543": {
+   "key": "dao-cu-tao-video/bg-library/f7c5c1abef-t-fad32ec14dc2.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/f7c5c1abef-t-fad32ec14dc2.png",
+   "category": "bg-library",
+   "sha1": "f7c5c1abef11f6c3b6e2e31e740f05ecac5b2543",
+   "bytes": 966285,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-fad32ec14dc2.png",
+   "addedAt": "2026-11-30T17:03:40.787Z"
+  },
+  "347184d427890ae340d19149bc13a97b29bac92e": {
+   "key": "dao-cu-tao-video/bg-library/347184d427-w-004a89d0aaae.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/347184d427-w-004a89d0aaae.png",
+   "category": "bg-library",
+   "sha1": "347184d427890ae340d19149bc13a97b29bac92e",
+   "bytes": 2028344,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-004a89d0aaae.png",
+   "addedAt": "2026-11-30T17:03:41.032Z"
+  },
+  "5eb9ddbff63be55f3a4312ba81d9809d0fde9518": {
+   "key": "dao-cu-tao-video/bg-library/5eb9ddbff6-w-13eb7fe579c9.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5eb9ddbff6-w-13eb7fe579c9.png",
+   "category": "bg-library",
+   "sha1": "5eb9ddbff63be55f3a4312ba81d9809d0fde9518",
+   "bytes": 850859,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-13eb7fe579c9.png",
+   "addedAt": "2026-11-30T17:03:41.375Z"
+  },
+  "5e4e1b296d97a356cf635b3a135bfcd8a671cf47": {
+   "key": "dao-cu-tao-video/bg-library/5e4e1b296d-w-06bfe763f011.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5e4e1b296d-w-06bfe763f011.png",
+   "category": "bg-library",
+   "sha1": "5e4e1b296d97a356cf635b3a135bfcd8a671cf47",
+   "bytes": 1824651,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-06bfe763f011.png",
+   "addedAt": "2026-11-30T17:03:41.382Z"
+  },
+  "641d7c6327cecd84a51ab9427b41ad148569cfce": {
+   "key": "dao-cu-tao-video/bg-library/641d7c6327-w-1786b3d6469e.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/641d7c6327-w-1786b3d6469e.png",
+   "category": "bg-library",
+   "sha1": "641d7c6327cecd84a51ab9427b41ad148569cfce",
+   "bytes": 703225,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-1786b3d6469e.png",
+   "addedAt": "2026-11-30T17:03:41.383Z"
+  },
+  "e6732710aac6b37d733e00a64deb9fe824922f96": {
+   "key": "dao-cu-tao-video/bg-library/e6732710aa-w-04e88ae91dd5.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/e6732710aa-w-04e88ae91dd5.png",
+   "category": "bg-library",
+   "sha1": "e6732710aac6b37d733e00a64deb9fe824922f96",
+   "bytes": 1858380,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-04e88ae91dd5.png",
+   "addedAt": "2026-11-30T17:03:41.592Z"
+  },
+  "9b3c3da6bf69c1a317e36f33bf44d44876fef397": {
+   "key": "dao-cu-tao-video/bg-library/9b3c3da6bf-w-19b1a9df4ff9.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9b3c3da6bf-w-19b1a9df4ff9.png",
+   "category": "bg-library",
+   "sha1": "9b3c3da6bf69c1a317e36f33bf44d44876fef397",
+   "bytes": 1633323,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-19b1a9df4ff9.png",
+   "addedAt": "2026-11-30T17:03:41.960Z"
+  },
+  "395509afc730bed3cac002ad8255d32ed51adc99": {
+   "key": "dao-cu-tao-video/bg-library/395509afc7-w-1794a081bdd5.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/395509afc7-w-1794a081bdd5.png",
+   "category": "bg-library",
+   "sha1": "395509afc730bed3cac002ad8255d32ed51adc99",
+   "bytes": 1990753,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-1794a081bdd5.png",
+   "addedAt": "2026-11-30T17:03:42.159Z"
+  },
+  "4f9406fd6dad081f17e483d1fdbb1feead22711b": {
+   "key": "dao-cu-tao-video/bg-library/4f9406fd6d-w-2bd41974bac8.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4f9406fd6d-w-2bd41974bac8.png",
+   "category": "bg-library",
+   "sha1": "4f9406fd6dad081f17e483d1fdbb1feead22711b",
+   "bytes": 597614,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-2bd41974bac8.png",
+   "addedAt": "2026-11-30T17:03:42.484Z"
+  },
+  "7b077b3362528ea19d3ed701addf1c10482d6a71": {
+   "key": "dao-cu-tao-video/bg-library/7b077b3362-w-2bb7bedb6eef.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7b077b3362-w-2bb7bedb6eef.png",
+   "category": "bg-library",
+   "sha1": "7b077b3362528ea19d3ed701addf1c10482d6a71",
+   "bytes": 799471,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-2bb7bedb6eef.png",
+   "addedAt": "2026-11-30T17:03:42.487Z"
+  },
+  "a361d5d538b0298ca07c48d94392757beca9180e": {
+   "key": "dao-cu-tao-video/bg-library/a361d5d538-w-331d72025879.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a361d5d538-w-331d72025879.png",
+   "category": "bg-library",
+   "sha1": "a361d5d538b0298ca07c48d94392757beca9180e",
+   "bytes": 1780897,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-331d72025879.png",
+   "addedAt": "2026-11-30T17:03:42.509Z"
+  },
+  "551921945c9e9da034fe3019c9267c1a28f89387": {
+   "key": "dao-cu-tao-video/bg-library/551921945c-w-34ae69352bbb.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/551921945c-w-34ae69352bbb.png",
+   "category": "bg-library",
+   "sha1": "551921945c9e9da034fe3019c9267c1a28f89387",
+   "bytes": 2147300,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-34ae69352bbb.png",
+   "addedAt": "2026-11-30T17:03:44.975Z"
+  },
+  "c2589589a7fa55c47b57d95f6eed0dc7ba8360e6": {
+   "key": "dao-cu-tao-video/bg-library/c2589589a7-w-351ce505d969.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c2589589a7-w-351ce505d969.png",
+   "category": "bg-library",
+   "sha1": "c2589589a7fa55c47b57d95f6eed0dc7ba8360e6",
+   "bytes": 754123,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-351ce505d969.png",
+   "addedAt": "2026-11-30T17:03:45.274Z"
+  },
+  "2fe1df64e11b2a1397109ea25dd425043f605587": {
+   "key": "dao-cu-tao-video/bg-library/2fe1df64e1-w-3a15928b667c.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/2fe1df64e1-w-3a15928b667c.png",
+   "category": "bg-library",
+   "sha1": "2fe1df64e11b2a1397109ea25dd425043f605587",
+   "bytes": 876569,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-3a15928b667c.png",
+   "addedAt": "2026-11-30T17:03:45.282Z"
+  },
+  "579dbf1fd94aa0b874ad5ff3791ca5a0ebebc3a5": {
+   "key": "dao-cu-tao-video/bg-library/579dbf1fd9-w-3f58d9262451.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/579dbf1fd9-w-3f58d9262451.png",
+   "category": "bg-library",
+   "sha1": "579dbf1fd94aa0b874ad5ff3791ca5a0ebebc3a5",
+   "bytes": 763257,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-3f58d9262451.png",
+   "addedAt": "2026-11-30T17:03:45.284Z"
+  },
+  "7dac17abecd948fe284653348debb57557c1a531": {
+   "key": "dao-cu-tao-video/bg-library/7dac17abec-w-44999a7af101.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7dac17abec-w-44999a7af101.png",
+   "category": "bg-library",
+   "sha1": "7dac17abecd948fe284653348debb57557c1a531",
+   "bytes": 739019,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-44999a7af101.png",
+   "addedAt": "2026-11-30T17:03:45.593Z"
+  },
+  "245013ebc51c640c5553c970fb8f0ab4f6416d3b": {
+   "key": "dao-cu-tao-video/bg-library/245013ebc5-w-498b2c0c113a.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/245013ebc5-w-498b2c0c113a.png",
+   "category": "bg-library",
+   "sha1": "245013ebc51c640c5553c970fb8f0ab4f6416d3b",
+   "bytes": 1965686,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-498b2c0c113a.png",
+   "addedAt": "2026-11-30T17:03:45.854Z"
+  },
+  "6cdd62113c887a1693efec120a9ec353f9bfcab4": {
+   "key": "dao-cu-tao-video/bg-library/6cdd62113c-w-47ad70f10c27.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/6cdd62113c-w-47ad70f10c27.png",
+   "category": "bg-library",
+   "sha1": "6cdd62113c887a1693efec120a9ec353f9bfcab4",
+   "bytes": 1940309,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-47ad70f10c27.png",
+   "addedAt": "2026-11-30T17:03:45.868Z"
+  },
+  "ff0cb08f66d3844c5cc4a7c14a5a10b7a70ac2a3": {
+   "key": "dao-cu-tao-video/bg-library/ff0cb08f66-w-5219a05aabf7.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ff0cb08f66-w-5219a05aabf7.png",
+   "category": "bg-library",
+   "sha1": "ff0cb08f66d3844c5cc4a7c14a5a10b7a70ac2a3",
+   "bytes": 1594889,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-5219a05aabf7.png",
+   "addedAt": "2026-11-30T17:03:46.193Z"
+  },
+  "f905b40d50330a56201f7f4b065436766a616511": {
+   "key": "dao-cu-tao-video/bg-library/f905b40d50-w-56947e65dae6.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/f905b40d50-w-56947e65dae6.png",
+   "category": "bg-library",
+   "sha1": "f905b40d50330a56201f7f4b065436766a616511",
+   "bytes": 766326,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-56947e65dae6.png",
+   "addedAt": "2026-11-30T17:03:46.201Z"
+  },
+  "25da5e13464498e711b05d73df8e4e131e7a1cca": {
+   "key": "dao-cu-tao-video/bg-library/25da5e1346-w-5bbca5b10078.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/25da5e1346-w-5bbca5b10078.png",
+   "category": "bg-library",
+   "sha1": "25da5e13464498e711b05d73df8e4e131e7a1cca",
+   "bytes": 1974484,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-5bbca5b10078.png",
+   "addedAt": "2026-11-30T17:03:46.428Z"
+  },
+  "4d8c976db8bf822a369bd5373bd6bf2cce57084c": {
+   "key": "dao-cu-tao-video/bg-library/4d8c976db8-w-5bf2c40feebf.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4d8c976db8-w-5bf2c40feebf.png",
+   "category": "bg-library",
+   "sha1": "4d8c976db8bf822a369bd5373bd6bf2cce57084c",
+   "bytes": 1886924,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-5bf2c40feebf.png",
+   "addedAt": "2026-11-30T17:03:46.449Z"
+  },
+  "e7b1a2854cf57bcd12404fc5697302962ab3dfd0": {
+   "key": "dao-cu-tao-video/bg-library/e7b1a2854c-w-666c917eba7c.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/e7b1a2854c-w-666c917eba7c.png",
+   "category": "bg-library",
+   "sha1": "e7b1a2854cf57bcd12404fc5697302962ab3dfd0",
+   "bytes": 663781,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-666c917eba7c.png",
+   "addedAt": "2026-11-30T17:03:46.752Z"
+  },
+  "0cc65602b3abe5cc217dff02a39095ff1968c7f1": {
+   "key": "dao-cu-tao-video/bg-library/0cc65602b3-w-6fa548d590cf.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/0cc65602b3-w-6fa548d590cf.png",
+   "category": "bg-library",
+   "sha1": "0cc65602b3abe5cc217dff02a39095ff1968c7f1",
+   "bytes": 638458,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-6fa548d590cf.png",
+   "addedAt": "2026-11-30T17:03:47.059Z"
+  },
+  "dd1971f5c32dbc477ca23c7a04d0a230aeb28341": {
+   "key": "dao-cu-tao-video/bg-library/dd1971f5c3-w-709729e08d5d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/dd1971f5c3-w-709729e08d5d.png",
+   "category": "bg-library",
+   "sha1": "dd1971f5c32dbc477ca23c7a04d0a230aeb28341",
+   "bytes": 684331,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-709729e08d5d.png",
+   "addedAt": "2026-11-30T17:03:47.068Z"
+  },
+  "6de38a47b9a66a287a8acf61ffc6de0d30ff83cb": {
+   "key": "dao-cu-tao-video/bg-library/6de38a47b9-w-6cd4551e30c7.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/6de38a47b9-w-6cd4551e30c7.png",
+   "category": "bg-library",
+   "sha1": "6de38a47b9a66a287a8acf61ffc6de0d30ff83cb",
+   "bytes": 2151366,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-6cd4551e30c7.png",
+   "addedAt": "2026-11-30T17:03:50.026Z"
+  },
+  "9270239f613ec529ce3a90b0a43d66a4d1cf12c3": {
+   "key": "dao-cu-tao-video/bg-library/9270239f61-w-7517081a9024.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9270239f61-w-7517081a9024.png",
+   "category": "bg-library",
+   "sha1": "9270239f613ec529ce3a90b0a43d66a4d1cf12c3",
+   "bytes": 808198,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-7517081a9024.png",
+   "addedAt": "2026-11-30T17:03:50.336Z"
+  },
+  "e905e10e020f6590e9271cd81f85d1e5b4017ccf": {
+   "key": "dao-cu-tao-video/bg-library/e905e10e02-w-81ec97cd8938.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/e905e10e02-w-81ec97cd8938.png",
+   "category": "bg-library",
+   "sha1": "e905e10e020f6590e9271cd81f85d1e5b4017ccf",
+   "bytes": 1743635,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-81ec97cd8938.png",
+   "addedAt": "2026-11-30T17:03:50.349Z"
+  },
+  "a96fdc9edccdc34490b8e1ba8c27eb6722e83a7f": {
+   "key": "dao-cu-tao-video/bg-library/a96fdc9edc-w-a30f75bf928d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a96fdc9edc-w-a30f75bf928d.png",
+   "category": "bg-library",
+   "sha1": "a96fdc9edccdc34490b8e1ba8c27eb6722e83a7f",
+   "bytes": 697852,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-a30f75bf928d.png",
+   "addedAt": "2026-11-30T17:03:50.674Z"
+  },
+  "683528d8eadd8b82334c553a724347ddb65f864a": {
+   "key": "dao-cu-tao-video/bg-library/683528d8ea-w-93a67127a72e.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/683528d8ea-w-93a67127a72e.png",
+   "category": "bg-library",
+   "sha1": "683528d8eadd8b82334c553a724347ddb65f864a",
+   "bytes": 1887443,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-93a67127a72e.png",
+   "addedAt": "2026-11-30T17:03:50.678Z"
+  },
+  "eb833c22a487a22702489cfc95cb951dd56f47a7": {
+   "key": "dao-cu-tao-video/bg-library/eb833c22a4-w-a94372644668.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/eb833c22a4-w-a94372644668.png",
+   "category": "bg-library",
+   "sha1": "eb833c22a487a22702489cfc95cb951dd56f47a7",
+   "bytes": 733342,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-a94372644668.png",
+   "addedAt": "2026-11-30T17:03:51.057Z"
+  },
+  "4acc648bf8ece4a68dc8373e015a334b74b1d74f": {
+   "key": "dao-cu-tao-video/bg-library/4acc648bf8-w-aa33871d19fa.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4acc648bf8-w-aa33871d19fa.png",
+   "category": "bg-library",
+   "sha1": "4acc648bf8ece4a68dc8373e015a334b74b1d74f",
+   "bytes": 1758787,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-aa33871d19fa.png",
+   "addedAt": "2026-11-30T17:03:51.057Z"
+  },
+  "79a9b66aa1fd2c53a71427730edf1aa3fb0cc999": {
+   "key": "dao-cu-tao-video/bg-library/79a9b66aa1-w-ab30800743a2.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/79a9b66aa1-w-ab30800743a2.png",
+   "category": "bg-library",
+   "sha1": "79a9b66aa1fd2c53a71427730edf1aa3fb0cc999",
+   "bytes": 1671725,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-ab30800743a2.png",
+   "addedAt": "2026-11-30T17:03:51.059Z"
+  },
+  "bce91a55c973fc32978e998021594dc3d115fda0": {
+   "key": "dao-cu-tao-video/bg-library/bce91a55c9-w-ae0281a9d3df.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/bce91a55c9-w-ae0281a9d3df.png",
+   "category": "bg-library",
+   "sha1": "bce91a55c973fc32978e998021594dc3d115fda0",
+   "bytes": 688956,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-ae0281a9d3df.png",
+   "addedAt": "2026-11-30T17:03:51.070Z"
+  },
+  "6298178554e7058f31d3cd682dc2d383a53ecf0b": {
+   "key": "dao-cu-tao-video/bg-library/6298178554-w-b19fc5b5c60c.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/6298178554-w-b19fc5b5c60c.png",
+   "category": "bg-library",
+   "sha1": "6298178554e7058f31d3cd682dc2d383a53ecf0b",
+   "bytes": 750288,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-b19fc5b5c60c.png",
+   "addedAt": "2026-11-30T17:03:53.032Z"
+  },
+  "75ad878339f3dad6182a83385113e469026c83ff": {
+   "key": "dao-cu-tao-video/bg-library/75ad878339-w-ae64b8ce8268.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/75ad878339-w-ae64b8ce8268.png",
+   "category": "bg-library",
+   "sha1": "75ad878339f3dad6182a83385113e469026c83ff",
+   "bytes": 761813,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-ae64b8ce8268.png",
+   "addedAt": "2026-11-30T17:03:53.093Z"
+  },
+  "ec62c81f0b435d8625972ee2b7f1eaff1def2faa": {
+   "key": "dao-cu-tao-video/bg-library/ec62c81f0b-w-b869cd43f944.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ec62c81f0b-w-b869cd43f944.png",
+   "category": "bg-library",
+   "sha1": "ec62c81f0b435d8625972ee2b7f1eaff1def2faa",
+   "bytes": 733238,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-b869cd43f944.png",
+   "addedAt": "2026-11-30T17:03:53.643Z"
+  },
+  "6ec5fecc2e63cbeccf6f8b92c277dd3c1e74b7f0": {
+   "key": "dao-cu-tao-video/bg-library/6ec5fecc2e-w-c15fe1efa9d7.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/6ec5fecc2e-w-c15fe1efa9d7.png",
+   "category": "bg-library",
+   "sha1": "6ec5fecc2e63cbeccf6f8b92c277dd3c1e74b7f0",
+   "bytes": 811747,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-c15fe1efa9d7.png",
+   "addedAt": "2026-11-30T17:03:54.256Z"
+  },
+  "beae6906ee70a32be436613c970ad8b116ce812a": {
+   "key": "dao-cu-tao-video/bg-library/beae6906ee-w-bdc44c1876bd.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/beae6906ee-w-bdc44c1876bd.png",
+   "category": "bg-library",
+   "sha1": "beae6906ee70a32be436613c970ad8b116ce812a",
+   "bytes": 685888,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-bdc44c1876bd.png",
+   "addedAt": "2026-11-30T17:03:54.277Z"
+  },
+  "071f60d04db745a8dff99f3f48d99f513297c90a": {
+   "key": "dao-cu-tao-video/bg-library/071f60d04d-w-be39c9504aff.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/071f60d04d-w-be39c9504aff.png",
+   "category": "bg-library",
+   "sha1": "071f60d04db745a8dff99f3f48d99f513297c90a",
+   "bytes": 1942459,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-be39c9504aff.png",
+   "addedAt": "2026-11-30T17:03:54.744Z"
+  },
+  "224a78d76c772f90cf858c68917b82504a1d0dd2": {
+   "key": "dao-cu-tao-video/bg-library/224a78d76c-w-c923fc1aa307.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/224a78d76c-w-c923fc1aa307.png",
+   "category": "bg-library",
+   "sha1": "224a78d76c772f90cf858c68917b82504a1d0dd2",
+   "bytes": 790847,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-c923fc1aa307.png",
+   "addedAt": "2026-11-30T17:03:55.068Z"
+  },
+  "f6f57612cfa08556ce77f531b85b382e5dbabde5": {
+   "key": "dao-cu-tao-video/bg-library/f6f57612cf-w-d5bc76b0de63.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/f6f57612cf-w-d5bc76b0de63.png",
+   "category": "bg-library",
+   "sha1": "f6f57612cfa08556ce77f531b85b382e5dbabde5",
+   "bytes": 772096,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-d5bc76b0de63.png",
+   "addedAt": "2026-11-30T17:03:55.385Z"
+  },
+  "c5a669c46c69e2cf7d24b4fa72e0617ea263631c": {
+   "key": "dao-cu-tao-video/bg-library/c5a669c46c-w-e5284eb4d773.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c5a669c46c-w-e5284eb4d773.png",
+   "category": "bg-library",
+   "sha1": "c5a669c46c69e2cf7d24b4fa72e0617ea263631c",
+   "bytes": 771310,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-e5284eb4d773.png",
+   "addedAt": "2026-11-30T17:03:55.387Z"
+  },
+  "1a3b561ab65d72ab7bda916e0fd6a062ab541261": {
+   "key": "dao-cu-tao-video/bg-library/1a3b561ab6-w-e85c165b5c86.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/1a3b561ab6-w-e85c165b5c86.png",
+   "category": "bg-library",
+   "sha1": "1a3b561ab65d72ab7bda916e0fd6a062ab541261",
+   "bytes": 750406,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-e85c165b5c86.png",
+   "addedAt": "2026-11-30T17:03:55.398Z"
+  },
+  "88905872a8637d840136c21b12d28af134f59c8a": {
+   "key": "dao-cu-tao-video/bg-library/88905872a8-w-e7d2363425f5.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/88905872a8-w-e7d2363425f5.png",
+   "category": "bg-library",
+   "sha1": "88905872a8637d840136c21b12d28af134f59c8a",
+   "bytes": 1675330,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-e7d2363425f5.png",
+   "addedAt": "2026-11-30T17:03:55.409Z"
+  },
+  "b430bd0e0b8f0344bf4698f922eab511a4105146": {
+   "key": "dao-cu-tao-video/bg-library/b430bd0e0b-w-ea8c7bd55e57.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b430bd0e0b-w-ea8c7bd55e57.png",
+   "category": "bg-library",
+   "sha1": "b430bd0e0b8f0344bf4698f922eab511a4105146",
+   "bytes": 2149078,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-ea8c7bd55e57.png",
+   "addedAt": "2026-11-30T17:03:57.801Z"
+  },
+  "b45fc774b6419c08f501a802cf615d6b1fb71958": {
+   "key": "dao-cu-tao-video/bg-library/b45fc774b6-w-morning-yard-moinguoi.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b45fc774b6-w-morning-yard-moinguoi.png",
+   "category": "bg-library",
+   "sha1": "b45fc774b6419c08f501a802cf615d6b1fb71958",
+   "bytes": 2186695,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-morning-yard-moinguoi.png",
+   "addedAt": "2026-11-30T17:04:00.648Z"
+  },
+  "8ab38801889a0d03eb50830d8d23e32329276b8d": {
+   "key": "dao-cu-tao-video/product/8ab3880188-temp_thumb_1795964312552.jpg",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/product/8ab3880188-temp_thumb_1795964312552.jpg",
+   "category": "product",
+   "sha1": "8ab38801889a0d03eb50830d8d23e32329276b8d",
+   "bytes": 269902,
+   "source": "data\\downloads\\temp_thumb_1795964312552.jpg",
+   "addedAt": "2026-11-30T17:04:05.223Z"
   }
  }
 }

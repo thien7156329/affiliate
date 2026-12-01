@@ -29,6 +29,12 @@ import {delimiter, join, resolve} from "node:path";
   if (dirs.length) process.env.PATH = `${dirs.join(delimiter)}${delimiter}${process.env.PATH ?? ""}`;
 }
 
+/**
+ * Full path of a tool on the CURRENT PATH. Bun looks executables up in the PATH the process started with, so a folder
+ * added above (bundled ffmpeg / ffprobe) is invisible to a bare Bun.spawn(["ffprobe", …]) unless resolved first.
+ */
+export const tool = (name: string): string => Bun.which(name, {PATH: process.env.PATH ?? ""}) ?? name;
+
 export type RunResult = {code: number; stdout: Buffer; stderr: string; timedOut: boolean};
 
 export const run = async (
@@ -37,7 +43,7 @@ export const run = async (
   opts: {timeoutMs?: number; inherit?: boolean; cwd?: string; env?: Record<string, string | undefined>} = {},
 ): Promise<RunResult> => {
   const timeoutMs = opts.timeoutMs ?? 120_000;
-  const proc = Bun.spawn([cmd, ...args], {
+  const proc = Bun.spawn([tool(cmd), ...args], {
     cwd: opts.cwd,
     env: opts.env ? {...process.env, ...opts.env} : process.env,
     stdout: opts.inherit ? "inherit" : "pipe",

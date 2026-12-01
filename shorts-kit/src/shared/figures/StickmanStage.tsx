@@ -3898,7 +3898,16 @@ export const StickmanStage: React.FC<{
         ? rawActRightProp
         : autoContextualRightProp;
   // per-line acting (lineBeats) belongs to the story style only; the classic stickman keeps its own choreography
-  const lineBeat: StickmanLineBeat | undefined = minimalUi ? activeAct?.lineBeats?.[sceneLineIdx] : undefined;
+  const asClip = (b: StickmanLineBeat | undefined): StickmanLineBeat | undefined => {
+    if (!b) return b;
+    const out: any = {...b};
+    for (const k of ["left", "right", "third"]) {
+      const c = out[k];
+      if (c && c.pose === "kneel_pray") out[k] = {...c, pose: "stand", motion: "kneel-bow", face: undefined};
+    }
+    return out;
+  };
+  const lineBeat: StickmanLineBeat | undefined = minimalUi ? asClip(activeAct?.lineBeats?.[sceneLineIdx]) : undefined;
   // first line of a scene continues from the LAST beat of the previous scene (no pop-in / blink at scene changes)
   const prevActBeats = acts[activeSceneIdx - 1]?.lineBeats;
   const prevLineBeat: StickmanLineBeat | undefined = !minimalUi
@@ -3908,8 +3917,11 @@ export const StickmanStage: React.FC<{
   const visBlend = Math.min(1, Math.max(0, sentenceLocalFrame / (minimalUi ? 22 : 12)));
   const visOf = (now?: StickmanCharBeat, prev?: StickmanCharBeat) => {
     if (!minimalUi) return 1;
-    const a = prev?.hidden ? 0 : 1;
     const b = now?.hidden ? 0 : 1;
+    // A scene opens with exactly the people it is about: no "previous line" to fade from (that showed a second
+    // character on the very first frames, who then dissolved).
+    if (sceneLineIdx === 0) return b;
+    const a = prev?.hidden ? 0 : 1;
     return a + (b - a) * visBlend;
   };
   const leftVis = visOf(lineBeat?.left, prevLineBeat?.left);
@@ -4102,7 +4114,7 @@ export const StickmanStage: React.FC<{
     activeAct?.thirdHat ?? (isInspectionMoment ? "official" : activeSetting === "street_vendor" ? "cap" : "none");
   // Extras hold still except on cue (ported from claude-animated-shorts motion.md):
   // Only point/wave when an inspection alert or celebration cue is active; otherwise stand/check phone calmly.
-  const thirdPose: StickPose = lineBeat?.third?.pose ?? (minimalUi ? "stand" : isInspectionMoment
+  const thirdPose: StickPose = (minimalUi && (lineBeat?.third?.pose === "walk" || lineBeat?.third?.pose === "run") ? "stand" : lineBeat?.third?.pose) ?? (minimalUi ? "stand" : isInspectionMoment
     ? "point"
     : activeAction === "relax_celebrate"
       ? "wave"
@@ -4162,14 +4174,16 @@ export const StickmanStage: React.FC<{
   // story mode walks slowly (~1.2 s per change of spot); other styles keep the brisk 0.6 s
   const beatBlend = Math.min(1, sentenceLocalFrame / (minimalUi ? 60 : 18)); // story mode: ~2 s per change of spot
   const beatEase = beatBlend * beatBlend * (3 - 2 * beatBlend);
-  const leftDxPrev = beatDx(prevLineBeat?.left, false);
-  const leftDxNow = beatDx(lineBeat?.left, false);
-  const rightDxPrev = beatDx(prevLineBeat?.right, true);
-  const rightDxNow = beatDx(lineBeat?.right, true);
-  const leftDepthPrev = beatDepth(prevLineBeat?.left);
-  const leftDepthNow = beatDepth(lineBeat?.left);
-  const rightDepthPrev = beatDepth(prevLineBeat?.right);
-  const rightDepthNow = beatDepth(lineBeat?.right);
+  // Story mode: positions are LOCKED. Per-line "move" made people slide out and back again (pointless pacing);
+  // walking is switched off entirely (see finalLeftPose / finalRightPose below).
+  const leftDxPrev = minimalUi ? 0 : beatDx(prevLineBeat?.left, false);
+  const leftDxNow = minimalUi ? 0 : beatDx(lineBeat?.left, false);
+  const rightDxPrev = minimalUi ? 0 : beatDx(prevLineBeat?.right, true);
+  const rightDxNow = minimalUi ? 0 : beatDx(lineBeat?.right, true);
+  const leftDepthPrev = minimalUi ? 0 : beatDepth(prevLineBeat?.left);
+  const leftDepthNow = minimalUi ? 0 : beatDepth(lineBeat?.left);
+  const rightDepthPrev = minimalUi ? 0 : beatDepth(prevLineBeat?.right);
+  const rightDepthNow = minimalUi ? 0 : beatDepth(lineBeat?.right);
   const leftWalking = (Math.abs(leftDxNow - leftDxPrev) > 10 || leftDepthNow !== leftDepthPrev) && beatBlend < 1;
   const rightWalking = (Math.abs(rightDxNow - rightDxPrev) > 10 || rightDepthNow !== rightDepthPrev) && beatBlend < 1;
   // a slow shiver (≈ 4 Hz, small), never a 20 Hz jitter that reads as a glitch
@@ -4195,12 +4209,47 @@ export const StickmanStage: React.FC<{
     : Math.min(1, sentenceLocalFrame / 14);
   const prevLeftPose: StickPose | undefined = leftMoved && arrived(leftWalking)
     ? "walk"
-    : prevLineBeat?.left?.pose ?? (minimalUi ? "stand" : undefined);
+    : (minimalUi && (prevLineBeat?.left?.pose === "walk" || prevLineBeat?.left?.pose === "run") ? "stand" : prevLineBeat?.left?.pose) ?? (minimalUi ? "stand" : undefined);
   const prevRightPose: StickPose | undefined = rightMoved && arrived(rightWalking)
     ? "walk"
-    : prevLineBeat?.right?.pose ?? (minimalUi ? "stand" : undefined);
+    : (minimalUi && (prevLineBeat?.right?.pose === "walk" || prevLineBeat?.right?.pose === "run") ? "stand" : prevLineBeat?.right?.pose) ?? (minimalUi ? "stand" : undefined);
   const hasBeats = minimalUi && Boolean(activeAct?.lineBeats?.length);
   const portraitGain = minimalUi ? 1.8 : 1;
+  // Facing: two people look at each other only WHILE they are talking (a quoted line, or the narrator saying one
+  // asks / tells / answers the other); otherwise, on the road or praying, everyone faces the same way.
+  const shot = (() => {
+    if (!minimalUi) return {talks: true, travels: false, prays: false};
+    const beatOf = (i: number) => {
+      const line = voice.lines[i];
+      if (!line) return undefined;
+      const act = acts.find((a) => a.id === line.scene);
+      const at = voice.lines.slice(0, i).filter((l) => l.scene === line.scene).length;
+      return act?.lineBeats?.[at] as any;
+    };
+    const srcOf = (i: number) => [...(backdrops ?? [])].reverse().find((b) => b.line <= i)?.src ?? null;
+    const now = Math.max(0, voice.lines.indexOf(sceneLines[sceneLineIdx]));
+    const here = srcOf(now);
+    let a = now;
+    let b = now;
+    while (a > 0 && srcOf(a - 1) === here) a--;
+    while (b < voice.lines.length - 1 && srcOf(b + 1) === here) b++;
+    const posesAt = (i: number) => [beatOf(i)?.left?.pose, beatOf(i)?.right?.pose];
+    const range = Array.from({length: b - a + 1}, (_, k) => a + k);
+    return {
+      talks: (() => {
+        const SAYS = /(?<![\p{L}])(hỏi|đáp|trả lời|bảo|dặn|thì thầm|nói với|kể với|quát|mắng|rủ)(?![\p{L}])|[“"]/iu;
+        const talking = (i: number) => {
+          const bt = beatOf(i);
+          if (!bt?.left || !bt?.right || bt.left.hidden || bt.right.hidden) return false; // needs both on stage
+          return Boolean(bt.left.speak || bt.right.speak) || SAYS.test(voice.lines[i]?.text ?? "");
+        };
+        // a one-line gap inside an exchange keeps them facing (no turning away and back)
+        return talking(now) || (talking(now - 1) && talking(now + 1));
+      })(),
+      travels: posesAt(now).includes("travel"),
+      prays: range.some((i) => posesAt(i).some((p) => p === "bow_respect" || p === "bow_back" || p === "kneel_pray")),
+    };
+  })();
   // ── Facing ───────────────────────────────────────────────────────────────────────────────────────────────
   // walkers face where they go and KEEP that way after arriving (no snap back); `face` on a beat turns the
   // character left / right / to the viewer / away. Every change is played as a ~8-frame turn.
@@ -4209,15 +4258,16 @@ export const StickmanStage: React.FC<{
   // classic style: two people walking together go the same way (no one walking backwards)
   const bothWalk = isLoco(dynamicLeftPose) && isLoco(dynamicRightPose);
   const beatAtK = (k: number): StickmanLineBeat | undefined =>
-    k >= 0 ? activeAct?.lineBeats?.[k] : k === -1 ? prevActBeats?.[prevActBeats.length - 1] : undefined;
+    asClip(k >= 0 ? activeAct?.lineBeats?.[k] : k === -1 ? prevActBeats?.[prevActBeats.length - 1] : undefined);
   const faceState = (side: "left" | "right", k: number, lf: number): FaceState => {
     const isR = side === "right";
-    const deflt = isR && !bothWalk; // right-hand cast faces left (toward the partner)
+    // story mode: toward the partner only while they are talking; on the road / praying everyone faces the same way
+    const deflt = minimalUi ? isR && shot.talks && !shot.travels && !shot.prays : isR && !bothWalk;
     if (!minimalUi) return {flip: deflt, view: "side"};
     const b = beatAtK(k)?.[side];
     const pb = beatAtK(k - 1)?.[side];
-    const dN = beatDx(b, isR);
-    const dP = beatDx(pb, isR);
+    const dN = minimalUi ? 0 : beatDx(b, isR);
+    const dP = minimalUi ? 0 : beatDx(pb, isR);
     const moved = Math.abs(dN - dP) > 10;
     if (moved && (lf < walkFrames || !b?.face)) return {flip: dN < dP, view: "side"};
     if (b?.face === "left") return {flip: true, view: "side"};
@@ -4261,7 +4311,12 @@ export const StickmanStage: React.FC<{
     const smooth = (k: number) => k * k * (3 - 2 * k);
     const clip = b?.motion ? MOTIONS[b.motion] : undefined;
     if (clip) {
-      const m = sampleMotion(clip, lf / fpsV, b?.motion === "talk");
+      // fit the whole clip into the time the sentence lasts (a 9 s kneel-bow in a 5 s line was cut before the bow)
+      const total = [...((clip as any).holds ?? []), ...((clip as any).moves ?? [])].reduce((s: number, x: number) => s + x, 0);
+      const here = sceneLines[sceneLineIdx];
+      const avail = Math.max(1, (sceneLines[sceneLineIdx + 1]?.start ?? (here?.end ?? 0) + 0.8) - (here?.start ?? 0));
+      const speed = b?.motion === "talk" ? 1 : Math.min(2.2, Math.max(1, total / avail));
+      const m = sampleMotion(clip, (lf / fpsV) * speed, b?.motion === "talk");
       // ease in from the drawn standing pose over the first half second (no snap / rushed hands into the first key)
       return rigFromMotion(lf < 24 ? groundKey(blendKeys(standKey(), m, smooth(lf / 24))) : m);
     }
@@ -4328,8 +4383,26 @@ export const StickmanStage: React.FC<{
     const clampX = (x: number) => (minimalUi ? Math.min(lw * 0.9, Math.max(lw * 0.1, x)) : x);
     const moveGain = minimalUi ? 3.2 : 1.4; // story mode: steps you can actually see across a 1920 px stage
     // Story mode: a lone character stands in the middle; two people who talk stand close together near the middle.
-    const wideLeftX = clampX((minimalUi ? (isSolo ? 960 : 770) : isSolo ? 460 : 295) + leftBeatX * moveGain);
-    const wideRightX = clampX((minimalUi ? 1150 : 1625) + rightBeatX * moveGain);
+    // "travel" lines: one steady walk ACROSS the picture over the whole run of lines, never back again
+    const travelDx = (() => {
+      if (!minimalUi) return 0;
+      const beats = activeAct?.lineBeats ?? [];
+      const on = (i: number) => (beats[i] as any)?.left?.pose === "travel" || (beats[i] as any)?.right?.pose === "travel";
+      if (!on(sceneLineIdx)) return 0;
+      let a = sceneLineIdx;
+      let b = sceneLineIdx;
+      while (a > 0 && on(a - 1)) a--;
+      while (b < sceneLines.length - 1 && on(b + 1)) b++;
+      const t0 = sceneLines[a]?.start ?? 0;
+      const t1 = sceneLines[b + 1]?.start ?? (sceneLines[b]?.end ?? t0 + 1) + 1.2; // includes the pause after it
+      const p = Math.min(1, Math.max(0, (sec - t0) / Math.max(0.5, t1 - t0)));
+      return -620 + 1750 * p; // from the left part to just out of the frame, at an easy pace
+    })();
+    // at a shrine / altar the group stands to one side of it and all face it
+    const prayDx = shot.prays ? -330 : 0;
+    // travelDx is added outside clampX: a traveller is allowed to leave the picture
+    const wideLeftX = clampX((minimalUi ? (isSolo ? 960 : 770) : isSolo ? 460 : 295) + leftBeatX * moveGain + (shot.prays ? prayDx + 40 : 0)) + travelDx;
+    const wideRightX = clampX((minimalUi ? 1150 : 1625) + rightBeatX * moveGain + prayDx) + travelDx;
     const badgeText = activeAct?.badge || `PHẦN ${activeSceneIdx + 1}`;
     const badgeW = Math.max(240, Math.min(440, badgeText.length * 14 + 48));
 
