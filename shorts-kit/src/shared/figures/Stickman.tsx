@@ -1479,11 +1479,17 @@ export const Stickman: React.FC<{
     const hairFill = age === "elder" ? "#D1D5DB" : "#241812";
     return (
       <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale * (look ? AGE_SCALE[age] : 1)})`} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" stroke={LIMB_OUTLINE}>
-        <ellipse cx={0} cy={6} rx={180} ry={14} fill="rgba(15, 23, 42, 0.35)" stroke="none" />
-        {/* bamboo bed: headboard, legs, mat */}
-        <rect x={-182} y={-104} width={20} height={108} rx={5} fill="#6B4226" strokeWidth={4} />
-        <rect x={162} y={-70} width={18} height={74} rx={5} fill="#6B4226" strokeWidth={4} />
-        <rect x={-170} y={-46} width={340} height={22} rx={6} fill="#8B5A2B" strokeWidth={4} />
+        <g transform="scale(1.15)">
+        <ellipse cx={0} cy={6} rx={196} ry={15} fill="rgba(15, 23, 42, 0.35)" stroke="none" />
+        {/* a tall old wooden bed: high legs, carved arched headboard, footboard */}
+        {[-176, -120, 128, 158].map((lx) => <rect key={lx} x={lx} y={-62} width={16} height={64} rx={4} fill="#5A3720" strokeWidth={4} />)}
+        <g transform="translate(0 -36)">
+        <path d="M -190 4 L -190 -122 Q -190 -150 -172 -156 Q -160 -168 -148 -156 Q -134 -150 -134 -122 L -134 4 Z" fill="#6B4226" strokeWidth={4} />
+        <rect x={-180} y={-128} width={36} height={48} rx={6} fill="#5A3720" strokeWidth={3} />
+        <path d="M -170 -116 q 8 -10 16 0 q -8 10 -16 0 Z" fill="#8B5A2B" strokeWidth={2} />
+        <path d="M 156 4 L 156 -78 Q 156 -94 170 -96 Q 184 -94 184 -78 L 184 4 Z" fill="#6B4226" strokeWidth={4} />
+        <rect x={-176} y={-46} width={344} height={24} rx={6} fill="#8B5A2B" strokeWidth={4} />
+        <path d="M -150 -34 H 140" stroke="#5A3720" strokeWidth={3} />
         <rect x={-166} y={-62} width={332} height={18} rx={7} fill="#C9A66B" strokeWidth={3.5} />
         <ellipse cx={-122} cy={-70} rx={44} ry={17} fill="#E8E2D0" strokeWidth={3.5} />
         {/* head on the pillow, turned to the viewer */}
@@ -1498,6 +1504,8 @@ export const Stickman: React.FC<{
         <path d={`M -84 -62 Q -70 ${-104 - breath} -20 ${-96 - breath} Q 40 ${-90 - breath} 96 -82 Q 120 -92 142 -78 Q 164 -64 166 -52 L -86 -50 Z`} fill="#7C3F3F" strokeWidth={4} />
         <path d={`M -66 -66 Q -50 ${-92 - breath} -30 ${-84 - breath}`} fill="none" stroke="#A86060" strokeWidth={5} />
         <circle cx={-52} cy={-70} r={9} fill={SKIN} strokeWidth={3} />
+        </g>
+        </g>
       </g>
     );
   }
