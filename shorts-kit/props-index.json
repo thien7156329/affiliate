@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-11-30T17:04:07.439Z",
+ "updatedAt": "2026-12-02T03:27:31.459Z",
  "bucket": "s3-affiliate",
  "prefix": "dao-cu-tao-video/",
  "items": {
@@ -5695,7 +5695,7 @@
     "friendly",
     "math"
    ],
-   "prompt": "Cozy caf\u00e9 at golden hour, chalkboard menu on back wall doodled with math symbols and a small robot, warm sunlight through windows, cheerful mood, empty wooden floor in bottom third",
+   "prompt": "Cozy café at golden hour, chalkboard menu on back wall doodled with math symbols and a small robot, warm sunlight through windows, cheerful mood, empty wooden floor in bottom third",
    "aspect": "9:16",
    "tone": "default",
    "source": "shorts-kit/public/img/bg-library/t-6f4334682520.png",
@@ -6168,7 +6168,8 @@
    "aspect": "16:9",
    "tone": "spirit",
    "source": "shorts-kit\\public\\img\\bg-library\\w-c3bdf7a06d0b.png",
-   "addedAt": "2026-11-26T16:22:53.648Z"
+   "addedAt": "2026-11-26T16:22:53.648Z",
+   "floor": 0.88
   },
   "87c5c4fe535a025cacc2bd2af03eadb288c9d7e0": {
    "key": "dao-cu-tao-video/bg-library/87c5c4fe53-w-b3357e3d98ac.png",
@@ -6187,7 +6188,8 @@
    "aspect": "16:9",
    "tone": "spirit",
    "source": "shorts-kit\\public\\img\\bg-library\\w-b3357e3d98ac.png",
-   "addedAt": "2026-11-26T16:23:08.739Z"
+   "addedAt": "2026-11-26T16:23:08.739Z",
+   "floor": 0.88
   },
   "57058ad8e4764769bd7eacff60e7cd90f19eb056": {
    "key": "dao-cu-tao-video/bg-library/57058ad8e4-w-8be92056ab9d.png",
@@ -6246,7 +6248,8 @@
    "aspect": "16:9",
    "tone": "spirit",
    "source": "shorts-kit\\public\\img\\bg-library\\w-2863006b828c.png",
-   "addedAt": "2026-11-26T16:23:50.694Z"
+   "addedAt": "2026-11-26T16:23:50.694Z",
+   "floor": 0.85
   },
   "5d21477e9f9056ccdeac587759c809121348954a": {
    "key": "dao-cu-tao-video/bg-library/5d21477e9f-w-bee0cf008f35.png",
@@ -6419,7 +6422,8 @@
    "aspect": "16:9",
    "tone": "spirit",
    "source": "shorts-kit\\public\\img\\bg-library\\w-6e148442cfcc.png",
-   "addedAt": "2026-11-26T16:26:01.906Z"
+   "addedAt": "2026-11-26T16:26:01.906Z",
+   "floor": 0.86
   },
   "7fcf70097d89da8cddac2a95e134b47014d18d7c": {
    "key": "dao-cu-tao-video/bg-library/7fcf70097d-w-b4160d210546.png",
@@ -6438,7 +6442,8 @@
    "aspect": "16:9",
    "tone": "spirit",
    "source": "shorts-kit\\public\\img\\bg-library\\w-b4160d210546.png",
-   "addedAt": "2026-11-26T16:26:16.414Z"
+   "addedAt": "2026-11-26T16:26:16.414Z",
+   "floor": 0.86
   },
   "bdcda21e887ca113a51af1e3c375964fbb2e67a1": {
    "key": "dao-cu-tao-video/bg-library/bdcda21e88-w-fc6bb149ceb2.png",
@@ -9295,6 +9300,768 @@
    "bytes": 269902,
    "source": "data\\downloads\\temp_thumb_1795964312552.jpg",
    "addedAt": "2026-11-30T17:04:05.223Z"
+  },
+  "95e947a8f1238b16d933d89f1ec5c16d95781694": {
+   "key": "dao-cu-tao-video/bg-library/95e947a8f1-w-d0e26d2149ec.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/95e947a8f1-w-d0e26d2149ec.png",
+   "category": "bg-library",
+   "sha1": "95e947a8f1238b16d933d89f1ec5c16d95781694",
+   "bytes": 1378766,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-d0e26d2149ec.png",
+   "addedAt": "2026-12-01T16:03:49.447Z",
+   "tags": [
+    "farmhouse interior",
+    "memorial altar",
+    "candles",
+    "incense",
+    "night",
+    "eerie",
+    "china"
+   ],
+   "prompt": "Eye-level main room of an old northern Chinese brick farmhouse at night, memorial altar against the back wall with blank framed portrait, white candles, drifting incense smoke, faint shadow in the doorway, empty brick floor",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "79e77fb6315f9016ea8a6a0e99443a6510407654": {
+   "key": "dao-cu-tao-video/bg-library/79e77fb631-w-dcacd96d9118.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/79e77fb631-w-dcacd96d9118.png",
+   "category": "bg-library",
+   "sha1": "79e77fb6315f9016ea8a6a0e99443a6510407654",
+   "bytes": 1302483,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-dcacd96d9118.png",
+   "addedAt": "2026-12-01T16:04:09.674Z",
+   "tags": [
+    "northern china village",
+    "grassland",
+    "brick houses",
+    "dirt road",
+    "night",
+    "moonlight",
+    "mist"
+   ],
+   "prompt": "Rural village on the Inner Mongolia–Hebei border at night, low brick houses with tiled roofs behind, rolling dry grassland and distant hills, cold moonlight, thin mist, wide empty dirt road across the foreground",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "c3ae6618404d0cadb3d5838e58e76203dc025e7f": {
+   "key": "dao-cu-tao-video/bg-library/c3ae661840-w-61d3043c3ea9.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c3ae661840-w-61d3043c3ea9.png",
+   "category": "bg-library",
+   "sha1": "c3ae6618404d0cadb3d5838e58e76203dc025e7f",
+   "bytes": 1874766,
+   "floor": 0.86,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-61d3043c3ea9.png",
+   "addedAt": "2026-12-01T16:30:07.588Z",
+   "tags": [
+    "village road",
+    "banyan tree",
+    "dusk",
+    "mist",
+    "bamboo",
+    "mysterious"
+   ],
+   "prompt": "Quiet old Vietnamese village at dusk, brick-and-tile houses behind bamboo hedges, a large banyan tree, thin mist, one warm lit window, wide flat empty dirt road across the foreground, mysterious storytelling mood",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "3f91a84c7b0c1ec370a4515242d843fc3dcef2b2": {
+   "key": "dao-cu-tao-video/bg-library/3f91a84c7b-w-4ba2e4c39561.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/3f91a84c7b-w-4ba2e4c39561.png",
+   "category": "bg-library",
+   "sha1": "3f91a84c7b0c1ec370a4515242d843fc3dcef2b2",
+   "bytes": 1787133,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-4ba2e4c39561.png",
+   "addedAt": "2026-12-01T16:30:27.847Z",
+   "tags": [
+    "house yard",
+    "tet",
+    "peach blossom",
+    "brick house",
+    "morning",
+    "overcast"
+   ],
+   "prompt": "Front yard of the uncle's old brick house with red tiled roof during Tet, blooming peach branch, red lanterns, closed wooden doors, overcast spring morning, slightly ominous stillness, wide empty brick yard in front",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "1a05f442c4641bf46105caebd06f066d5945a187": {
+   "key": "dao-cu-tao-video/bg-library/1a05f442c4-w-c0dcfe511039.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/1a05f442c4-w-c0dcfe511039.png",
+   "category": "bg-library",
+   "sha1": "1a05f442c4641bf46105caebd06f066d5945a187",
+   "bytes": 1387052,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-c0dcfe511039.png",
+   "addedAt": "2026-12-01T16:30:48.335Z",
+   "tags": [
+    "clinic",
+    "corridor",
+    "x-ray",
+    "day",
+    "cold light",
+    "somber"
+   ],
+   "prompt": "Plain rural district clinic corridor, pale walls, wooden bench against the back wall, a chest X-ray film clipped by the window showing a dark patch, cold grey daylight, wide empty tiled floor",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "97940cbdbe35933a3b802a45b632a6c3bdb98261": {
+   "key": "dao-cu-tao-video/bg-library/97940cbdbe-w-db5f19fac158.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/97940cbdbe-w-db5f19fac158.png",
+   "category": "bg-library",
+   "sha1": "97940cbdbe35933a3b802a45b632a6c3bdb98261",
+   "bytes": 1618488,
+   "floor": 0.87,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-db5f19fac158.png",
+   "addedAt": "2026-12-01T16:31:08.947Z",
+   "tags": [
+    "altar room",
+    "mourning",
+    "incense",
+    "sutra",
+    "evening",
+    "somber"
+   ],
+   "prompt": "Altar room of the uncle's old brick house, ancestor altar with a blank black-ribboned portrait frame, smoking incense, white mourning cloth, open sutra book on a stand against the back, dim evening light, empty tiled floor",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "ca1808f9e4b92321a25757e49087eeebd89cd068": {
+   "key": "dao-cu-tao-video/bg-library/ca1808f9e4-w-dd573552fcab.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ca1808f9e4-w-dd573552fcab.png",
+   "category": "bg-library",
+   "sha1": "ca1808f9e4b92321a25757e49087eeebd89cd068",
+   "bytes": 1885094,
+   "floor": 0.81,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-dd573552fcab.png",
+   "addedAt": "2026-12-01T16:31:28.163Z",
+   "tags": [
+    "village school",
+    "schoolyard",
+    "classrooms",
+    "day",
+    "sunny",
+    "flagpole"
+   ],
+   "prompt": "Small Vietnamese village primary school, single-storey yellow classrooms, flagpole, flamboyant trees, a brick house just beyond the school wall, bright daytime, wide empty cement schoolyard across the foreground",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "d121c5f4fa6cd1ea561ca3e31ac428f15de4c3ab": {
+   "key": "dao-cu-tao-video/bg-library/d121c5f4fa-w-cb6c44c9f125.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d121c5f4fa-w-cb6c44c9f125.png",
+   "category": "bg-library",
+   "sha1": "d121c5f4fa6cd1ea561ca3e31ac428f15de4c3ab",
+   "bytes": 1205552,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-cb6c44c9f125.png",
+   "addedAt": "2026-12-01T16:31:47.736Z",
+   "tags": [
+    "teachers room",
+    "school",
+    "noon",
+    "shutters",
+    "quiet",
+    "interior"
+   ],
+   "prompt": "Simple teachers' rest room in a village school, wooden cabinet, wall clock at noon, stacked notebooks on a desk against the back wall, shuttered window with hot light stripes, quiet, empty tiled floor, no bed",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "d2caa8b29119676977589b17a086a6cbe9a580a3": {
+   "key": "dao-cu-tao-video/bg-library/d2caa8b291-w-d8feddb453f3.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d2caa8b291-w-d8feddb453f3.png",
+   "category": "bg-library",
+   "sha1": "d2caa8b29119676977589b17a086a6cbe9a580a3",
+   "bytes": 1432588,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-d8feddb453f3.png",
+   "addedAt": "2026-12-01T16:32:05.984Z",
+   "tags": [
+    "school",
+    "construction",
+    "foundation",
+    "bricks",
+    "day",
+    "cloudy"
+   ],
+   "prompt": "Village school grounds with a new medical room under construction, brick piles, sand heap, shovels and foundation trenches in the middle distance, yellow classrooms behind, cloudy day, flat empty packed earth in front",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "736294e54083eb3d6935db221aedfdee2e934141": {
+   "key": "dao-cu-tao-video/bg-library/736294e540-w-8348d2dd04e5.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/736294e540-w-8348d2dd04e5.png",
+   "category": "bg-library",
+   "sha1": "736294e54083eb3d6935db221aedfdee2e934141",
+   "bytes": 1992564,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-8348d2dd04e5.png",
+   "addedAt": "2026-12-01T16:32:24.451Z",
+   "tags": [
+    "pagoda",
+    "temple courtyard",
+    "incense urn",
+    "morning",
+    "peaceful",
+    "frangipani"
+   ],
+   "prompt": "Peaceful Vietnamese village pagoda seen straight-on, curved tiled roof, open wooden doors, frangipani trees, large incense urn in the middle distance, gentle morning light, wide empty brick courtyard across the foreground",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "19b97d344dd4b8b19bea9bd4dc5b0bb571f05f1a": {
+   "key": "dao-cu-tao-video/bg-library/19b97d344d-w-380e9029dc08.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/19b97d344d-w-380e9029dc08.png",
+   "category": "bg-library",
+   "sha1": "19b97d344dd4b8b19bea9bd4dc5b0bb571f05f1a",
+   "bytes": 1700707,
+   "floor": 0.85,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-380e9029dc08.png",
+   "addedAt": "2026-12-01T16:32:44.444Z",
+   "tags": [
+    "pagoda",
+    "ceremony",
+    "offerings",
+    "bronze bell",
+    "incense",
+    "banners"
+   ],
+   "prompt": "Pagoda ceremony for lost children, long altar with small paper clothes, toys, sweets and candles, a bronze bell beside it, prayer banners, heavy incense haze, overcast day, wide empty brick courtyard in front",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "05e59fd805a7caf91b5ab881881a0455222fb71c": {
+   "key": "dao-cu-tao-video/bg-library/05e59fd805-w-a9050b876f16.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/05e59fd805-w-a9050b876f16.png",
+   "category": "bg-library",
+   "sha1": "05e59fd805a7caf91b5ab881881a0455222fb71c",
+   "bytes": 1671833,
+   "floor": 0.86,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-a9050b876f16.png",
+   "addedAt": "2026-12-01T16:33:04.066Z",
+   "tags": [
+    "village road",
+    "roadside shrine",
+    "banyan tree",
+    "bamboo",
+    "grey sky",
+    "spiritual"
+   ],
+   "prompt": "Long old village road lined with several small tiled roadside spirit shrines, banyan tree, bamboo hedges, rice fields behind, heavy grey sky, strong otherworldly atmosphere, wide empty dirt road across the foreground",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "91c2860ad94f371d1ec952ce5e0291c0c9336fbb": {
+   "key": "dao-cu-tao-video/bg-library/91c2860ad9-w-2e90f8196681.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/91c2860ad9-w-2e90f8196681.png",
+   "category": "bg-library",
+   "sha1": "91c2860ad94f371d1ec952ce5e0291c0c9336fbb",
+   "bytes": 1231036,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-2e90f8196681.png",
+   "addedAt": "2026-12-01T16:33:21.628Z",
+   "tags": [
+    "village lane",
+    "night",
+    "dark",
+    "bamboo",
+    "oil lamp",
+    "eerie"
+   ],
+   "prompt": "Pitch-dark village dirt lane at night with no street lamps, brick walls and bamboo hedges on both sides, a few faint oil-lamp windows far off, thin moon, deep blue shadows, empty path in front",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "4489de83de0098bc41478fa2a55bd2399d2ac850": {
+   "key": "dao-cu-tao-video/bg-library/4489de83de-w-77fe0951ee24.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4489de83de-w-77fe0951ee24.png",
+   "category": "bg-library",
+   "sha1": "4489de83de0098bc41478fa2a55bd2399d2ac850",
+   "bytes": 1244896,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-77fe0951ee24.png",
+   "addedAt": "2026-12-01T16:33:41.805Z",
+   "tags": [
+    "house interior",
+    "oil lamp",
+    "night",
+    "window",
+    "storytelling",
+    "countryside"
+   ],
+   "prompt": "Inside the narrator's childhood countryside house at night, wooden cabinet, ancestor shelf, a glowing oil lamp on a shelf against the back wall, barred window showing darkness, warm yet uneasy light, empty tiled floor",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "38075106ae0bfbc267f559b7fcee2d89b010d943": {
+   "key": "dao-cu-tao-video/bg-library/38075106ae-w-a3e383bde86a.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/38075106ae-w-a3e383bde86a.png",
+   "category": "bg-library",
+   "sha1": "38075106ae0bfbc267f559b7fcee2d89b010d943",
+   "bytes": 1579341,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-a3e383bde86a.png",
+   "addedAt": "2026-12-01T16:34:01.587Z"
+  },
+  "310568b9b2d4d98c0da39d34c5c9b6d944ed4b01": {
+   "key": "dao-cu-tao-video/bg-library/310568b9b2-w-94285e5ce180.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/310568b9b2-w-94285e5ce180.png",
+   "category": "bg-library",
+   "sha1": "310568b9b2d4d98c0da39d34c5c9b6d944ed4b01",
+   "bytes": 1725660,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-94285e5ce180.png",
+   "addedAt": "2026-12-01T16:34:19.550Z",
+   "tags": [
+    "village crossroads",
+    "storm lantern",
+    "banyan tree",
+    "night",
+    "shadows",
+    "quiet"
+   ],
+   "prompt": "Village crossroads at night near an old banyan tree, an old storm lantern glowing on a low wall, brick houses shuttered, long shadows, quiet watchful mood, wide empty dirt road across the foreground, show exactly the place and objects described, nothing else",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "80df4d851433c4b3b9c65460dd61c56da849c4c9": {
+   "key": "dao-cu-tao-video/bg-library/80df4d8514-w-6b0b2050e5ab.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/80df4d8514-w-6b0b2050e5ab.png",
+   "category": "bg-library",
+   "sha1": "80df4d851433c4b3b9c65460dd61c56da849c4c9",
+   "bytes": 1672193,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-6b0b2050e5ab.png",
+   "addedAt": "2026-12-01T16:34:38.746Z",
+   "tags": [
+    "rural road",
+    "street lamps",
+    "night",
+    "modern village",
+    "bright",
+    "gates"
+   ],
+   "prompt": "Present-day rural Vietnamese road at night, bright electric street lamps reaching up to house gates, neat brick houses, power lines, clean and safe atmosphere, wide empty concrete road across the foreground",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "5cc9d05554a21ef4c746cf25c5641f8628a03bd7": {
+   "key": "dao-cu-tao-video/bg-library/5cc9d05554-w-a2d550f2b617.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5cc9d05554-w-a2d550f2b617.png",
+   "category": "bg-library",
+   "sha1": "5cc9d05554a21ef4c746cf25c5641f8628a03bd7",
+   "bytes": 1489934,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-a2d550f2b617.png",
+   "addedAt": "2026-12-01T16:34:58.018Z",
+   "tags": [
+    "village path",
+    "stray dog",
+    "dusk",
+    "culvert",
+    "bamboo",
+    "countryside"
+   ],
+   "prompt": "Old countryside dirt path at dusk, a skinny unfamiliar dog standing in the middle distance, bamboo hedges, brick walls, a large drain culvert opening beside the path, orange fading sky, empty path in front",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "ca0668315b76a9a43cdd075e263856bf68fda35d": {
+   "key": "dao-cu-tao-video/bg-library/ca0668315b-w-665104c62330.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ca0668315b-w-665104c62330.png",
+   "category": "bg-library",
+   "sha1": "ca0668315b76a9a43cdd075e263856bf68fda35d",
+   "bytes": 1382207,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-665104c62330.png",
+   "addedAt": "2026-12-01T16:35:17.399Z",
+   "tags": [
+    "village pond",
+    "lift net",
+    "full moon",
+    "night",
+    "fishing",
+    "flamboyant tree"
+   ],
+   "prompt": "Village pond under a bright full moon, a bamboo-framed fishing lift net over the water in the middle distance, flamboyant tree with bare knobby trunk on the bank, silver ripples, flat empty dry bank in front",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "343506e0b3a9304c90b0cc2f8e17a6a0ce7fc915": {
+   "key": "dao-cu-tao-video/bg-library/343506e0b3-w-d22d8e3234fd.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/343506e0b3-w-d22d8e3234fd.png",
+   "category": "bg-library",
+   "sha1": "343506e0b3a9304c90b0cc2f8e17a6a0ce7fc915",
+   "bytes": 2039582,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-d22d8e3234fd.png",
+   "addedAt": "2026-12-01T16:35:37.324Z",
+   "tags": [
+    "house yard",
+    "morning",
+    "areca palm",
+    "teapot",
+    "countryside",
+    "quiet"
+   ],
+   "prompt": "Grandfather's old brick countryside house front yard in early morning, wooden doors open, teapot on a bench against the wall, areca palms, soft golden light, quiet serious mood, wide empty brick yard",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "28c97b3fa0fb5ba26549f25f73872d016ac5bc3a": {
+   "key": "dao-cu-tao-video/bg-library/28c97b3fa0-w-67ac093d0e68.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/28c97b3fa0-w-67ac093d0e68.png",
+   "category": "bg-library",
+   "sha1": "28c97b3fa0fb5ba26549f25f73872d016ac5bc3a",
+   "bytes": 1263122,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-67ac093d0e68.png",
+   "addedAt": "2026-12-01T16:35:55.340Z",
+   "tags": [
+    "construction site",
+    "scaffolding",
+    "cement",
+    "day",
+    "hazy",
+    "work"
+   ],
+   "prompt": "Distant construction site far from home, half-built brick building with bamboo scaffolding, cement bags, sand piles, wheelbarrow in the middle distance, hot hazy daylight, flat empty packed earth across the foreground",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "9dcd3b2c884a1fcd1c38e00b4820351be01e9d53": {
+   "key": "dao-cu-tao-video/bg-library/9dcd3b2c88-w-75d334f713f0.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9dcd3b2c88-w-75d334f713f0.png",
+   "category": "bg-library",
+   "sha1": "9dcd3b2c884a1fcd1c38e00b4820351be01e9d53",
+   "bytes": 1648529,
+   "floor": 0.87,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-75d334f713f0.png",
+   "addedAt": "2026-12-01T16:36:15.202Z",
+   "tags": [
+    "village alley",
+    "funeral",
+    "wreaths",
+    "mourning",
+    "overcast",
+    "incense"
+   ],
+   "prompt": "Narrow village alley with a funeral at a neighbour's brick house, white mourning banners, black-and-white awning, wreaths, smoking incense table, grey overcast day, wide empty alley ground in the foreground",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "4a76f013827377ca0aa16d15cc90b5c841e4e3b2": {
+   "key": "dao-cu-tao-video/bg-library/4a76f01382-w-b34669329674.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4a76f01382-w-b34669329674.png",
+   "category": "bg-library",
+   "sha1": "4a76f013827377ca0aa16d15cc90b5c841e4e3b2",
+   "bytes": 1216031,
+   "floor": 0.87,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-b34669329674.png",
+   "addedAt": "2026-12-01T16:36:35.904Z",
+   "tags": [
+    "alley",
+    "shuttered window",
+    "midnight",
+    "shadow",
+    "brick house",
+    "eerie"
+   ],
+   "prompt": "Outside Uncle Binh's brick house at midnight, a closed wooden shuttered window facing the narrow alley, a thin dark shadow cast beside it, faint moonlight, cold eerie silence, empty alley ground in front",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "f8deaa85433d5b4df948fc4348c11fbf38ab2da7": {
+   "key": "dao-cu-tao-video/bg-library/f8deaa8543-w-257ae1ced9a7.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/f8deaa8543-w-257ae1ced9a7.png",
+   "category": "bg-library",
+   "sha1": "f8deaa85433d5b4df948fc4348c11fbf38ab2da7",
+   "bytes": 1498424,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-257ae1ced9a7.png",
+   "addedAt": "2026-12-01T16:36:55.545Z",
+   "tags": [
+    "village alley",
+    "black shadow",
+    "midnight",
+    "mist",
+    "moonlight",
+    "ghost"
+   ],
+   "prompt": "End of the narrow village alley at midnight, a black shadowy human shape in the middle distance dissolving into mist, brick walls, bamboo hedge, pale moonlight, tense mood, wide empty alley ground in front",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "cd43be3a5bf7efb0cda024209eefc0da705a4cf3": {
+   "key": "dao-cu-tao-video/bg-library/cd43be3a5b-t-909e8f8314ef.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/cd43be3a5b-t-909e8f8314ef.png",
+   "category": "bg-library",
+   "sha1": "cd43be3a5bf7efb0cda024209eefc0da705a4cf3",
+   "bytes": 1178591,
+   "floor": 0.82,
+   "source": "shorts-kit/public/img/bg-library/t-909e8f8314ef.png",
+   "addedAt": "2026-12-02T03:23:14.726Z",
+   "tags": [
+    "memorial",
+    "portrait",
+    "candles",
+    "financial district",
+    "dusk",
+    "solemn"
+   ],
+   "prompt": "Dim memorial hall of a financial district at dusk, tall window with city skyline, a framed black-and-white portrait of an elderly man on a stand with white flowers and candles at the back wall, empty polished floor, solemn mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "683b40018039d7ee8c97911e59cb872de87b75fe": {
+   "key": "dao-cu-tao-video/bg-library/683b400180-t-913594884ade.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/683b400180-t-913594884ade.png",
+   "category": "bg-library",
+   "sha1": "683b40018039d7ee8c97911e59cb872de87b75fe",
+   "bytes": 1392075,
+   "floor": 0.75,
+   "source": "shorts-kit/public/img/bg-library/t-913594884ade.png",
+   "addedAt": "2026-12-02T03:23:34.026Z",
+   "tags": [
+    "omaha",
+    "modest house",
+    "suburban street",
+    "golden hour",
+    "humble",
+    "calm"
+   ],
+   "prompt": "Quiet suburban Omaha street at golden hour, a modest two-storey brick house with a small porch and tidy lawn in the middle distance, empty paved road across the foreground, calm humble mood, clear sky",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "b490e53f1c12b9cdfba682b38e82d02e70a2bf95": {
+   "key": "dao-cu-tao-video/bg-library/b490e53f1c-t-e2460310f127.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b490e53f1c-t-e2460310f127.png",
+   "category": "bg-library",
+   "sha1": "b490e53f1c12b9cdfba682b38e82d02e70a2bf95",
+   "bytes": 1160209,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-e2460310f127.png",
+   "addedAt": "2026-12-02T03:23:55.050Z",
+   "tags": [
+    "1940s",
+    "brokerage office",
+    "stock board",
+    "small town",
+    "bicycle",
+    "nostalgic",
+    "day"
+   ],
+   "prompt": "1940s small-town American street in sunlight, an old brokerage office storefront with a stock ticker board in the window, a bicycle leaning on the wall, empty dirt-and-pavement sidewalk in the foreground, nostalgic sepia tone",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "4bb4701d14410dd43599e0103302780716b3cd81": {
+   "key": "dao-cu-tao-video/bg-library/4bb4701d14-t-eeb94cb21b6d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4bb4701d14-t-eeb94cb21b6d.png",
+   "category": "bg-library",
+   "sha1": "4bb4701d14410dd43599e0103302780716b3cd81",
+   "bytes": 1349197,
+   "floor": 0.85,
+   "source": "shorts-kit/public/img/bg-library/t-eeb94cb21b6d.png",
+   "addedAt": "2026-12-02T03:24:16.833Z",
+   "tags": [
+    "study",
+    "bookshelves",
+    "globe",
+    "newspaper clippings",
+    "lamp light",
+    "thoughtful"
+   ],
+   "prompt": "Warm old-fashioned study with wooden bookshelves and a crystal ball-like glass globe on a shelf, newspaper clippings pinned on the back wall, soft lamp light, empty wooden floor in the foreground, thoughtful mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "f6f0b032487a8d754a80ece973d6e004a08a73ae": {
+   "key": "dao-cu-tao-video/bg-library/f6f0b03248-t-b5a83811aea7.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/f6f0b03248-t-b5a83811aea7.png",
+   "category": "bg-library",
+   "sha1": "f6f0b032487a8d754a80ece973d6e004a08a73ae",
+   "bytes": 1478502,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-b5a83811aea7.png",
+   "addedAt": "2026-12-02T03:24:39.060Z",
+   "tags": [
+    "stock exchange",
+    "charts",
+    "screens",
+    "marble floor",
+    "tense",
+    "indoor",
+    "day"
+   ],
+   "prompt": "Modern stock exchange hall in the background, large screens with green and red falling and rising charts on the back wall, a lone calm lighthouse painting among them, empty clean marble floor in the foreground, tense yet steady mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "8c8364736bf015a88c9dbe8740d9029abfa9cfd5": {
+   "key": "dao-cu-tao-video/bg-library/8c8364736b-t-25f8be95cbda.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/8c8364736b-t-25f8be95cbda.png",
+   "category": "bg-library",
+   "sha1": "8c8364736bf015a88c9dbe8740d9029abfa9cfd5",
+   "bytes": 1499872,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-25f8be95cbda.png",
+   "addedAt": "2026-12-02T03:24:59.411Z",
+   "tags": [
+    "financial crisis",
+    "red chart",
+    "storm",
+    "city street",
+    "dusk",
+    "rain",
+    "tense"
+   ],
+   "prompt": "Stormy city financial street at dusk, tall bank towers in the distance, red crashing chart on a huge billboard, rain and wind-blown papers, empty wet pavement in the foreground, a single steady street lamp glowing",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "894d4d820fe9994dd5944dcb10b08b9b523fdeba": {
+   "key": "dao-cu-tao-video/bg-library/894d4d820f-t-3e9998b046cd.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/894d4d820f-t-3e9998b046cd.png",
+   "category": "bg-library",
+   "sha1": "894d4d820fe9994dd5944dcb10b08b9b523fdeba",
+   "bytes": 1507599,
+   "floor": 0.75,
+   "source": "shorts-kit/public/img/bg-library/t-3e9998b046cd.png",
+   "addedAt": "2026-12-02T03:25:20.628Z",
+   "tags": [
+    "old house",
+    "omaha",
+    "donation",
+    "charity",
+    "gate",
+    "morning",
+    "humble"
+   ],
+   "prompt": "Plain old stucco house with a small front door and modest garden gate in Omaha, a charity donation box and a golden heart emblem on a sign by the fence, soft morning light, empty paved driveway in the foreground",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "423a1745ac7cfb56ec2c638266f5f5bc4eb5596d": {
+   "key": "dao-cu-tao-video/bg-library/423a1745ac-t-1bf647f211cb.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/423a1745ac-t-1bf647f211cb.png",
+   "category": "bg-library",
+   "sha1": "423a1745ac7cfb56ec2c638266f5f5bc4eb5596d",
+   "bytes": 1242136,
+   "floor": 0.82,
+   "source": "shorts-kit/public/img/bg-library/t-1bf647f211cb.png",
+   "addedAt": "2026-12-02T03:25:42.506Z",
+   "tags": [
+    "tech office",
+    "lobby",
+    "glass walls",
+    "books",
+    "daylight",
+    "respectful"
+   ],
+   "prompt": "Bright modern tech office lobby with glass walls and a wall of framed quotes, a bookshelf with a few classic books, soft daylight, empty wooden floor across the foreground, respectful quiet mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "0d3aba9090af8f164650817a629891b21003d906": {
+   "key": "dao-cu-tao-video/bg-library/0d3aba9090-t-758603738d94.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/0d3aba9090-t-758603738d94.png",
+   "category": "bg-library",
+   "sha1": "0d3aba9090af8f164650817a629891b21003d906",
+   "bytes": 1482896,
+   "floor": 0.82,
+   "source": "shorts-kit/public/img/bg-library/t-758603738d94.png",
+   "addedAt": "2026-12-02T03:26:02.766Z",
+   "tags": [
+    "humble kitchen",
+    "simple life",
+    "morning light",
+    "tiles",
+    "gentle",
+    "indoor"
+   ],
+   "prompt": "Simple humble kitchen with a plain wooden cabinet and a small window, a burger and cola paper bag on a shelf at the back, warm morning light, empty tiled floor in the foreground, gentle mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "8aed2c62a2c0b0a5dface1abfdfab7542a4393ec": {
+   "key": "dao-cu-tao-video/bg-library/8aed2c62a2-t-4f2069c8f0db.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/8aed2c62a2-t-4f2069c8f0db.png",
+   "category": "bg-library",
+   "sha1": "8aed2c62a2c0b0a5dface1abfdfab7542a4393ec",
+   "bytes": 1208356,
+   "floor": 0.78,
+   "source": "shorts-kit/public/img/bg-library/t-4f2069c8f0db.png",
+   "addedAt": "2026-12-02T03:26:27.113Z",
+   "tags": [
+    "library",
+    "shareholder letters",
+    "lamp",
+    "evening",
+    "reflective",
+    "bookshelves"
+   ],
+   "prompt": "Quiet library reading room at evening, tall shelves filled with stacks of annual shareholder letters and open pages glowing under a desk lamp at the back wall, empty wooden floor in the foreground, reflective mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "30b220680c9eb9dc4a3eaf5d7a6aa6934f093194": {
+   "key": "dao-cu-tao-video/bg-library/30b220680c-t-a1b1eb69e12a.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/30b220680c-t-a1b1eb69e12a.png",
+   "category": "bg-library",
+   "sha1": "30b220680c9eb9dc4a3eaf5d7a6aa6934f093194",
+   "bytes": 1704607,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-a1b1eb69e12a.png",
+   "addedAt": "2026-12-02T03:26:48.469Z"
+  },
+  "f3406556869c57e986dd09d093d62d569d957abd": {
+   "key": "dao-cu-tao-video/bg-library/f340655686-t-3bf0ec283486.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/f340655686-t-3bf0ec283486.png",
+   "category": "bg-library",
+   "sha1": "f3406556869c57e986dd09d093d62d569d957abd",
+   "bytes": 1903602,
+   "floor": 0.82,
+   "source": "shorts-kit/public/img/bg-library/t-3bf0ec283486.png",
+   "addedAt": "2026-12-02T03:27:08.772Z",
+   "tags": [
+    "memorial garden",
+    "sunset",
+    "tree",
+    "flowers",
+    "hopeful",
+    "gravel path"
+   ],
+   "prompt": "Memorial garden at sunset, a stone bench and a tall tree with warm glowing light behind, white flowers and a small framed photo placed at the back, empty gravel path in the foreground, hopeful mood, absolutely no people, no faces, no human figures anywhere",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "745cdf64f8f295015b43c28127696259de61bff9": {
+   "key": "dao-cu-tao-video/bg-library/745cdf64f8-t-3695152af4c9.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/745cdf64f8-t-3695152af4c9.png",
+   "category": "bg-library",
+   "sha1": "745cdf64f8f295015b43c28127696259de61bff9",
+   "bytes": 1441589,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-3695152af4c9.png",
+   "addedAt": "2026-12-02T03:27:30.866Z",
+   "tags": [
+    "city plaza",
+    "clock tower",
+    "dawn",
+    "rain",
+    "patience",
+    "stock exchange",
+    "calm"
+   ],
+   "prompt": "Rain-washed city plaza in front of a stock exchange building at dawn, a large clock tower in the middle distance, rippling puddles, gentle sunrise breaking through clouds, empty plaza floor in the foreground, patient calm mood",
+   "aspect": "9:16",
+   "tone": "default"
   }
  }
 }

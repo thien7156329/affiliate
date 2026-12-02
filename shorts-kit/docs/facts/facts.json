@@ -1934,5 +1934,28 @@
         ]
       }
     ]
+  },
+  {
+    "id": "f-studio-gioi-tai-chinh-",
+    "claim": "Giới tài chính, công nghệ tiếc thương tỉ phú Warren Buffett: 'Chúng ta đã mất một huyền thoại'. Sự ra đi của tỉ phú Warren Buffett để lại ni",
+    "value": "gioi-tai-chinh-cong-nghe-tiec-thuong",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-02",
+    "usedIn": [
+      {
+        "video": "gioi-tai-chinh-cong-nghe-tiec-thuong",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
   }
 ]
