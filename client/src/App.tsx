@@ -15,6 +15,7 @@ import { VideoPlayerModal } from './components/video/VideoPlayerModal';
 import { GenerateVideoModal } from './components/modals/GenerateVideoModal';
 import { Lightbox } from './components/common/Lightbox';
 import { ShortsStudioSection } from './components/shorts/ShortsStudioSection';
+import { PayQrSection } from './components/pay/PayQrSection';
 import { Product, VideoItem } from './types';
 
 export const AppContent: React.FC = () => {
@@ -239,6 +240,14 @@ export const AppContent: React.FC = () => {
                 onVideoSynced={() => loadVideos(1)}
                 onOpenPublishModal={(v) => setSelectedVideo(v)}
               />
+            </>
+          ) : activeSection === 'pay-qr' ? (
+            <>
+              <div className="page-header">
+                <h1>Quét QR thanh toán</h1>
+                <p>Quét mã VietQR, kiểm tra người nhận & số tiền, rồi mở MoMo để tự xác nhận chuyển</p>
+              </div>
+              <PayQrSection />
             </>
           ) : activeSection === 'long-studio' ? (
             <>

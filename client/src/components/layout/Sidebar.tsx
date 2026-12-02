@@ -62,6 +62,14 @@ export const Sidebar: React.FC<SidebarProps> = memo(({
           <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><polygon points="10 8 15 10.5 10 13 10 8" fill="currentColor" stroke="none"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
           Video Dài 16:9 (AI)
         </a>
+
+        <a
+          className={`nav-item ${activeSection === 'pay-qr' ? 'active' : ''}`}
+          onClick={() => handleSelect('pay-qr')}
+        >
+          <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3"/></svg>
+          Quét QR thanh toán
+        </a>
       </aside>
 
       <div
