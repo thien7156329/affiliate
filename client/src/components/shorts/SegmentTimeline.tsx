@@ -9,11 +9,11 @@ export type TimelineLine = { i: number; scene: string; text: string; start: numb
 export type SegmentFix = { from: number; to: number; note: string; redrawBackground?: boolean; at?: string; status?: string };
 
 const SCENE_COLORS: Record<string, string> = {
-  hook: '#38bdf8',
-  problem: '#f59e0b',
+  hook: '#60a5fa',
+  problem: '#818cf8',
   layer1: '#a78bfa',
-  layer2: '#34d399',
-  hardest: '#f87171',
+  layer2: '#c084fc',
+  hardest: '#e879f9',
   payoff: '#f472b6',
   share: '#94a3b8',
 };
@@ -41,6 +41,7 @@ export const SegmentTimeline: React.FC<{
   const [note, setNote] = useState('');
   const [redraw, setRedraw] = useState(false);
   const [sending, setSending] = useState(false);
+  const [hover, setHover] = useState<number | null>(null);
   const total = useMemo(() => Math.max(1, ...lines.map((l) => l.end)), [lines]);
 
   useEffect(() => {
@@ -106,58 +107,132 @@ export const SegmentTimeline: React.FC<{
     }
   };
 
+  // positions by time: every line sits where it is spoken, with a small gap between lines
+  const pos = (t: number) => (t / total) * 100;
+  const sceneBands = (() => {
+    const out: { scene: string; from: number; to: number; n: number }[] = [];
+    for (const l of lines) {
+      const last = out[out.length - 1];
+      if (last && last.scene === l.scene) last.to = l.end;
+      else out.push({ scene: l.scene, from: l.start, to: l.end, n: out.length + 1 });
+    }
+    return out;
+  })();
+  const ticks = Array.from({ length: 6 }, (_, k) => (total * k) / 5);
+
   return (
-    <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '10px 12px', userSelect: 'none' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '6px', gap: '8px', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '12px', fontWeight: 700, color: '#e2e8f0' }}>🎬 Dòng thời gian từng câu</span>
-        <span style={{ fontSize: '11px', color: '#64748b' }}>Bấm để tua • kéo hoặc Shift+bấm để chọn đoạn lỗi</span>
+    <div style={{ background: 'linear-gradient(180deg,#0f172a,#0b1220)', border: '1px solid #1e293b', borderRadius: '12px', padding: '12px 14px 10px', userSelect: 'none' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#e2e8f0' }}>Dòng thời gian từng câu</span>
+        <span style={{ fontSize: '11px', color: '#64748b' }}>Bấm để tua · kéo hoặc Shift+bấm để chọn đoạn lỗi</span>
       </div>
 
-      {/* the strip: one block per line */}
-      <div style={{ position: 'relative', display: 'flex', height: '34px', borderRadius: '6px', overflow: 'hidden', background: '#020617' }}>
+      {/* chapter bands */}
+      <div style={{ position: 'relative', height: '16px', marginBottom: '4px' }}>
+        {sceneBands.map((b) => (
+          <div
+            key={`${b.scene}-${b.from}`}
+            style={{ position: 'absolute', left: `${pos(b.from)}%`, width: `${Math.max(0.5, pos(b.to) - pos(b.from))}%`, fontSize: '10px', color: '#64748b', overflow: 'hidden', whiteSpace: 'nowrap', borderLeft: '1px solid #1e293b', paddingLeft: '4px' }}
+          >
+            Phần {b.n}
+          </div>
+        ))}
+      </div>
+
+      {/* the track */}
+      <div style={{ position: 'relative', height: '26px' }} onMouseLeave={() => setHover(null)}>
+        <div style={{ position: 'absolute', inset: '5px 0', borderRadius: '8px', background: '#020617', boxShadow: 'inset 0 1px 2px rgba(0,0,0,.6)' }} />
         {lines.map((l) => {
-          const w = Math.max(0.4, ((l.end - l.start + 0.35) / (total + 0.35 * lines.length)) * 100);
           const c = SCENE_COLORS[l.scene] ?? '#64748b';
+          const done = l.end <= now;
+          const cur = playing === l.i;
           const f = fixedAt(l.i);
           return (
             <div
               key={l.i}
-              title={`Câu ${l.i + 1} • ${fmt(l.start)}\n${l.text}`}
               onMouseDown={(e) => down(l.i, e)}
-              onMouseEnter={() => enter(l.i)}
+              onMouseEnter={() => {
+                enter(l.i);
+                setHover(l.i);
+              }}
               style={{
-                width: `${w}%`,
+                position: 'absolute',
+                top: cur || hover === l.i ? '3px' : '7px',
+                bottom: cur || hover === l.i ? '3px' : '7px',
+                left: `calc(${pos(l.start)}% + 1px)`,
+                width: `calc(${Math.max(0.3, pos(l.end) - pos(l.start))}% - 2px)`,
                 minWidth: '3px',
-                borderRight: '1px solid #020617',
-                background: inSel(l.i) ? '#fde047' : c,
-                opacity: inSel(l.i) ? 1 : playing === l.i ? 1 : 0.55,
+                borderRadius: '4px',
+                background: c,
+                opacity: cur ? 1 : done ? 0.75 : 0.32,
                 cursor: 'pointer',
-                position: 'relative',
-                boxShadow: playing === l.i ? 'inset 0 -4px 0 #ffffff' : undefined,
+                transition: 'top .15s, bottom .15s, opacity .2s',
+                boxShadow: cur ? `0 0 10px ${c}` : undefined,
               }}
             >
-              {f ? <span style={{ position: 'absolute', top: 1, right: 1, fontSize: '9px' }}>{f.status === 'done' ? '✅' : f.status === 'error' ? '⚠️' : '⏳'}</span> : null}
+              {f ? <span style={{ position: 'absolute', top: '-7px', left: '50%', width: 6, height: 6, marginLeft: -3, borderRadius: 3, background: f.status === 'done' ? '#22c55e' : f.status === 'error' ? '#ef4444' : '#f59e0b' }} /> : null}
             </div>
           );
         })}
+        {/* chosen stretch */}
+        {range && (
+          <div
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: `${pos(lines[range[0]].start)}%`,
+              width: `${Math.max(0.6, pos(lines[range[1]].end) - pos(lines[range[0]].start))}%`,
+              border: '2px solid #fde047',
+              borderRadius: '8px',
+              background: 'rgba(253,224,71,.14)',
+              pointerEvents: 'none',
+            }}
+          />
+        )}
         {/* playhead */}
-        <div style={{ position: 'absolute', top: 0, bottom: 0, width: '2px', background: '#fff', left: `${Math.min(100, (now / total) * 100)}%`, pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', top: '-2px', bottom: '-2px', width: '2px', marginLeft: '-1px', borderRadius: 1, background: '#f8fafc', left: `${Math.min(100, pos(now))}%`, pointerEvents: 'none', boxShadow: '0 0 6px rgba(255,255,255,.6)' }}>
+          <div style={{ position: 'absolute', top: '-4px', left: '-4px', width: 10, height: 10, borderRadius: 5, background: '#f8fafc' }} />
+        </div>
+        {/* hover card */}
+        {hover !== null && !dragging && (
+          <div
+            style={{
+              position: 'absolute',
+              bottom: '32px',
+              left: `clamp(0px, calc(${pos(lines[hover].start)}% - 110px), calc(100% - 240px))`,
+              width: '240px',
+              background: '#111827',
+              border: '1px solid #334155',
+              borderRadius: '8px',
+              padding: '7px 9px',
+              fontSize: '11.5px',
+              color: '#e2e8f0',
+              boxShadow: '0 8px 24px rgba(0,0,0,.45)',
+              pointerEvents: 'none',
+              zIndex: 5,
+            }}
+          >
+            <div style={{ color: '#94a3b8', fontSize: '10.5px', marginBottom: 2 }}>
+              Câu {hover + 1} · {fmt(lines[hover].start)}
+            </div>
+            {lines[hover].text}
+          </div>
+        )}
       </div>
-      <div style={{ display: 'flex', gap: '10px', marginTop: '5px', flexWrap: 'wrap' }}>
-        {Object.entries(SCENE_COLORS)
-          .filter(([k]) => lines.some((l) => l.scene === k))
-          .map(([k, c]) => (
-            <span key={k} style={{ fontSize: '10px', color: '#94a3b8', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: c, display: 'inline-block' }} />
-              {k}
-            </span>
-          ))}
+      {/* time ticks */}
+      <div style={{ position: 'relative', height: '14px', marginTop: '2px' }}>
+        {ticks.map((t, k) => (
+          <span key={k} style={{ position: 'absolute', left: `${pos(t)}%`, transform: k === 0 ? 'none' : k === ticks.length - 1 ? 'translateX(-100%)' : 'translateX(-50%)', fontSize: '10px', color: '#475569' }}>
+            {fmt(t)}
+          </span>
+        ))}
       </div>
 
       {/* the line being played */}
       {playing !== undefined && !range && (
-        <div style={{ marginTop: '8px', fontSize: '12px', color: '#cbd5e1' }}>
-          <b style={{ color: '#38bdf8' }}>Câu {playing + 1}</b> · {lines[playing].text}
+        <div style={{ marginTop: '8px', fontSize: '12px', color: '#cbd5e1', background: '#020617', borderRadius: '8px', padding: '7px 10px', borderLeft: `3px solid ${SCENE_COLORS[lines[playing].scene] ?? '#64748b'}` }}>
+          <span style={{ color: '#94a3b8' }}>Câu {playing + 1}</span> · {lines[playing].text}
         </div>
       )}
 
