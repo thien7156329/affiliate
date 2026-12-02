@@ -4,6 +4,7 @@ import { useConfirm } from '../../context/ConfirmDialogContext';
 import { VideoItem } from '../../types';
 import { formatYoutubePlaylistName, inferDefaultYoutubePlaylist } from '../modals/YouTubePublishModal';
 import { SegmentTimeline } from './SegmentTimeline';
+import VideoFeedback from './VideoFeedback';
 
 interface VoiceProfile {
   id: string;
@@ -852,6 +853,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
       setChapterBusy(false);
     }
   };
+  const [feedbackVideo, setFeedbackVideo] = useState<{ id: string; title: string } | null>(null);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
   const handleStopJob = async (shortId: string) => {
     if (stoppingId) return;
@@ -1841,6 +1843,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
           padding: '16px 18px',
         }}
       >
+        {feedbackVideo && <VideoFeedback id={feedbackVideo.id} title={feedbackVideo.title} onClose={() => setFeedbackVideo(null)} />}
         <div
           style={{
             display: 'flex',
@@ -2191,6 +2194,26 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                         }
                       >
                         {pub.isPublished ? '✅ Đăng Thêm / Xem' : '🚀 Đăng Đa Nền Tảng'}
+                      </button>
+                    )}
+
+                    {isLongStudio && (
+                      <button
+                        type="button"
+                        onClick={() => setFeedbackVideo({ id: v.id, title: v.title || v.id })}
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(250, 204, 21, 0.45)',
+                          background: 'rgba(250, 204, 21, 0.12)',
+                          color: '#facc15',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                        title="Xem video, đánh dấu đoạn lỗi và sửa riêng đoạn đó"
+                      >
+                        💬 Góp ý
                       </button>
                     )}
 

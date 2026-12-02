@@ -44,6 +44,22 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
   const PREVIEW = `http://127.0.0.1:${PREVIEW_PORT}`;
   const region = process.env.AWS_REGION || "ap-southeast-1";
 
+  const findBun = (): string => {
+    const home = process.env.HOME || process.env.USERPROFILE || "";
+    const exe = path.join("node_modules", "bun", "bin", "bun.exe");
+    return (
+      [
+        process.env.BUN_PATH,
+        path.join(home, ".bun/bin/bun.exe"),
+        path.join(home, ".bun/bin/bun"),
+        "/opt/homebrew/bin/bun",
+        "/usr/local/bin/bun",
+        path.join(path.dirname(process.execPath), exe),
+        path.join(process.env.APPDATA || "", "npm", exe),
+      ].find((p) => p && existsSync(p)) || "bun"
+    );
+  };
+
   // ── Preview (Bun) server management ─────────────────────────────────────
   let startingPreview: Promise<void> | null = null;
   const previewAlive = async () => {
@@ -58,13 +74,11 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
     if (await previewAlive()) return;
     if (!startingPreview) {
       startingPreview = (async () => {
-        const bunBin = [process.env.BUN_PATH, path.join(process.env.HOME || "", ".bun/bin/bun"), "/opt/homebrew/bin/bun", "/usr/local/bin/bun"]
-          .filter(Boolean)
-          .find((p) => existsSync(p as string)) || "bun";
+        const bunBin = findBun();
         console.log(`🚀 [ShortsStudio] Starting shorts-kit preview server on :${PREVIEW_PORT}...`);
         // KHÔNG dùng `bun run preview`: script đó chạy `bun --watch` (sửa code là server restart → giết job đang render)
         // và `kill -9` mọi thứ trên cổng 7788. Chạy thẳng, không watch → job sống sót khi sửa code.
-        const child = spawn(bunBin as string, ["scripts/preview.ts", "--port", String(PREVIEW_PORT)], {
+        const child = spawn(bunBin, ["scripts/preview.ts", "--port", String(PREVIEW_PORT)], {
           cwd: KIT,
           detached: true,
           stdio: "ignore",
@@ -625,6 +639,92 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
     } catch (err: any) {
       res.status(500).json({ success: false, error: err.message });
     }
+  });
+
+  // ── Notes on a long video's timeline → fix just those ranges (shorts-kit/scripts/feedback.ts) ─────────────
+  const feedbackRuns = new Map<string, { running: boolean; ok: boolean | null; log: string[] }>();
+  const feedbackDir = (id: string) => path.join(KIT, "src", "videos", id);
+  const feedbackFile = (id: string) => path.join(feedbackDir(id), "feedback.json");
+  const readJson = (file: string, fallback: any) => {
+    try {
+      return JSON.parse(readFileSync(file, "utf8"));
+    } catch {
+      return fallback;
+    }
+  };
+  const feedbackId = (req: any, res: any): string | null => {
+    const id = String(req.params.id || "");
+    if (!ID_RE.test(id) || !existsSync(path.join(feedbackDir(id), "voice.json"))) {
+      res.status(404).json({ success: false, error: "Không tìm thấy video (hoặc chưa có giọng đọc)" });
+      return null;
+    }
+    return id;
+  };
+
+  app.get("/api/shorts-studio/feedback/:id", (req: any, res: any) => {
+    const id = feedbackId(req, res);
+    if (!id) return;
+    const voice = readJson(path.join(feedbackDir(id), "voice.json"), { lines: [], duration: 0 });
+    const rel = `out-long/${id}/${id}.mp4`;
+    const full = path.join(KIT, rel);
+    const run = feedbackRuns.get(id);
+    res.json({
+      success: true,
+      notes: readJson(feedbackFile(id), []),
+      video: existsSync(full) ? `${rel}?v=${Math.round(statSync(full).mtimeMs)}` : null,
+      duration: voice.duration,
+      lines: voice.lines.map((l: any) => ({ start: l.start, end: l.end, text: l.text })),
+      running: Boolean(run?.running),
+      ok: run?.ok ?? null,
+      log: (run?.log || []).slice(-12),
+    });
+  });
+
+  app.post("/api/shorts-studio/feedback/:id", (req: any, res: any) => {
+    const id = feedbackId(req, res);
+    if (!id) return;
+    const from = Math.max(0, Number(req.body?.from) || 0);
+    const to = Math.max(from, Number(req.body?.to) || from);
+    const text = String(req.body?.text || "").trim().slice(0, 1000);
+    if (!text) return res.status(400).json({ success: false, error: "Chưa nhập nội dung góp ý" });
+    if (feedbackRuns.get(id)?.running) return res.status(409).json({ success: false, error: "Đang sửa, đợi xong rồi thêm góp ý" });
+    const notes = readJson(feedbackFile(id), []);
+    notes.push({ id: Date.now().toString(36), from, to, text, status: "new", createdAt: new Date().toISOString() });
+    notes.sort((a: any, b: any) => a.from - b.from);
+    writeFileSync(feedbackFile(id), JSON.stringify(notes, null, 2));
+    res.json({ success: true, notes });
+  });
+
+  app.delete("/api/shorts-studio/feedback/:id/:noteId", (req: any, res: any) => {
+    const id = feedbackId(req, res);
+    if (!id) return;
+    if (feedbackRuns.get(id)?.running) return res.status(409).json({ success: false, error: "Đang sửa, đợi xong rồi xóa" });
+    const notes = readJson(feedbackFile(id), []).filter((n: any) => n.id !== req.params.noteId);
+    writeFileSync(feedbackFile(id), JSON.stringify(notes, null, 2));
+    res.json({ success: true, notes });
+  });
+
+  app.post("/api/shorts-studio/feedback/:id/apply", (req: any, res: any) => {
+    const id = feedbackId(req, res);
+    if (!id) return;
+    // one video at a time: each run renders with all cores
+    if ([...feedbackRuns.values()].some((r) => r.running)) return res.status(409).json({ success: false, error: "Đang sửa một video khác, đợi xong đã" });
+    const run = { running: true, ok: null as boolean | null, log: [] as string[] };
+    feedbackRuns.set(id, run);
+    const child = spawn(findBun(), ["scripts/feedback.ts", id], { cwd: KIT, windowsHide: true });
+    const onData = (d: any) => run.log.push(...String(d).split(/\r?\n/).filter((l: string) => l.trim()));
+    child.stdout?.on("data", onData);
+    child.stderr?.on("data", onData);
+    child.on("error", (e: Error) => {
+      run.log.push(e.message);
+      run.running = false;
+      run.ok = false;
+    });
+    child.on("close", (code: number | null) => {
+      run.running = false;
+      run.ok = code === 0;
+    });
+    res.json({ success: true });
   });
 
   app.get(/^\/api\/shorts-studio\/file\/(.+)$/, (req: any, res: any) => {

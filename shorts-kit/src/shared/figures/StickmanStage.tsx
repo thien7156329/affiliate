@@ -3904,7 +3904,7 @@ export const StickmanStage: React.FC<{
   const asClip = (b: StickmanLineBeat | undefined): StickmanLineBeat | undefined => {
     if (!b) return b;
     const out: any = {...b};
-    for (const k of ["left", "right", "third"]) {
+    for (const k of ["left", "right"]) {
       const c = out[k];
       if (c && c.pose === "kneel_pray") out[k] = {...c, pose: "stand", motion: "kneel-bow", face: undefined};
     }
@@ -4397,10 +4397,10 @@ export const StickmanStage: React.FC<{
     // Story mode: a lone character stands in the middle; two people who talk stand close together near the middle.
     // "travel" lines: one steady walk ACROSS the picture over the whole run of lines, never back again
     const travelDx = (() => {
-      if (!minimalUi) return 0;
+      if (!minimalUi) return null;
       const beats = activeAct?.lineBeats ?? [];
       const on = (i: number) => (beats[i] as any)?.left?.pose === "travel" || (beats[i] as any)?.right?.pose === "travel";
-      if (!on(sceneLineIdx)) return 0;
+      if (!on(sceneLineIdx)) return null;
       let a = sceneLineIdx;
       let b = sceneLineIdx;
       while (a > 0 && on(a - 1)) a--;
@@ -4408,13 +4408,31 @@ export const StickmanStage: React.FC<{
       const t0 = sceneLines[a]?.start ?? 0;
       const t1 = sceneLines[b + 1]?.start ?? (sceneLines[b]?.end ?? t0 + 1) + 1.2; // includes the pause after it
       const p = Math.min(1, Math.max(0, (sec - t0) / Math.max(0.5, t1 - t0)));
-      return -620 + 1750 * p; // from the left part to just out of the frame, at an easy pace
+      // the whole group stays in the picture: last person starts near the left edge, first one ends near the right
+      const third = (beats[a] as any)?.third;
+      const hasThird = Boolean(activeAct?.charThird && third && !third.hidden);
+      const backX = isSolo ? 960 : hasThird ? 440 : 770;
+      const frontX = isSolo ? 960 : 1150;
+      const from = 230 - backX;
+      const to = 1700 - frontX;
+      return from + (to - from) * p;
     })();
     // at a shrine / altar the group stands to one side of it and all face it
     const prayDx = shot.prays ? -330 : 0;
     // travelDx is added outside clampX: a traveller is allowed to leave the picture
-    const wideLeftX = clampX((minimalUi ? (isSolo ? 960 : 770) : isSolo ? 460 : 295) + leftBeatX * moveGain + (shot.prays ? prayDx + 40 : 0)) + travelDx;
-    const wideRightX = clampX((minimalUi ? 1150 : 1625) + rightBeatX * moveGain + prayDx) + travelDx;
+    const walkX = (base: number, other: number) => (travelDx === null ? other : base + travelDx);
+    // the bed stays at ONE place (also when the next act has the sleeper on the other side); everyone else stands beside it
+    const inBed = (c?: {pose?: string; hidden?: boolean}) => Boolean(c && !c.hidden && (c.pose === "lie_bed" || c.pose === "sit_bed"));
+    const BED_X = 860;
+    const leftInBed = minimalUi && inBed(lineBeat?.left);
+    const rightInBed = minimalUi && inBed(lineBeat?.right);
+    const bedX = (self: boolean, other: boolean, base: number, beside: number) => (self ? BED_X : other ? beside : base);
+    // relatives who run in to the bed (lineBeats[i].family)
+    const family = ((minimalUi && (lineBeat as any)?.family) || []) as {name: string; age?: any; gender?: any; hair?: any; speak?: boolean; mood?: any}[];
+    const familyArriving = family.length > 0 && !((prevLineBeat as any)?.family?.length);
+    const FAMILY_X = [1420, 330, 1650, 130];
+    const wideLeftX = bedX(leftInBed, rightInBed, walkX(isSolo ? 960 : 770, clampX((minimalUi ? (isSolo ? 960 : 770) : isSolo ? 460 : 295) + leftBeatX * moveGain + (shot.prays ? prayDx + 40 : 0))), 280);
+    const wideRightX = bedX(rightInBed, leftInBed, walkX(1150, clampX((minimalUi ? 1150 : 1625) + rightBeatX * moveGain + prayDx)), 1480);
     const badgeText = activeAct?.badge || `PHẦN ${activeSceneIdx + 1}`;
     const badgeW = Math.max(240, Math.min(440, badgeText.length * 14 + 48));
 
@@ -6211,6 +6229,72 @@ export const StickmanStage: React.FC<{
               prevPose={prevRightPose}
             blend={poseBlend}
           />
+          )}
+
+          {family.map((m, i) => {
+            const x = FAMILY_X[i % FAMILY_X.length];
+            const fromRight = x > BED_X;
+            // on the line they appear, they run in from their side a moment after the scream
+            const t = familyArriving ? Math.min(1, Math.max(0, (sentenceLocalFrame - 30 - i * 7) / 26)) : 1;
+            if (t <= 0) return null;
+            const edge = fromRight ? lw + 160 : -160;
+            return (
+              <BlendStickman
+                key={m.name}
+                x={edge + (x - edge) * t}
+                y={floorY - 6}
+                scale={m.age === "child" ? 1.7 : 1.75}
+                pose={t < 1 ? "run" : m.speak ? "reach" : "stand"}
+                mood={m.mood ?? "shock"}
+                age={m.age}
+                gender={m.gender}
+                hair={m.hair}
+                outfit="ao_ba_ba"
+                colorKey={m.name}
+                colorSlot={i + 3}
+                view="side"
+                flip={fromRight}
+                talking={Boolean(m.speak) && t >= 1}
+                color="#FFFFFF"
+                accent="#A78BFA"
+                seed={10 + i}
+                swapFrames={swapFrames}
+                eerie
+                storyLook
+                moodFx={false}
+              />
+            );
+          })}
+
+          {minimalUi && !isSolo && activeAct?.charThird && thirdVis > 0.01 && (
+            // third person of the group (e.g. the second aunt): stands beside the left one, same direction, same walk
+            <BlendStickman
+              x={wideLeftX - 330}
+              y={floorY - 6}
+              scale={1.7}
+              pose={thirdPose}
+              mood={thirdMood}
+              prop={thirdProp}
+              hat={thirdHat}
+              hair={activeAct?.thirdHair}
+              colorKey={thirdLabel}
+              colorSlot={slotOf(thirdLabel)}
+              view={lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side"}
+              age={activeAct?.thirdAge}
+              gender={activeAct?.thirdGender}
+              outfit={activeAct?.thirdOutfit ?? "ao_ba_ba"}
+              color="#FFFFFF"
+              accent="#A78BFA"
+              flip={lineBeat?.third?.face === "left"}
+              seed={3}
+              swapFrames={swapFrames}
+              eerie
+              storyLook
+              moodFx={false}
+              opacity={thirdVis}
+              prevPose={(prevLineBeat?.third?.pose as StickPose | undefined) ?? "stand"}
+              blend={poseBlend}
+            />
           )}
         </svg>
       </div>

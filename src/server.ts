@@ -6980,24 +6980,33 @@ async function main() {
   await ensureDataDir();
   startChromeBridge();
 
-  // Check S3 connectivity (non-blocking warning)
+  // Check S3 connectivity in the background so it never delays opening the port
   if (S3_BUCKET) {
-    try {
-      await s3Client.send(new HeadBucketCommand({ Bucket: S3_BUCKET }));
-      console.log(`✅ S3 bucket connected: ${S3_BUCKET}`);
-    } catch (err: any) {
-      console.warn(`⚠️  S3 bucket check failed (${S3_BUCKET}): ${err.message}`);
-      console.warn(
-        "   → Server will still start; S3 uploads will fail until credentials are valid.",
-      );
-    }
+    s3Client
+      .send(new HeadBucketCommand({ Bucket: S3_BUCKET }))
+      .then(() => console.log(`✅ S3 bucket connected: ${S3_BUCKET}`))
+      .catch((err: any) => {
+        console.warn(`⚠️  S3 bucket check failed (${S3_BUCKET}): ${err.message}`);
+        console.warn(
+          "   → Server is still running; S3 uploads will fail until credentials are valid.",
+        );
+      });
   } else {
     console.warn(
       "⚠️  S3_BUCKET_NAME not set — upload_video tool will return error.",
     );
   }
 
-  const httpServer = app.listen(PORT, () => {
+  // Express 5 also calls this callback when listen() fails, passing the error
+  const httpServer = app.listen(PORT, (listenError?: NodeJS.ErrnoException) => {
+    if (listenError) {
+      console.error(
+        listenError.code === "EADDRINUSE"
+          ? `💥 Cổng ${PORT} đang bị chiếm — có thể bạn đang chạy "npm run dev" ở một terminal khác. Hãy tắt bản đó rồi chạy lại.`
+          : `💥 Không mở được cổng ${PORT}: ${listenError.message}`,
+      );
+      process.exit(1);
+    }
     httpServer.timeout = 0; // Disable socket inactivity timeout
     httpServer.keepAliveTimeout = 1800000; // 30 minutes
     httpServer.headersTimeout = 1800000; // 30 minutes

@@ -53,6 +53,7 @@ export type StickPose =
   | "kneel_back"
   /** Lying in bed under a blanket, head on the pillow. */
   | "lie_bed"
+  | "sit_bed" // sat up in the bed (jolted awake, crying, talking from the bed)
   /** Standing, hands joined, bowing to a shrine or altar, seen from behind. */
   | "bow_back"
   /** On the road with a school satchel (the stage moves them one way across the picture). */
@@ -597,12 +598,13 @@ export const Stickman: React.FC<{
     pose = "stand";
   }
   // front / back views: a symmetric standing skeleton (arms hanging at both sides, feet apart)
+  if (look && view === "back" && pose === "sit") view = "side";
   const frontal = view === "front" || view === "back";
   if (view === "back" && !customRig?.joints && (pose === "sit" || pose === "sit_eat" || pose === "sit_type")) {
     customRig = {...customRig, lKnee: [-11, -30], lFoot: [-13, 0], rKnee: [11, -30], rFoot: [13, 0]};
   }
   // seated / kneeling poses keep their own legs (a front / back view only turns the face): never the standing rig
-  if (frontal && !customRig?.joints && !/^(sit|sit_eat|sit_type|drive|kneel_pray|kneel_back|lie_bed)$/.test(pose)) {
+  if (frontal && !customRig?.joints && !/^(sit|sit_eat|sit_type|drive|kneel_pray|kneel_back|lie_bed|sit_bed)$/.test(pose)) {
     const sway = Math.sin(f * 0.06 + (colorKey ? hashKey(colorKey) : 0)) * 1.5;
     customRig = {
       ...customRig,
@@ -1550,11 +1552,14 @@ export const Stickman: React.FC<{
 
   const showUnderEyeBags = !look && (mood === "shock" || mood === "sad" || mood === "confused" || pose === "tired" || pose === "think");
 
-  if (pose === "lie_bed") {
+  if (pose === "lie_bed" || pose === "sit_bed") {
     const breath = Math.sin(f * 0.09) * 3;
     // faces: asleep / exhausted (sad, serious) = eyes shut; shock = eyes wide + O mouth; otherwise calmly awake
-    const asleep = mood === "sad" || mood === "serious";
     const shock = mood === "shock";
+    const upright = pose === "sit_bed" || shock; // startled = bolt upright
+    const asleep = !upright && (mood === "sad" || mood === "serious");
+    const crying = upright && mood === "sad";
+    const lips = talking ? 2 + Math.abs(Math.sin(f * 0.55)) * 6 : 0;
     const smile = mood === "happy" || mood === "celebrate" || mood === "idea" || mood === "cool";
     const hairFill = age === "elder" ? "#D1D5DB" : "#241812";
     // the bed is always a grown-up's bed at the cast's scale; only the sleeper shrinks with age (a child lies small
@@ -1581,14 +1586,21 @@ export const Stickman: React.FC<{
             <path key={ex} d={`M ${ex - 7} -97 q 7 6 14 0`} fill="none" strokeWidth={3.5} />
           ) : (
             <g key={ex}>
-              <circle cx={ex} cy={-98} r={shock ? 7 : 4.5} fill="#111827" stroke="none" />
-              <path d={shock ? `M ${ex - 8} -116 q 8 -6 16 0` : `M ${ex - 7} -110 q 7 -3 14 0`} fill="none" strokeWidth={3} />
+              <circle cx={ex} cy={-98} r={4.5} fill="#111827" stroke="none" />
+              <circle cx={ex - 1.4} cy={-99.5} r={1.3} fill="#FFFFFF" stroke="none" />
+              {crying ? <path d={`M ${ex} -90 q 5 ${8 + (f % 20) * 0.35} 0 ${11 + (f % 20) * 0.35} q -5 -3 0 -${11 + (f % 20) * 0.35} Z`} fill="#BFE3F5" strokeWidth={1.6} /> : null}
+              {/* worried brows: inner ends raised */}
+              <path d={shock || crying ? (ex < HX ? `M ${ex - 7} -110 L ${ex + 6} -115` : `M ${ex - 6} -115 L ${ex + 7} -110`) : `M ${ex - 7} -110 q 7 -3 14 0`} fill="none" strokeWidth={3} />
             </g>
           ),
         )}
         {/* mouth */}
-        {shock ? (
-          <ellipse cx={-114} cy={-80} rx={7} ry={8.5} fill="#3B1D1D" strokeWidth={3} />
+        {talking && !asleep ? (
+          <ellipse cx={-114} cy={-80} rx={6.5} ry={lips} fill="#3B1D1D" strokeWidth={3} />
+        ) : shock ? (
+          <ellipse cx={-114} cy={-80} rx={5} ry={5.5} fill="#3B1D1D" strokeWidth={3} />
+        ) : crying ? (
+          <path d="M -121 -78 Q -114 -85 -107 -78" fill="none" strokeWidth={3.2} />
         ) : asleep ? (
           <path d="M -119 -81 Q -114 -78 -109 -81" fill="none" strokeWidth={3} />
         ) : smile ? (
@@ -1598,6 +1610,30 @@ export const Stickman: React.FC<{
         )}
         {/* grandpa's white goatee */}
         {age === "elder" && gender !== "f" ? <path d="M -120 -74 Q -114 -71 -108 -74 C -108 -64 -111 -57 -114 -54 C -117 -57 -120 -64 -120 -74 Z" fill="#F3F4F6" stroke="#9CA3AF" strokeWidth={1.8} /> : null}
+      </g>
+    );
+    const jolt = Math.sin(f * 1.9) * 1.4; // trembling after the jolt awake
+    const sitUp = (
+      <g transform={`translate(${jolt} 0)`}>
+        {/* upper body risen from the pillow */}
+        <path d="M -112 -122 Q -90 -138 -68 -122 L -42 -56 L -112 -56 Z" fill={SLEEVE} strokeWidth={4} />
+        <g transform="translate(24 -66)">{face}</g>
+        {/* blanket still over the legs */}
+        <path d="M -78 -70 Q -52 -86 -10 -84 Q 50 -80 100 -76 Q 124 -86 144 -74 Q 164 -62 166 -52 L -86 -50 Z" fill="#7C3F3F" strokeWidth={4} />
+        {/* both hands clutch the blanket up to the chest */}
+        {[
+          "M -106 -112 Q -108 -80 -76 -80",
+          "M -74 -112 Q -48 -96 -58 -78",
+        ].map((d) => (
+          <g key={d}>
+            <path d={d} fill="none" stroke={LIMB_OUTLINE} strokeWidth={16} />
+            <path d={d} fill="none" stroke={SLEEVE} strokeWidth={11} />
+          </g>
+        ))}
+        <circle cx={-75} cy={-80} r={9} fill={SKIN} strokeWidth={3} />
+        <circle cx={-58} cy={-78} r={9} fill={SKIN} strokeWidth={3} />
+        {/* cold sweat */}
+        <path d="M -52 -176 q 7 11 0 15 q -7 -4 0 -15 Z" fill="#BFE3F5" strokeWidth={2} />
       </g>
     );
     return (
@@ -1617,10 +1653,14 @@ export const Stickman: React.FC<{
         <ellipse cx={-122} cy={-70} rx={44} ry={17} fill="#E8E2D0" strokeWidth={3.5} />
         {/* the sleeper: head on the pillow turned to the viewer, blanket rising and falling with the breath */}
         <g transform={ageK !== 1 ? `translate(-122 -62) scale(${ageK}) translate(122 62)` : undefined}>
-          {face}
-          <path d={`M -84 -62 Q -70 ${-104 - breath} -20 ${-96 - breath} Q 40 ${-90 - breath} 96 -82 Q 120 -92 142 -78 Q 164 -64 166 -52 L -86 -50 Z`} fill="#7C3F3F" strokeWidth={4} />
-          <path d={`M -66 -66 Q -50 ${-92 - breath} -30 ${-84 - breath}`} fill="none" stroke="#A86060" strokeWidth={5} />
-          <circle cx={-52} cy={-70} r={9} fill={SKIN} strokeWidth={3} />
+          {upright ? sitUp : (
+            <>
+              {face}
+              <path d={`M -84 -62 Q -70 ${-104 - breath} -20 ${-96 - breath} Q 40 ${-90 - breath} 96 -82 Q 120 -92 142 -78 Q 164 -64 166 -52 L -86 -50 Z`} fill="#7C3F3F" strokeWidth={4} />
+              <path d={`M -66 -66 Q -50 ${-92 - breath} -30 ${-84 - breath}`} fill="none" stroke="#A86060" strokeWidth={5} />
+              <circle cx={-52} cy={-70} r={9} fill={SKIN} strokeWidth={3} />
+            </>
+          )}
         </g>
         {/* a small sleeper's blanket ends early: the rest of the mattress stays bare */}
         </g>
@@ -1940,6 +1980,12 @@ export const Stickman: React.FC<{
         )}
         {armsInFront && backArm}
         {armsInFront && frontArm}
+        {satchel && (
+          <g stroke="#111827" strokeWidth={3} strokeLinejoin="round">
+            <rect x={-48} y={hipY - 20} width={28} height={26} rx={5} fill="#8B5A2B" />
+            <path d={`M -48 ${hipY - 9} h 28`} />
+          </g>
+        )}
         {/* Plump Marshmallow / Bean Torso with 3D Cel-Shading & Role Outfit (`StickOutfit`) */}
         <g transform={torsoRot ? `rotate(${torsoRot.toFixed(2)} 0 ${hipY})` : undefined}>
         {((shX: number, shY: number) => {
@@ -2090,7 +2136,7 @@ export const Stickman: React.FC<{
                       <circle key={dy} cx={shX + 6} cy={shY + dy} r={2.2} fill="rgba(255,255,255,0.55)" stroke="#111827" strokeWidth={1.2} />
                     ))}
                     {/* two hip pockets of the áo bà ba */}
-                    {outfit === "ao_ba_ba" ? (
+                    {outfit === "ao_ba_ba" && !look ? (
                       <>
                         <rect x={-22} y={hipY - 30} width={14} height={12} rx={2} fill="rgba(0,0,0,0.18)" stroke="#111827" strokeWidth={1.6} />
                         <rect x={12} y={hipY - 30} width={14} height={12} rx={2} fill="rgba(0,0,0,0.18)" stroke="#111827" strokeWidth={1.6} />
@@ -2604,7 +2650,6 @@ export const Stickman: React.FC<{
             (() => {
               const ex = [headX + 7, headX + 24];
               const ey = headY - 2;
-              const big = mood === "shock";
               const px = pupilShiftX * 0.25;
               const brow = (x: number, side: -1 | 1) => {
                 // side -1 = left brow, +1 = right brow; inner end is toward the face centre
@@ -2628,7 +2673,7 @@ export const Stickman: React.FC<{
                       <path key={x} d={`M ${x - 4} ${ey} Q ${x} ${ey + 2} ${x + 4} ${ey}`} stroke="#1A1423" strokeWidth={2.6} strokeLinecap="round" fill="none" />
                     ) : (
                       <g key={x}>
-                        <ellipse cx={x + px} cy={ey} rx={big ? 4.6 : 3.8} ry={isHalfBlink ? 2.4 : big ? 6.2 : 5} fill="#1A1423" />
+                        <ellipse cx={x + px} cy={ey} rx={3.8} ry={isHalfBlink ? 2.4 : 5} fill="#1A1423" />
                         {!isHalfBlink && <circle cx={x + px - 1.3} cy={ey - 1.8} r={1.1} fill="#FFFFFF" />}
                       </g>
                     ),
@@ -3068,13 +3113,6 @@ export const Stickman: React.FC<{
             strokeWidth={3}
             strokeLinejoin="round"
           />
-        )}
-        {satchel && (
-          <g stroke="#111827" strokeWidth={3} strokeLinejoin="round">
-            <path d={`M ${shX + 8} ${shY + 8} L ${shX - 26} ${hipY - 22}`} stroke="#5B3A1E" strokeWidth={5} fill="none" />
-            <rect x={shX - 46} y={hipY - 30} width={30} height={30} rx={5} fill="#8B5A2B" />
-            <path d={`M ${shX - 46} ${hipY - 18} h 30`} />
-          </g>
         )}
         {pose === "phone_call" && (
           <g transform={`translate(${rHand[0] + 3} ${rHand[1] - 4}) rotate(8)`}>

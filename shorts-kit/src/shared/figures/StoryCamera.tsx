@@ -143,6 +143,10 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
     const low = [b?.left, b?.right, (b as any)?.third].some((p: any) => p && !p.hidden && LOW.includes(p.pose));
     const moving = [b?.left, b?.right, (b as any)?.third].some((p: any) => p && !p.hidden && (p.pose === "travel" || p.motion === "kneel-bow" || p.motion === "fall"));
     if (moving) return "wide"; // a traveller or a full bow needs the whole stage
+    const crowdOfThree = [b?.left, b?.right, (b as any)?.third].filter((p: any) => p && !p.hidden).length >= 3;
+    if (crowdOfThree) return "wide"; // three people: a tighter shot would cut one of them off
+    // a whole bed never fits a tighter shot (a close-up cut it off), so lying lines are always wide
+    if ([b?.left, b?.right, (b as any)?.third].some((p: any) => p && !p.hidden && (p.pose === "lie_bed" || p.pose === "sit_bed"))) return "wide";
     return low && c.startsWith("medium") ? "wide" : c;
   };
   const c0 = keepFeet(prev, camOf(prev));

@@ -1957,5 +1957,51 @@
         ]
       }
     ]
+  },
+  {
+    "id": "f-studio-nhung-chuyen-la",
+    "claim": "Những chuyện lạ trong nhà sau khi người thân qua đời. Câu chuyện này của 1 bạn đang sống tại Trung Quốc kể lại ... quê em nằm ở khu vực giáp",
+    "value": "nhung-chuyen-la-trong-nha-sau-khi",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-01",
+    "usedIn": [
+      {
+        "video": "nhung-chuyen-la-trong-nha-sau-khi",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-tuoi-gia-trang-",
+    "claim": "Tuổi già trắng tay của những người trót tin Shark Thủy. Nhiều nạn nhân của Shark Thủy đội mưa đến tòa dù tuổi ngoài 80 đã chia sẻ về bi kịch",
+    "value": "tuoi-gia-trang-tay-cua-nhung-nguoi",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-02",
+    "usedIn": [
+      {
+        "video": "tuoi-gia-trang-tay-cua-nhung-nguoi",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
   }
 ]

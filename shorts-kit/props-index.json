@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-02T03:27:31.459Z",
+ "updatedAt": "2026-12-02T15:31:59.560Z",
  "bucket": "s3-affiliate",
  "prefix": "dao-cu-tao-video/",
  "items": {
@@ -8408,7 +8408,8 @@
    "sha1": "de4826a2dae5afb2e5a5e8760de22436fd4cac5a",
    "bytes": 1134157,
    "source": "shorts-kit\\public\\img\\bg-library\\t-5122257ec4ad.png",
-   "addedAt": "2026-11-30T17:03:37.220Z"
+   "addedAt": "2026-11-30T17:03:37.220Z",
+   "floor": 0.82
   },
   "00c177e98508658bd967fb279f71c13a78f02214": {
    "key": "dao-cu-tao-video/bg-library/00c177e985-t-3b0093952eb1.png",
@@ -8417,7 +8418,8 @@
    "sha1": "00c177e98508658bd967fb279f71c13a78f02214",
    "bytes": 1574025,
    "source": "shorts-kit\\public\\img\\bg-library\\t-3b0093952eb1.png",
-   "addedAt": "2026-11-30T17:03:37.302Z"
+   "addedAt": "2026-11-30T17:03:37.302Z",
+   "floor": 0.77
   },
   "799794505224670723d0a4a3f5ab2bb1734d0821": {
    "key": "dao-cu-tao-video/bg-library/7997945052-t-52fdd13bd8a7.png",
@@ -8453,7 +8455,8 @@
    "sha1": "fba6a422a638df4e4f54cd323c7829b73683ef65",
    "bytes": 1181401,
    "source": "shorts-kit\\public\\img\\bg-library\\t-617acb0a9369.png",
-   "addedAt": "2026-11-30T17:03:37.656Z"
+   "addedAt": "2026-11-30T17:03:37.656Z",
+   "floor": 0.78
   },
   "78b5c41a260e63e0860896ca51ddb2be06ae8d64": {
    "key": "dao-cu-tao-video/bg-library/78b5c41a26-t-6f4334682520.png",
@@ -10060,6 +10063,235 @@
     "calm"
    ],
    "prompt": "Rain-washed city plaza in front of a stock exchange building at dawn, a large clock tower in the middle distance, rippling puddles, gentle sunrise breaking through clouds, empty plaza floor in the foreground, patient calm mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "7532a2d47a5b19230a0cd04f3d7df5b0e55e93a3": {
+   "key": "dao-cu-tao-video/bg-library/7532a2d47a-t-f2db4801875c.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7532a2d47a-t-f2db4801875c.png",
+   "category": "bg-library",
+   "sha1": "7532a2d47a5b19230a0cd04f3d7df5b0e55e93a3",
+   "bytes": 1407424,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-f2db4801875c.png",
+   "addedAt": "2026-12-02T15:27:40.276Z",
+   "tags": [
+    "courthouse",
+    "rain",
+    "walking cane",
+    "morning",
+    "puddles",
+    "somber"
+   ],
+   "prompt": "Rainy morning outside a Vietnamese provincial courthouse, grey stone steps and tall columns in the upper half, a lone wooden walking cane leaning by the gate, puddles on an empty wet concrete forecourt across the bottom third, heavy rain, somber muted light",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "8d9aced3e7a07712bf6d4afad3edb848ae0589d1": {
+   "key": "dao-cu-tao-video/bg-library/8d9aced3e7-t-d51d7d1009fb.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/8d9aced3e7-t-d51d7d1009fb.png",
+   "category": "bg-library",
+   "sha1": "8d9aced3e7a07712bf6d4afad3edb848ae0589d1",
+   "bytes": 1302620,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-d51d7d1009fb.png",
+   "addedAt": "2026-12-02T15:28:01.092Z"
+  },
+  "fd1ecd9f46dd64e14684236bcfeca4b9bb843141": {
+   "key": "dao-cu-tao-video/bg-library/fd1ecd9f46-t-de87148f8975.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/fd1ecd9f46-t-de87148f8975.png",
+   "category": "bg-library",
+   "sha1": "fd1ecd9f46dd64e14684236bcfeca4b9bb843141",
+   "bytes": 1414543,
+   "floor": 0.7,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-de87148f8975.png",
+   "addedAt": "2026-12-02T15:28:21.671Z"
+  },
+  "5349683dfab1a650414045aeffd8dce79b2575ed": {
+   "key": "dao-cu-tao-video/bg-library/5349683dfa-t-a8da12b7e67b.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5349683dfa-t-a8da12b7e67b.png",
+   "category": "bg-library",
+   "sha1": "5349683dfab1a650414045aeffd8dce79b2575ed",
+   "bytes": 1651870,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-a8da12b7e67b.png",
+   "addedAt": "2026-12-02T15:28:48.053Z",
+   "tags": [
+    "living room",
+    "tv",
+    "rising chart",
+    "crypto token",
+    "daytime",
+    "hopeful"
+   ],
+   "prompt": "Same Vietnamese living room by day, a large wall-mounted TV on the back wall showing a bright green rising crypto price chart with a glowing coin icon, sunlight through the window, empty tiled floor across the bottom third, cheerful hopeful mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "2858be7ae388064d5aa582f162b13a5b7e30fdaa": {
+   "key": "dao-cu-tao-video/bg-library/2858be7ae3-t-af6c635603d8.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/2858be7ae3-t-af6c635603d8.png",
+   "category": "bg-library",
+   "sha1": "2858be7ae388064d5aa582f162b13a5b7e30fdaa",
+   "bytes": 1504352,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-af6c635603d8.png",
+   "addedAt": "2026-12-02T15:29:07.389Z",
+   "tags": [
+    "old house",
+    "television",
+    "businessman silhouette",
+    "night",
+    "blue glow",
+    "uneasy"
+   ],
+   "prompt": "Old Vietnamese house interior at night, an old CRT television on a cabinet against the back wall glowing with a blurred businessman silhouette in a suit and a TV studio banner, blue screen light, empty tiled floor across the bottom third, uneasy mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "efa822e7c742f6dc4da33f81c553397566b73111": {
+   "key": "dao-cu-tao-video/bg-library/efa822e7c7-t-dddd07cf1f09.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/efa822e7c7-t-dddd07cf1f09.png",
+   "category": "bg-library",
+   "sha1": "efa822e7c742f6dc4da33f81c553397566b73111",
+   "bytes": 1049421,
+   "floor": 0.77,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-dddd07cf1f09.png",
+   "addedAt": "2026-12-02T15:29:26.808Z",
+   "tags": [
+    "bedroom",
+    "medicine",
+    "half pill",
+    "phone crash chart",
+    "night",
+    "sad"
+   ],
+   "prompt": "Dim Vietnamese bedroom at night without any bed, a small wooden cabinet against the back wall with a blister pack of blood pressure pills cut in half beside a glass of water, a phone showing a red crashing chart, empty floor bottom third",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "a5bdc55535c386301fff513d55a64ae662a42f4a": {
+   "key": "dao-cu-tao-video/bg-library/a5bdc55535-t-5f88a7e0b58d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a5bdc55535-t-5f88a7e0b58d.png",
+   "category": "bg-library",
+   "sha1": "a5bdc55535c386301fff513d55a64ae662a42f4a",
+   "bytes": 1464384,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-5f88a7e0b58d.png",
+   "addedAt": "2026-12-02T15:29:45.565Z",
+   "tags": [
+    "porch",
+    "dusk",
+    "rain",
+    "tea cup",
+    "ashtray",
+    "guilt"
+   ],
+   "prompt": "Narrow Vietnamese house porch at dusk, a plastic chair against the back wall beside a cold cup of tea and a cigarette ashtray, rain dripping from the tin roof edge, empty concrete yard floor across the bottom third, heavy guilty mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "3acfecfe1744e1ea18e859015a8980d511595fd3": {
+   "key": "dao-cu-tao-video/bg-library/3acfecfe17-t-ab51b0aac50d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/3acfecfe17-t-ab51b0aac50d.png",
+   "category": "bg-library",
+   "sha1": "3acfecfe1744e1ea18e859015a8980d511595fd3",
+   "bytes": 1414342,
+   "floor": 0.8,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-ab51b0aac50d.png",
+   "addedAt": "2026-12-02T15:30:08.386Z",
+   "tags": [
+    "old house",
+    "wall clock",
+    "empty shelves",
+    "walking cane",
+    "dusk",
+    "lonely"
+   ],
+   "prompt": "Bare Vietnamese elderly home interior at grey dusk, empty shelves on the back wall, an old wall clock and a faded black-and-white couple portrait, a single walking cane leaning in the corner, empty tiled floor across the bottom third, lonely mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "5933b5dc4f6e36d688dee189e28768200a43a97c": {
+   "key": "dao-cu-tao-video/bg-library/5933b5dc4f-t-d5e32587edfa.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5933b5dc4f-t-d5e32587edfa.png",
+   "category": "bg-library",
+   "sha1": "5933b5dc4f6e36d688dee189e28768200a43a97c",
+   "bytes": 1303166,
+   "floor": 0.8,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-d5e32587edfa.png",
+   "addedAt": "2026-12-02T15:30:28.360Z",
+   "tags": [
+    "courtroom",
+    "judge bench",
+    "national emblem",
+    "daytime",
+    "solemn",
+    "justice"
+   ],
+   "prompt": "Vietnamese courtroom interior straight-on, judge's bench with red backdrop and national emblem on the back wall, empty wooden benches in the middle distance, empty polished floor across the bottom third, cold daylight from tall windows, solemn mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "a4dc3fbaca1acd54dbeb84d75c9eb9abdf7226ca": {
+   "key": "dao-cu-tao-video/bg-library/a4dc3fbaca-t-9b4fb5a28e8c.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a4dc3fbaca-t-9b4fb5a28e8c.png",
+   "category": "bg-library",
+   "sha1": "a4dc3fbaca1acd54dbeb84d75c9eb9abdf7226ca",
+   "bytes": 1531602,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-9b4fb5a28e8c.png",
+   "addedAt": "2026-12-02T15:30:48.312Z"
+  },
+  "d67215c5cef347e652bd3929214ebeffba5861d3": {
+   "key": "dao-cu-tao-video/bg-library/d67215c5ce-t-0525b5159623.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d67215c5ce-t-0525b5159623.png",
+   "category": "bg-library",
+   "sha1": "d67215c5cef347e652bd3929214ebeffba5861d3",
+   "bytes": 1951977,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-0525b5159623.png",
+   "addedAt": "2026-12-02T15:31:08.140Z"
+  },
+  "5aeed1357501383e36883bbc9d8fe483f2579af1": {
+   "key": "dao-cu-tao-video/bg-library/5aeed13575-t-b97a53048e5b.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5aeed13575-t-b97a53048e5b.png",
+   "category": "bg-library",
+   "sha1": "5aeed1357501383e36883bbc9d8fe483f2579af1",
+   "bytes": 1103532,
+   "floor": 0.76,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-b97a53048e5b.png",
+   "addedAt": "2026-12-02T15:31:39.053Z",
+   "tags": [
+    "bank",
+    "vault",
+    "teller counter",
+    "daytime",
+    "safe",
+    "calm"
+   ],
+   "prompt": "Bright Vietnamese bank counter hall in daytime, eye-level straight-on, a sturdy steel vault door and teller windows against the back wall, a small potted plant, clean empty tiled floor across the bottom third, calm safe reassuring mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "f4d08f07087548c9b2abe83f08d98b09fdabd0d3": {
+   "key": "dao-cu-tao-video/bg-library/f4d08f0708-t-49b6cdfbc675.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/f4d08f0708-t-49b6cdfbc675.png",
+   "category": "bg-library",
+   "sha1": "f4d08f07087548c9b2abe83f08d98b09fdabd0d3",
+   "bytes": 2081707,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-49b6cdfbc675.png",
+   "addedAt": "2026-12-02T15:31:58.738Z",
+   "tags": [
+    "courtyard",
+    "sunset",
+    "smartphone",
+    "family home",
+    "warm",
+    "hopeful"
+   ],
+   "prompt": "Cozy Vietnamese house courtyard at golden sunset, potted plants and an ancestor altar visible through the open doorway on the back wall, a smartphone glowing on a low ledge, empty swept brick yard across the bottom third, warm hopeful mood",
    "aspect": "9:16",
    "tone": "default"
   }
