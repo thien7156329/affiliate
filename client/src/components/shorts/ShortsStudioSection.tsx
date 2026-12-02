@@ -3,6 +3,7 @@ import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmDialogContext';
 import { VideoItem } from '../../types';
 import { formatYoutubePlaylistName, inferDefaultYoutubePlaylist } from '../modals/YouTubePublishModal';
+import { SegmentTimeline } from './SegmentTimeline';
 
 interface VoiceProfile {
   id: string;
@@ -445,6 +446,8 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
   const [isRebuilding, setIsRebuilding] = useState(false);
 
   const prevJobStatusRef = useRef<Record<string, string>>({});
+  // the detail player (the segment timeline seeks it and follows its time)
+  const [detailVideoEl, setDetailVideoEl] = useState<HTMLVideoElement | null>(null);
 
   const loadOverview = async () => {
     try {
@@ -2573,6 +2576,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                   >
                     {detailData.files?.uploadMp4 || detailData.files?.draftMp4 ? (
                       <video
+                        ref={setDetailVideoEl}
                         controls
                         preload="metadata"
                         src={`/api/shorts-studio/file/${detailData.files.uploadMp4 || detailData.files.draftMp4}?v=${detailData._cacheKey || 1}`}
@@ -2599,6 +2603,33 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                       </div>
                     )}
                   </div>
+
+                  {/* Timeline of every line: pick a broken stretch, say how to fix it, the Studio redoes just that */}
+                  {Array.isArray(detailData.timeline) && detailData.timeline.length > 0 && (
+                    <SegmentTimeline
+                      lines={detailData.timeline}
+                      fixes={detailData.fixes || []}
+                      videoEl={detailVideoEl}
+                      busy={isVideoRunning(detailData.id || detailData.shorts_id)}
+                      onSubmit={async (fix) => {
+                        const vid = detailData.id || detailData.shorts_id;
+                        const res = await fetch(`/api/shorts-studio/fix/${encodeURIComponent(vid)}`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify(fix),
+                        });
+                        const data = await res.json();
+                        if (!data.ok) {
+                          showToast('❌ ' + (data.error || 'Không gửi được yêu cầu sửa'));
+                          return;
+                        }
+                        setActiveJobId(data.job.jobId);
+                        prevJobStatusRef.current[data.job.jobId] = 'running';
+                        showToast(`🛠 Đang sửa câu ${fix.from + 1}–${fix.to + 1} rồi render lại (xong sẽ tự đẩy S3 & DB)…`);
+                        await loadOverview();
+                      }}
+                    />
+                  )}
 
                   {/* Clean S3 Action Card (No ugly wrapped URL text!) */}
                   <div

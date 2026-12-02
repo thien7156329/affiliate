@@ -441,6 +441,25 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
     });
   }
 
+  // ── Fix one stretch of a finished video (chosen on the timeline under the player) ──
+  app.post("/api/shorts-studio/fix/:id", async (req: any, res: any) => {
+    try {
+      const id = req.params.id;
+      if (!ID_RE.test(id)) return res.status(400).json({ ok: false, error: "ID không hợp lệ" });
+      const { from, to, note, redrawBackground } = req.body || {};
+      if (!Number.isFinite(Number(from)) || !Number.isFinite(Number(to)) || !String(note || "").trim())
+        return res.status(400).json({ ok: false, error: "Hãy chọn đoạn và ghi cách sửa" });
+      const jobs = await listJobsSafe();
+      if (jobs.some((j) => j.videoId === id && (j.status === "running" || j.status === "review")))
+        return res.status(409).json({ ok: false, error: "Video này đang chạy rồi" });
+      const data = await preview("post", `/api/studio/fix/${encodeURIComponent(id)}`, { from: Number(from), to: Number(to), note: String(note), redrawBackground: Boolean(redrawBackground) });
+      const j = data.job;
+      res.json({ ok: true, job: { jobId: j.id, videoId: j.id, topic: j.prompt, aspectRatio: j.aspectRatio, status: j.status, step: j.step, progress: j.progress, logs: j.logs } });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err.message });
+    }
+  });
+
   // ── Stop a running job (kills claude/agy/tts/render child processes) ────
   app.post("/api/shorts-studio/cancel/:id", async (req: any, res: any) => {
     try {
@@ -536,11 +555,32 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       const sentences = (nar.scenes || []).flatMap((s: any) =>
         (s.lines || []).map((l: any, i: number) => ({ id: `${s.id}#${i + 1}`, scene: s.id, text: l.text })),
       );
+      // timeline under the player: when each line is spoken (voice.json), plus earlier fix requests
+      let timeline: { i: number; scene: string; text: string; start: number; end: number }[] = [];
+      try {
+        const voice = JSON.parse(readFileSync(path.join(KIT, "src", "videos", id, "voice.json"), "utf8"));
+        const span = new Map<number, [number, number]>();
+        for (const w of voice.words || []) {
+          const cur = span.get(w.line);
+          span.set(w.line, cur ? [Math.min(cur[0], w.start), Math.max(cur[1], w.end)] : [w.start, w.end]);
+        }
+        timeline = sentences.map((s: any, i: number) => ({ i, scene: s.scene, text: s.text, start: span.get(i)?.[0] ?? 0, end: span.get(i)?.[1] ?? 0 }));
+      } catch {
+        timeline = [];
+      }
+      let fixes: any[] = [];
+      try {
+        fixes = JSON.parse(readFileSync(path.join(KIT, "src", "videos", id, "fixes.json"), "utf8"));
+      } catch {
+        fixes = [];
+      }
       res.json({
         success: true,
         ...entry,
         captionText: entry.dbVideo?.caption || entry.caption,
         narration: { voice: nar.voice ? `${nar.voice.engine}:${nar.voice.voice}` : undefined, sentences },
+        timeline,
+        fixes,
       });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err.message });
