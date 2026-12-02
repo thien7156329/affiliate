@@ -29,6 +29,7 @@ import {
   writeStoryPlan,
 } from "./story_studio";
 import { planBackdrops, renderBackdrops, writeBackdrops } from "./stickman_bg";
+import { applyStoryboard, backdropHints, buildStoryboard, type Storyboard } from "./story_beats";
 import { castVoices, splitRole } from "./voice_cast";
 import { isClonedVoice, resolveVoice } from "./engines/voice_clones";
 import { fetchStoryFromUrl, findStoryUrl } from "./story_fetch";
@@ -632,6 +633,9 @@ const pickStudioModel = (m?: string): string | undefined => (m && STUDIO_AI_MODE
 const OPUS_BOSS_MODEL = process.env.SCRIPTWRITER_MODEL || "claude-opus-5-5-medium";
 /** Dựng hoạt cảnh (JSON + SVG rất dài, ~9 phút) — Opus medium cho chất lượng hình tốt nhất. */
 const VISUAL_MODEL = process.env.VISUAL_MODEL || "claude-opus-5-5-medium";
+/** Storyboard (who / where / what per line) and its checking pass. */
+const STORYBOARD_MODEL = process.env.STORYBOARD_MODEL || "claude-sonnet-5-5";
+const STORY_CHECK_MODEL = process.env.STORY_CHECK_MODEL || "claude-sonnet-5-5";
 
 // ── 1 AI chạy tại 1 thời điểm + không để tiến trình AI mồ côi ─────────────
 // Opus/Gemini được gọi tuần tự (fallback chỉ khi model trước fail). Các job khác xếp hàng.
@@ -1138,6 +1142,7 @@ const sanitizeLineBeats = (raw: unknown): StickmanSceneAct["lineBeats"] => {
     ...(["push", "medium_left", "medium_right", "medium_center", "closeup_left", "closeup_right", "closeup_center"].includes(b?.camera) ? { camera: b.camera } : {}),
     ...(Number.isFinite(Number(b?.tension)) && Number(b.tension) > 0 ? { tension: Math.min(3, Math.round(Number(b.tension))) } : {}),
     ...(["left", "right", "back"].includes(b?.shadow) ? { shadow: b.shadow } : {}),
+    ...(SET_PIECE_KINDS.has(b?.setPiece) ? { setPiece: b.setPiece } : {}),
     ...(typeof b?.card === "string" && b.card.trim() ? { card: b.card.trim().slice(0, 40) } : {}),
     ...(typeof b?.ambience === "string" && STORY_AMB_IDS.has(b.ambience) ? { ambience: b.ambience } : {}),
     ...(Array.isArray(b?.note?.lines) && b.note.lines.length
@@ -2896,12 +2901,20 @@ const buildStickmanBackdrops = async (
     job.step = "AI đang lên bối cảnh nền theo từng câu thoại…";
     job.progress = from;
     const ui = storyUi(job);
+    let hints: string[] | undefined;
+    try {
+      const sb: Storyboard = JSON.parse(readFileSync(join(dir, "beats.json"), "utf8"));
+      hints = backdropHints(sb);
+    } catch {
+      hints = undefined;
+    }
     const plan = await planBackdrops(scenes, topic, (p, t) => runAgyPrompt(p, model, t, job), {
       aspectRatio,
       toneHint: style === "spirit" ? SPIRIT_TONE : undefined,
       log: ui.log,
       recurringSets: style === "spirit",
       perLine: style === "spirit",
+      hints,
     });
     if (!plan.length) return;
     const items = await renderBackdrops(id, plan, aspectRatio, ui, from + 2, to, style === "spirit" ? "spirit" : "default", analyzeBackdrop);
@@ -2917,7 +2930,7 @@ const buildStickmanBackdrops = async (
  * one single frame. One call does both, so the quality check costs no more than the floor measurement did.
  */
 const FLOOR_MODEL = process.env.FLOOR_MODEL || "claude-sonnet-5-5";
-const BG_ISSUES = new Set(["people", "text", "no_floor", "off_prompt", "panels"]);
+const BG_ISSUES = new Set(["people", "text", "no_floor", "off_prompt", "panels", "furniture"]);
 export const analyzeBackdrop = async (absImage: string, asked: string, tone: string) => {
   const prompt =
     `Read the image file ${absImage}. It is a background for a 2D cartoon video; small stick figures will be drawn standing on it.\n` +
@@ -2929,6 +2942,7 @@ export const analyzeBackdrop = async (absImage: string, asked: string, tone: str
     `- "no_floor": no open empty walkable ground (yard, road, floor, earth) across the lower part for the figures to stand on, or something big blocks the foreground\n` +
     `- "off_prompt": clearly does not show the requested place / key objects / era (e.g. modern buildings for an old village)\n` +
     `- "panels": a grid, several panels, borders or a collage instead of one full picture\n` +
+    `- "furniture": a bed / mattress / sleeping mat is drawn although the request says "draw NO bed", a dining table or meal tray although it says "draw no table", or indoor furniture (bed, wardrobe, table, chairs, cabinet) standing out on a road, field or yard\n` +
     `Also find where a person standing in the middle of the open floor would put their feet (0 = top, 1 = bottom).\n` +
     `Answer ONLY JSON: {"floor": 0.xx, "issues": [...]} — issues empty when the picture is fine.`;
   try {
@@ -3277,6 +3291,33 @@ export const startCreateAndRender = (opts: {
           style,
         );
         plan = { ...plan, ...vis, scenes: plan.scenes };
+      }
+      // Story videos: the storyboard (who / where / doing what, per line) decides the acting; the director's camera,
+      // sound and cards are kept. Saved next to the video so the backgrounds and later fixes read the same facts.
+      if (style === "spirit") {
+        try {
+          job.step = "Đang lập bảng phân cảnh: ai ở đâu, làm gì trong từng câu…";
+          job.progress = 34;
+          const order = ["hook", "problem", "layer1", "layer2", "hardest", "payoff", "share"] as const;
+          const sceneLines = order.map((sid) => ({ id: sid, count: plan.scenes[sid]?.length ?? 0 }));
+          const allLines = order.flatMap((sid) => plan.scenes[sid] ?? []).map(String);
+          const sb = await buildStoryboard(
+            allLines,
+            opts.prompt,
+            (p, t) => runAgyPrompt(p, STORYBOARD_MODEL, t, job),
+            (p, t) => runAgyPrompt(p, STORY_CHECK_MODEL, t, job),
+            (l) => job.logs.push(l),
+          );
+          if (sb) {
+            const acts = [...(plan.stickmanActs ?? [])];
+            for (const sid of order) if (!acts.some((a) => a.id === sid)) acts.push({ id: sid } as any);
+            plan = { ...plan, stickmanActs: applyStoryboard(acts as any[], sceneLines, sb, true) };
+            mkdirSync(join(REPO, "src", "videos", id), { recursive: true });
+            writeFileSync(join(REPO, "src", "videos", id, "beats.json"), `${JSON.stringify(sb, null, 1)}\n`);
+          }
+        } catch (e) {
+          job.logs.push(`[Storyboard] bỏ qua: ${(e as Error).message}`);
+        }
       }
 
       const factId = ensureFactForVideo(id, opts.prompt);
@@ -3678,5 +3719,177 @@ export const startRebuildVideo = (
     }
   })();
 
+  return job;
+};
+
+// ───────────── Fix one stretch of a finished video (chosen on the Studio timeline) ─────────────
+/** One fix request the user wrote for a stretch of lines; kept in src/videos/<id>/fixes.json. */
+export type SegmentFix = { from: number; to: number; note: string; redrawBackground?: boolean; at?: string; status?: string };
+
+const ACT_KEYS = new Set([
+  "charLeft", "charRight", "charThird", "mode", "action", "setting", "bgTheme", "crowd", "crowdCount", "setPiece",
+  ...["left", "right", "third"].flatMap((s) => ["Age", "Gender", "Hat", "Hair", "Outfit", "Prop", "Accessory"].map((k) => `${s}${k}`)),
+]);
+const WORD = /^[a-z][a-z0-9_]{0,30}$/;
+const readActs = (worldFile: string): { acts: any[]; before: string; after: string } | null => {
+  const src = readFileSync(worldFile, "utf8");
+  const start = src.indexOf("const ACTS: StickmanSceneAct[] = ");
+  if (start < 0) return null;
+  const jsonStart = start + "const ACTS: StickmanSceneAct[] = ".length;
+  const end = src.indexOf("];\n", jsonStart);
+  if (end < 0) return null;
+  try {
+    return { acts: JSON.parse(src.slice(jsonStart, end + 1)), before: src.slice(0, jsonStart), after: src.slice(end + 1) };
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The user marked lines [from..to] (global narration indices) and wrote what is wrong. The director AI rewrites only
+ * the acts / line beats of those lines (and, if asked, the backgrounds of those lines are planned and drawn again),
+ * then the video is rendered, encoded and synced again. Voice and the rest of the video stay as they are.
+ */
+export const startFixSegment = (id: string, fix: SegmentFix): StudioJob => {
+  const dir = join(REPO, "src", "videos", id);
+  const nar = JSON.parse(readFileSync(join(dir, "narration.json"), "utf8"));
+  const ar: "9:16" | "16:9" = nar.aspectRatio === "16:9" ? "16:9" : "9:16";
+  const job: StudioJob = {
+    id,
+    style: "stickman",
+    mode: "manual",
+    aspectRatio: ar,
+    voiceId: `${nar.voice?.engine ?? "vieneu"}:${nar.voice?.voice ?? ""}`,
+    prompt: `Sửa đoạn câu ${fix.from + 1}–${fix.to + 1}: ${fix.note.slice(0, 80)}`,
+    status: "running",
+    step: "AI đang đọc đoạn bạn chọn và cách sửa…",
+    progress: 5,
+    logs: [],
+    startedAt: Date.now(),
+  };
+  cancelledJobs.delete(id);
+  jobs.set(id, job);
+  const fixesPath = join(dir, "fixes.json");
+  const history: SegmentFix[] = existsSync(fixesPath) ? JSON.parse(readFileSync(fixesPath, "utf8")) : [];
+  const entry: SegmentFix = { ...fix, at: new Date().toISOString(), status: "running" };
+  history.push(entry);
+  const saveHistory = () => writeFileSync(fixesPath, `${JSON.stringify(history, null, 2)}\n`);
+  saveHistory();
+
+  (async () => {
+    try {
+      const brief = existsSync(join(REPO, "briefs", `${id}.md`)) ? readFileSync(join(REPO, "briefs", `${id}.md`), "utf8") : "";
+      const spirit = /\*\*Style:\*\*\s*spirit/.test(brief);
+      // global line index → (scene, line in scene)
+      const where: { scene: string; local: number; text: string }[] = [];
+      for (const s of nar.scenes) (s.lines || []).forEach((l: any, i: number) => where.push({ scene: s.id, local: i, text: l.text }));
+      const from = Math.max(0, Math.min(fix.from, fix.to));
+      const to = Math.min(where.length - 1, Math.max(fix.from, fix.to));
+      const picked = where.slice(from, to + 1);
+      const sceneIds = [...new Set(picked.map((p) => p.scene))];
+
+      const worldFile = join(dir, "World.tsx");
+      const parsed = existsSync(worldFile) ? readActs(worldFile) : null;
+      if (parsed) {
+        const acts = parsed.acts.filter((a) => sceneIds.includes(a.id));
+        const slim = acts.map(({ customSvg, customSvgBeats, leftCustomPropSvg, rightCustomPropSvg, ...rest }) => rest);
+        const prompt =
+          `Bạn là đạo diễn hoạt cảnh người que (shorts-kit). Video đã dựng xong, người xem chỉ ra một đoạn bị lỗi và cách sửa.\n` +
+          `ĐOẠN LỖI (số câu trong video → phân cảnh / câu trong phân cảnh):\n` +
+          picked.map((p, k) => `- câu ${from + k + 1} → "${p.scene}" câu ${p.local + 1}: ${p.text}`).join("\n") +
+          `\n\nNGƯỜI XEM YÊU CẦU SỬA: ${fix.note}\n\n` +
+          `QUY TẮC:\n${spirit ? LINE_BEATS_RULES + SPIRIT_VISUAL_RULES : AGE_GENDER_RULE}${FIGURE_LOOK_RULE}\n\n` +
+          `PHÂN CẢNH HIỆN TẠI (JSON):\n${JSON.stringify(slim, null, 1)}\n\n` +
+          `Hãy trả về CHỈ JSON: một mảng các phân cảnh đã sửa, mỗi phần tử có "id" và CHỈ những trường cần đổi ` +
+          `(ví dụ "lineBeats" đầy đủ cho phân cảnh đó, "leftHair", "setPiece", "crowd"…). Chỉ sửa đúng đoạn lỗi theo yêu cầu, ` +
+          `giữ nguyên mọi câu khác trong lineBeats. Không bịa thêm nội dung ngoài kịch bản.`;
+        job.step = "AI đang sửa hoạt cảnh của đoạn đã chọn…";
+        job.progress = 15;
+        const raw = await runAgyPrompt(prompt, VISUAL_MODEL, 300, job);
+        if (isCancelled(job)) return;
+        let changes: any[] = [];
+        try {
+          const m = (raw ?? "").replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").match(/\[[\s\S]*\]/);
+          changes = m ? JSON.parse(m[0]) : [];
+        } catch {
+          changes = [];
+        }
+        let touched = 0;
+        for (const c of Array.isArray(changes) ? changes : []) {
+          const act = parsed.acts.find((a) => a.id === c?.id && sceneIds.includes(a.id));
+          if (!act) continue;
+          for (const [k, v] of Object.entries(c)) {
+            if (k === "lineBeats") {
+              const lb = sanitizeLineBeats(v);
+              if (lb?.length) {
+                // only the chosen lines of this scene take the new beats
+                const mine = picked.filter((p) => p.scene === act.id).map((p) => p.local);
+                const next = [...(act.lineBeats ?? [])];
+                for (const i of mine) if (lb[i] !== undefined) next[i] = lb[i];
+                act.lineBeats = next;
+                touched++;
+              }
+            } else if (ACT_KEYS.has(k)) {
+              if (k === "crowdCount" && typeof v === "number") act[k] = Math.max(4, Math.min(14, Math.round(v)));
+              else if (k.endsWith("Hair") ? HAIR_STYLES.has(v as string) : k === "crowd" ? CROWD_KINDS.has(v as string) : k === "setPiece" ? SET_PIECE_KINDS.has(v as string) || v === null : typeof v === "string" && (k.startsWith("char") || WORD.test(v))) {
+                if (v === null) delete act[k];
+                else act[k] = v;
+                touched++;
+              }
+            }
+          }
+        }
+        job.logs.push(`[Sửa đoạn] AI đổi ${touched} mục trong ${sceneIds.join(", ")}`);
+        writeFileSync(worldFile, `${parsed.before}${JSON.stringify(parsed.acts, null, 2)}${parsed.after}`);
+      }
+
+      if (fix.redrawBackground && existsSync(join(dir, "backdrops.json"))) {
+        job.step = "Đang lên lại và vẽ lại nền cho đoạn đã chọn…";
+        job.progress = 35;
+        const subset = [{ id: "fix", lines: picked.map((p) => p.text) }];
+        const plan = await planBackdrops(subset, `${fix.note}\n${picked.map((p) => p.text).join(" ")}`.slice(0, 400), (p, t) => runAgyPrompt(p, VISUAL_MODEL, t, job), {
+          aspectRatio: ar,
+          toneHint: spirit ? SPIRIT_TONE : undefined,
+          log: (s) => job.logs.push(s),
+          recurringSets: false,
+          perLine: true,
+        });
+        // the first line of the stretch always gets a new picture
+        if (plan[0] && !plan[0].prompt) plan[0] = { ...plan[0], prompt: `${picked[0].text}. ${fix.note}` };
+        const items = await renderBackdrops(id, plan, ar, storyUi(job), 35, 55, spirit ? "spirit" : "default", analyzeBackdrop);
+        const cur: { line: number; src: string | null; floor?: number }[] = JSON.parse(readFileSync(join(dir, "backdrops.json"), "utf8"));
+        const keep = cur.filter((b) => b.line < from || b.line > to);
+        const fresh = items.filter((b) => b.src).map((b) => ({ ...b, line: b.line + from }));
+        // the picture before the stretch must not leak past it: the line after gets its old picture back explicitly
+        const after = [...cur].reverse().find((b) => b.line <= to + 1 && b.src);
+        if (after && to + 1 < where.length && !keep.some((b) => b.line === to + 1)) keep.push({ ...after, line: to + 1 });
+        writeBackdrops(dir, [...keep, ...fresh].sort((a, b) => a.line - b.line));
+      }
+
+      await runStepCmd(job, "Đang render lại video (bun run render)", 60, ["run", "render", id]);
+      await runStepCmd(job, "Đang xuất ảnh bìa (bun run cover)", 80, ["run", "cover", id]);
+      await runStepCmd(job, "Chuẩn hóa âm lượng (bun run normalize)", 90, ["run", "normalize", id]);
+      await runStepCmd(job, "Đóng gói bản Upload (bun run encode)", 96, ["run", "encode", id]);
+      job.step = "Đang đồng bộ bản mới lên S3 + Database…";
+      job.progress = 99;
+      try {
+        const mainPort = process.env.MAIN_SERVER_PORT || process.env.PORT || "3400";
+        await fetch(`http://127.0.0.1:${mainPort}/api/shorts-studio/sync/${encodeURIComponent(id)}`, { method: "POST" });
+      } catch {}
+      entry.status = "done";
+      saveHistory();
+      job.status = "done";
+      job.step = `Đã sửa đoạn câu ${from + 1}–${to + 1} và render lại!`;
+      job.progress = 100;
+      job.finishedAt = Date.now();
+    } catch (e) {
+      entry.status = "error";
+      saveHistory();
+      job.status = "error";
+      job.error = (e as Error).message;
+      job.step = `Lỗi: ${(e as Error).message}`;
+      job.finishedAt = Date.now();
+    }
+  })();
   return job;
 };

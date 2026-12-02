@@ -34,6 +34,7 @@ import {
   continueJob,
   startCreateAndRender,
   startRebuildVideo,
+  startFixSegment,
   synthesizeVoiceSample,
   VIENEU_VOICES,
   type StudioAspectRatio,
@@ -1495,6 +1496,19 @@ const route = async (req: Request, url: URL): Promise<Response> => {
       chapterMinutes: body.chapterMinutes,
     });
     return json({ job });
+  }
+  {
+    const mFix = /^\/api\/studio\/fix\/([^/]+)$/.exec(path);
+    if (method === "POST" && mFix) {
+      if (req.headers.get("x-sk-preview") !== "1") return json({ error: "missing x-sk-preview header" }, 400);
+      const id = decodeURIComponent(mFix[1]);
+      if (!validVideo(id)) return json({ error: `no video "${id}"` }, 404);
+      const body = (await req.json().catch(() => ({}))) as { from?: number; to?: number; note?: string; redrawBackground?: boolean };
+      if (!Number.isFinite(body.from) || !Number.isFinite(body.to) || !String(body.note ?? "").trim())
+        return json({ error: "cần from, to và note" }, 400);
+      const job = startFixSegment(id, { from: Number(body.from), to: Number(body.to), note: String(body.note).trim().slice(0, 2000), redrawBackground: Boolean(body.redrawBackground) });
+      return json({ job });
+    }
   }
   {
     const mRebuild = /^\/api\/studio\/rebuild\/([^/]+)$/.exec(path);

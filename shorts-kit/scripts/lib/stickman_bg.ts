@@ -52,6 +52,7 @@ const FIX: Record<string, string> = {
   no_floor: "a wide EMPTY flat ground across the whole bottom third, nothing at all in the foreground",
   off_prompt: "show exactly the place and objects described, nothing else",
   panels: "one single full-frame picture, no panels, no grid, no borders, no collage",
+  furniture: "no bed, no mattress, no table, no meal tray; outdoors there is no indoor furniture at all",
 };
 /** How many times a new background may be drawn when the check rejects it. */
 const MAX_DRAWS = 2;
@@ -189,7 +190,7 @@ export const planBackdrops = async (
   scenes: {id: string; lines: string[]}[],
   topic: string,
   run: RunPrompt,
-  opts: {aspectRatio: "9:16" | "16:9"; toneHint?: string; log?: Log; recurringSets?: boolean; perLine?: boolean},
+  opts: {aspectRatio: "9:16" | "16:9"; toneHint?: string; log?: Log; recurringSets?: boolean; perLine?: boolean; hints?: string[]},
 ): Promise<BackdropPlanItem[]> => {
   // story mode: one picture per narration line, so the image shows what is being said right now
   const beats = beatStarts(scenes, opts.perLine ? 1 : 2);
@@ -204,7 +205,10 @@ Use at most ${STICKMAN_BG_MAX} distinct prompts in total.
 For every new prompt also give "tags": 4–8 lowercase English keywords (place type, key objects, time of day, weather, mood),
 e.g. ["village road","banyan tree","night","fog","eerie"] — they are used to reuse backgrounds from the channel library.
 Return ONLY JSON: [{"line": <beat line number>, "prompt": "..." | "same", "tags": ["..."]${opts.recurringSets ? ', "loc": "altar_room"' : ""}}] — one item per beat, same order.`;
-  const body = `${sys}\n\nTOPIC: ${topic.slice(0, 400)}\n\nBEATS:\n${beats.map((b) => `${b.line}. [${b.scene}] ${b.text}`).join("\n")}`;
+  const hintsNote = opts.hints?.length
+    ? `\nSTORYBOARD (authoritative): every beat ends with a [place=…] note from the storyboard. Use that place key as "loc" (same key = same picture), draw exactly that place, time of day and the "show:" objects, and follow its "draw NO bed" / "draw no table" notes.\n`
+    : "";
+  const body = `${sys}${hintsNote}\n\nTOPIC: ${topic.slice(0, 400)}\n\nBEATS:\n${beats.map((b) => `${b.line}. [${b.scene}] ${b.text}${opts.hints?.[b.line] ? ` ${opts.hints[b.line]}` : ""}`).join("\n")}`;
   const parsed = parseJson(await run(body, Math.round(120 + beats.length * 3)));
   const arr: any[] = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.beats) ? parsed.beats : [];
   const byLine = new Map<number, string>();

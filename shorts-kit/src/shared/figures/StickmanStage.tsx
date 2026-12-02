@@ -4096,7 +4096,8 @@ export const StickmanStage: React.FC<{
     }
   }
   // sitting round a meal / tea tray: the pair draws in close on both sides, the third person sits behind it facing us
-  const gathered = activeAct?.setPiece && activeAct.setPiece !== "altar";
+  const setPieceNow: SetPieceKind | undefined = (lineBeat as any)?.setPiece ?? activeAct?.setPiece;
+  const gathered = setPieceNow && setPieceNow !== "altar";
   const setCenter = (leftX + rightX) / 2;
   if (gathered) {
     leftX = setCenter - 215;
@@ -6134,7 +6135,7 @@ export const StickmanStage: React.FC<{
           {crowdKind && (
             <StickCrowd kind={crowdKind} count={activeAct?.crowdCount ?? 12} width={lw} floorY={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} clear={[wideLeftX - 90, wideRightX + 90]} eerie={minimalUi} />
           )}
-          {activeAct?.setPiece && <SetPiece kind={activeAct.setPiece} x={(wideLeftX + wideRightX) / 2} y={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} />}
+          {setPieceNow && <SetPiece kind={setPieceNow} x={(wideLeftX + wideRightX) / 2} y={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} />}
           {/* Expressive Widescreen Main Cast on Left & Right Sides (Open Stage, Clean 2-Speaker Layout) */}
           <BlendStickman
             x={wideLeftX}
@@ -6353,7 +6354,7 @@ export const StickmanStage: React.FC<{
         {crowdKind && (
           <StickCrowd kind={crowdKind} count={activeAct?.crowdCount ?? 9} width={W} floorY={FLOOR_Y} scale={1.5} frame={f} clear={[Math.min(leftX, rightX) - 60, Math.max(leftX, rightX) + 60]} eerie={minimalUi} />
         )}
-        {gathered && hasThirdChar ? null : activeAct?.setPiece && <SetPiece kind={activeAct.setPiece} x={(leftX + rightX) / 2} y={FLOOR_Y} scale={1.45} frame={f} />}
+        {gathered && hasThirdChar ? null : setPieceNow && <SetPiece kind={setPieceNow} x={(leftX + rightX) / 2} y={FLOOR_Y} scale={1.45} frame={f} />}
         {/* Expressive 2D Comic Characters acting out the mini-story (1, 2, 3, or 4 Stickmen!) */}
         {hasFourthChar && (
           <Stickman
@@ -6487,7 +6488,7 @@ export const StickmanStage: React.FC<{
             opacity={thirdVis}
           />
         )}
-        {gathered && hasThirdChar && activeAct?.setPiece ? <SetPiece kind={activeAct.setPiece} x={(leftX + rightX) / 2} y={FLOOR_Y} scale={1.45} frame={f} /> : null}
+        {gathered && hasThirdChar && setPieceNow ? <SetPiece kind={setPieceNow} x={(leftX + rightX) / 2} y={FLOOR_Y} scale={1.45} frame={f} /> : null}
       </svg>
     </div>
   );
