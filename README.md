@@ -1,5 +1,7 @@
 # Affiliate MCP Server
 
+> **New machine / new AI session:** read [shorts-kit/docs/HANDOFF.md](shorts-kit/docs/HANDOFF.md) first — current stickman / story flows, approved figure rules, working rules and open items.
+
 MCP Server Node.js/TypeScript để handle flow: **Gemini/Veo → S3 → TikTok**
 
 ## Flow tổng quan
