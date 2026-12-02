@@ -229,6 +229,57 @@ export const SegmentTimeline: React.FC<{
         ))}
       </div>
 
+      {/* pick A → B: mark while watching, or type the line numbers */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '8px', flexWrap: 'wrap' }}>
+        <button
+          onClick={() => {
+            const i = playing ?? lines.findIndex((l) => l.start >= now) ?? 0;
+            const a2 = Math.max(0, i);
+            setAnchor(a2);
+            setSel(range ? [a2, Math.max(a2, range[1])] : [a2, a2]);
+          }}
+          style={btn('#1e293b', '#e2e8f0')}
+          title="Đánh dấu câu đang phát là điểm bắt đầu"
+        >
+          ⤓ Đặt A tại đây
+        </button>
+        <button
+          onClick={() => {
+            const i = Math.max(0, playing ?? lines.findIndex((l) => l.start >= now));
+            setSel(range ? [Math.min(range[0], i), Math.max(range[0], i)] : [i, i]);
+          }}
+          style={btn('#1e293b', '#e2e8f0')}
+          title="Đánh dấu câu đang phát là điểm kết thúc"
+        >
+          ⤒ Đặt B tại đây
+        </button>
+        <span style={{ fontSize: '11.5px', color: '#64748b', marginLeft: '6px' }}>hoặc từ câu</span>
+        <input
+          type="number"
+          min={1}
+          max={lines.length}
+          value={range ? range[0] + 1 : ''}
+          onChange={(e) => {
+            const v = Math.min(lines.length, Math.max(1, Number(e.target.value) || 1)) - 1;
+            setSel([v, range ? Math.max(v, range[1]) : v]);
+            seek(lines[v].start);
+          }}
+          style={numBox}
+        />
+        <span style={{ fontSize: '11.5px', color: '#64748b' }}>đến câu</span>
+        <input
+          type="number"
+          min={1}
+          max={lines.length}
+          value={range ? range[1] + 1 : ''}
+          onChange={(e) => {
+            const v = Math.min(lines.length, Math.max(1, Number(e.target.value) || 1)) - 1;
+            setSel([range ? Math.min(range[0], v) : v, v]);
+          }}
+          style={numBox}
+        />
+      </div>
+
       {/* the line being played */}
       {playing !== undefined && !range && (
         <div style={{ marginTop: '8px', fontSize: '12px', color: '#cbd5e1', background: '#020617', borderRadius: '8px', padding: '7px 10px', borderLeft: `3px solid ${SCENE_COLORS[lines[playing].scene] ?? '#64748b'}` }}>
@@ -300,6 +351,16 @@ export const SegmentTimeline: React.FC<{
       )}
     </div>
   );
+};
+
+const numBox: React.CSSProperties = {
+  width: '56px',
+  background: '#020617',
+  border: '1px solid #263248',
+  borderRadius: '6px',
+  color: '#e2e8f0',
+  fontSize: '12px',
+  padding: '3px 6px',
 };
 
 const btn = (bg: string, fg: string): React.CSSProperties => ({
