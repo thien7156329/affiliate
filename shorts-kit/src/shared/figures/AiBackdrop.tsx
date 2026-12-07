@@ -6,6 +6,8 @@
 import React from "react";
 import {AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
 import type {Voice} from "../timings";
+import {DrawnScene} from "./scenery/DrawnScene";
+import type {DrawnSpec} from "./scenery/types";
 
 export type AiBackdropItem = {
   /** Global index into voice.lines where this backdrop starts. */
@@ -14,6 +16,8 @@ export type AiBackdropItem = {
   src: string | null;
   /** Measured ground line of the picture (fraction of its height): moved onto the stage floor so feet touch the ground. */
   floor?: number;
+  /** Code-drawn scene (long stories): drawn by the kit instead of a picture; its ground already sits on the stage floor. */
+  scene?: DrawnSpec;
 };
 
 /** Scale + vertical offset that puts the picture's ground line `f` on the stage floor `g`, still covering the frame
@@ -36,23 +40,47 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
   const f = useCurrentFrame();
   const {fps, durationInFrames} = useVideoConfig();
   const timed = React.useMemo(() => {
+    const normalizeSpec = (s?: DrawnSpec): DrawnSpec | undefined => {
+      if (!s) return s;
+      // Strip redundant "altar" prop on sets that already render an altar (prevents pointless re-fades/flicker)
+      const props = s.props
+        ? s.props.filter((p) => !(p === "altar" && (s.set === "altar_room" || s.set === "funeral_tent")))
+        : undefined;
+      return {...s, props: props?.length ? [...props].sort() : undefined};
+    };
+    const specKey = (it: AiBackdropItem) => (it.scene ? JSON.stringify(normalizeSpec(it.scene)) : `img:${it.src ?? ""}`);
     const sorted = [...items].sort((a, b) => a.line - b.line);
-    return sorted.map((it, i) => {
+    // Merge adjacent identical backdrops so the same room/altar NEVER cross-fades onto itself and flickers
+    const deduped: AiBackdropItem[] = [];
+    for (const raw of sorted) {
+      const it = raw.scene ? {...raw, scene: normalizeSpec(raw.scene)} : raw;
+      const prev = deduped[deduped.length - 1];
+      if (prev && specKey(prev) === specKey(it)) continue;
+      deduped.push(it);
+    }
+    let motionGroup = 0;
+    return deduped.map((it, i) => {
+      const prev = deduped[i - 1];
+      const sameRoom = Boolean(
+        prev?.scene && it.scene && !prev.scene.insert && !it.scene.insert &&
+        prev.scene.set === it.scene.set && prev.scene.seed === it.scene.seed,
+      );
+      if (i > 0 && !sameRoom) motionGroup++;
       const from = i === 0 ? 0 : Math.max(0, Math.round(((voice.lines[it.line]?.start ?? 0) - 0.15) * fps));
-      const next = sorted[i + 1];
+      const next = deduped[i + 1];
       const to = next ? Math.max(from + 1, Math.round(((voice.lines[next.line]?.start ?? 0) - 0.15) * fps)) : durationInFrames;
-      return {...it, from, to, k: i};
+      return {...it, from, to, k: i, mv: motionGroup % 3, sameRoom};
     });
   }, [items, voice, fps, durationInFrames]);
 
   return (
     <AbsoluteFill style={{overflow: "hidden"}}>
       {timed.map((b) => {
-        if (!b.src || f < b.from - 1 || f > b.to + FADE) return null;
+        if ((!b.src && !b.scene) || f < b.from - 1 || f > b.to + FADE) return null;
         const inW = b.k === 0 ? 1 : Math.min(1, Math.max(0, (f - b.from) / FADE));
         const t = Math.min(1, Math.max(0, (f - b.from) / Math.max(1, b.to - b.from)));
-        // alternate push-in / drift so consecutive beats never move the same way
-        const mv = b.k % 3;
+        // alternate push-in / drift so consecutive distinct places move differently, while same-room updates stay steady
+        const mv = b.mv;
         const transform = still
           ? "none"
           : mv === 0
@@ -60,9 +88,17 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
             : mv === 1
               ? `scale(1.16) translateX(${-2.5 + 5 * t}%)`
               : `scale(1.16) translateX(${2.5 - 5 * t}%)`;
+        // Keep drawn-scene scale steady across prop changes inside the same room (eliminates altar jump/flicker)
+        const drawnScale = b.sameRoom ? 1.022 : 1 + 0.045 * (mv === 0 ? t : mv === 1 ? 1 - t : 0.5);
         return (
           <AbsoluteFill key={`${b.line}-${b.src}`} style={{opacity: inW}}>
-            {/* 112 % box anchored top-left crops the bottom-right corner (Gemini watermark) */}
+            {b.scene ? (
+              // slow push-in anchored on the feet line, so the cast never leaves the ground
+              <AbsoluteFill style={{transform: `scale(${drawnScale})`, transformOrigin: "50% 86%"}}>
+                <DrawnScene spec={b.scene} />
+              </AbsoluteFill>
+            ) : (
+            // 112 % box anchored top-left crops the bottom-right corner (Gemini watermark)
             <AbsoluteFill style={{transform, transformOrigin: "45% 45%"}}>
               {(() => {
                 // measured ground → stage floor; otherwise the old 112 % top-left crop
@@ -72,18 +108,22 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
                 const left = fit ? `${-(s - 1) * 30}%` : 0; // most of the extra width hangs off the RIGHT edge
                 return (
                   <Img
-                    src={staticFile(b.src)}
+                    src={staticFile(b.src as string)}
                     style={{position: "absolute", left, top, width: `${s * 100}%`, height: `${s * 100}%`, objectFit: "cover"}}
                   />
                 );
               })()}
             </AbsoluteFill>
+            )}
           </AbsoluteFill>
         );
       })}
       <AbsoluteFill
         style={{
-          background: `linear-gradient(180deg, rgba(0,0,0,${dim + 0.15}) 0%, rgba(0,0,0,${dim * 0.5}) 35%, rgba(0,0,0,${dim * 0.6}) 70%, rgba(0,0,0,${dim + 0.2}) 100%)`,
+          // drawn scenes carry their own light: only a soft band under the captions
+          background: items.some((i) => i.scene)
+            ? "linear-gradient(180deg, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0) 82%, rgba(0,0,0,0.45) 100%)"
+            : `linear-gradient(180deg, rgba(0,0,0,${dim + 0.15}) 0%, rgba(0,0,0,${dim * 0.5}) 35%, rgba(0,0,0,${dim * 0.6}) 70%, rgba(0,0,0,${dim + 0.2}) 100%)`,
         }}
       />
     </AbsoluteFill>

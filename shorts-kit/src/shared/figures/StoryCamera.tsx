@@ -138,7 +138,7 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
   };
   // Sitting / kneeling / washing figures are low: a medium shot cuts them off behind the caption band
   // (a seated child then looks standing, a bow disappears). Keep those lines wide.
-  const LOW = ["sit", "sit_eat", "sit_type", "kneel_back", "kneel_pray", "wash", "lie_bed"];
+  const LOW = ["sit", "sit_eat", "sit_type", "kneel_back", "kneel_pray", "wash", "lie_bed", "lie_ground"];
   const keepFeet = (b: typeof now, c: Cam): Cam => {
     const low = [b?.left, b?.right, (b as any)?.third].some((p: any) => p && !p.hidden && LOW.includes(p.pose));
     const moving = [b?.left, b?.right, (b as any)?.third].some((p: any) => p && !p.hidden && (p.pose === "travel" || p.motion === "kneel-bow" || p.motion === "fall"));
@@ -146,7 +146,7 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
     const crowdOfThree = [b?.left, b?.right, (b as any)?.third].filter((p: any) => p && !p.hidden).length >= 3;
     if (crowdOfThree) return "wide"; // three people: a tighter shot would cut one of them off
     // a whole bed never fits a tighter shot (a close-up cut it off), so lying lines are always wide
-    if ([b?.left, b?.right, (b as any)?.third].some((p: any) => p && !p.hidden && (p.pose === "lie_bed" || p.pose === "sit_bed"))) return "wide";
+    if ([b?.left, b?.right, (b as any)?.third].some((p: any) => p && !p.hidden && (p.pose === "lie_bed" || p.pose === "sit_bed" || p.pose === "lie_ground"))) return "wide";
     return low && c.startsWith("medium") ? "wide" : c;
   };
   const c0 = keepFeet(prev, camOf(prev));

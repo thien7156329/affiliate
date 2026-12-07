@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-02T15:31:59.560Z",
+ "updatedAt": "2026-12-03T13:22:54.304Z",
  "bucket": "s3-affiliate",
  "prefix": "dao-cu-tao-video/",
  "items": {
@@ -7665,7 +7665,8 @@
    "aspect": "16:9",
    "tone": "spirit",
    "source": "shorts-kit\\public\\img\\bg-library\\w-25b760aff335.png",
-   "addedAt": "2026-11-30T16:15:55.271Z"
+   "addedAt": "2026-11-30T16:15:55.271Z",
+   "floor": 0.82
   },
   "717d13a6fc3a3cdee8f592a262b51b6fa643caf6": {
    "key": "dao-cu-tao-video/bg-library/717d13a6fc-w-cb9685f93e7e.png",
@@ -8345,7 +8346,8 @@
    "sha1": "44122b9f0884035a5c16582a75487105b1f05dba",
    "bytes": 1295200,
    "source": "shorts-kit\\public\\img\\bg-library\\t-0796bd11e62d.png",
-   "addedAt": "2026-11-30T17:03:36.253Z"
+   "addedAt": "2026-11-30T17:03:36.253Z",
+   "floor": 0.8
   },
   "d834b8d59136992d5bdd0da866e9936ba58ec694": {
    "key": "dao-cu-tao-video/bg-library/d834b8d591-t-3655d7698ec4.png",
@@ -8861,7 +8863,8 @@
    "sha1": "386120d12f692ac9861d01fc7f8979be73f08907",
    "bytes": 1388344,
    "source": "shorts-kit\\public\\img\\bg-library\\t-ebd052e53972.png",
-   "addedAt": "2026-11-30T17:03:40.741Z"
+   "addedAt": "2026-11-30T17:03:40.741Z",
+   "floor": 0.8
   },
   "d060b1f91e3dbf3493320b93f02809c29b20b130": {
    "key": "dao-cu-tao-video/bg-library/d060b1f91e-t-fcdbf72ca2ee.png",
@@ -10292,6 +10295,662 @@
     "hopeful"
    ],
    "prompt": "Cozy Vietnamese house courtyard at golden sunset, potted plants and an ancestor altar visible through the open doorway on the back wall, a smartphone glowing on a low ledge, empty swept brick yard across the bottom third, warm hopeful mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "bf2c6f7b96cfc4b51ecacb439661fc26f57bc5ef": {
+   "key": "dao-cu-tao-video/bg-library/bf2c6f7b96-w-c4c555999736.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/bf2c6f7b96-w-c4c555999736.png",
+   "category": "bg-library",
+   "sha1": "bf2c6f7b96cfc4b51ecacb439661fc26f57bc5ef",
+   "bytes": 1106051,
+   "floor": 0.83,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-c4c555999736.png",
+   "addedAt": "2026-12-02T16:11:20.623Z",
+   "tags": [
+    "rice fields",
+    "stream",
+    "night",
+    "moonlight",
+    "mist",
+    "desolate"
+   ],
+   "prompt": "Eye-level view from the edge of the plot across empty rice fields on all sides, a faint stream glinting in the far distance, more fields beyond, no houses, misty moonlit night, flat dirt path across bottom third, desolate",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "7014eca5cbb89be6cdcf93b75e8ccfdacde04395": {
+   "key": "dao-cu-tao-video/bg-library/7014eca5cb-w-6680c064dd66.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7014eca5cb-w-6680c064dd66.png",
+   "category": "bg-library",
+   "sha1": "7014eca5cbb89be6cdcf93b75e8ccfdacde04395",
+   "bytes": 1486640,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-6680c064dd66.png",
+   "addedAt": "2026-12-02T16:11:42.701Z"
+  },
+  "1f859fa3e775118f702c4b353a69ccc6ddcb5266": {
+   "key": "dao-cu-tao-video/bg-library/1f859fa3e7-w-6553cfa666e5.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/1f859fa3e7-w-6553cfa666e5.png",
+   "category": "bg-library",
+   "sha1": "1f859fa3e775118f702c4b353a69ccc6ddcb5266",
+   "bytes": 1279086,
+   "floor": 0.85,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-6553cfa666e5.png",
+   "addedAt": "2026-12-02T16:12:04.079Z",
+   "tags": [
+    "mud house",
+    "abandoned",
+    "thatched roof",
+    "night",
+    "fog",
+    "eerie"
+   ],
+   "prompt": "Eye-level straight-on view of an old abandoned mud-walled cottage with sagging thatch at the end of a hamlet, dark empty doorway, cold moonlight, light fog, bare packed-earth yard across bottom third, eerie and silent, show exactly the place and objects described, nothing else",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "3385b257732da38f782f0d17259e5c9820e282de": {
+   "key": "dao-cu-tao-video/bg-library/3385b25773-w-520b254060c0.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/3385b25773-w-520b254060c0.png",
+   "category": "bg-library",
+   "sha1": "3385b257732da38f782f0d17259e5c9820e282de",
+   "bytes": 1483108,
+   "floor": 0.87,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-520b254060c0.png",
+   "addedAt": "2026-12-02T16:12:22.442Z",
+   "tags": [
+    "bamboo clump",
+    "ghost lights",
+    "night",
+    "fog",
+    "moonlight",
+    "eerie"
+   ],
+   "prompt": "Dense bamboo clump at the edge of a village plot at night, two tiny pale glowing wisps floating low between the stalks, thick fog, cold moonlight, empty packed-earth ground across bottom third, eerie",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "56d28f3436367013f081020b33a6d67582c90904": {
+   "key": "dao-cu-tao-video/bg-library/56d28f3436-w-6909e295f9a7.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/56d28f3436-w-6909e295f9a7.png",
+   "category": "bg-library",
+   "sha1": "56d28f3436367013f081020b33a6d67582c90904",
+   "bytes": 1409255,
+   "floor": 0.86,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-6909e295f9a7.png",
+   "addedAt": "2026-12-02T16:12:41.091Z",
+   "tags": [
+    "village house",
+    "talismans",
+    "incense",
+    "dusk",
+    "superstition",
+    "eerie"
+   ],
+   "prompt": "Front of the single-storey brick house with red-tiled roof at dusk, yellow paper talismans pasted on the wooden barred door and windows, a small incense pot smoking on the porch step, empty packed-earth yard across bottom third, uneasy",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "942e008bd5f68b665cd493d6495bfdc5665389be": {
+   "key": "dao-cu-tao-video/bg-library/942e008bd5-w-f5661d58fb50.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/942e008bd5-w-f5661d58fb50.png",
+   "category": "bg-library",
+   "sha1": "942e008bd5f68b665cd493d6495bfdc5665389be",
+   "bytes": 1528530,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-f5661d58fb50.png",
+   "addedAt": "2026-12-02T16:13:31.512Z",
+   "tags": [
+    "fish pond",
+    "gate",
+    "fishing rod",
+    "night",
+    "mist",
+    "eerie"
+   ],
+   "prompt": "Fish pond beside the bamboo gate of the village plot at night, a bamboo fishing rod propped on the bank with its line in the dark water, faint mist, moonlight, flat dry earth bank across bottom third, eerie calm",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "4f9d47b1e52d859087015c72d6fafac6af926332": {
+   "key": "dao-cu-tao-video/bg-library/4f9d47b1e5-w-544b46addb17.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4f9d47b1e5-w-544b46addb17.png",
+   "category": "bg-library",
+   "sha1": "4f9d47b1e52d859087015c72d6fafac6af926332",
+   "bytes": 1526131,
+   "floor": 0.87,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-544b46addb17.png",
+   "addedAt": "2026-12-02T16:13:45.380Z",
+   "tags": [
+    "porch",
+    "oil lamp",
+    "radio",
+    "summer night",
+    "village house",
+    "quiet"
+   ],
+   "prompt": "Narrow front porch of the single-storey brick house with red-tiled roof on a hot summer night, a small oil lamp glowing on the windowsill, a battery radio on a stool by the wall, empty tiled porch floor across bottom third, still air",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "787f6406d6c85f7342a348abad2cc707c7c7bf2e": {
+   "key": "dao-cu-tao-video/bg-library/787f6406d6-w-db37cd13bf69.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/787f6406d6-w-db37cd13bf69.png",
+   "category": "bg-library",
+   "sha1": "787f6406d6c85f7342a348abad2cc707c7c7bf2e",
+   "bytes": 1623694,
+   "floor": 0.8,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-db37cd13bf69.png",
+   "addedAt": "2026-12-02T16:13:48.678Z",
+   "tags": [
+    "well",
+    "front yard",
+    "bucket",
+    "summer night",
+    "oil lamp",
+    "village"
+   ],
+   "prompt": "Old brick well in the front yard of the village house on a hot summer night, a wooden bucket and coconut-shell ladle on its rim, wet stones, faint oil-lamp glow from the porch, empty packed-earth yard across bottom third",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "c77bda354206e7361d842afebc1ae9b2aae815b1": {
+   "key": "dao-cu-tao-video/bg-library/c77bda3542-w-13114300dde5.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c77bda3542-w-13114300dde5.png",
+   "category": "bg-library",
+   "sha1": "c77bda354206e7361d842afebc1ae9b2aae815b1",
+   "bytes": 1503526,
+   "floor": 0.86,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-13114300dde5.png",
+   "addedAt": "2026-12-02T16:14:03.127Z"
+  },
+  "92867beff1716e98f0d1bd2ba163a193a5a24431": {
+   "key": "dao-cu-tao-video/bg-library/92867beff1-w-f584c84d1dc9.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/92867beff1-w-f584c84d1dc9.png",
+   "category": "bg-library",
+   "sha1": "92867beff1716e98f0d1bd2ba163a193a5a24431",
+   "bytes": 1514859,
+   "floor": 0.87,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-f584c84d1dc9.png",
+   "addedAt": "2026-12-02T16:14:24.646Z"
+  },
+  "4a9f54f8af313abcdd392f234a357678f6d0a606": {
+   "key": "dao-cu-tao-video/bg-library/4a9f54f8af-w-c74ea3451968.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4a9f54f8af-w-c74ea3451968.png",
+   "category": "bg-library",
+   "sha1": "4a9f54f8af313abcdd392f234a357678f6d0a606",
+   "bytes": 1641693,
+   "floor": 0.86,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-c74ea3451968.png",
+   "addedAt": "2026-12-02T16:14:51.508Z"
+  },
+  "9efa24295b5356fcd4e1e2e08b4bf304ea531af7": {
+   "key": "dao-cu-tao-video/bg-library/9efa24295b-w-be5c19eda8df.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9efa24295b-w-be5c19eda8df.png",
+   "category": "bg-library",
+   "sha1": "9efa24295b5356fcd4e1e2e08b4bf304ea531af7",
+   "bytes": 1366576,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-be5c19eda8df.png",
+   "addedAt": "2026-12-02T16:15:09.640Z",
+   "tags": [
+    "altar",
+    "cockroach",
+    "incense",
+    "night",
+    "oil lamp",
+    "ominous"
+   ],
+   "prompt": "Eye-level view of the wooden ancestral altar on the back wall of the brick house, incense bowl, framed photos, a dark earth cockroach perched on the altar edge, flickering oil lamp, empty tiled floor across bottom third, ominous, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "fbf9c7ec46d6e11b30a90c7888aae8ca1c8247d4": {
+   "key": "dao-cu-tao-video/bg-library/fbf9c7ec46-w-013f820a7c70.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/fbf9c7ec46-w-013f820a7c70.png",
+   "category": "bg-library",
+   "sha1": "fbf9c7ec46d6e11b30a90c7888aae8ca1c8247d4",
+   "bytes": 1093930,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-013f820a7c70.png",
+   "addedAt": "2026-12-02T16:15:28.873Z",
+   "tags": [
+    "tea garden",
+    "bone",
+    "hoe",
+    "dusk",
+    "mist",
+    "eerie"
+   ],
+   "prompt": "Tea garden behind the brick house at grey dusk, rows of tea bushes in the middle distance, a hoe leaning on freshly turned soil with a pale old shin bone half exposed, light mist, empty dirt path across bottom third, eerie",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "71d64588da6f9409037cbad2a0b17a6ace9dd2cf": {
+   "key": "dao-cu-tao-video/bg-library/71d64588da-w-135b19f16c29.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/71d64588da-w-135b19f16c29.png",
+   "category": "bg-library",
+   "sha1": "71d64588da6f9409037cbad2a0b17a6ace9dd2cf",
+   "bytes": 1459812,
+   "floor": 0.85,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-135b19f16c29.png",
+   "addedAt": "2026-12-02T16:15:48.102Z",
+   "tags": [
+    "pond",
+    "skull",
+    "digging",
+    "dusk",
+    "mist",
+    "eerie"
+   ],
+   "prompt": "Half-dug fish pond on the village plot at dusk, muddy banks and a shovel, a pale human skull resting on the wet earth at the pond edge, bamboo hedge behind, mist, flat dry ground across bottom third, eerie",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "cd2924b7c4d0dcc7f8c8e4d4eed61ff3c6d8e7fa": {
+   "key": "dao-cu-tao-video/bg-library/cd2924b7c4-w-0fe4b100fa10.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/cd2924b7c4-w-0fe4b100fa10.png",
+   "category": "bg-library",
+   "sha1": "cd2924b7c4d0dcc7f8c8e4d4eed61ff3c6d8e7fa",
+   "bytes": 1399465,
+   "floor": 0.83,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-0fe4b100fa10.png",
+   "addedAt": "2026-12-02T16:16:09.049Z",
+   "tags": [
+    "bedroom",
+    "oil lamp",
+    "midnight",
+    "village house",
+    "shadows",
+    "panic"
+   ],
+   "prompt": "Simple bedroom of the brick village house at midnight, plaster walls, small wooden barred window, an oil lamp on a shelf throwing harsh shadows, wardrobe against the back wall, empty tiled floor across bottom third, panic",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "a224ec96695e223ded34da700639cd282e248994": {
+   "key": "dao-cu-tao-video/bg-library/a224ec9669-w-cf063ed4a50d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a224ec9669-w-cf063ed4a50d.png",
+   "category": "bg-library",
+   "sha1": "a224ec96695e223ded34da700639cd282e248994",
+   "bytes": 1704428,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-cf063ed4a50d.png",
+   "addedAt": "2026-12-02T16:16:27.883Z",
+   "tags": [
+    "front yard",
+    "black cat",
+    "village house",
+    "afternoon",
+    "bamboo hedge",
+    "calm"
+   ],
+   "prompt": "Front yard of the single-storey brick house with red-tiled roof in warm afternoon light, a black cat sitting on the porch step, bamboo hedge and well behind, empty packed-earth yard across bottom third, calm",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "95ca9d82f578fd4781824fa58fe5c5fdff1e3187": {
+   "key": "dao-cu-tao-video/bg-library/95ca9d82f5-w-e60354e93e74.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/95ca9d82f5-w-e60354e93e74.png",
+   "category": "bg-library",
+   "sha1": "95ca9d82f578fd4781824fa58fe5c5fdff1e3187",
+   "bytes": 1498300,
+   "floor": 0.8,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-e60354e93e74.png",
+   "addedAt": "2026-12-02T16:16:52.687Z",
+   "tags": [
+    "kitchen",
+    "clay stove",
+    "cooking pot",
+    "evening",
+    "smoke",
+    "village"
+   ],
+   "prompt": "Old village kitchen beside the brick house in the evening, clay stove with firewood glowing under a steaming pot, smoke-blackened walls, bowls on a shelf, empty packed-earth floor across bottom third, quiet",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "30e6ecb437fcb011cbcffb0591b92249f71e6a06": {
+   "key": "dao-cu-tao-video/bg-library/30e6ecb437-w-1ba96c8fb012.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/30e6ecb437-w-1ba96c8fb012.png",
+   "category": "bg-library",
+   "sha1": "30e6ecb437fcb011cbcffb0591b92249f71e6a06",
+   "bytes": 2081288,
+   "floor": 0.83,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-1ba96c8fb012.png",
+   "addedAt": "2026-12-02T16:17:08.850Z",
+   "tags": [
+    "village temple",
+    "new year eve",
+    "lanterns",
+    "banyan tree",
+    "night",
+    "incense"
+   ],
+   "prompt": "Village temple courtyard on New Year's Eve night, red lanterns glowing, incense haze, an old banyan tree with fresh green budding branches, empty stone-paved ground across bottom third, festive but mysterious",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "64485d6e8c736fcdfbec2b55f5d7c84bd30a5215": {
+   "key": "dao-cu-tao-video/bg-library/64485d6e8c-w-ff5320d67928.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/64485d6e8c-w-ff5320d67928.png",
+   "category": "bg-library",
+   "sha1": "64485d6e8c736fcdfbec2b55f5d7c84bd30a5215",
+   "bytes": 1875605,
+   "floor": 0.86,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-ff5320d67928.png",
+   "addedAt": "2026-12-02T16:17:27.365Z",
+   "tags": [
+    "tea stall",
+    "roadside",
+    "daytime",
+    "bicycle",
+    "countryside",
+    "1980s"
+   ],
+   "prompt": "Small roadside tea stall in a 1980s Vietnamese countryside town by day, a low wooden shelf with tea jars, candies and bananas against a brick wall, a bicycle parked aside, empty dirt road edge across bottom third",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "1826f47ac6bd4ac68223e77074af1119432f36a6": {
+   "key": "dao-cu-tao-video/bg-library/1826f47ac6-w-181d4e2b87b6.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/1826f47ac6-w-181d4e2b87b6.png",
+   "category": "bg-library",
+   "sha1": "1826f47ac6bd4ac68223e77074af1119432f36a6",
+   "bytes": 2067872,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-181d4e2b87b6.png",
+   "addedAt": "2026-12-02T16:17:46.306Z",
+   "tags": [
+    "guava tree",
+    "shirt",
+    "back garden",
+    "afternoon",
+    "sunny",
+    "village"
+   ],
+   "prompt": "Guava tree behind the brick house on a sunny afternoon, a child's shirt left hanging on a low branch, tea bushes behind, bright and quiet, empty packed-earth ground across bottom third",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "7dc0dfc4f5c24502b3b4bb16ab6112b4a1be0a36": {
+   "key": "dao-cu-tao-video/bg-library/7dc0dfc4f5-w-9a76c7ebdafc.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7dc0dfc4f5-w-9a76c7ebdafc.png",
+   "category": "bg-library",
+   "sha1": "7dc0dfc4f5c24502b3b4bb16ab6112b4a1be0a36",
+   "bytes": 1568314,
+   "floor": 0.85,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-9a76c7ebdafc.png",
+   "addedAt": "2026-12-02T16:18:11.447Z",
+   "tags": [
+    "outhouse",
+    "fish pond",
+    "bamboo clump",
+    "night",
+    "oil lamp",
+    "eerie"
+   ],
+   "prompt": "Small brick outhouse with a plank door about fifteen metres from the village house at night, a wide dark fish pond beside it, a tall bamboo clump ahead, two earth graves faint behind, an oil lamp glowing inside, empty dirt path across bottom third",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "5f1d364be27b210a3def833f58464f22f6b5c1f9": {
+   "key": "dao-cu-tao-video/bg-library/5f1d364be2-w-8904c1ae814e.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5f1d364be2-w-8904c1ae814e.png",
+   "category": "bg-library",
+   "sha1": "5f1d364be27b210a3def833f58464f22f6b5c1f9",
+   "bytes": 1442335,
+   "floor": 0.84,
+   "source": "shorts-kit\\public\\img\\bg-library\\w-8904c1ae814e.png",
+   "addedAt": "2026-12-02T16:18:53.058Z",
+   "tags": [
+    "small room",
+    "window",
+    "oil lamp",
+    "midnight",
+    "village house",
+    "tense"
+   ],
+   "prompt": "Small side room of the brick house beside the front yard at midnight, plaster walls, a wooden shuttered window in the back wall, an oil lamp turned low on a shelf, empty tiled floor across bottom third, tense silence",
+   "aspect": "16:9",
+   "tone": "spirit"
+  },
+  "6fa52975dbf6b9cfab7079c308fb9f71141d7190": {
+   "key": "dao-cu-tao-video/bg-library/6fa52975db-t-271a3d9bde3f.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/6fa52975db-t-271a3d9bde3f.png",
+   "category": "bg-library",
+   "sha1": "6fa52975dbf6b9cfab7079c308fb9f71141d7190",
+   "bytes": 1311083,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-271a3d9bde3f.png",
+   "addedAt": "2026-12-03T13:17:38.963Z",
+   "tags": [
+    "living room",
+    "vietnamese home",
+    "evening",
+    "smartphone",
+    "school backpack",
+    "worried"
+   ],
+   "prompt": "Eye-level view of a modest Vietnamese living room at evening, warm lamp light, a smartphone glowing with a news headline on a low cabinet against the back wall, a new first-grade backpack and Vietnamese reading primer beside it, worried quiet mood, empty tiled floor across the bottom third",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "192fc4def7e9374b83bc541881008a1d13b790ec": {
+   "key": "dao-cu-tao-video/bg-library/192fc4def7-t-f6fc328f7bbb.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/192fc4def7-t-f6fc328f7bbb.png",
+   "category": "bg-library",
+   "sha1": "192fc4def7e9374b83bc541881008a1d13b790ec",
+   "bytes": 1262747,
+   "floor": 0.77,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-f6fc328f7bbb.png",
+   "addedAt": "2026-12-03T13:18:02.666Z"
+  },
+  "407cecb671d0dd3a5b1f138caa06f75bee7532cc": {
+   "key": "dao-cu-tao-video/bg-library/407cecb671-t-dd38d3793464.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/407cecb671-t-dd38d3793464.png",
+   "category": "bg-library",
+   "sha1": "407cecb671d0dd3a5b1f138caa06f75bee7532cc",
+   "bytes": 1197952,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-dd38d3793464.png",
+   "addedAt": "2026-12-03T13:18:23.533Z"
+  },
+  "0b61df71866eae4fffa739463efc64c05b3c8242": {
+   "key": "dao-cu-tao-video/bg-library/0b61df7186-t-c2757175406e.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/0b61df7186-t-c2757175406e.png",
+   "category": "bg-library",
+   "sha1": "0b61df71866eae4fffa739463efc64c05b3c8242",
+   "bytes": 1665049,
+   "floor": 0.77,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-c2757175406e.png",
+   "addedAt": "2026-12-03T13:18:46.853Z",
+   "tags": [
+    "school gate",
+    "street",
+    "tutoring center",
+    "signboards",
+    "afternoon",
+    "tense"
+   ],
+   "prompt": "Eye-level view of a Vietnamese primary school gate in late afternoon, parked motorbikes along the fence, across the street colorful English tutoring center signboards and banners stacked on shophouses, hazy golden light, tense busy mood, empty paved road in the bottom third",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "c48898762c7aa9632c1b0c4b5d6cc3ba9a7742f5": {
+   "key": "dao-cu-tao-video/bg-library/c48898762c-t-dd79ae730de6.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c48898762c-t-dd79ae730de6.png",
+   "category": "bg-library",
+   "sha1": "c48898762c7aa9632c1b0c4b5d6cc3ba9a7742f5",
+   "bytes": 1626985,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-dd79ae730de6.png",
+   "addedAt": "2026-12-03T13:19:06.201Z",
+   "tags": [
+    "rural school",
+    "classroom",
+    "mountains",
+    "fog",
+    "blank chalkboard",
+    "lonely"
+   ],
+   "prompt": "Straight-on view of a poor rural classroom in a remote mountain village, cracked plaster walls, worn blank chalkboard with no English lesson, wooden window open to misty green mountains, dim natural light, lonely mood, empty packed-earth floor in the lower third",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "3ac2c4f48c82e3ecc8e039ad98fae36b073f53bc": {
+   "key": "dao-cu-tao-video/bg-library/3ac2c4f48c-t-d923ac49327d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/3ac2c4f48c-t-d923ac49327d.png",
+   "category": "bg-library",
+   "sha1": "3ac2c4f48c82e3ecc8e039ad98fae36b073f53bc",
+   "bytes": 1476265,
+   "floor": 0.8,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-d923ac49327d.png",
+   "addedAt": "2026-12-03T13:19:26.564Z",
+   "tags": [
+    "road",
+    "city skyline",
+    "mountain village",
+    "dusk",
+    "divide",
+    "contrast"
+   ],
+   "prompt": "Eye-level wide view of a long road splitting into two directions: left side leads to a glowing modern city skyline, right side to a distant misty mountain village, a widening crack in the ground between them, dusk light, contrasting mood, empty road across the bottom third",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "d7b238e419ac7bad95ec5087dc707a087e3b0ae4": {
+   "key": "dao-cu-tao-video/bg-library/d7b238e419-t-7ed4a55a3f48.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d7b238e419-t-7ed4a55a3f48.png",
+   "category": "bg-library",
+   "sha1": "d7b238e419ac7bad95ec5087dc707a087e3b0ae4",
+   "bytes": 1536717,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-7ed4a55a3f48.png",
+   "addedAt": "2026-12-03T13:19:46.201Z",
+   "tags": [
+    "classroom",
+    "english songs",
+    "flashcards",
+    "toys",
+    "morning",
+    "playful"
+   ],
+   "prompt": "Straight-on view of a cheerful primary classroom in morning sunlight, back wall covered with colorful English number and animal song posters, a small guitar, toy blocks and flashcards on low shelves against the wall, musical notes doodled on the board, playful mood, open tiled floor in the lower third",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "4f0ecd3c279b35f6531589cd5bcd83ed7c2e40fb": {
+   "key": "dao-cu-tao-video/bg-library/4f0ecd3c27-t-e3f7cc15423d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4f0ecd3c27-t-e3f7cc15423d.png",
+   "category": "bg-library",
+   "sha1": "4f0ecd3c279b35f6531589cd5bcd83ed7c2e40fb",
+   "bytes": 1470198,
+   "floor": 0.8,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-e3f7cc15423d.png",
+   "addedAt": "2026-12-03T13:20:06.091Z"
+  },
+  "6b2dec6f4b5f1bee2e9df7a7f3ee4941d188856f": {
+   "key": "dao-cu-tao-video/bg-library/6b2dec6f4b-t-c619da2e464a.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/6b2dec6f4b-t-c619da2e464a.png",
+   "category": "bg-library",
+   "sha1": "6b2dec6f4b5f1bee2e9df7a7f3ee4941d188856f",
+   "bytes": 1255290,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-c619da2e464a.png",
+   "addedAt": "2026-12-03T13:20:26.271Z"
+  },
+  "08d0a910562001554f9559c232138be3a34dec11": {
+   "key": "dao-cu-tao-video/bg-library/08d0a91056-t-bd621e770b06.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/08d0a91056-t-bd621e770b06.png",
+   "category": "bg-library",
+   "sha1": "08d0a910562001554f9559c232138be3a34dec11",
+   "bytes": 1159196,
+   "floor": 0.76,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-bd621e770b06.png",
+   "addedAt": "2026-12-03T13:20:57.580Z"
+  },
+  "1de0e51d87152ae27e4fdd690ae0247a3d65b815": {
+   "key": "dao-cu-tao-video/bg-library/1de0e51d87-t-ad061a57f934.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/1de0e51d87-t-ad061a57f934.png",
+   "category": "bg-library",
+   "sha1": "1de0e51d87152ae27e4fdd690ae0247a3d65b815",
+   "bytes": 1363225,
+   "floor": 0.72,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-ad061a57f934.png",
+   "addedAt": "2026-12-03T13:21:17.563Z",
+   "tags": [
+    "classroom",
+    "empty teacher desk",
+    "chalkboard",
+    "overcast",
+    "afternoon",
+    "doubtful"
+   ],
+   "prompt": "Straight-on view of an empty primary classroom on a grey overcast afternoon, the teacher's desk against the back wall left vacant with an empty chair, chalkboard showing a large chalk number 70 with a question mark, dim cold light, doubtful mood, empty tiled floor in the lower third, absolutely no people, no faces, no human figures anywhere",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "9a2d672d602c33d58a4ae0da6141d20660e9a4ef": {
+   "key": "dao-cu-tao-video/bg-library/9a2d672d60-t-b1f8546a15fa.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9a2d672d60-t-b1f8546a15fa.png",
+   "category": "bg-library",
+   "sha1": "9a2d672d602c33d58a4ae0da6141d20660e9a4ef",
+   "bytes": 1115904,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-b1f8546a15fa.png",
+   "addedAt": "2026-12-03T13:21:36.266Z",
+   "tags": [
+    "language classroom",
+    "world map",
+    "globe",
+    "flags",
+    "daylight",
+    "hopeful"
+   ],
+   "prompt": "Eye-level view of a secondary school language room in bright daylight, a large world map on the back wall, a globe on a shelf, greetings Hello, Bonjour, 你好, こんにちは written on the board, small national flags strung above, open hopeful mood, empty floor across the bottom third",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "c05dd106dd747a82cb002b110c83d045b8de9fb8": {
+   "key": "dao-cu-tao-video/bg-library/c05dd106dd-t-24a6ba402998.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c05dd106dd-t-24a6ba402998.png",
+   "category": "bg-library",
+   "sha1": "c05dd106dd747a82cb002b110c83d045b8de9fb8",
+   "bytes": 1723164,
+   "floor": 0.8,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-24a6ba402998.png",
+   "addedAt": "2026-12-03T13:21:56.411Z"
+  },
+  "2364de5ebff31c4943558fe971736213ae095196": {
+   "key": "dao-cu-tao-video/bg-library/2364de5ebf-t-6e755ab6137c.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/2364de5ebf-t-6e755ab6137c.png",
+   "category": "bg-library",
+   "sha1": "2364de5ebff31c4943558fe971736213ae095196",
+   "bytes": 1263178,
+   "floor": 0.78,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-6e755ab6137c.png",
+   "addedAt": "2026-12-03T13:22:34.197Z"
+  },
+  "30bd898aa6321ad454562339d295dc1afa0a2910": {
+   "key": "dao-cu-tao-video/bg-library/30bd898aa6-t-32229d0dd3f5.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/30bd898aa6-t-32229d0dd3f5.png",
+   "category": "bg-library",
+   "sha1": "30bd898aa6321ad454562339d295dc1afa0a2910",
+   "bytes": 1852465,
+   "floor": 0.82,
+   "source": "shorts-kit\\public\\img\\bg-library\\t-32229d0dd3f5.png",
+   "addedAt": "2026-12-03T13:22:53.476Z",
+   "tags": [
+    "school gate",
+    "first day of school",
+    "banner",
+    "balloons",
+    "morning",
+    "sunny"
+   ],
+   "prompt": "Eye-level view of a Vietnamese primary school gate on a sunny morning on the first day of school, red welcome banner and balloons above the gate, flower pots and flags along the fence, bright hopeful mood, empty paved schoolyard across the bottom third",
    "aspect": "9:16",
    "tone": "default"
   }

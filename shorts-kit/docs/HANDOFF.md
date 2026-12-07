@@ -48,6 +48,32 @@ personal data here — this repository is public.
 Principle that stopped the recurring errors: **the AI only understands the story; rules live in code.** Do not add
 more sentences to giant prompts to fix a visual bug — fix it in the renderer or in `applyStoryboard`.
 
+### Long stories draw their own backgrounds (no image AI)
+
+Spirit videos in **16:9** use code-drawn SVG scenes (`src/shared/figures/scenery/`: sets, close-ups, props), chosen per
+line by `scripts/lib/drawn_bg.ts` from the storyboard (`set` / `props` / `insert`, keywords as fallback). Steps 4–5
+above apply to shorts only. `STORY_DRAWN_BG=0` brings generated pictures back. A missing place or object = add it to
+`types.ts` + `sets.tsx` / `props.tsx` + the keyword lists.
+
+Character voices (Southern narrator): 8 presets mixed from built-in VieNeu voices (`BLENDS` in `voice_cast.ts`,
+rebuilt with `bun scripts/voice-blend.ts [--sample]`).
+
+### Staging rules read from the narration (user feedback, do not regress)
+
+- A body outdoors / washed ashore lies on the bare ground: **no bed, no blanket** ("như người ngủ" is only a simile).
+- A chase: the **victim runs in front**, the chaser behind; if the line says they fall, the victim falls at the end.
+- Falling / dragged **into the water** must end under water (ripples, bubbles), not kneeling on the bank.
+- A line about water or objects only has nobody on stage (storyboard acts are not "smoothed").
+
+Code: `stageFromText` in `scripts/lib/story_beats.ts`; activities `flee` / `chase` / `sink` / `corpse`.
+
+### Two episodes and the channel mark
+
+Web Long Studio, spirit style, "Chia tập" = 2: `startStudioCreate` (`ai_studio.ts`) makes `<name>-tap-1`, then
+`-tap-2` by itself when 1 is done (held in memory: a server restart drops the waiting episode). Episode 1 gets the
+first half of the chapters and ends with a spoken line + `ContinueCard`; episode 2 keeps names, looks and voices.
+Every video shows `CHANNEL_NAME` (`src/shared/theme.ts`, "Mây TV") at the top via `ShortsTemplate`.
+
 ## 3. Fixing a finished video (Studio timeline)
 
 Under the player in the video detail: one block per line (placed by time). Pick a stretch A → B (drag, shift-click,
@@ -79,6 +105,9 @@ backgrounds of the stretch are redrawn if asked, then the video is rendered and 
 - Captured motions only for fall and kneel-bow; everything else uses the drawn poses (they read better). Motion
   playback is smooth (spline through key poses, breathing, eased in / out of the drawn standing pose).
 - Crowd figures are as sharp as the main cast (no blur / fade).
+- **Grounded crowd & no story bling**: `StickCrowd` places all bystanders strictly on the walkable ground band (`floorY - 38..14`), capped cleanly at 6 split across left/right flanks outside the main cast's clear zone (never floating on roofs/windows/water). Story mode (`minimalUi`) never auto-adds `gold_chain`/`scammer_bling`, and supports per-line `crowd` (`"none"` hides crowd indoors) plus per-line cast overrides (`name`, `age`, `gender`, `hair`, `outfit`, `hat`).
+- **Flicker-free altar & story scenery**: `AiBackdrop` deduplicates adjacent identical specs (ignoring redundant `"altar"` prop on `altar_room`/`funeral_tent`) and holds scale steady across same-room prop updates; `StickmanStage` suppresses `<SetPiece kind="altar" />` when the backdrop already draws an altar. `DrawnSpec` supports `floors: 4`, `portraits: 2`, and props `speakers`, `trung_bird`, `twin_coffins`, `talisman_coffins`, `hex_circle`, `hex_circle_burning`, `red_altar_glow`, `eerie_green`, `wood_pile`, `high_window_beam`.
+- **Horror & combat poses + facing**: Added `hanging` (overhead rope + pendulum sway), `slap`, `punch`, `recoil_hit` (auto close-quarters spacing + impact flash). `motion: "sink"` must be applied to **one line only** (never consecutive lines). Speakers automatically face each other and turn toward whoever speaks (`left`, `right`, or `third`).
 
 ## 5. Working rules from the user
 

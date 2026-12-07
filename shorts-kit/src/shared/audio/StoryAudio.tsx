@@ -56,7 +56,7 @@ export const StoryAudio: React.FC<{
         loop
         loopVolumeCurveBehavior="extend"
         volume={(f) =>
-          interpolate(f, [0, 60, Math.max(61, softFrom - 45), Math.max(62, softFrom + 45)], [0, 0.15, 0.15, 0.1], {
+          interpolate(f, [0, 60, Math.max(61, softFrom - 45), Math.max(62, softFrom + 45)], [0, 0.1, 0.1, 0.07], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
           })
@@ -68,7 +68,7 @@ export const StoryAudio: React.FC<{
         loop
         loopVolumeCurveBehavior="extend"
         volume={(f) =>
-          interpolate(f, [0, 90, Math.max(91, durationInFrames - 60), durationInFrames], [0, 0.11, 0.11, 0], {
+          interpolate(f, [0, 90, Math.max(91, durationInFrames - 60), durationInFrames], [0, 0.07, 0.07, 0], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
           })
@@ -81,7 +81,7 @@ export const StoryAudio: React.FC<{
             loop
             loopVolumeCurveBehavior="extend"
             volume={(f) =>
-              interpolate(f, [0, FADE, s.to - s.from, s.to - s.from + FADE], [0, 0.35, 0.35, 0], {
+              interpolate(f, [0, FADE, s.to - s.from, s.to - s.from + FADE], [0, 0.22, 0.22, 0], {
                 extrapolateLeft: "clamp",
                 extrapolateRight: "clamp",
               })

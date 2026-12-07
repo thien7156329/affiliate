@@ -1,7 +1,7 @@
 /**
- * Background crowd for story scenes (villagers, mourners, onlookers): two staggered rows of smaller figures behind
- * the main cast, drawn as sharp as the main cast. They stand still — only breathing and blinking (Stickman's own
- * idle) — so the eye stays on the main characters.
+ * Background crowd for story scenes (villagers, mourners, onlookers):
+ * Grounded strictly on the walkable courtyard/road/riverbank floor band (NEVER floating on roofs, windows, or rivers!),
+ * cleanly split into balanced left & right flanking groups outside the main cast's clear zone, facing inward.
  */
 import React from "react";
 import {Stickman, type StickAge, type StickGender, type StickHat, type StickOutfit} from "./Stickman";
@@ -10,18 +10,13 @@ export type CrowdKind = "village" | "funeral" | "market";
 
 type Extra = {age: StickAge; gender: StickGender; outfit: StickOutfit; hat: StickHat; key: string};
 
-// Each kind: a mixed cast of era-appropriate people (age / gender / clothes / hats), cycled through.
 const CASTS: Record<CrowdKind, Extra[]> = {
   village: [
     {age: "adult", gender: "m", outfit: "ao_nau_song", hat: "non_la", key: "Anh nông dân"},
     {age: "elder", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bà cụ làng"},
     {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "non_la", key: "Chị hàng xóm"},
     {age: "elder", gender: "m", outfit: "ao_nau_song", hat: "khan_dong", key: "Ông lão làng"},
-    {age: "child", gender: "m", outfit: "ao_va", hat: "none", key: "Thằng bé"},
     {age: "adult", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Chú Ba làng"},
-    {age: "teen", gender: "f", outfit: "ao_yem", hat: "none", key: "Cô gái làng"},
-    {age: "adult", gender: "m", outfit: "ao_va", hat: "non_la", key: "Anh thợ cày"},
-    {age: "elder", gender: "f", outfit: "ao_nau_song", hat: "none", key: "Bà Tư"},
     {age: "adult", gender: "f", outfit: "ao_nau_song", hat: "none", key: "Thím Năm"},
   ],
   funeral: [
@@ -29,18 +24,16 @@ const CASTS: Record<CrowdKind, Extra[]> = {
     {age: "adult", gender: "f", outfit: "ao_tang", hat: "none", key: "Con gái"},
     {age: "elder", gender: "f", outfit: "ao_nau_song", hat: "none", key: "Bà cụ viếng"},
     {age: "elder", gender: "m", outfit: "ao_nau_song", hat: "khan_dong", key: "Ông trưởng họ"},
-    {age: "teen", gender: "m", outfit: "ao_tang", hat: "none", key: "Cháu trai"},
     {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Hàng xóm"},
-    {age: "child", gender: "f", outfit: "ao_tang", hat: "none", key: "Cháu gái"},
     {age: "adult", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Người viếng"},
   ],
   market: [
     {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "non_la", key: "Chị bán rau"},
     {age: "adult", gender: "m", outfit: "ao_nau_song", hat: "none", key: "Anh gánh hàng"},
     {age: "elder", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bà bán trầu"},
-    {age: "child", gender: "f", outfit: "ao_va", hat: "none", key: "Bé gái chợ"},
     {age: "adult", gender: "m", outfit: "ao_va", hat: "non_la", key: "Chú bán cá"},
     {age: "teen", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Cậu học trò"},
+    {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Cô hàng xóm"},
   ],
 };
 
@@ -52,66 +45,82 @@ const hash = (s: string) => {
 
 export const StickCrowd: React.FC<{
   kind?: CrowdKind;
-  /** how many people (both rows together) */
+  /** how many people total (capped cleanly so bystanders never crowd/clutter the frame) */
   count?: number;
-  /** stage width and the main cast's floor line; the crowd stands behind it */
+  /** stage width and the main cast's floor line; all crowd feet stay grounded strictly on the walkable strip */
   width: number;
   floorY: number;
-  /** main cast scale: the crowd is smaller (further away) */
+  /** main cast scale: the crowd is slightly smaller (just a step behind the cast on the same ground plane) */
   scale: number;
   frame: number;
-  /** leave this horizontal band clear (the main cast stands there) — the front row steps aside */
+  /** leave this horizontal band clear (the main cast stands there) */
   clear?: [number, number];
   eerie?: boolean;
-}> = ({kind = "village", count = 9, width, floorY, scale, frame, clear, eerie = true}) => {
+}> = ({kind = "village", count = 6, width, floorY, scale, frame, clear, eerie = true}) => {
   const cast = CASTS[kind];
-  const backN = Math.ceil(count * 0.55);
-  const frontN = count - backN;
-  const row = (n: number, depth: 0 | 1) => {
-    const s = scale * (depth === 0 ? 0.42 : 0.52);
-    const y = floorY - (depth === 0 ? 290 : 200) * (scale / 2);
-    const margin = 70 * s;
-    const out: React.ReactNode[] = [];
-    for (let i = 0; i < n; i++) {
-      const p = cast[(i * 2 + depth * 3) % cast.length];
-      const j = hash(`${kind}-${depth}-${i}`);
-      let x = margin + ((i + 0.5) / n) * (width - 2 * margin) + (j - 0.5) * 40 * s;
-      // front row steps out of the main cast's band (they would stand right behind the speakers' heads)
-      if (depth === 1 && clear && x > clear[0] && x < clear[1]) x = x - clear[0] < clear[1] - x ? clear[0] - 10 : clear[1] + 10;
-      const facing = x < width / 2 ? false : true; // everyone looks toward the middle of the scene
-      out.push(
-        <Stickman
-          key={`${depth}-${i}`}
-          x={x}
-          y={y}
-          scale={s}
-          pose="stand"
-          mood={j < 0.75 ? "serious" : "sad"}
-          storyLook
-          eerie={eerie}
-          moodFx={false}
-          age={p.age}
-          gender={p.gender}
-          outfit={p.outfit}
-          hat={p.hat}
-          colorKey={`${p.key} ${depth}${i}`}
-          colorSlot={3 + ((i * 3 + depth * 5) % 7)}
-          view={j < 0.6 ? "front" : "side"}
-          flip={facing}
-          frame={frame + Math.round(j * 97)}
-          seed={1 + Math.floor(j * 40)}
-        />,
-      );
-    }
-    return out;
-  };
-  const back = row(backN, 0);
-  const front = row(frontN, 1);
-  // every figure is drawn as sharp and solid as the main cast; depth comes only from size and placement
+  const capped = Math.max(2, Math.min(6, count));
+
+  // Define safe walkable left & right flanking zones outside the main cast's clear band
+  const clearL = clear ? Math.max(260, clear[0]) : width * 0.34;
+  const clearR = clear ? Math.min(width - 260, clear[1]) : width * 0.66;
+  const leftSpan = Math.max(0, clearL - 120);
+  const rightSpan = Math.max(0, width - 120 - clearR);
+
+  // Split bystanders proportionally across left & right flanks, enforcing >= 120px spacing so nobody overlaps
+  const maxLeft = Math.floor(leftSpan / 120);
+  const maxRight = Math.floor(rightSpan / 120);
+  let leftN = Math.min(maxLeft, Math.ceil(capped / 2));
+  let rightN = Math.min(maxRight, capped - leftN);
+  if (leftN + rightN < capped && maxLeft > leftN) leftN = Math.min(maxLeft, capped - rightN);
+  if (leftN + rightN < capped && maxRight > rightN) rightN = Math.min(maxRight, capped - leftN);
+
+  const slots: {x: number; y: number; s: number; flip: boolean; idx: number}[] = [];
+  for (let i = 0; i < leftN; i++) {
+    const frac = (i + 0.5) / Math.max(1, leftN);
+    const x = 90 + frac * (clearL - 150);
+    const back = i % 2 === 0;
+    // Feet stay strictly on walkable ground (only 14..38px behind main floorY — NEVER floating on roofs/rivers!)
+    slots.push({x, y: floorY - (back ? 38 : 14), s: scale * (back ? 0.78 : 0.86), flip: false, idx: i});
+  }
+  for (let i = 0; i < rightN; i++) {
+    const frac = (i + 0.5) / Math.max(1, rightN);
+    const x = clearR + 60 + frac * (width - 90 - (clearR + 60));
+    const back = i % 2 === 1;
+    slots.push({x, y: floorY - (back ? 38 : 14), s: scale * (back ? 0.78 : 0.86), flip: true, idx: leftN + i});
+  }
+
+  // Sort back-to-front by Y so closer bystanders naturally overlap slightly further ones
+  slots.sort((a, b) => a.y - b.y);
+
   return (
     <g>
-      {back}
-      {front}
+      {slots.map((sl) => {
+        const p = cast[sl.idx % cast.length];
+        const j = hash(`${kind}-g-${sl.idx}`);
+        return (
+          <Stickman
+            key={sl.idx}
+            x={sl.x}
+            y={sl.y}
+            scale={sl.s}
+            pose="stand"
+            mood={kind === "funeral" ? "sad" : j < 0.7 ? "serious" : "sad"}
+            storyLook
+            eerie={eerie}
+            moodFx={false}
+            age={p.age}
+            gender={p.gender}
+            outfit={p.outfit}
+            hat={p.hat}
+            colorKey={`${p.key} ${sl.idx}`}
+            colorSlot={3 + ((sl.idx * 3) % 7)}
+            view="side"
+            flip={sl.flip}
+            frame={frame + Math.round(j * 97)}
+            seed={1 + Math.floor(j * 40)}
+          />
+        );
+      })}
     </g>
   );
 };

@@ -324,6 +324,8 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
       /* private mode */
     }
   };
+  // long ghost story as one video or two episodes
+  const [parts, setParts] = useState<number>(1);
   // sentences edited while reviewing: "<videoId>:<lineIndex>" → new text
   const [lineEdits, setLineEdits] = useState<Record<string, string>>({});
   const changeReviewMode = (m: 'chapter' | 'all') => {
@@ -649,6 +651,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
           // chapter review is a long-video feature; Shorts always run start to end
           reviewMode: isLongStudio ? reviewMode : 'all',
           chapterMinutes,
+          parts: isLongStudio ? parts : 1,
         }),
       });
       const data = await res.json();
@@ -1173,6 +1176,20 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
               {isLongStudio && <option value="m30">🎞️ ~28–30 phút (truyện dài)</option>}
             </select>
           </div>
+
+          {isLongStudio && (
+          <div>
+            <div style={{ fontSize: '11px', color: '#8b949e', marginBottom: '4px' }}>✂️ Chia tập (truyện tâm linh)</div>
+            <select
+              value={parts}
+              onChange={(e) => setParts(Number(e.target.value))}
+              style={{ width: '100%', background: '#0b0f17', border: '1px solid #263042', borderRadius: '8px', padding: '8px 10px', color: '#e6edf3', fontSize: '13px', fontWeight: 600 }}
+            >
+              <option value={1}>🎬 1 video</option>
+              <option value={2}>✂️ 2 tập (tập 1 kết "Còn tiếp", tập 2 tự chạy sau)</option>
+            </select>
+          </div>
+          )}
 
           {isLongStudio && (
           <div>

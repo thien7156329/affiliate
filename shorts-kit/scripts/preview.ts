@@ -32,7 +32,7 @@ import {
   listJobs,
   cancelJob,
   continueJob,
-  startCreateAndRender,
+  startStudioCreate,
   startRebuildVideo,
   startFixSegment,
   synthesizeVoiceSample,
@@ -1480,10 +1480,12 @@ const route = async (req: Request, url: URL): Promise<Response> => {
       voiceId?: string;
       reviewMode?: "chapter" | "all";
       chapterMinutes?: number;
+      parts?: number;
     };
     if (!body.prompt?.trim())
       return json({ error: "Vui lòng nhập nội dung hoặc chủ đề video!" }, 400);
-    const job = startCreateAndRender({
+    const job = startStudioCreate({
+      parts: Number(body.parts) === 2 ? 2 : 1,
       id: body.id,
       prompt: body.prompt.trim(),
       style: body.style ?? "stickman",

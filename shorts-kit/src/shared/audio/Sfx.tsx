@@ -42,7 +42,8 @@ export const STORY_SFX: Record<string, {src: string; seconds: number; use: strin
   thud: {src: "sfx/story/thud.mp3", seconds: 0.9, use: "a body or object falling"},
 };
 
-/** Story cues from sfx.json: in a pause they play at line end, otherwise at line start, a bit louder than accents. */
+/** Story cues from sfx.json: in a pause they play at line end, otherwise at line start. Kept moderate, under the
+ *  voice (user feedback: they sounded too loud in the mix). */
 export const storySfxCues = (
   items: readonly {line: number; id: string; pause?: number}[],
   lines: readonly {start: number; end: number}[],
@@ -53,7 +54,7 @@ export const storySfxCues = (
     .map((it) => ({
       at: Math.round(((it.pause ?? 0) > 0 ? lines[it.line].end + 0.12 : lines[it.line].start) * fps),
       src: STORY_SFX[it.id].src,
-      volume: (it.pause ?? 0) > 0 ? 1 : 0.55,
+      volume: (it.pause ?? 0) > 0 ? 0.6 : 0.32,
     }));
 
 /**

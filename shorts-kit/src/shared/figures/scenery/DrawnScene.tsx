@@ -1,0 +1,37 @@
+/** One code-drawn background: the set (or a close-up), the story's props, then light and weather for the time of day. */
+import React, {useId} from "react";
+import {useCurrentFrame} from "remotion";
+import {Fog, Rain} from "./kit";
+import {Insert, SceneProp} from "./props";
+import {SET_ART} from "./sets";
+import {DRAWN_H, DRAWN_W, INDOOR_SETS, type DrawnSpec} from "./types";
+
+export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number}> = ({spec, frame}) => {
+  const now = useCurrentFrame();
+  const f = frame ?? now;
+  const uid = `d${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const Art = SET_ART[spec.set] ?? SET_ART.main_room;
+  const indoor = INDOOR_SETS.has(spec.set);
+  const props = spec.props ?? [];
+  const shade = spec.time === "night" ? (indoor ? {c: "#1a2040", o: 0.18} : {c: "#2a3a78", o: 0.08}) : spec.time === "dusk" ? {c: "#6a2c14", o: 0.14} : null;
+  return (
+    <svg width="100%" height="100%" viewBox={`0 0 ${DRAWN_W} ${DRAWN_H}`} preserveAspectRatio="xMidYMid slice" style={{position: "absolute", inset: 0}}>
+      {spec.insert ? (
+        <Insert kind={spec.insert} spec={spec} frame={f} uid={uid} />
+      ) : (
+        <>
+          <Art spec={spec} frame={f} uid={uid} />
+          {props.map((p) => <SceneProp key={p} kind={p} spec={spec} frame={f} uid={`${uid}${p}`} />)}
+        </>
+      )}
+      {shade && !spec.insert && <rect x={0} y={0} width={DRAWN_W} height={DRAWN_H} fill={shade.c} opacity={shade.o} style={{mixBlendMode: "multiply"}} />}
+      {props.includes("fog") && <Fog frame={f} id={`${uid}fog`} />}
+      {props.includes("rain") && !indoor && <Rain frame={f} seed={spec.seed} />}
+      <radialGradient id={`${uid}vg`} cx="50%" cy="52%" r="70%">
+        <stop offset="55%" stopColor="#000" stopOpacity={0} />
+        <stop offset="100%" stopColor="#000" stopOpacity={spec.time === "day" ? 0.3 : 0.44} />
+      </radialGradient>
+      <rect x={0} y={0} width={DRAWN_W} height={DRAWN_H} fill={`url(#${uid}vg)`} />
+    </svg>
+  );
+};

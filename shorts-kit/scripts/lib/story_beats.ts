@@ -10,6 +10,8 @@
  * The backgrounds read the same beats (place + time + what must be visible), so picture and acting agree.
  * Saved as src/videos/<id>/beats.json.
  */
+import {INSERTS, PROPS, SETS} from "../../src/shared/figures/scenery/types";
+
 type RunPrompt = (prompt: string, timeoutSec: number) => Promise<string | null>;
 type Log = (s: string) => void;
 
@@ -37,6 +39,10 @@ export const ACTIVITIES = [
   "kneel", // kneeling, praying
   "kneel_bow", // kneels down and bows to the floor
   "fall", // falls down on the floor
+  "flee", // runs away from someone who is after them
+  "chase", // runs after someone
+  "sink", // falls or is dragged INTO water and goes under
+  "corpse", // a dead body lying on the bare ground (no bed, no blanket)
   "sweep",
   "wash",
   "hoe",
@@ -64,6 +70,10 @@ export type Beat = {
   crowd?: "village" | "funeral" | "market" | null;
   see?: string; // what the picture must show for this line (objects, marks), English, for the background
   empty?: boolean; // a line about scenery / a letter / a sound: no one on stage
+  set?: string; // code-drawn set of this place (long stories), one of SETS
+  props?: string[]; // things the line puts in the set, from PROPS
+  insert?: string | null; // close-up of one object when nobody is on stage, one of INSERTS
+  stumble?: boolean; // the one fleeing falls at the end of the line
 };
 export type Storyboard = { era: Era; cast: CastMember[]; beats: Beat[] };
 
@@ -109,12 +119,15 @@ Với MỖI câu bên dưới, ghi đúng sự thật trong câu (không bịa, 
 - "present": tên những người ĐANG CÓ MẶT ở cảnh của câu này (lấy đúng tên trong danh sách nhân vật). Ai có mặt trong việc đang kể thì phải có. Câu tả cảnh vật, đọc thư, tiếng động, việc ở nơi khác → "empty": true và "present": [].
 - "speaker": tên người nói nếu câu là lời thoại của người đó (câu có {Tên vai} ở đầu là lời của vai đó), còn lại null
 - "act": mỗi người có mặt đang làm gì, CHỈ chọn trong: ${ACTIVITIES.join(", ")}
-  (đang ăn cơm → eat; ngồi uống trà → tea; ngủ / ốm nằm → lie; giật mình tỉnh dậy → wake; chắp tay vái → bow; quỳ khấn → kneel; quỳ lạy rạp xuống → kneel_bow; ngã → fall; đi đường → travel; đi vào / lại gần → arrive; bỏ đi → leave; người đang nói → talk; người đang nghe / đứng đó → stand)
+  (đang ăn cơm → eat; ngồi uống trà → tea; ngủ / ốm nằm → lie; giật mình tỉnh dậy → wake; chắp tay vái → bow; quỳ khấn → kneel; quỳ lạy rạp xuống → kneel_bow; ngã → fall; đi đường → travel; bị đuổi đánh / bỏ chạy → flee, người đuổi theo → chase; rơi / bị kéo chìm XUỐNG NƯỚC → sink; xác chết nằm ngoài trời / dạt vào bờ → corpse (KHÔNG phải lie; "như người ngủ" chỉ là ví von); đi vào / lại gần → arrive; bỏ đi → leave; người đang nói → talk; người đang nghe / đứng đó → stand)
 - "mood": mỗi người có mặt: serious | sad | shock | confused | scheming | happy
 - "target": nếu có bow / kneel: altar (bàn thờ, miếu) | grave (mộ) | person ; còn lại null
 - "meal": true nếu cảnh đang có mâm cơm / bữa ăn
 - "crowd": village | funeral | market nếu cảnh đông người (cả làng, đám tang, chợ), còn lại null
 - "see": tiếng Anh, 3–12 chữ: thứ hình nền PHẢI có ở câu này (đồ vật, dấu vết, ánh sáng) — không tả người
+- "set": cảnh vẽ sẵn hợp nhất với nơi chốn, CHỈ chọn trong: ${SETS.join(", ")} (cùng "place" → cùng "set")
+- "props": 0–3 thứ câu này làm xuất hiện trong cảnh, CHỈ chọn trong: ${PROPS.join(", ")} (dark_figure = bóng người lạ / ma, dark_row = nhiều bóng đứng hàng)
+- "insert": CHỈ khi "empty": true và câu nói về MỘT đồ vật cần quay cận: ${INSERTS.join(", ")}; còn lại null
 Giữ mạch: nơi chốn và người có mặt không đổi nếu truyện không nói đã chuyển; một việc kéo dài nhiều câu thì giữ nguyên.
 
 THỜI ĐẠI: ${era}
@@ -123,7 +136,7 @@ ${before.length ? `NGAY TRƯỚC ĐÓ (để nối mạch): ${JSON.stringify(bef
 CÁC CÂU:
 ${lines.map((l) => `${l.i}. ${l.role ? `{${l.role}} ` : ""}${l.text}`).join("\n")}
 
-Trả về DUY NHẤT JSON: [{"i": <số câu>, "place": "...", "where": "...", "time": "...", "indoor": true, "present": [], "speaker": null, "act": {}, "mood": {}, "target": null, "meal": false, "crowd": null, "see": "...", "empty": false}] — đủ một phần tử cho mỗi câu.`;
+Trả về DUY NHẤT JSON: [{"i": <số câu>, "place": "...", "where": "...", "time": "...", "indoor": true, "present": [], "speaker": null, "act": {}, "mood": {}, "target": null, "meal": false, "crowd": null, "see": "...", "empty": false, "set": "...", "props": [], "insert": null}] — đủ một phần tử cho mỗi câu.`;
 
 const checkPrompt = (cast: CastMember[], lines: {i: number; text: string; role: string | null}[], beats: Beat[]) => `Bạn là người KIỂM TRA bảng phân cảnh của một phim hoạt hình kể chuyện. So từng câu truyện với dòng phân cảnh của nó.
 Tìm những dòng SAI so với câu: thiếu người đang có mặt hoặc thừa người không có mặt; sai người nói; hành động không khớp động từ trong câu (vd truyện nói đang ăn mà ghi stand); nhảy nơi chốn vô lý hoặc đổi mã "place" cho cùng một nơi; sai giờ (truyện nói tối mà ghi day); đặt người lên cảnh ở câu chỉ tả cảnh vật / đọc thư.
@@ -159,6 +172,9 @@ const cleanBeat = (raw: any, i: number, names: Set<string>, prev?: Beat): Beat =
     crowd: raw?.crowd === "village" || raw?.crowd === "funeral" || raw?.crowd === "market" ? raw.crowd : null,
     see: typeof raw?.see === "string" ? raw.see.slice(0, 120) : "",
     empty: raw?.empty === true || present.length === 0,
+    ...((SETS as readonly string[]).includes(raw?.set) ? {set: raw.set} : prev && prev.place === place && prev.set ? {set: prev.set} : {}),
+    props: (Array.isArray(raw?.props) ? raw.props : []).filter((x: any) => (PROPS as readonly string[]).includes(x)).slice(0, 3),
+    insert: (INSERTS as readonly string[]).includes(raw?.insert) ? raw.insert : null,
   };
 };
 
@@ -229,13 +245,51 @@ export const buildStoryboard = async (
       if (c?.why) log(`[Storyboard] sửa câu ${beats[k].i + 1}: ${String(c.why).slice(0, 100)}`);
     }
   }
+  const staged = stageFromText(beats, lines.map((l) => l.text));
+  if (staged) log(`[Storyboard] dàn lại ${staged} câu theo lời kể (rượt đuổi, rơi xuống nước, xác ngoài trời)`);
   log(`[Storyboard] ${beats.length} câu, kiểm tra sửa ${fixed} câu; ${new Set(beats.map((b) => b.place)).size} nơi chốn`);
   return {era, cast, beats};
 };
 
+/**
+ * Physical actions the AI tends to flatten, read straight from the narration (rules in docs/HANDOFF.md):
+ * a body outdoors lies on the bare ground; someone chased runs IN FRONT of the chaser; going into the water is shown.
+ */
+export const stageFromText = (beats: Beat[], texts: string[]): number => {
+  let n = 0;
+  for (const b of beats) {
+    const t = String(texts[b.i] ?? "").toLowerCase();
+    const who = b.present;
+    if (!who.length) continue;
+    const before = JSON.stringify([b.act, b.stumble]);
+    // no beds outdoors: whoever "lies" there is a body on the ground
+    if (!b.indoor) for (const p of who) if (b.act[p] === "lie" || b.act[p] === "wake") b.act[p] = "corpse";
+    if (!b.indoor && /(^|\s)(xác|thi thể|tử thi)(\s|[,.]|$)/.test(t) && who.length === 1 && b.act[who[0]] === "stand") b.act[who[0]] = "corpse";
+    if (!b.indoor && who.length >= 2 && /(đuổi (đánh|theo|bắt|giết|chém)|bị[^,.]{0,24}đuổi|rượt)/.test(t)) {
+      const bi = t.indexOf(" bị ");
+      const named = bi > 0 ? who.find((p) => t.slice(0, bi).endsWith(p.toLowerCase())) : undefined;
+      const victim = named ?? who.find((p) => ["flee", "fall", "scared"].includes(b.act[p] ?? "")) ?? who[0];
+      const chaser = who.find((p) => p !== victim)!;
+      b.act[victim] = "flee";
+      b.act[chaser] = "chase";
+      b.mood[victim] = "shock";
+      b.stumble = /(ngã|té|vấp|trượt chân)/.test(t);
+    } else if (
+      /(kéo|lôi|dìm|rơi|rớt|ngã|té|nhảy|lao|trượt|chìm)[^,.]{0,30}(xuống (dưới )?(sông|nước|ao|hồ|giếng|suối)|dưới (sông|nước))/.test(t) ||
+      (b.set === "water" && /(kéo tuột|chìm nghỉm|chìm dần|chìm xuống)/.test(t))
+    ) {
+      const victim = who.find((p) => ["sink", "fall", "scared"].includes(b.act[p] ?? "")) ?? who[0];
+      b.act[victim] = "sink";
+      b.mood[victim] = "shock";
+    }
+    if (JSON.stringify([b.act, b.stumble]) !== before) n++;
+  }
+  return n;
+};
+
 // ───────────── step 4: beats → stage (code, deterministic) ─────────────
 const MODERN = /(office|hospital|school|apartment|cafe|phong_kham|benh_vien|chung_cu|van_phong|truong|xe_|quan_ca_phe)/;
-const poseFor = (a: Activity, b: Beat, sb: Storyboard): {pose?: string; motion?: string; face?: string; move?: string; speak?: boolean} => {
+const poseFor = (a: Activity, b: Beat, sb: Storyboard): {pose?: string; motion?: string; face?: string; move?: string; speak?: boolean; lead?: boolean} => {
   const floor = sb.era !== "nay" && !MODERN.test(b.place);
   switch (a) {
     case "talk":
@@ -263,6 +317,14 @@ const poseFor = (a: Activity, b: Beat, sb: Storyboard): {pose?: string; motion?:
       return {pose: "stand", motion: "kneel-bow"};
     case "fall":
       return {pose: "stand", motion: "fall"};
+    case "flee":
+      return {pose: "travel", lead: true, ...(b.stumble ? {motion: "fall"} : {})};
+    case "chase":
+      return {pose: "travel"};
+    case "sink":
+      return {pose: "reach", motion: "sink"};
+    case "corpse":
+      return {pose: "lie_ground"};
     case "sweep":
     case "wash":
     case "hoe":
@@ -305,6 +367,7 @@ export const applyStoryboard = (acts: any[], sceneLines: {id: string; count: num
       .sort((a, b) => (byName.get(a)?.order ?? 99) - (byName.get(b)?.order ?? 99));
     const slots = ["left", "right", "third"] as const;
     const slotOf = new Map(chosen.map((n, k) => [n, slots[k]]));
+    act.fromStoryboard = true; // who is on stage per line is decided here: no "stay on stage" smoothing later
     act.mode = chosen.length >= 3 ? "trio" : chosen.length === 2 ? "duo" : "solo";
     for (const s of slots) {
       for (const k of ["Age", "Gender", "Outfit", "Hair", "Hat"]) delete act[`${s}${k}`];
@@ -353,10 +416,13 @@ export const applyStoryboard = (acts: any[], sceneLines: {id: string; count: num
         if (spirit && (mood === "happy")) mood = "serious";
         if (a === "wake") mood = "shock";
         if (a === "lie" && mood !== "shock") mood = "sad"; // asleep / resting = eyes shut
+        if (a === "corpse") mood = "sad";
+        if (["flee", "chase", "sink", "corpse"].includes(a)) keep.camera = "wide"; // the whole action in the picture
         keep[s] = {
           ...(p.pose ? {pose: p.pose} : {}),
           mood,
           ...(p.motion ? {motion: p.motion} : {}),
+          ...(p.lead ? {lead: true} : {}),
           ...(p.face ? {face: p.face} : {}),
           ...(p.move && !spirit ? {move: p.move} : {}),
           ...(b.speaker === n || p.speak ? {speak: true} : {}),

@@ -3,6 +3,9 @@
  * instead of importing colours directly, so a channel re-skins the kit by
  * editing one object, not every scene.
  */
+/** Channel mark drawn at the top of every video. */
+export const CHANNEL_NAME = "Mây TV";
+
 export const W = 1080;
 export const H = 1920;
 export const FPS = 30;

@@ -424,6 +424,7 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
         voiceId,
         reviewMode: b.reviewMode === "chapter" ? "chapter" : "all",
         chapterMinutes: Number(b.chapterMinutes) || 2,
+        parts: Number(b.parts) === 2 ? 2 : 1,
       });
       const j = data.job;
       saveRequest(j.id, {

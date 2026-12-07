@@ -2003,5 +2003,166 @@
         ]
       }
     ]
+  },
+  {
+    "id": "f-studio-manh-dat-2700m-",
+    "claim": "Mảnh đất 2700m² cuối xóm và những chuyện đến giờ nhà em vẫn không lý giải được. Đang hè rảnh, em lại ngồi gom mấy chuyện kỳ lạ mà ngày xưa m",
+    "value": "manh-dat-2700m-cuoi-xom-va-nhung",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-02",
+    "usedIn": [
+      {
+        "video": "manh-dat-2700m-cuoi-xom-va-nhung",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-bat-buoc-hoc-ti",
+    "claim": "Bắt buộc học Tiếng Anh từ lớp 1. Tiếng Anh thành môn bắt buộc với học sinh lớp 1, 2 với 70 tiết mỗi năm, thay vì tự chọn như hiện nay; học s",
+    "value": "bat-buoc-hoc-tieng-anh-tu-lop",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-03",
+    "usedIn": [
+      {
+        "video": "bat-buoc-hoc-tieng-anh-tu-lop",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-demo-yem-mo-30s",
+    "claim": "Video demo NGẮN khoảng 30 giây (tối đa 130 chữ, chỉ một đoạn mở đầu rợn người, kết lửng): đêm mưa ra nghĩa địa, thắp nhang trên bàn thờ, cô ",
+    "value": "demo-yem-mo-30s",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-05",
+    "usedIn": [
+      {
+        "video": "demo-yem-mo-30s",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-yem-mo-than-tru",
+    "claim": "https://truyenmacothat.net/truyen/yem-mo-than-trung/\n\nĐÂY LÀ PHẦN 1/2 của một truyện chia tập. Dừng ở chỗ đang gay cấn, KHÔNG kết truyện. KH",
+    "value": "yem-mo-than-trung-tap-1",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-05",
+    "usedIn": [
+      {
+        "video": "yem-mo-than-trung-v2-tap-2",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-demo-chuong1-30",
+    "claim": "Video demo NGẮN khoảng 30 giây (tối đa 130 chữ): chỉ kể lại đoạn mở đầu của chương 1, vào thẳng nội dung truyện, kết lửng. Dựa trên truyện h",
+    "value": "demo-chuong1-30s",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-06",
+    "usedIn": [
+      {
+        "video": "demo-chuong1-30s",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-demo-chuong1-v2",
+    "claim": "Video demo NGẮN khoảng 30 giây (tối đa 130 chữ): chỉ kể lại đoạn mở đầu của chương 1, vào thẳng nội dung truyện, kết lửng. Dựa trên truyện h",
+    "value": "demo-chuong1-v2",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-06",
+    "usedIn": [
+      {
+        "video": "demo-chuong1-v2",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-tp-hcm-de-xuat-",
+    "claim": "TP.HCM đề xuất tiếp tục miễn vé xe buýt đến hết năm 2027. UBND TP.HCM có tờ trình dự thảo nghị quyết kéo dài hỗ trợ 100% giá vé xe buýt nội ",
+    "value": "tp-hcm-de-xuat-tiep-tuc-mien",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-07",
+    "usedIn": [
+      {
+        "video": "tp-hcm-de-xuat-tiep-tuc-mien",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
   }
 ]

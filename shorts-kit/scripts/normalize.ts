@@ -6,13 +6,13 @@
  */
 import {existsSync} from "node:fs";
 import {join} from "node:path";
-import {die, outDir, videoArg} from "./lib/paths";
+import {die, isLongVideo, outDir, videoArg} from "./lib/paths";
 import {loudness, must, run} from "./lib/proc";
 import {loadThresholds} from "./lib/thresholds";
 
 const id = videoArg("bun run normalize <id>");
 const T = loadThresholds();
-const I = T.loudnessLUFS as number;
+const I = isLongVideo(id) ? -16 : (T.loudnessLUFS as number); // long videos are listened to for minutes: -16 LUFS
 const TP = T.truePeakMaxDb as number;
 const LRA = 11;
 const rate = String(T.audioSampleRate ?? 48000);

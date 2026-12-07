@@ -4,7 +4,7 @@ import {BackgroundMusic} from "../audio/BackgroundMusic";
 import {Sfx, type SfxCue} from "../audio/Sfx";
 import {Captions} from "../caption/Captions";
 import {clamp} from "../motion/anim";
-import type {Palette} from "../theme";
+import {CHANNEL_NAME, type Palette} from "../theme";
 import {sceneTimings, wordsInScene, type SceneWord, type Voice} from "../timings";
 import {Backdrop} from "./Backdrop";
 import {SafeZones} from "./SafeZones";
@@ -59,7 +59,9 @@ export const ShortsTemplate: React.FC<{
   sfx?: readonly SfxCue[];
   /** Drawn under every scene. Defaults to the shared Backdrop; pass null for none. */
   background?: React.ReactNode;
-}> = ({voice, fps, outroHold, scenes, palette, safe = false, captions = true, watermark, music, sfx, background}) => {
+  /** Drawn above scenes and captions (e.g. the "to be continued" card). */
+  overlay?: React.ReactNode;
+}> = ({voice, fps, outroHold, scenes, palette, safe = false, captions = true, watermark = CHANNEL_NAME, music, sfx, background, overlay}) => {
   const timings = sceneTimings(voice, fps, outroHold);
   for (const t of timings) {
     if (!scenes[t.id]) {
@@ -84,6 +86,7 @@ export const ShortsTemplate: React.FC<{
         );
       })}
       {captions ? <Captions voice={voice} palette={palette} /> : null}
+      {overlay}
       {watermark ? <Watermark text={watermark} palette={palette} /> : null}
       {safe ? <SafeZones /> : null}
     </AbsoluteFill>

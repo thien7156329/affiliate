@@ -1,0 +1,527 @@
+/** Things the story mentions, standing in a set; and close-ups of one object. */
+import React from "react";
+import {BASE, Box, Calendar, Clock, Door, Flame, Glow, IncenseBowl, LINE, Path, Shirt, Smoke, Tree, rnd} from "./kit";
+import {Altar, Grave} from "./sets";
+import {INDOOR_SETS, type DrawnSpec, type InsertKind, type PropKind} from "./types";
+
+type P = {spec: DrawnSpec; frame: number; uid: string};
+
+const Wheel: React.FC<{x: number; y: number; r?: number; spin: number}> = ({x, y, r = 54, spin}) => (
+  <g transform={`rotate(${spin} ${x} ${y})`}>
+    <circle cx={x} cy={y} r={r} fill="#242227" stroke={LINE} strokeWidth={5} />
+    <circle cx={x} cy={y} r={r * 0.48} fill="#cfd2d6" stroke={LINE} strokeWidth={4} />
+    <line x1={x - r * 0.46} y1={y} x2={x + r * 0.46} y2={y} stroke={LINE} strokeWidth={4} />
+    <line x1={x} y1={y - r * 0.46} x2={x} y2={y + r * 0.46} stroke={LINE} strokeWidth={4} />
+  </g>
+);
+
+/** Vehicles stand behind the cast, a little above the feet line. */
+const Vehicle: React.FC<{kind: "van" | "bus" | "truck" | "motorbike"; x: number; spec: DrawnSpec; frame: number; uid: string}> = ({kind, x, spec, frame, uid}) => {
+  const y = BASE + 6;
+  const night = spec.time === "night";
+  const bob = Math.sin(frame / 7) * 1.6;
+  if (kind === "motorbike")
+    return (
+      <g transform={`translate(${x} ${y})`}>
+        <Wheel x={-86} y={-46} r={46} spin={0} />
+        <Wheel x={96} y={-46} r={46} spin={0} />
+        <Path d="M -110 -92 Q -40 -150 20 -108 L 52 -70 L -50 -66 Z" fill="#a73e36" />
+        <Path d="M 96 -46 L 52 -158 L 22 -164" sw={11} />
+        <Box x={-76} y={-138} w={104} h={24} fill="#2c2a2e" r={12} />
+        {night && <Glow id={`${uid}mb`} x={70} y={-150} r={150} color="#fff0bd" opacity={0.6} />}
+      </g>
+    );
+  const w = kind === "bus" ? 760 : kind === "truck" ? 700 : 600;
+  const body = night ? "#9aa2b3" : "#f1efe8";
+  return (
+    <g transform={`translate(${x - w / 2} ${y + bob})`}>
+      <ellipse cx={w / 2} cy={4} rx={w * 0.52} ry={18} fill="#000" opacity={0.28} />
+      {kind === "truck" ? (
+        <g>
+          <Box x={0} y={-290} w={470} h={220} fill={body} />
+          <Path d={`M 486 -70 V -250 H 610 L ${w} -170 V -70 Z`} fill="#4d79a8" />
+          <Path d="M 520 -222 H 598 L 660 -166 H 520 Z" fill="#bfe0ee" />
+        </g>
+      ) : (
+        <g>
+          <Path
+            d={kind === "bus" ? `M 0 -70 V -310 Q 0 -330 24 -330 H ${w - 80} Q ${w - 10} -310 ${w} -200 V -70 Z` : `M 0 -70 V -250 Q 6 -272 34 -272 H ${w - 190} L ${w - 90} -180 L ${w} -150 V -70 Z`}
+            fill={body}
+          />
+          {Array.from({length: kind === "bus" ? 6 : 3}, (_, i) => <Box key={i} x={36 + i * (kind === "bus" ? 106 : 128)} y={kind === "bus" ? -292 : -240} w={kind === "bus" ? 86 : 108} h={kind === "bus" ? 96 : 76} fill={night ? "#2b3550" : "#bfe0ee"} />)}
+          <Path d={kind === "bus" ? `M ${w - 96} -292 L ${w - 30} -278 L ${w - 16} -200 H ${w - 96} Z` : `M ${w - 186} -240 L ${w - 110} -172 H ${w - 186} Z`} fill={night ? "#2b3550" : "#bfe0ee"} />
+          <rect x={4} y={kind === "bus" ? -160 : -130} width={w - 8} height={22} fill={kind === "bus" ? "#c4423a" : "#6d7688"} />
+          {kind === "bus" && <rect x={4} y={-136} width={w - 8} height={14} fill="#3a62a8" />}
+        </g>
+      )}
+      {night && <Glow id={`${uid}v${kind}`} x={w + 20} y={-110} r={220} color="#fff0bd" opacity={0.65} />}
+      <Box x={w - 20} y={-130} w={20} h={30} fill="#ffe9a0" sw={3} />
+      <Wheel x={116} y={-56} spin={0} />
+      <Wheel x={w - 120} y={-56} spin={0} />
+    </g>
+  );
+};
+
+const Coffin: React.FC<{x: number; y: number}> = ({x, y}) => (
+  <g transform={`translate(${x} ${y})`}>
+    {[-170, 150].map((dx) => <Box key={dx} x={dx} y={-62} w={24} h={66} fill="#5a3b28" />)}
+    <Path d="M -250 -170 Q -272 -116 -232 -60 H 214 Q 266 -110 244 -150 Q 120 -196 -250 -170 Z" fill="#8e2e24" />
+    <path d="M -236 -142 Q 0 -168 232 -130" fill="none" stroke="#d8b25a" strokeWidth={6} />
+    <circle cx={226} cy={-108} r={20} fill="none" stroke="#d8b25a" strokeWidth={5} />
+  </g>
+);
+
+/** A featureless person-shaped shadow: something standing there. */
+export const Shade: React.FC<{x: number; y: number; s?: number; frame: number; phase?: number}> = ({x, y, s = 1, frame, phase = 0}) => (
+  <g transform={`translate(${x} ${y + Math.sin(frame / 26 + phase) * 4}) scale(${s})`} fill="#11131c" opacity={0.52 + 0.12 * Math.sin(frame / 19 + phase)}>
+    <circle cx={0} cy={-262} r={52} />
+    <path d="M -44 -204 Q 0 -222 44 -204 L 66 -64 L 40 -58 L 30 -130 L 34 0 H 8 L 0 -80 L -8 0 H -34 L -30 -130 L -40 -58 L -66 -64 Z" />
+    <circle cx={-18} cy={-266} r={6} fill="#cfd8ee" />
+    <circle cx={18} cy={-266} r={6} fill="#cfd8ee" />
+  </g>
+);
+
+const Lantern: React.FC<{x: number; y: number; frame: number; uid: string}> = ({x, y, frame, uid}) => (
+  <g transform={`rotate(${Math.sin(frame / 30 + x) * 4} ${x} ${y - 80})`}>
+    <Glow id={uid} x={x} y={y} r={170} color="#ff9a4a" opacity={0.55} />
+    <line x1={x} y1={y - 90} x2={x} y2={y - 44} stroke={LINE} strokeWidth={3} />
+    <ellipse cx={x} cy={y} rx={38} ry={46} fill="#d4432f" stroke={LINE} strokeWidth={4} />
+    <Box x={x - 20} y={y - 54} w={40} h={14} fill="#d8b25a" />
+    <Box x={x - 20} y={y + 40} w={40} h={14} fill="#d8b25a" />
+  </g>
+);
+
+/** Props behind the cast. Positions stay clear of the middle where people stand. */
+export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, uid}) => {
+  const left = rnd(spec.seed, `p${kind}`) > 0.5;
+  const indoor = INDOOR_SETS.has(spec.set);
+  switch (kind) {
+    case "van":
+    case "bus":
+    case "truck":
+    case "motorbike":
+      return indoor ? null : <Vehicle kind={kind} x={left ? 470 : 1430} spec={spec} frame={frame} uid={uid} />;
+    case "coffin":
+      return <Coffin x={left ? 480 : 1440} y={BASE + 4} />;
+    case "twin_coffins":
+    case "talisman_coffins": {
+      const talis = kind === "talisman_coffins";
+      return (
+        <g>
+          {[430, 1480].map((cx, ci) => (
+            <g key={ci}>
+              <Coffin x={cx} y={BASE + 4} />
+              {talis && (
+                <g transform={`translate(${cx} ${BASE + 4})`}>
+                  {/* Yellow paper talismans pasted along the coffin */}
+                  {[-170, -85, 0, 85, 160].map((tx, ti) => (
+                    <g key={ti} transform={`rotate(${(ti % 2 ? 1 : -1) * 4} ${tx} -130)`}>
+                      <rect x={tx - 16} y={-158} width={32} height={66} rx={3} fill="#f4d35e" stroke={LINE} strokeWidth={3} />
+                      <path d={`M ${tx} -148 v 44 M ${tx - 9} -136 h 18 M ${tx - 7} -120 h 14`} stroke="#b8231e" strokeWidth={3.5} fill="none" />
+                    </g>
+                  ))}
+                  {/* Red spirit-binding string criss-cross */}
+                  <path d="M -230 -160 L 220 -70 M -230 -70 L 220 -160 M -120 -172 L 120 -64 M 120 -172 L -120 -64" stroke="#dc2626" strokeWidth={3.5} opacity={0.85} />
+                  {/* Green exorcism bamboo branch atop coffin */}
+                  <path d="M -90 -178 Q 0 -202 100 -180" fill="none" stroke="#2d6a3e" strokeWidth={7} strokeLinecap="round" />
+                  {[-40, 10, 55].map((lx) => (
+                    <ellipse key={lx} cx={lx} cy={-198} rx={22} ry={8} fill="#3f8f4e" stroke={LINE} strokeWidth={2.5} transform={`rotate(-18 ${lx} -198)`} />
+                  ))}
+                </g>
+              )}
+            </g>
+          ))}
+        </g>
+      );
+    }
+    case "speakers": {
+      // Twin vintage wooden floor-standing speakers blasting eerie poetry with crimson soundwaves
+      const pulse = 0.55 + 0.45 * Math.sin(frame * 0.25);
+      return (
+        <g>
+          {[1470, 1690].map((sx, si) => (
+            <g key={si} transform={`translate(${sx} ${BASE})`}>
+              <Box x={-72} y={-350} w={144} h={350} fill="#3d281f" r={8} />
+              <Box x={-56} y={-330} w={112} h={310} fill="#1b181c" r={6} />
+              <circle cx={0} cy={-246} r={34} fill="#2d2930" stroke="#5a535e" strokeWidth={4} />
+              <circle cx={0} cy={-246} r={14 + pulse * 4} fill="#111014" />
+              <circle cx={0} cy={-124} r={48} fill="#2d2930" stroke="#5a535e" strokeWidth={5} />
+              <circle cx={0} cy={-124} r={20 + pulse * 6} fill="#111014" />
+              {/* Eerie crimson soundwaves radiating leftward */}
+              {[0, 1, 2].map((w) => {
+                const k = ((frame / 28 + w / 3 + si * 0.2) % 1);
+                return (
+                  <path
+                    key={w}
+                    d={`M ${-80 - k * 140} ${-260 - k * 40} Q ${-125 - k * 190} -185 ${-80 - k * 140} ${-110 + k * 40}`}
+                    fill="none"
+                    stroke="#ef4444"
+                    strokeWidth={6 - k * 3}
+                    opacity={0.75 * (1 - k)}
+                    strokeLinecap="round"
+                  />
+                );
+              })}
+            </g>
+          ))}
+        </g>
+      );
+    }
+    case "trung_bird": {
+      // Crimson-red Con chim Trùng ("toàn thân đỏ hồng như máu loãng, mỏ dài sắc nhọn như nanh, mắt đỏ rực")
+      const overWater = spec.set === "water";
+      const bx = overWater ? 1160 : 1480;
+      const by = overWater ? 660 + Math.sin(frame * 0.1) * 14 : BASE - 196;
+      const wingFlap = Math.sin(frame * (overWater ? 0.28 : 0.1)) * (overWater ? 26 : 7);
+      const eyeGlow = 0.75 + 0.25 * Math.sin(frame * 0.22);
+      return (
+        <g transform={`translate(${bx} ${by})`}>
+          <Glow id={`${uid}tbg`} x={0} y={-60} r={190} color="#dc2626" opacity={0.35 * eyeGlow} />
+          {/* Tail feathers */}
+          <Path d="M 48 -38 L 138 14 L 112 24 L 146 38 L 40 -14 Z" fill="#a8242e" />
+          {/* Far wing */}
+          <Path d={`M 10 -66 Q ${84} ${-146 - wingFlap} 144 ${-96 - wingFlap} Q 76 -48 24 -40 Z`} fill="#b92a35" />
+          {/* Blood-pink feathered body */}
+          <ellipse cx={0} cy={-44} rx={58} ry={38} fill="#d94a56" stroke={LINE} strokeWidth={5} transform="rotate(-14 0 -44)" />
+          {/* Near wing */}
+          <Path d={`M -4 -58 Q ${58} ${-116 + wingFlap} 122 ${-68 + wingFlap} Q 64 -24 6 -24 Z`} fill="#c83542" />
+          {/* Talons */}
+          <path d="M -18 -8 L -28 24 M -18 -8 L -14 26 M 10 -6 L 4 24 M 10 -6 L 20 26" stroke="#2c1d1f" strokeWidth={6} strokeLinecap="round" />
+          {/* Head & crest */}
+          <circle cx={-56} cy={-86} r={30} fill="#de525d" stroke={LINE} strokeWidth={5} />
+          <Path d="M -46 -114 L -26 -138 L -34 -112 L -14 -128 L -30 -104 Z" fill="#991b1b" />
+          {/* Long razor-sharp fang-like beak */}
+          <Path d="M -82 -92 L -156 -72 L -80 -70 Z" fill="#1f171a" />
+          {/* Glowing blood-red eye */}
+          <circle cx={-66} cy={-90} r={8} fill="#ff1e1e" stroke={LINE} strokeWidth={2.5} />
+          <circle cx={-68} cy={-92} r={3} fill="#fef08a" />
+        </g>
+      );
+    }
+    case "hex_circle":
+    case "hex_circle_burning": {
+      const burning = kind === "hex_circle_burning";
+      return (
+        <g>
+          {/* Hexagonal circle of Chắn cards laid out on the floor around the characters */}
+          <ellipse cx={960} cy={BASE + 8} rx={480} ry={44} fill="none" stroke={burning ? "#f97316" : "#e7dec4"} strokeWidth={burning ? 9 : 6} strokeDasharray="24 14" opacity={0.9} />
+          {Array.from({length: 14}, (_, i) => {
+            const a = (i / 14) * Math.PI * 2;
+            const cx = 960 + Math.cos(a) * 465;
+            const cy = BASE + 8 + Math.sin(a) * 40;
+            return (
+              <g key={i}>
+                <rect x={cx - 12} y={cy - 6} width={24} height={12} rx={2} fill={burning && i % 2 === 0 ? "#29201c" : "#f5eedc"} stroke="#991b1b" strokeWidth={2} />
+                {burning && i % 2 === 0 && <Flame x={cx} y={cy} s={1.4 + (i % 3) * 0.35} frame={frame} phase={i} />}
+              </g>
+            );
+          })}
+        </g>
+      );
+    }
+    case "red_altar_glow":
+      return (
+        <g>
+          <rect x={-60} y={-60} width={2040} height={1200} fill="#7f1d1d" opacity={0.26} />
+          <Glow id={`${uid}rag`} x={960} y={360} r={540} color="#ef4444" opacity={0.34} />
+        </g>
+      );
+    case "eerie_green":
+      return (
+        <g>
+          <rect x={-60} y={-60} width={2040} height={1200} fill="#0d4a3a" opacity={0.34} />
+          <Glow id={`${uid}eg`} x={960} y={480} r={680} color="#2dd4bf" opacity={0.18} />
+        </g>
+      );
+    case "wood_pile":
+      return (
+        <g transform={`translate(${left ? 180 : 1320} ${BASE})`}>
+          {[0, 1, 2, 3].map((row) =>
+            Array.from({length: 4 - row}, (_, col) => (
+              <g key={`${row}-${col}`}>
+                <Box x={col * 95 + row * 46} y={-76 - row * 68} w={92} h={72} fill="#7c4f2b" r={28} />
+                <circle cx={col * 95 + row * 46 + 46} cy={-40 - row * 68} r={24} fill="#b98a56" stroke={LINE} strokeWidth={3} />
+              </g>
+            )),
+          )}
+        </g>
+      );
+    case "high_window_beam":
+      // High wooden bedroom window frame / ceiling lintel where Đức tied the rope
+      return (
+        <g>
+          <Box x={1060} y={40} w={340} h={210} fill="#2b211a" />
+          <Box x={1082} y={62} w={296} h={166} fill={spec.time === "night" ? "#162038" : "#8ba8bd"} />
+          {[1156, 1230, 1304].map((bx) => (
+            <line key={bx} x1={bx} y1={62} x2={bx} y2={228} stroke="#4a3322" strokeWidth={10} />
+          ))}
+          <Box x={1040} y={24} w={380} h={26} fill="#5c3a24" />
+        </g>
+      );
+    case "grave":
+      return <Grave x={left ? 330 : 1590} y={BASE + 6} s={1.1} frame={frame} incense />;
+    case "dark_figure":
+      return <Shade x={left ? 270 : 1660} y={BASE} s={1.15} frame={frame} />;
+    case "dark_row":
+      return <g>{[0, 1, 2, 3, 4, 5, 6].map((i) => <Shade key={i} x={420 + i * 180} y={BASE - 14} s={0.95} frame={frame} phase={i} />)}</g>;
+    case "flames":
+      return (
+        <g>
+          <rect x={-60} y={-60} width={2040} height={1200} fill="#c2461c" opacity={0.22} />
+          {[120, 330, 620, 1290, 1560, 1810].map((x, i) => <g key={x}><Glow id={`${uid}fl${i}`} x={x} y={BASE - 90} r={230} color="#ff7a1f" opacity={0.5} /><Flame x={x} y={BASE + 8} s={3.2 + (i % 3)} frame={frame} phase={i * 2} /></g>)}
+          {[300, 900, 1500].map((x, i) => <Smoke key={x} x={x} y={560} h={420} frame={frame} phase={i} color="#2c2422" />)}
+        </g>
+      );
+    case "altar":
+      return spec.set === "altar_room" || spec.set === "funeral_tent" ? null : <g transform={`translate(${left ? 90 : 1400} 0)`}><Altar x={0} w={420} frame={frame} uid={`${uid}pa`} /></g>;
+    case "boat":
+      return (
+        <g transform={`translate(${left ? 520 : 1390} ${706 + Math.sin(frame / 24) * 5})`}>
+          <Path d="M -190 -20 H 190 Q 150 46 90 46 H -100 Q -170 30 -190 -20 Z" fill="#7a5234" />
+          <line x1={40} y1={-20} x2={96} y2={-150} stroke={LINE} strokeWidth={8} />
+        </g>
+      );
+    case "banyan":
+      return indoor ? null : <Tree x={left ? 250 : 1670} y={BASE - 20} s={1.55} frame={frame} leaf={spec.time === "night" ? "#17302a" : "#3f7340"} />;
+    case "well":
+      return (
+        <g transform={`translate(${left ? 360 : 1560} ${BASE})`}>
+          <Box x={-110} y={-140} w={220} h={146} fill="#9a958a" />
+          <ellipse cx={0} cy={-140} rx={110} ry={30} fill="#15181c" stroke={LINE} strokeWidth={5} />
+          <line x1={-100} y1={-140} x2={-100} y2={-300} stroke="#6b513c" strokeWidth={14} />
+          <line x1={100} y1={-140} x2={100} y2={-300} stroke="#6b513c" strokeWidth={14} />
+          <line x1={-120} y1={-300} x2={120} y2={-300} stroke="#6b513c" strokeWidth={14} />
+        </g>
+      );
+    case "lantern":
+      return <g><Lantern x={330} y={330} frame={frame} uid={`${uid}la`} /><Lantern x={1600} y={300} frame={frame} uid={`${uid}lb`} /></g>;
+    case "sign": {
+      const text = (spec.label || "XÓM TRONG").slice(0, 16).toUpperCase();
+      const x = left ? 330 : 1590;
+      return indoor ? null : (
+        <g>
+          <line x1={x} y1={BASE} x2={x} y2={470} stroke={LINE} strokeWidth={14} />
+          <Box x={x - 210} y={390} w={420} h={110} fill="#1f7a4d" stroke="#e9f2ec" sw={6} />
+          <text x={x} y={462} textAnchor="middle" fontSize={text.length > 11 ? 36 : 46} fontWeight={800} fill="#fff" fontFamily="Be Vietnam Pro, sans-serif">{text}</text>
+        </g>
+      );
+    }
+    case "boxes":
+      return (
+        <g>
+          {[[120, 0], [260, 0], [190, 112], [1620, 0], [1750, 0]].map(([x, up], i) => (
+            <g key={i}>
+              <Box x={x} y={BASE - 112 - up} w={130} h={116} fill="#b88f5e" />
+              <line x1={x + 65} y1={BASE - 112 - up} x2={x + 65} y2={BASE - 76 - up} stroke="#e0c894" strokeWidth={14} />
+            </g>
+          ))}
+        </g>
+      );
+    case "bubbles":
+      // rings and bubbles on the water where someone just went under
+      return (
+        <g fill="none" stroke="#e6f6f8" strokeLinecap="round">
+          {[0, 1, 2].map((i) => {
+            const k = (frame / 46 + i / 3) % 1;
+            return <ellipse key={i} cx={960} cy={706} rx={50 + 220 * k} ry={8 + 28 * k} strokeWidth={7} opacity={0.85 * (1 - k)} />;
+          })}
+          {Array.from({length: 12}, (_, i) => {
+            const k = (frame / 30 + i * 0.29) % 1;
+            return <circle key={i} cx={870 + ((i * 53) % 190)} cy={710 - 56 * k} r={5 + (i % 3) * 4} strokeWidth={4} opacity={1 - k} />;
+          })}
+        </g>
+      );
+    default:
+      return null; // rain / fog are weather layers, drawn by DrawnScene
+  }
+};
+
+const FONT = "Be Vietnam Pro, serif";
+
+/** Words broken into short lines for a paper / screen. */
+const wrap = (text: string, per: number, max: number): string[] => {
+  const out: string[] = [];
+  for (const w of text.split(/\s+/).filter(Boolean)) {
+    const last = out[out.length - 1];
+    if (last !== undefined && `${last} ${w}`.length <= per) out[out.length - 1] = `${last} ${w}`;
+    else if (out.length < max) out.push(w);
+  }
+  return out;
+};
+
+const Scribble: React.FC<{x: number; y: number; w: number; n: number; gap?: number; seed: number}> = ({x, y, w, n, gap = 52, seed}) => (
+  <g stroke="#4a4a56" strokeWidth={6} strokeLinecap="round" opacity={0.75}>
+    {Array.from({length: n}, (_, i) => <line key={i} x1={x} y1={y + i * gap} x2={x + w * (0.55 + 0.45 * rnd(seed, `s${i}`))} y2={y + i * gap} />)}
+  </g>
+);
+
+/** The object of a close-up, centred around (960, 480). */
+const INSERT_ART: Record<InsertKind, React.FC<P>> = {
+  phone: ({spec, frame}) => {
+    const ring = Math.sin(frame / 2) * (frame % 60 < 30 ? 2.4 : 0);
+    return (
+      <g transform={`rotate(${ring} 960 480)`}>
+        <Box x={780} y={120} w={360} h={720} fill="#1d1d22" r={54} sw={8} />
+        <Box x={806} y={168} w={308} h={624} fill="#e9f4f6" r={24} />
+        <text x={960} y={350} textAnchor="middle" fontSize={82} fontWeight={800} fill={LINE} fontFamily={FONT}>{(spec.label || "Má").slice(0, 8)}</text>
+        <text x={960} y={420} textAnchor="middle" fontSize={34} fill="#5b6b72" fontFamily={FONT}>đang gọi…</text>
+        <circle cx={875} cy={680} r={52} fill="#d2453c" />
+        <circle cx={1045} cy={680} r={52 + 6 * Math.abs(Math.sin(frame / 9))} fill="#35a862" />
+      </g>
+    );
+  },
+  letter: ({spec}) => {
+    const lines = wrap(spec.label || "", 22, 5);
+    return (
+      <g transform="rotate(-3 960 480)">
+        <Box x={660} y={110} w={600} h={740} fill="#f3ead2" r={8} />
+        {lines.map((l, i) => <text key={i} x={960} y={240 + i * 74} textAnchor="middle" fontSize={44} fontStyle="italic" fill="#2f3a66" fontFamily={FONT}>{l}</text>)}
+        <Scribble x={730} y={lines.length ? 250 + lines.length * 74 : 220} w={460} n={lines.length ? 7 - Math.min(5, lines.length) + 2 : 11} seed={spec.seed} />
+      </g>
+    );
+  },
+  notice: ({spec}) => (
+    <g transform="rotate(2 960 480)">
+      <Box x={640} y={100} w={640} h={760} fill="#f6f2e6" r={6} />
+      <Box x={680} y={140} w={560} h={110} fill="#b8322c" />
+      <text x={960} y={214} textAnchor="middle" fontSize={(spec.label || "THÔNG BÁO").length > 12 ? 42 : 56} fontWeight={900} fill="#fff" fontFamily={FONT}>{(spec.label || "THÔNG BÁO").slice(0, 20).toUpperCase()}</text>
+      <Box x={810} y={290} w={300} h={300} fill="#b9bab5" />
+      <circle cx={960} cy={400} r={68} fill="#76776f" />
+      <Path d="M 840 590 Q 960 430 1080 590 Z" fill="#76776f" sw={0} />
+      <Scribble x={710} y={650} w={500} n={4} seed={spec.seed} />
+    </g>
+  ),
+  photo: ({spec}) => (
+    <g transform="rotate(-2 960 480)">
+      <Box x={650} y={130} w={620} h={700} fill="#8a5a32" r={14} />
+      <Box x={706} y={186} w={508} h={588} fill="#d8cdb2" />
+      <circle cx={960} cy={420} r={120} fill="#7d705c" />
+      <Path d="M 760 774 Q 780 560 960 552 Q 1140 560 1160 774 Z" fill="#7d705c" sw={0} />
+      <circle cx={918} cy={410} r={11} fill={LINE} />
+      <circle cx={1002} cy={410} r={11} fill={LINE} />
+      <path d="M 920 478 Q 960 496 1000 478" fill="none" stroke={LINE} strokeWidth={8} strokeLinecap="round" />
+      <rect x={706} y={186} width={508} height={588} fill="#6e5530" opacity={0.14 + 0.08 * rnd(spec.seed, "age")} />
+    </g>
+  ),
+  padlock: () => (
+    <g>
+      <line x1={420} y1={560} x2={1500} y2={560} stroke="#5d6066" strokeWidth={34} />
+      <path d="M 830 500 V 360 A 130 130 0 0 1 1090 360 V 500" fill="none" stroke="#c9ced4" strokeWidth={54} />
+      <path d="M 830 500 V 360 A 130 130 0 0 1 1090 360 V 500" fill="none" stroke={LINE} strokeWidth={5} />
+      <Box x={760} y={470} w={400} h={330} fill="#8e949c" r={36} sw={7} />
+      <circle cx={960} cy={600} r={42} fill={LINE} />
+      <Box x={940} y={610} w={40} h={90} fill={LINE} sw={0} />
+    </g>
+  ),
+  key: () => (
+    <g transform="rotate(-24 960 480)">
+      <circle cx={700} cy={480} r={150} fill="none" stroke="#c99f47" strokeWidth={64} />
+      <Box x={830} y={450} w={520} h={62} fill="#c99f47" />
+      <Box x={1190} y={500} w={44} h={110} fill="#c99f47" />
+      <Box x={1290} y={500} w={44} h={76} fill="#c99f47" />
+    </g>
+  ),
+  incense: ({frame, uid}) => (
+    <g>
+      <Glow id={`${uid}ig`} x={960} y={500} r={560} opacity={0.35} />
+      <IncenseBowl x={960} y={780} frame={frame} s={4.6} />
+    </g>
+  ),
+  oil_lamp: ({frame, uid}) => (
+    <g>
+      <Glow id={`${uid}ol`} x={960} y={360} r={620} opacity={0.6} />
+      <Path d="M 820 800 H 1100 L 1060 730 H 860 Z" fill="#8a6a2e" />
+      <Path d="M 850 730 Q 800 620 900 580 H 1020 Q 1120 620 1070 730 Z" fill="#b58c3c" />
+      <Path d="M 900 580 Q 840 450 930 300 H 990 Q 1080 450 1020 580 Z" fill="#dfeaf0" opacity={0.55} />
+      <Flame x={960} y={540} s={3} frame={frame} />
+    </g>
+  ),
+  door: ({frame, uid}) => {
+    const gap = 40 + 26 * Math.max(0, Math.sin(frame / 45));
+    return (
+      <g>
+        <Door x={760} w={400} h={760} base={860} />
+        <rect x={760} y={100} width={gap} height={760} fill="#050405" />
+        <Glow id={`${uid}dg`} x={760} y={520} r={190} color="#cfe0ff" opacity={0.25} />
+      </g>
+    );
+  },
+  clock: ({frame}) => <Clock x={960} y={470} r={320} frame={frame * 6} />,
+  calendar: ({spec}) => <Calendar x={960} y={150} s={6} day={Number(spec.label?.match(/\d{1,2}/)?.[0]) || 1 + Math.floor(rnd(spec.seed, "day") * 28)} />,
+  money: () => (
+    <g>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <g key={i} transform={`rotate(${-16 + i * 8} 960 900)`}>
+          <Box x={740} y={300 - i * 6} w={440} h={220} fill={i % 2 ? "#7fae84" : "#8cbb8f"} />
+          <circle cx={960} cy={410 - i * 6} r={62} fill="#dcecd8" stroke={LINE} strokeWidth={4} />
+        </g>
+      ))}
+    </g>
+  ),
+  knife: () => (
+    <g transform="rotate(-18 960 480)">
+      <Path d="M 900 440 H 1420 Q 1360 540 900 520 Z" fill="#ced4da" sw={7} />
+      <Box x={560} y={430} w={350} h={104} fill="#6e4a30" r={40} sw={7} />
+      {[640, 760].map((x) => <circle key={x} cx={x} cy={482} r={14} fill="#d8b25a" />)}
+    </g>
+  ),
+  box: () => (
+    <g>
+      <Path d="M 640 420 H 1280 V 800 H 640 Z" fill="#7a4a2c" sw={7} />
+      <Path d="M 640 420 L 720 250 H 1360 L 1280 420 Z" fill="#8d5a38" sw={7} />
+      <Path d="M 1280 420 L 1360 250 V 640 L 1280 800 Z" fill="#5f3822" sw={7} />
+      <Box x={915} y={520} w={90} h={96} fill="#d8b25a" />
+    </g>
+  ),
+  shirt: ({spec}) => <Shirt x={960} y={230} s={3.1} fill={spec.era === "nay" ? "#d9822f" : "#6a4632"} />,
+  fire: ({frame, uid}) => (
+    <g>
+      <Glow id={`${uid}ff`} x={960} y={560} r={760} color="#ff7a1f" opacity={0.7} />
+      {[620, 780, 960, 1130, 1300].map((x, i) => <Flame key={x} x={x} y={820} s={i === 2 ? 11 : 6 + (i % 2) * 2} frame={frame} phase={i * 1.9} />)}
+      {[640, 900, 1210].map((x) => <Box key={x} x={x - 150} y={800} w={340} h={54} fill="#4a2f1f" r={26} />)}
+    </g>
+  ),
+  map: ({frame, spec}) => {
+    const t = Math.min(1, (frame % 300) / 220);
+    return (
+      <g>
+        <Box x={430} y={130} w={1060} h={700} fill="#efe7cf" />
+        <path d="M 560 720 C 700 640, 760 560, 900 540 S 1100 420, 1180 340 S 1320 240, 1380 220" fill="none" stroke="#b9ab88" strokeWidth={12} strokeDasharray="22 18" />
+        <path d="M 560 720 C 700 640, 760 560, 900 540 S 1100 420, 1180 340 S 1320 240, 1380 220" fill="none" stroke="#c23b34" strokeWidth={12} pathLength={1} strokeDasharray={`${t} 1`} />
+        {[[560, 720], [900, 540], [1180, 340], [1380, 220]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={20} fill="#fff" stroke={LINE} strokeWidth={6} />)}
+        {spec.label && <text x={960} y={800} textAnchor="middle" fontSize={44} fontWeight={800} fill={LINE} fontFamily={FONT}>{spec.label.slice(0, 34)}</text>}
+      </g>
+    );
+  },
+  button: () => (
+    <g>
+      <circle cx={960} cy={470} r={250} fill="#6b4126" stroke={LINE} strokeWidth={10} />
+      <circle cx={960} cy={470} r={190} fill="none" stroke="#4a2b18" strokeWidth={10} />
+      {[[900, 410], [1020, 410], [900, 530], [1020, 530]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r={30} fill={LINE} />)}
+    </g>
+  ),
+  bowl: ({frame}) => (
+    <g>
+      {[880, 960, 1040].map((x, i) => <Smoke key={x} x={x} y={420} h={240} frame={frame} phase={i * 2} />)}
+      <Path d="M 640 440 H 1280 C 1270 660, 1130 760, 960 760 C 790 760, 650 660, 640 440 Z" fill="#ecE8dc" sw={8} />
+      <ellipse cx={960} cy={440} rx={320} ry={70} fill="#f7f3e8" stroke={LINE} strokeWidth={8} />
+      <path d="M 700 560 Q 960 640 1220 560" fill="none" stroke="#4a6fa5" strokeWidth={18} />
+    </g>
+  ),
+};
+
+export const Insert: React.FC<P & {kind: InsertKind}> = ({kind, ...p}) => {
+  const Art = INSERT_ART[kind];
+  return (
+    <g>
+      <rect x={-60} y={-60} width={2040} height={1200} fill="#241a17" />
+      <Glow id={`${p.uid}bg`} x={960} y={420} r={900} color="#a8764a" opacity={0.55} />
+      <rect x={-60} y={860} width={2040} height={300} fill="#3a2820" />
+      <line x1={-60} y1={860} x2={1980} y2={860} stroke={LINE} strokeWidth={6} />
+      <ellipse cx={960} cy={862} rx={420} ry={30} fill="#000" opacity={0.35} />
+      <g transform={`translate(0 ${Math.sin(p.frame / 40) * 6})`}>
+        <Art {...p} />
+      </g>
+    </g>
+  );
+};

@@ -639,7 +639,7 @@
   ],
   "aspect": "16:9",
   "tone": "spirit",
-  "uses": 1,
+  "uses": 2,
   "createdAt": "2026-11-23T15:32:43.892Z",
   "v": 2,
   "checked": true,
@@ -700,7 +700,7 @@
   ],
   "aspect": "16:9",
   "tone": "spirit",
-  "uses": 1,
+  "uses": 2,
   "createdAt": "2026-11-23T15:33:28.414Z",
   "v": 2,
   "checked": true,
@@ -1614,7 +1614,12 @@
   "uses": 1,
   "createdAt": "2026-11-26T04:19:40.586Z",
   "v": 2,
-  "floor": 0.8
+  "floor": 0.8,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "people"
+  ]
  },
  {
   "id": "90de893ab707",
@@ -2463,7 +2468,9 @@
   "uses": 1,
   "createdAt": "2026-11-27T06:50:08.813Z",
   "v": 2,
-  "floor": 0.78
+  "floor": 0.8,
+  "checked": true,
+  "rejected": false
  },
  {
   "id": "b23198bcec81",
@@ -3549,7 +3556,10 @@
   "tone": "spirit",
   "uses": 1,
   "createdAt": "2026-11-30T16:15:51.270Z",
-  "v": 2
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.82
  },
  {
   "id": "cb9685f93e7e",
@@ -6468,6 +6478,1357 @@
   "tone": "default",
   "uses": 1,
   "createdAt": "2026-12-02T15:31:49.910Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.82
+ },
+ {
+  "id": "7532a2d47a5b",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-f2db4801875c.png",
+  "prompt": "Rainy morning outside a Vietnamese provincial courthouse, grey stone steps and tall columns in the upper half, a lone wooden walking cane leaning by the gate, puddles on an empty wet concrete forecourt across the bottom third, heavy rain, somber muted light",
+  "tags": [
+   "courthouse",
+   "rain",
+   "walking cane",
+   "morning",
+   "puddles",
+   "somber"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-02T15:27:40.276Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7532a2d47a-t-f2db4801875c.png",
+  "floor": 0.82
+ },
+ {
+  "id": "5349683dfab1",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-a8da12b7e67b.png",
+  "prompt": "Same Vietnamese living room by day, a large wall-mounted TV on the back wall showing a bright green rising crypto price chart with a glowing coin icon, sunlight through the window, empty tiled floor across the bottom third, cheerful hopeful mood",
+  "tags": [
+   "living room",
+   "tv",
+   "rising chart",
+   "crypto token",
+   "daytime",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-02T15:28:48.053Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5349683dfa-t-a8da12b7e67b.png",
+  "floor": 0.78
+ },
+ {
+  "id": "2858be7ae388",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-af6c635603d8.png",
+  "prompt": "Old Vietnamese house interior at night, an old CRT television on a cabinet against the back wall glowing with a blurred businessman silhouette in a suit and a TV studio banner, blue screen light, empty tiled floor across the bottom third, uneasy mood",
+  "tags": [
+   "old house",
+   "television",
+   "businessman silhouette",
+   "night",
+   "blue glow",
+   "uneasy"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-02T15:29:07.389Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/2858be7ae3-t-af6c635603d8.png",
+  "floor": 0.78
+ },
+ {
+  "id": "efa822e7c742",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-dddd07cf1f09.png",
+  "prompt": "Dim Vietnamese bedroom at night without any bed, a small wooden cabinet against the back wall with a blister pack of blood pressure pills cut in half beside a glass of water, a phone showing a red crashing chart, empty floor bottom third",
+  "tags": [
+   "bedroom",
+   "medicine",
+   "half pill",
+   "phone crash chart",
+   "night",
+   "sad"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-02T15:29:26.808Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/efa822e7c7-t-dddd07cf1f09.png",
+  "floor": 0.77
+ },
+ {
+  "id": "a5bdc55535c3",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-5f88a7e0b58d.png",
+  "prompt": "Narrow Vietnamese house porch at dusk, a plastic chair against the back wall beside a cold cup of tea and a cigarette ashtray, rain dripping from the tin roof edge, empty concrete yard floor across the bottom third, heavy guilty mood",
+  "tags": [
+   "porch",
+   "dusk",
+   "rain",
+   "tea cup",
+   "ashtray",
+   "guilt"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-02T15:29:45.565Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a5bdc55535-t-5f88a7e0b58d.png",
+  "floor": 0.82
+ },
+ {
+  "id": "3acfecfe1744",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-ab51b0aac50d.png",
+  "prompt": "Bare Vietnamese elderly home interior at grey dusk, empty shelves on the back wall, an old wall clock and a faded black-and-white couple portrait, a single walking cane leaning in the corner, empty tiled floor across the bottom third, lonely mood",
+  "tags": [
+   "old house",
+   "wall clock",
+   "empty shelves",
+   "walking cane",
+   "dusk",
+   "lonely"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-02T15:30:08.386Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/3acfecfe17-t-ab51b0aac50d.png",
+  "floor": 0.8
+ },
+ {
+  "id": "5933b5dc4f6e",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-d5e32587edfa.png",
+  "prompt": "Vietnamese courtroom interior straight-on, judge's bench with red backdrop and national emblem on the back wall, empty wooden benches in the middle distance, empty polished floor across the bottom third, cold daylight from tall windows, solemn mood",
+  "tags": [
+   "courtroom",
+   "judge bench",
+   "national emblem",
+   "daytime",
+   "solemn",
+   "justice"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-02T15:30:28.360Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5933b5dc4f-t-d5e32587edfa.png",
+  "floor": 0.8
+ },
+ {
+  "id": "5aeed1357501",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-b97a53048e5b.png",
+  "prompt": "Bright Vietnamese bank counter hall in daytime, eye-level straight-on, a sturdy steel vault door and teller windows against the back wall, a small potted plant, clean empty tiled floor across the bottom third, calm safe reassuring mood",
+  "tags": [
+   "bank",
+   "vault",
+   "teller counter",
+   "daytime",
+   "safe",
+   "calm"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-02T15:31:39.053Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5aeed13575-t-b97a53048e5b.png",
+  "floor": 0.76
+ },
+ {
+  "id": "f4d08f070875",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-49b6cdfbc675.png",
+  "prompt": "Cozy Vietnamese house courtyard at golden sunset, potted plants and an ancestor altar visible through the open doorway on the back wall, a smartphone glowing on a low ledge, empty swept brick yard across the bottom third, warm hopeful mood",
+  "tags": [
+   "courtyard",
+   "sunset",
+   "smartphone",
+   "family home",
+   "warm",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-02T15:31:58.738Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/f4d08f0708-t-49b6cdfbc675.png",
+  "floor": 0.82
+ },
+ {
+  "id": "c4c555999736",
+  "file": "img/bg-library/w-c4c555999736.png",
+  "prompt": "Eye-level view from the edge of the plot across empty rice fields on all sides, a faint stream glinting in the far distance, more fields beyond, no houses, misty moonlit night, flat dirt path across bottom third, desolate",
+  "tags": [
+   "rice fields",
+   "stream",
+   "night",
+   "moonlight",
+   "mist",
+   "desolate"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:11:11.666Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.83
+ },
+ {
+  "id": "6680c064dd66",
+  "file": "img/bg-library/w-6680c064dd66.png",
+  "prompt": "Eye-level straight-on view of an old abandoned mud-walled cottage with sagging thatch at the end of a hamlet, dark empty doorway, cold moonlight, light fog, bare packed-earth yard across bottom third, eerie and silent",
+  "tags": [
+   "mud house",
+   "abandoned",
+   "thatched roof",
+   "night",
+   "fog",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:11:31.520Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "off_prompt"
+  ],
+  "floor": 0.82
+ },
+ {
+  "id": "6553cfa666e5",
+  "file": "img/bg-library/w-6553cfa666e5.png",
+  "prompt": "Eye-level straight-on view of an old abandoned mud-walled cottage with sagging thatch at the end of a hamlet, dark empty doorway, cold moonlight, light fog, bare packed-earth yard across bottom third, eerie and silent, show exactly the place and objects described, nothing else",
+  "tags": [
+   "mud house",
+   "abandoned",
+   "thatched roof",
+   "night",
+   "fog",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:11:53.494Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.85
+ },
+ {
+  "id": "520b254060c0",
+  "file": "img/bg-library/w-520b254060c0.png",
+  "prompt": "Dense bamboo clump at the edge of a village plot at night, two tiny pale glowing wisps floating low between the stalks, thick fog, cold moonlight, empty packed-earth ground across bottom third, eerie",
+  "tags": [
+   "bamboo clump",
+   "ghost lights",
+   "night",
+   "fog",
+   "moonlight",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:12:13.870Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.87
+ },
+ {
+  "id": "6909e295f9a7",
+  "file": "img/bg-library/w-6909e295f9a7.png",
+  "prompt": "Front of the single-storey brick house with red-tiled roof at dusk, yellow paper talismans pasted on the wooden barred door and windows, a small incense pot smoking on the porch step, empty packed-earth yard across bottom third, uneasy",
+  "tags": [
+   "village house",
+   "talismans",
+   "incense",
+   "dusk",
+   "superstition",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:12:32.808Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.86
+ },
+ {
+  "id": "f5661d58fb50",
+  "file": "img/bg-library/w-f5661d58fb50.png",
+  "prompt": "Fish pond beside the bamboo gate of the village plot at night, a bamboo fishing rod propped on the bank with its line in the dark water, faint mist, moonlight, flat dry earth bank across bottom third, eerie calm",
+  "tags": [
+   "fish pond",
+   "gate",
+   "fishing rod",
+   "night",
+   "mist",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:12:51.935Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.82
+ },
+ {
+  "id": "544b46addb17",
+  "file": "img/bg-library/w-544b46addb17.png",
+  "prompt": "Narrow front porch of the single-storey brick house with red-tiled roof on a hot summer night, a small oil lamp glowing on the windowsill, a battery radio on a stool by the wall, empty tiled porch floor across bottom third, still air",
+  "tags": [
+   "porch",
+   "oil lamp",
+   "radio",
+   "summer night",
+   "village house",
+   "quiet"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:13:11.493Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.87
+ },
+ {
+  "id": "db37cd13bf69",
+  "file": "img/bg-library/w-db37cd13bf69.png",
+  "prompt": "Old brick well in the front yard of the village house on a hot summer night, a wooden bucket and coconut-shell ladle on its rim, wet stones, faint oil-lamp glow from the porch, empty packed-earth yard across bottom third",
+  "tags": [
+   "well",
+   "front yard",
+   "bucket",
+   "summer night",
+   "oil lamp",
+   "village"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:13:30.570Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "13114300dde5",
+  "file": "img/bg-library/w-13114300dde5.png",
+  "prompt": "Main room of the brick village house in the evening, a round tray of finished dinner bowls on a low table against the back wall, wooden ancestral altar above it, oil lamp glow, empty tiled floor across bottom third, uneasy",
+  "tags": [
+   "main room",
+   "dinner tray",
+   "altar",
+   "evening",
+   "oil lamp",
+   "village house"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:13:51.911Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "people",
+   "text"
+  ],
+  "floor": 0.86
+ },
+ {
+  "id": "f584c84d1dc9",
+  "file": "img/bg-library/w-f584c84d1dc9.png",
+  "prompt": "Main room of the brick village house in the evening, a round tray of finished dinner bowls on a low table against the back wall, wooden ancestral altar above it, oil lamp glow, empty tiled floor across bottom third, uneasy, absolutely no people, no faces, no human figures anywhere, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "main room",
+   "dinner tray",
+   "altar",
+   "evening",
+   "oil lamp",
+   "village house"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:14:14.082Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.87
+ },
+ {
+  "id": "c74ea3451968",
+  "file": "img/bg-library/w-c74ea3451968.png",
+  "prompt": "Eye-level view of the wooden ancestral altar on the back wall of the brick house, incense bowl, framed photos, a dark earth cockroach perched on the altar edge, flickering oil lamp, empty tiled floor across bottom third, ominous",
+  "tags": [
+   "altar",
+   "cockroach",
+   "incense",
+   "night",
+   "oil lamp",
+   "ominous"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:14:39.189Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.86
+ },
+ {
+  "id": "be5c19eda8df",
+  "file": "img/bg-library/w-be5c19eda8df.png",
+  "prompt": "Eye-level view of the wooden ancestral altar on the back wall of the brick house, incense bowl, framed photos, a dark earth cockroach perched on the altar edge, flickering oil lamp, empty tiled floor across bottom third, ominous, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "altar",
+   "cockroach",
+   "incense",
+   "night",
+   "oil lamp",
+   "ominous"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:15:00.199Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.84
+ },
+ {
+  "id": "013f820a7c70",
+  "file": "img/bg-library/w-013f820a7c70.png",
+  "prompt": "Tea garden behind the brick house at grey dusk, rows of tea bushes in the middle distance, a hoe leaning on freshly turned soil with a pale old shin bone half exposed, light mist, empty dirt path across bottom third, eerie",
+  "tags": [
+   "tea garden",
+   "bone",
+   "hoe",
+   "dusk",
+   "mist",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:15:20.826Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.84
+ },
+ {
+  "id": "135b19f16c29",
+  "file": "img/bg-library/w-135b19f16c29.png",
+  "prompt": "Half-dug fish pond on the village plot at dusk, muddy banks and a shovel, a pale human skull resting on the wet earth at the pond edge, bamboo hedge behind, mist, flat dry ground across bottom third, eerie",
+  "tags": [
+   "pond",
+   "skull",
+   "digging",
+   "dusk",
+   "mist",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:15:39.556Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.85
+ },
+ {
+  "id": "0fe4b100fa10",
+  "file": "img/bg-library/w-0fe4b100fa10.png",
+  "prompt": "Simple bedroom of the brick village house at midnight, plaster walls, small wooden barred window, an oil lamp on a shelf throwing harsh shadows, wardrobe against the back wall, empty tiled floor across bottom third, panic",
+  "tags": [
+   "bedroom",
+   "oil lamp",
+   "midnight",
+   "village house",
+   "shadows",
+   "panic"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:15:59.204Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.83
+ },
+ {
+  "id": "cf063ed4a50d",
+  "file": "img/bg-library/w-cf063ed4a50d.png",
+  "prompt": "Front yard of the single-storey brick house with red-tiled roof in warm afternoon light, a black cat sitting on the porch step, bamboo hedge and well behind, empty packed-earth yard across bottom third, calm",
+  "tags": [
+   "front yard",
+   "black cat",
+   "village house",
+   "afternoon",
+   "bamboo hedge",
+   "calm"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:16:20.227Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.82
+ },
+ {
+  "id": "e60354e93e74",
+  "file": "img/bg-library/w-e60354e93e74.png",
+  "prompt": "Old village kitchen beside the brick house in the evening, clay stove with firewood glowing under a steaming pot, smoke-blackened walls, bowls on a shelf, empty packed-earth floor across bottom third, quiet",
+  "tags": [
+   "kitchen",
+   "clay stove",
+   "cooking pot",
+   "evening",
+   "smoke",
+   "village"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:16:39.405Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "1ba96c8fb012",
+  "file": "img/bg-library/w-1ba96c8fb012.png",
+  "prompt": "Village temple courtyard on New Year's Eve night, red lanterns glowing, incense haze, an old banyan tree with fresh green budding branches, empty stone-paved ground across bottom third, festive but mysterious",
+  "tags": [
+   "village temple",
+   "new year eve",
+   "lanterns",
+   "banyan tree",
+   "night",
+   "incense"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:16:59.143Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.83
+ },
+ {
+  "id": "ff5320d67928",
+  "file": "img/bg-library/w-ff5320d67928.png",
+  "prompt": "Small roadside tea stall in a 1980s Vietnamese countryside town by day, a low wooden shelf with tea jars, candies and bananas against a brick wall, a bicycle parked aside, empty dirt road edge across bottom third",
+  "tags": [
+   "tea stall",
+   "roadside",
+   "daytime",
+   "bicycle",
+   "countryside",
+   "1980s"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:17:19.760Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.86
+ },
+ {
+  "id": "181d4e2b87b6",
+  "file": "img/bg-library/w-181d4e2b87b6.png",
+  "prompt": "Guava tree behind the brick house on a sunny afternoon, a child's shirt left hanging on a low branch, tea bushes behind, bright and quiet, empty packed-earth ground across bottom third",
+  "tags": [
+   "guava tree",
+   "shirt",
+   "back garden",
+   "afternoon",
+   "sunny",
+   "village"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:17:38.014Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.82
+ },
+ {
+  "id": "9a76c7ebdafc",
+  "file": "img/bg-library/w-9a76c7ebdafc.png",
+  "prompt": "Small brick outhouse with a plank door about fifteen metres from the village house at night, a wide dark fish pond beside it, a tall bamboo clump ahead, two earth graves faint behind, an oil lamp glowing inside, empty dirt path across bottom third",
+  "tags": [
+   "outhouse",
+   "fish pond",
+   "bamboo clump",
+   "night",
+   "oil lamp",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:17:57.008Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.85
+ },
+ {
+  "id": "8904c1ae814e",
+  "file": "img/bg-library/w-8904c1ae814e.png",
+  "prompt": "Small side room of the brick house beside the front yard at midnight, plaster walls, a wooden shuttered window in the back wall, an oil lamp turned low on a shelf, empty tiled floor across bottom third, tense silence",
+  "tags": [
+   "small room",
+   "window",
+   "oil lamp",
+   "midnight",
+   "village house",
+   "tense"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 1,
+  "createdAt": "2026-12-02T16:18:15.579Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.84
+ },
+ {
+  "id": "bf2c6f7b96cf",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-c4c555999736.png",
+  "prompt": "Eye-level view from the edge of the plot across empty rice fields on all sides, a faint stream glinting in the far distance, more fields beyond, no houses, misty moonlit night, flat dirt path across bottom third, desolate",
+  "tags": [
+   "rice fields",
+   "stream",
+   "night",
+   "moonlight",
+   "mist",
+   "desolate"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:11:20.623Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/bf2c6f7b96-w-c4c555999736.png",
+  "floor": 0.83
+ },
+ {
+  "id": "1f859fa3e775",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-6553cfa666e5.png",
+  "prompt": "Eye-level straight-on view of an old abandoned mud-walled cottage with sagging thatch at the end of a hamlet, dark empty doorway, cold moonlight, light fog, bare packed-earth yard across bottom third, eerie and silent, show exactly the place and objects described, nothing else",
+  "tags": [
+   "mud house",
+   "abandoned",
+   "thatched roof",
+   "night",
+   "fog",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:12:04.079Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/1f859fa3e7-w-6553cfa666e5.png",
+  "floor": 0.85
+ },
+ {
+  "id": "3385b257732d",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-520b254060c0.png",
+  "prompt": "Dense bamboo clump at the edge of a village plot at night, two tiny pale glowing wisps floating low between the stalks, thick fog, cold moonlight, empty packed-earth ground across bottom third, eerie",
+  "tags": [
+   "bamboo clump",
+   "ghost lights",
+   "night",
+   "fog",
+   "moonlight",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:12:22.442Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/3385b25773-w-520b254060c0.png",
+  "floor": 0.87
+ },
+ {
+  "id": "56d28f343636",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-6909e295f9a7.png",
+  "prompt": "Front of the single-storey brick house with red-tiled roof at dusk, yellow paper talismans pasted on the wooden barred door and windows, a small incense pot smoking on the porch step, empty packed-earth yard across bottom third, uneasy",
+  "tags": [
+   "village house",
+   "talismans",
+   "incense",
+   "dusk",
+   "superstition",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:12:41.091Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/56d28f3436-w-6909e295f9a7.png",
+  "floor": 0.86
+ },
+ {
+  "id": "942e008bd5f6",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-f5661d58fb50.png",
+  "prompt": "Fish pond beside the bamboo gate of the village plot at night, a bamboo fishing rod propped on the bank with its line in the dark water, faint mist, moonlight, flat dry earth bank across bottom third, eerie calm",
+  "tags": [
+   "fish pond",
+   "gate",
+   "fishing rod",
+   "night",
+   "mist",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:13:31.512Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/942e008bd5-w-f5661d58fb50.png",
+  "floor": 0.82
+ },
+ {
+  "id": "4f9d47b1e52d",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-544b46addb17.png",
+  "prompt": "Narrow front porch of the single-storey brick house with red-tiled roof on a hot summer night, a small oil lamp glowing on the windowsill, a battery radio on a stool by the wall, empty tiled porch floor across bottom third, still air",
+  "tags": [
+   "porch",
+   "oil lamp",
+   "radio",
+   "summer night",
+   "village house",
+   "quiet"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:13:45.380Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4f9d47b1e5-w-544b46addb17.png",
+  "floor": 0.87
+ },
+ {
+  "id": "787f6406d6c8",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-db37cd13bf69.png",
+  "prompt": "Old brick well in the front yard of the village house on a hot summer night, a wooden bucket and coconut-shell ladle on its rim, wet stones, faint oil-lamp glow from the porch, empty packed-earth yard across bottom third",
+  "tags": [
+   "well",
+   "front yard",
+   "bucket",
+   "summer night",
+   "oil lamp",
+   "village"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:13:48.678Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/787f6406d6-w-db37cd13bf69.png",
+  "floor": 0.8
+ },
+ {
+  "id": "9efa24295b53",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-be5c19eda8df.png",
+  "prompt": "Eye-level view of the wooden ancestral altar on the back wall of the brick house, incense bowl, framed photos, a dark earth cockroach perched on the altar edge, flickering oil lamp, empty tiled floor across bottom third, ominous, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "altar",
+   "cockroach",
+   "incense",
+   "night",
+   "oil lamp",
+   "ominous"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:15:09.640Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9efa24295b-w-be5c19eda8df.png",
+  "floor": 0.84
+ },
+ {
+  "id": "fbf9c7ec46d6",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-013f820a7c70.png",
+  "prompt": "Tea garden behind the brick house at grey dusk, rows of tea bushes in the middle distance, a hoe leaning on freshly turned soil with a pale old shin bone half exposed, light mist, empty dirt path across bottom third, eerie",
+  "tags": [
+   "tea garden",
+   "bone",
+   "hoe",
+   "dusk",
+   "mist",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:15:28.873Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/fbf9c7ec46-w-013f820a7c70.png",
+  "floor": 0.84
+ },
+ {
+  "id": "71d64588da6f",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-135b19f16c29.png",
+  "prompt": "Half-dug fish pond on the village plot at dusk, muddy banks and a shovel, a pale human skull resting on the wet earth at the pond edge, bamboo hedge behind, mist, flat dry ground across bottom third, eerie",
+  "tags": [
+   "pond",
+   "skull",
+   "digging",
+   "dusk",
+   "mist",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:15:48.102Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/71d64588da-w-135b19f16c29.png",
+  "floor": 0.85
+ },
+ {
+  "id": "cd2924b7c4d0",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-0fe4b100fa10.png",
+  "prompt": "Simple bedroom of the brick village house at midnight, plaster walls, small wooden barred window, an oil lamp on a shelf throwing harsh shadows, wardrobe against the back wall, empty tiled floor across bottom third, panic",
+  "tags": [
+   "bedroom",
+   "oil lamp",
+   "midnight",
+   "village house",
+   "shadows",
+   "panic"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:16:09.049Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/cd2924b7c4-w-0fe4b100fa10.png",
+  "floor": 0.83
+ },
+ {
+  "id": "a224ec96695e",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-cf063ed4a50d.png",
+  "prompt": "Front yard of the single-storey brick house with red-tiled roof in warm afternoon light, a black cat sitting on the porch step, bamboo hedge and well behind, empty packed-earth yard across bottom third, calm",
+  "tags": [
+   "front yard",
+   "black cat",
+   "village house",
+   "afternoon",
+   "bamboo hedge",
+   "calm"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:16:27.883Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a224ec9669-w-cf063ed4a50d.png",
+  "floor": 0.82
+ },
+ {
+  "id": "95ca9d82f578",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-e60354e93e74.png",
+  "prompt": "Old village kitchen beside the brick house in the evening, clay stove with firewood glowing under a steaming pot, smoke-blackened walls, bowls on a shelf, empty packed-earth floor across bottom third, quiet",
+  "tags": [
+   "kitchen",
+   "clay stove",
+   "cooking pot",
+   "evening",
+   "smoke",
+   "village"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:16:52.687Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/95ca9d82f5-w-e60354e93e74.png",
+  "floor": 0.8
+ },
+ {
+  "id": "30e6ecb437fc",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-1ba96c8fb012.png",
+  "prompt": "Village temple courtyard on New Year's Eve night, red lanterns glowing, incense haze, an old banyan tree with fresh green budding branches, empty stone-paved ground across bottom third, festive but mysterious",
+  "tags": [
+   "village temple",
+   "new year eve",
+   "lanterns",
+   "banyan tree",
+   "night",
+   "incense"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:17:08.850Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/30e6ecb437-w-1ba96c8fb012.png",
+  "floor": 0.83
+ },
+ {
+  "id": "64485d6e8c73",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-ff5320d67928.png",
+  "prompt": "Small roadside tea stall in a 1980s Vietnamese countryside town by day, a low wooden shelf with tea jars, candies and bananas against a brick wall, a bicycle parked aside, empty dirt road edge across bottom third",
+  "tags": [
+   "tea stall",
+   "roadside",
+   "daytime",
+   "bicycle",
+   "countryside",
+   "1980s"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:17:27.365Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/64485d6e8c-w-ff5320d67928.png",
+  "floor": 0.86
+ },
+ {
+  "id": "1826f47ac6bd",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-181d4e2b87b6.png",
+  "prompt": "Guava tree behind the brick house on a sunny afternoon, a child's shirt left hanging on a low branch, tea bushes behind, bright and quiet, empty packed-earth ground across bottom third",
+  "tags": [
+   "guava tree",
+   "shirt",
+   "back garden",
+   "afternoon",
+   "sunny",
+   "village"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:17:46.306Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/1826f47ac6-w-181d4e2b87b6.png",
+  "floor": 0.82
+ },
+ {
+  "id": "7dc0dfc4f5c2",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-9a76c7ebdafc.png",
+  "prompt": "Small brick outhouse with a plank door about fifteen metres from the village house at night, a wide dark fish pond beside it, a tall bamboo clump ahead, two earth graves faint behind, an oil lamp glowing inside, empty dirt path across bottom third",
+  "tags": [
+   "outhouse",
+   "fish pond",
+   "bamboo clump",
+   "night",
+   "oil lamp",
+   "eerie"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:18:11.447Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/7dc0dfc4f5-w-9a76c7ebdafc.png",
+  "floor": 0.85
+ },
+ {
+  "id": "5f1d364be27b",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\w-8904c1ae814e.png",
+  "prompt": "Small side room of the brick house beside the front yard at midnight, plaster walls, a wooden shuttered window in the back wall, an oil lamp turned low on a shelf, empty tiled floor across bottom third, tense silence",
+  "tags": [
+   "small room",
+   "window",
+   "oil lamp",
+   "midnight",
+   "village house",
+   "tense"
+  ],
+  "aspect": "16:9",
+  "tone": "spirit",
+  "uses": 0,
+  "createdAt": "2026-12-02T16:18:53.058Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5f1d364be2-w-8904c1ae814e.png",
+  "floor": 0.84
+ },
+ {
+  "id": "271a3d9bde3f",
+  "file": "img/bg-library/t-271a3d9bde3f.png",
+  "prompt": "Eye-level view of a modest Vietnamese living room at evening, warm lamp light, a smartphone glowing with a news headline on a low cabinet against the back wall, a new first-grade backpack and Vietnamese reading primer beside it, worried quiet mood, empty tiled floor across the bottom third",
+  "tags": [
+   "living room",
+   "vietnamese home",
+   "evening",
+   "smartphone",
+   "school backpack",
+   "worried"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-03T13:17:29.702Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.78
+ },
+ {
+  "id": "f6fc328f7bbb",
+  "file": "img/bg-library/t-f6fc328f7bbb.png",
+  "prompt": "Straight-on view of a bright Vietnamese primary classroom in daytime, green chalkboard on the back wall showing a weekly timetable with Toán, Tiếng Việt and English columns, ABC alphabet posters, small desks pushed against the back, empty tiled floor in the lower third",
+  "tags": [
+   "classroom",
+   "primary school",
+   "chalkboard",
+   "timetable",
+   "daytime",
+   "bright"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:17:53.277Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "people"
+  ],
+  "floor": 0.77
+ },
+ {
+  "id": "dd38d3793464",
+  "file": "img/bg-library/t-dd38d3793464.png",
+  "prompt": "Straight-on view of a bright Vietnamese primary classroom in daytime, green chalkboard on the back wall showing a weekly timetable with Toán, Tiếng Việt and English columns, ABC alphabet posters, small desks pushed against the back, empty tiled floor in the lower third, absolutely no people, no faces, no human figures anywhere",
+  "tags": [
+   "classroom",
+   "primary school",
+   "chalkboard",
+   "timetable",
+   "daytime",
+   "bright"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:18:13.858Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "people"
+  ],
+  "floor": 0.78
+ },
+ {
+  "id": "c2757175406e",
+  "file": "img/bg-library/t-c2757175406e.png",
+  "prompt": "Eye-level view of a Vietnamese primary school gate in late afternoon, parked motorbikes along the fence, across the street colorful English tutoring center signboards and banners stacked on shophouses, hazy golden light, tense busy mood, empty paved road in the bottom third",
+  "tags": [
+   "school gate",
+   "street",
+   "tutoring center",
+   "signboards",
+   "afternoon",
+   "tense"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-03T13:18:37.787Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.77
+ },
+ {
+  "id": "dd79ae730de6",
+  "file": "img/bg-library/t-dd79ae730de6.png",
+  "prompt": "Straight-on view of a poor rural classroom in a remote mountain village, cracked plaster walls, worn blank chalkboard with no English lesson, wooden window open to misty green mountains, dim natural light, lonely mood, empty packed-earth floor in the lower third",
+  "tags": [
+   "rural school",
+   "classroom",
+   "mountains",
+   "fog",
+   "blank chalkboard",
+   "lonely"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-03T13:18:57.754Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.78
+ },
+ {
+  "id": "d923ac49327d",
+  "file": "img/bg-library/t-d923ac49327d.png",
+  "prompt": "Eye-level wide view of a long road splitting into two directions: left side leads to a glowing modern city skyline, right side to a distant misty mountain village, a widening crack in the ground between them, dusk light, contrasting mood, empty road across the bottom third",
+  "tags": [
+   "road",
+   "city skyline",
+   "mountain village",
+   "dusk",
+   "divide",
+   "contrast"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-03T13:19:17.011Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "7ed4a55a3f48",
+  "file": "img/bg-library/t-7ed4a55a3f48.png",
+  "prompt": "Straight-on view of a cheerful primary classroom in morning sunlight, back wall covered with colorful English number and animal song posters, a small guitar, toy blocks and flashcards on low shelves against the wall, musical notes doodled on the board, playful mood, open tiled floor in the lower third",
+  "tags": [
+   "classroom",
+   "english songs",
+   "flashcards",
+   "toys",
+   "morning",
+   "playful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-03T13:19:37.546Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.78
+ },
+ {
+  "id": "e3f7cc15423d",
+  "file": "img/bg-library/t-e3f7cc15423d.png",
+  "prompt": "Eye-level view of a cozy Vietnamese home living room at evening, warm yellow light, a colorful English numbers poster 1 to 10 taped on the back wall, small musical notes drawn floating in the air, school bag on a shelf, joyful relieved mood, empty tiled floor in the bottom third",
+  "tags": [
+   "living room",
+   "vietnamese home",
+   "evening",
+   "numbers poster",
+   "music",
+   "joyful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:19:57.040Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "c619da2e464a",
+  "file": "img/bg-library/t-c619da2e464a.png",
+  "prompt": "Eye-level view of a cozy Vietnamese home living room at evening, warm yellow light, a colorful English numbers poster 1 to 10 taped on the back wall, small musical notes drawn floating in the air, school bag on a shelf, joyful relieved mood, empty tiled floor in the bottom third, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "living room",
+   "vietnamese home",
+   "evening",
+   "numbers poster",
+   "music",
+   "joyful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:20:17.212Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "people"
+  ],
+  "floor": 0.78
+ },
+ {
+  "id": "bd621e770b06",
+  "file": "img/bg-library/t-bd621e770b06.png",
+  "prompt": "Straight-on view of an empty primary classroom on a grey overcast afternoon, the teacher's desk against the back wall left vacant with an empty chair, chalkboard showing a large chalk number 70 with a question mark, dim cold light, doubtful mood, empty tiled floor in the lower third",
+  "tags": [
+   "classroom",
+   "empty teacher desk",
+   "chalkboard",
+   "overcast",
+   "afternoon",
+   "doubtful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:20:47.511Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "people"
+  ],
+  "floor": 0.76
+ },
+ {
+  "id": "ad061a57f934",
+  "file": "img/bg-library/t-ad061a57f934.png",
+  "prompt": "Straight-on view of an empty primary classroom on a grey overcast afternoon, the teacher's desk against the back wall left vacant with an empty chair, chalkboard showing a large chalk number 70 with a question mark, dim cold light, doubtful mood, empty tiled floor in the lower third, absolutely no people, no faces, no human figures anywhere",
+  "tags": [
+   "classroom",
+   "empty teacher desk",
+   "chalkboard",
+   "overcast",
+   "afternoon",
+   "doubtful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-03T13:21:08.504Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.72
+ },
+ {
+  "id": "b1f8546a15fa",
+  "file": "img/bg-library/t-b1f8546a15fa.png",
+  "prompt": "Eye-level view of a secondary school language room in bright daylight, a large world map on the back wall, a globe on a shelf, greetings Hello, Bonjour, 你好, こんにちは written on the board, small national flags strung above, open hopeful mood, empty floor across the bottom third",
+  "tags": [
+   "language classroom",
+   "world map",
+   "globe",
+   "flags",
+   "daylight",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-03T13:21:27.935Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.78
+ },
+ {
+  "id": "24a6ba402998",
+  "file": "img/bg-library/t-24a6ba402998.png",
+  "prompt": "Straight-on view of a calm Vietnamese family living room in early evening, a TV on a cabinet against the back wall playing a bright English cartoon, children's headphones and a picture word book on the shelf, soft warm lamp light, gentle mood, empty tiled floor in the lower third",
+  "tags": [
+   "living room",
+   "vietnamese home",
+   "evening",
+   "cartoon tv",
+   "picture book",
+   "gentle"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:21:47.333Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "people"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "6e755ab6137c",
+  "file": "img/bg-library/t-6e755ab6137c.png",
+  "prompt": "Straight-on view of a calm Vietnamese family living room in early evening, a TV on a cabinet against the back wall playing a bright English cartoon, children's headphones and a picture word book on the shelf, soft warm lamp light, gentle mood, empty tiled floor in the lower third, absolutely no people, no faces, no human figures anywhere",
+  "tags": [
+   "living room",
+   "vietnamese home",
+   "evening",
+   "cartoon tv",
+   "picture book",
+   "gentle"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:22:24.887Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "people"
+  ],
+  "floor": 0.78
+ },
+ {
+  "id": "32229d0dd3f5",
+  "file": "img/bg-library/t-32229d0dd3f5.png",
+  "prompt": "Eye-level view of a Vietnamese primary school gate on a sunny morning on the first day of school, red welcome banner and balloons above the gate, flower pots and flags along the fence, bright hopeful mood, empty paved schoolyard across the bottom third",
+  "tags": [
+   "school gate",
+   "first day of school",
+   "banner",
+   "balloons",
+   "morning",
+   "sunny"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-03T13:22:45.079Z",
   "v": 2,
   "checked": true,
   "rejected": false,

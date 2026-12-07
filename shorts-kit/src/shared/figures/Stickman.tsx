@@ -40,6 +40,12 @@ export type StickPose =
   | "cook_toss"
   | "lift_weight"
   | "boxing_punch"
+  /** Realistic story combat: wind-up and open-palm slap across face height with motion arc */
+  | "slap"
+  /** Realistic story combat: heavy bare-knuckle punch lunge forward with impact lines */
+  | "punch"
+  /** Victim reeling back from a slap or punch, clutching cheek/face */
+  | "recoil_hit"
   | "sword_slash"
   | "sword_parry"
   | "bow_respect"
@@ -53,6 +59,8 @@ export type StickPose =
   | "kneel_back"
   /** Lying in bed under a blanket, head on the pillow. */
   | "lie_bed"
+  | "lie_ground"
+  | "hanging" // suspended from a rope overhead (supernatural horror scene)
   | "sit_bed" // sat up in the bed (jolted awake, crying, talking from the bed)
   /** Standing, hands joined, bowing to a shrine or altar, seen from behind. */
   | "bow_back"
@@ -604,7 +612,7 @@ export const Stickman: React.FC<{
     customRig = {...customRig, lKnee: [-11, -30], lFoot: [-13, 0], rKnee: [11, -30], rFoot: [13, 0]};
   }
   // seated / kneeling poses keep their own legs (a front / back view only turns the face): never the standing rig
-  if (frontal && !customRig?.joints && !/^(sit|sit_eat|sit_type|drive|kneel_pray|kneel_back|lie_bed|sit_bed)$/.test(pose)) {
+  if (frontal && !customRig?.joints && !/^(sit|sit_eat|sit_type|drive|kneel_pray|kneel_back|lie_bed|lie_ground|hanging|sit_bed|slap|punch|recoil_hit)$/.test(pose)) {
     const sway = Math.sin(f * 0.06 + (colorKey ? hashKey(colorKey) : 0)) * 1.5;
     customRig = {
       ...customRig,
@@ -746,7 +754,11 @@ export const Stickman: React.FC<{
           ? -kickSwing * 14
           : pose === "boxing_punch"
             ? 14 + Math.sin(f * 0.45) * 6
-            : pose === "reach"
+            : pose === "slap" || pose === "punch"
+              ? 18
+              : pose === "recoil_hit"
+                ? -22
+                : pose === "reach"
               ? 18
               : pose === "step_back" || pose === "laugh_belly"
                 ? -10
@@ -1238,6 +1250,38 @@ export const Stickman: React.FC<{
     rElbow = [shX + 24, shY + 14];
     rHand = [shX + 48 + Math.max(0, punch) * 38, shY + 2];
     rGesture = "grip";
+  } else if (pose === "slap") {
+    // Realistic open-palm slap: swift wind-up → full forward whip at cheek height → follow-through
+    const cyc = (f % 36) / 36;
+    const strike = cyc < 0.28 ? -cyc / 0.28 : cyc < 0.52 ? -1 + ((cyc - 0.28) / 0.24) * 2.15 : 1.15 - ((cyc - 0.52) / 0.48) * 0.55;
+    lElbow = [shX - 24, shY + 24];
+    lHand = [shX - 38, shY + 34];
+    lGesture = "open";
+    rElbow = [shX + 26 + strike * 26, shY + 8 - Math.max(0, strike) * 14];
+    rHand = [shX + 48 + strike * 54, shY - 4 - Math.max(0, strike) * 18];
+    rGesture = "open";
+    rHandAngle = strike > 0.3 ? -12 : -45;
+  } else if (pose === "punch") {
+    // Heavy bare-knuckle punch lunge forward at head height
+    const cyc = (f % 34) / 34;
+    const thrust = cyc < 0.26 ? -cyc / 0.26 : cyc < 0.48 ? -1 + ((cyc - 0.26) / 0.22) * 2.2 : 1.2 - ((cyc - 0.48) / 0.52) * 0.6;
+    lElbow = [shX - 18, shY + 26];
+    lHand = [shX + 6, shY + 22];
+    lGesture = "grip";
+    rElbow = [shX + 20 + thrust * 28, shY + 10 - Math.max(0, thrust) * 10];
+    rHand = [shX + 44 + thrust * 58, shY - 2 - Math.max(0, thrust) * 14];
+    rGesture = "grip";
+    rHandAngle = 0;
+  } else if (pose === "recoil_hit") {
+    // Victim snapping back from impact: one hand clutching cheek, other arm thrown back for balance
+    const jolt = Math.sin(f * 0.35) * 4;
+    lElbow = [shX - 28, shY + 14];
+    lHand = [shX - 54, shY + 4 + jolt];
+    lGesture = "open";
+    rElbow = [shX + 18, shY + 14];
+    rHand = [shX + 14, shY - 26 + jolt * 0.5]; // clutching cheek!
+    rGesture = "open";
+    rHandAngle = -65;
   } else if (pose === "sword_slash") {
     // Dynamic high-speed sword slash arc forward (+X) with counter-balanced off-hand
     const slashWave = Math.sin(f * 0.42);
@@ -1552,11 +1596,68 @@ export const Stickman: React.FC<{
 
   const showUnderEyeBags = !look && (mood === "shock" || mood === "sad" || mood === "confused" || pose === "tired" || pose === "think");
 
-  if (pose === "lie_bed" || pose === "sit_bed") {
+  if (pose === "hanging") {
+    // Stylized 2D horror hanging silhouette/figure: taut braided rope from high beam/window,
+    // gentle pendulum sway, body suspended well above the floor, slumped pale head, limp limbs.
+    const swayDeg = Math.sin(f * 0.042 + seed) * 3.2;
+    const ageK = look ? AGE_SCALE[age] : 1;
+    const paleSkin = "#C7D0DC";
+    const hairFill = age === "elder" ? "#D1D5DB" : "#1F1713";
+    const liftY = -125; // feet dangle ~125px above floor line
+    const anchorY = -580; // rope anchor high near window lintel / ceiling beam
+    const limb = (d: string, fill: string, wOut = 18, wIn = 12) => (
+      <>
+        <path d={d} fill="none" stroke={LIMB_OUTLINE} strokeWidth={wOut} />
+        <path d={d} fill="none" stroke={fill} strokeWidth={wIn} />
+      </>
+    );
+    return (
+      <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale * ageK})`} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" stroke={LIMB_OUTLINE}>
+        {/* Soft dark drop shadow far below the dangling feet */}
+        <ellipse cx={Math.sin(f * 0.042 + seed) * 10} cy={4} rx={44} ry={10} fill="rgba(10, 14, 24, 0.42)" stroke="none" />
+        <g transform={`rotate(${swayDeg.toFixed(2)} 0 ${anchorY})`}>
+          {/* Taut hemp rope descending from overhead beam/window frame */}
+          <line x1={0} y1={anchorY} x2={0} y2={liftY - 224} stroke="#9E7B4F" strokeWidth={8} />
+          <line x1={0} y1={anchorY} x2={0} y2={liftY - 224} stroke="#5C4226" strokeWidth={3} strokeDasharray="8 6" />
+          {/* Limp dangling legs (feet pointing downwards, suspended in air) */}
+          {limb(`M -12 ${liftY - 102} Q -20 ${liftY - 52} -14 ${liftY - 2}`, PANTS_C)}
+          {limb(`M 12 ${liftY - 102} Q 18 ${liftY - 50} 10 ${liftY + 4}`, PANTS_C)}
+          {/* Dangling shoes/feet */}
+          <ellipse cx={-16} cy={liftY + 6} rx={12} ry={6} fill="#2B2D36" strokeWidth={3} transform={`rotate(22 -16 ${liftY + 6})`} />
+          <ellipse cx={12} cy={liftY + 12} rx={12} ry={6} fill="#2B2D36" strokeWidth={3} transform={`rotate(18 12 ${liftY + 12})`} />
+          {/* Limp hanging torso */}
+          <path d={`M -28 ${liftY - 208} Q 0 ${liftY - 218} 28 ${liftY - 208} L 22 ${liftY - 98} L -22 ${liftY - 98} Z`} fill={SLEEVE} strokeWidth={4} />
+          {/* Limp drooping arms hanging straight down at the sides */}
+          {limb(`M -26 ${liftY - 202} Q -38 ${liftY - 148} -30 ${liftY - 96}`, SLEEVE, 16, 10)}
+          {limb(`M 26 ${liftY - 202} Q 38 ${liftY - 148} 30 ${liftY - 94}`, SLEEVE, 16, 10)}
+          <circle cx={-30} cy={liftY - 92} r={8} fill={paleSkin} strokeWidth={3} />
+          <circle cx={30} cy={liftY - 90} r={8} fill={paleSkin} strokeWidth={3} />
+          {/* Rope knot around collar */}
+          <ellipse cx={0} cy={liftY - 214} rx={15} ry={6} fill="#8C673D" stroke="#3B2816" strokeWidth={3} />
+          <circle cx={11} cy={liftY - 216} r={6} fill="#A37C4E" stroke="#3B2816" strokeWidth={2.5} />
+          {/* Slumped head tilted sharply to one side, pale face, disheveled hair */}
+          <g transform={`translate(-12 ${liftY - 246}) rotate(-28)`}>
+            <circle cx={0} cy={0} r={34} fill={paleSkin} strokeWidth={4} />
+            {/* Disheveled messy hair falling over forehead */}
+            <path d="M -34 -6 Q -32 -38 0 -38 Q 32 -38 34 -4 Q 20 -18 10 -6 Q 0 -22 -12 -4 Q -24 -18 -34 -6 Z" fill={hairFill} strokeWidth={3} />
+            <path d="M -28 -16 L -38 4 M -10 -24 L -18 2 M 16 -22 L 24 0" stroke={hairFill} strokeWidth={3.5} />
+            {/* Hollow eerie eyes + pale slack mouth */}
+            <ellipse cx={-11} cy={2} rx={5.5} ry={4} fill="#1F2430" stroke="none" />
+            <ellipse cx={11} cy={2} rx={5.5} ry={4} fill="#1F2430" stroke="none" />
+            <circle cx={-11} cy={1} r={1.6} fill="#CBD5E1" stroke="none" />
+            <circle cx={11} cy={1} r={1.6} fill="#CBD5E1" stroke="none" />
+            <ellipse cx={0} cy={16} rx={6} ry={7} fill="#3B1F2B" stroke="#1E1B24" strokeWidth={2.5} />
+          </g>
+        </g>
+      </g>
+    );
+  }
+
+  if (pose === "lie_bed" || pose === "sit_bed" || pose === "lie_ground") {
     const breath = Math.sin(f * 0.09) * 3;
     // faces: asleep / exhausted (sad, serious) = eyes shut; shock = eyes wide + O mouth; otherwise calmly awake
     const shock = mood === "shock";
-    const upright = pose === "sit_bed" || shock; // startled = bolt upright
+    const upright = pose !== "lie_ground" && (pose === "sit_bed" || shock); // startled = bolt upright
     const asleep = !upright && (mood === "sad" || mood === "serious");
     const crying = upright && mood === "sad";
     const lips = talking ? 2 + Math.abs(Math.sin(f * 0.55)) * 6 : 0;
@@ -1636,6 +1737,28 @@ export const Stickman: React.FC<{
         <path d="M -52 -176 q 7 11 0 15 q -7 -4 0 -15 Z" fill="#BFE3F5" strokeWidth={2} />
       </g>
     );
+    if (pose === "lie_ground") {
+      // a body on the bare ground (drowned, washed ashore, fallen dead): no bed, no pillow, no blanket
+      const limb = (d: string, fill: string) => (
+        <>
+          <path d={d} fill="none" stroke={LIMB_OUTLINE} strokeWidth={19} />
+          <path d={d} fill="none" stroke={fill} strokeWidth={13} />
+        </>
+      );
+      return (
+        <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale * 1.1 * ageK})`} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" stroke={LIMB_OUTLINE}>
+          <ellipse cx={-8} cy={2} rx={176} ry={17} fill="rgba(15, 23, 42, 0.32)" stroke="none" />
+          {limb("M 22 -30 Q 70 -34 124 -14", PANTS_C)}
+          {limb("M 22 -20 Q 74 -10 134 -8", PANTS_C)}
+          <circle cx={134} cy={-15} r={10} fill={SKIN} strokeWidth={3.5} />
+          <circle cx={145} cy={-7} r={10} fill={SKIN} strokeWidth={3.5} />
+          <path d="M -88 -48 Q -40 -62 28 -42 Q 40 -24 28 -8 Q -34 -2 -88 -10 Q -98 -30 -88 -48 Z" fill={SLEEVE} strokeWidth={4} />
+          {limb("M -70 -38 Q -30 -4 14 -6", SLEEVE)}
+          <circle cx={18} cy={-6} r={9} fill={SKIN} strokeWidth={3} />
+          <g transform="translate(-6 62)">{face}</g>
+        </g>
+      );
+    }
     return (
       <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale})`} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" stroke={LIMB_OUTLINE}>
         <g transform="scale(1.15)">

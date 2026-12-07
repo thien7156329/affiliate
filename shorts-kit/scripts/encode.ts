@@ -10,7 +10,7 @@
  */
 import {existsSync, openSync, readSync, closeSync, statSync} from "node:fs";
 import {join} from "node:path";
-import {die, outDir, videoArg} from "./lib/paths";
+import {die, isLongVideo, outDir, videoArg} from "./lib/paths";
 import {decodePcm, ffprobeJson, loudness, must} from "./lib/proc";
 import {loadThresholds} from "./lib/thresholds";
 
@@ -114,7 +114,7 @@ for (const [name, got, ok] of checks) {
   console.log(`  ${ok ? "ok " : "✖  "} ${name.padEnd(16)} ${got}`);
   if (!ok) failed++;
 }
-const I = T.loudnessLUFS as number;
+const I = isLongVideo(id) ? -16 : (T.loudnessLUFS as number);
 const loudOk = Math.abs(lu.I - I) <= 1;
 console.log(`  ${loudOk ? "ok " : "!  "} ${"loudness".padEnd(16)} ${lu.I.toFixed(1)} LUFS (target ${I}), true peak ${lu.truePeak} dBFS`);
 const spreadOk = !(spread < T.musicUnderVoiceDb);

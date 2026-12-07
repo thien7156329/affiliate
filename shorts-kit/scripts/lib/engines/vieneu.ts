@@ -1,4 +1,4 @@
-import {existsSync} from "node:fs";
+import {existsSync, renameSync} from "node:fs";
 import {join} from "node:path";
 import {must} from "../proc";
 import {p} from "../paths";
@@ -70,7 +70,7 @@ export const vieneu: Engine = {
           `asetrate=48000*${pitch},aresample=48000,atempo=${(1 / pitch).toFixed(4)},equalizer=f=120:t=q:w=1:g=${pitch < 1 ? 3 : 0}`,
           tmp,
         ]);
-        await must("mv", [tmp, f]);
+        renameSync(tmp, f);
       }
     }
     // age voices: elders lower, slower, with a slight tremble; children higher (length kept)
@@ -84,7 +84,7 @@ export const vieneu: Engine = {
       const f = join(work, `line-${i}.wav`);
       const tmp = join(work, `line-${i}.age.wav`);
       await must("ffmpeg", ["-y", "-v", "error", "-i", f, "-af", chain, tmp]);
-      await must("mv", [tmp, f]);
+      renameSync(tmp, f);
     }
     // "ghost" lines: pitch down ~12 %, slow tremble, long hall echo (in place).
     for (const [i, l] of lines.entries()) {
@@ -96,7 +96,7 @@ export const vieneu: Engine = {
         "asetrate=48000*0.88,aresample=48000,atempo=1.08,tremolo=f=5:d=0.25,aecho=0.8:0.85:120|260|520:0.45|0.3|0.2,apad=pad_dur=0.6,volume=1.1",
         tmp,
       ]);
-      await must("mv", [tmp, f]);
+      renameSync(tmp, f);
     }
     return lines.map((_, i) => ({file: join(work, `line-${i}.wav`), lines: [{start: 0, end: Number.POSITIVE_INFINITY, words: null}]}));
   },

@@ -31,6 +31,7 @@ import {
 import { planBackdrops, renderBackdrops, writeBackdrops } from "./stickman_bg";
 import { applyStoryboard, backdropHints, buildStoryboard, type Storyboard } from "./story_beats";
 import { castVoices, splitRole } from "./voice_cast";
+import { planDrawnScenes, redrawScenes, spliceScenes, type DrawnItem } from "./drawn_bg";
 import { isClonedVoice, resolveVoice } from "./engines/voice_clones";
 import { fetchStoryFromUrl, findStoryUrl } from "./story_fetch";
 
@@ -438,6 +439,8 @@ export const synthesizeVoiceSample = async (
 
 export type StudioJob = {
   id: string;
+  /** Episode number when the story is split. */
+  partNo?: number;
   style: StudioStyle;
   mode: StudioMode;
   aspectRatio?: StudioAspectRatio;
@@ -574,7 +577,16 @@ const sanitizeSpoken = (raw: string): string => {
   const fixed = parts.flatMap((sent) => {
     const w = sent.trim().split(/\s+/).filter(Boolean);
     if (w.length <= 24) return [sent];
-    const mid = Math.floor(w.length / 2);
+    let mid = Math.floor(w.length / 2);
+    // Prefer a comma / conjunction boundary near the middle so the pause lands where a reader would breathe.
+    let best = -1;
+    for (let i = 4; i < w.length - 4; i++) {
+      const atComma = /[,;]$/.test(w[i]);
+      const atConj = /^(nhưng|và|rồi|nên|vì|còn|thì|mà|khi|nếu)$/i.test(w[i + 1] ?? "");
+      if (!atComma && !atConj) continue;
+      if (best < 0 || Math.abs(i + 1 - w.length / 2) < Math.abs(best - w.length / 2)) best = i + 1;
+    }
+    if (best > 0) mid = best;
     const first =
       w
         .slice(0, mid)
@@ -999,14 +1011,20 @@ QUY TẮC BẮT BUỘC:
   };
 
   // 1) Try Claude Opus 5.5 first for scriptwriting
-  scriptObj = parseScript(
-    await runAgyPrompt(
+  for (let attempt = 1; attempt <= 2 && !scriptObj && !isCancelled(job); attempt++) {
+    const raw = await runAgyPrompt(
       `${scriptSys}\n\nNỘI DUNG YÊU CẦU:\n${prompt}`,
       scriptwriterModel,
       scriptTimeoutSec,
       job,
-    ),
-  );
+    );
+    scriptObj = parseScript(raw);
+    if (!scriptObj && job) {
+      job.logs.push(
+        `[Scriptwriter] lần ${attempt} không đọc được kịch bản; đầu phản hồi: ${raw ? JSON.stringify(raw.slice(0, 300)) : "(rỗng)"}`,
+      );
+    }
+  }
 
   // Fallback đã tắt theo yêu cầu: chỉ dùng Opus 5.5 medium (bật lại bằng SCRIPTWRITER_FALLBACK=1)
   const allowFallback = process.env.SCRIPTWRITER_FALLBACK === "1";
@@ -1087,7 +1105,7 @@ QUY TẮC BẮT BUỘC:
   };
 };
 
-const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","lie_bed","sit_bed","sit_floor","sit_floor_eat","laugh_belly"]);
+const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","reach","lie_ground","lie_bed","sit_bed","sit_floor","sit_floor_eat","laugh_belly"]);
 const MOOD_SET = new Set(["happy","shock","serious","sad","cool","idea","celebrate","confused","scheming"]);
 const PROP_SET = new Set(["none","phone","money","coffee","laptop","chart","question","bulb","peach","scroll","fan","sword","checklist","magnifier","pointer","gold","bowl","wheel","book","notebook","megaphone","soccer_ball","frying_pan","dumbbell","microphone","trophy","soda_can","water_bottle"]);
 const MOVE_SET = new Set(["stay","forward","back","left","right","near","far"]);
@@ -1118,7 +1136,7 @@ export const stabilizePresence = <T extends Record<string, any>>(beats: T[]): T[
 };
 
 const MOTION_NAME_SET = new Set(MOTION_NAMES);
-const sanitizeLineBeats = (raw: unknown): StickmanSceneAct["lineBeats"] => {
+const sanitizeLineBeats = (raw: unknown, smooth = true): StickmanSceneAct["lineBeats"] => {
   if (!Array.isArray(raw)) return undefined;
   const one = (c: any) => {
     if (!c || typeof c !== "object") return undefined;
@@ -1130,11 +1148,12 @@ const sanitizeLineBeats = (raw: unknown): StickmanSceneAct["lineBeats"] => {
     if (c.shake === true) o.shake = true;
     if (c.hidden === true) o.hidden = true;
     if (c.speak === true) o.speak = true;
+    if (c.lead === true) o.lead = true;
     if (["left", "right", "front", "back"].includes(c.face)) o.face = c.face;
-    if (typeof c.motion === "string" && MOTION_NAME_SET.has(c.motion)) o.motion = c.motion;
+    if (typeof c.motion === "string" && (c.motion === "sink" || MOTION_NAME_SET.has(c.motion))) o.motion = c.motion;
     return Object.keys(o).length ? o : undefined;
   };
-  return stabilizePresence(raw.slice(0, 40).map((b: any) => ({
+  const cleaned = raw.slice(0, 40).map((b: any) => ({
     left: one(b?.left),
     right: one(b?.right),
     third: one(b?.third),
@@ -1154,10 +1173,11 @@ const sanitizeLineBeats = (raw: unknown): StickmanSceneAct["lineBeats"] => {
           },
         }
       : {}),
-  }))) as any;
+  })) as any;
+  return smooth ? (stabilizePresence(cleaned) as any) : cleaned;
 };
 
-const noAoDai = (o: any): any => (o === "ao_dai" ? "ao_ba_ba" : o);
+const noAoDai =(o: any): any => (o === "ao_dai" ? "ao_ba_ba" : o);
 
 const AGES = new Set(["child", "teen", "adult", "elder"]);
 const pickAgeGender = (p: any) => {
@@ -1937,7 +1957,7 @@ const buildDefaultStickmanActs = (plan: GeneratedPlan, soloDefault = false): Sti
         ? provided.dialogues
         : defaultDialogues,
       speakers: provided?.speakers,
-      lineBeats: sanitizeLineBeats((provided as any)?.lineBeats),
+      lineBeats: sanitizeLineBeats((provided as any)?.lineBeats, !(provided as any)?.fromStoryboard),
     };
   });
 };
@@ -2149,7 +2169,17 @@ export const Cover: React.FC<{safe: boolean}> = ({safe}) => (
       .replace(
         'import {AbsoluteFill} from "remotion";',
         `import {AbsoluteFill, Img, staticFile} from "remotion";
+import {DrawnScene} from "../../shared/figures/scenery/DrawnScene";
+import type {DrawnSpec} from "../../shared/figures/scenery/types";
 import backdropItems from "./backdrops.json";
+
+/** Long stories: the same moment, drawn by code. */
+const COVER_SCENE: DrawnSpec | null = (() => {
+  const items = (backdropItems as unknown as {line: number; scene?: DrawnSpec}[]).filter((b) => b.scene);
+  if (!items.length) return null;
+  const at = items.filter((b) => b.line <= ${bestLine});
+  return (at.length ? at[at.length - 1] : items[0]).scene as DrawnSpec;
+})();
 
 /** Backdrop of the most tense moment (else the first drawn one): the thumbnail shows a real scene of this video. */
 const COVER_IMG: string | null = (() => {
@@ -2161,8 +2191,9 @@ const COVER_IMG: string | null = (() => {
       )
       .replace(
         /(<SafeCheck safe=\{safe\} cover>\n[ \t]*<AbsoluteFill style=\{\{background:[^\n]*\n)/,
-        `$1      {COVER_IMG ? <Img src={staticFile(COVER_IMG)} style={{position: "absolute", left: 0, top: 0, width: "100%", height: "100%", objectFit: "cover", transform: "scale(1.08)", transformOrigin: "30% 30%"}} /> : null}
-      {COVER_IMG ? <AbsoluteFill style={{background: "linear-gradient(180deg, rgba(4,6,12,0.55) 0%, rgba(4,6,12,0.18) 38%, rgba(4,6,12,0.78) 100%)"}} /> : null}
+        `$1      {COVER_SCENE ? <DrawnScene spec={COVER_SCENE} frame={40} /> : null}
+      {COVER_IMG ? <Img src={staticFile(COVER_IMG)} style={{position: "absolute", left: 0, top: 0, width: "100%", height: "100%", objectFit: "cover", transform: "scale(1.08)", transformOrigin: "30% 30%"}} /> : null}
+      {COVER_IMG || COVER_SCENE ? <AbsoluteFill style={{background: "linear-gradient(180deg, rgba(4,6,12,0.55) 0%, rgba(4,6,12,0.18) 38%, rgba(4,6,12,0.78) 100%)"}} /> : null}
 `,
       );
   }
@@ -2726,7 +2757,7 @@ const renderExplainerBackgrounds = async (id: string, job: StudioJob, from: numb
   job.logs.push(`[bg] ${ok}/${res.length} ảnh nền sẵn sàng sau ${Math.round((Date.now() - t0) / 1000)}s`);
 };
 
-const writeVideoTsx = (dir: string, opts: { horrorBed?: boolean } = {}) => {
+const writeVideoTsx = (dir: string, opts: { horrorBed?: boolean; endCard?: { title: string; sub: string } | null; part?: StoryPart } = {}) => {
   if (!existsSync(join(dir, "sfx.json"))) writeFileSync(join(dir, "sfx.json"), "[]\n");
   if (!existsSync(join(dir, "ambience.json"))) writeFileSync(join(dir, "ambience.json"), "[]\n");
   const video = `import React from "react";
@@ -2734,7 +2765,7 @@ import {Html5Audio, interpolate, staticFile} from "remotion";
 import {StoryAudio, musicFor} from "../../shared/audio/StoryAudio";
 import {storySfxCues, type SfxCue} from "../../shared/audio/Sfx";
 import {ShortsTemplate} from "../../shared/frame/ShortsTemplate";
-import {DEFAULT_PALETTE} from "../../shared/theme";
+${opts.endCard ? 'import {ContinueCard} from "../../shared/frame/ContinueCard";\n' : ""}import {CHANNEL_NAME, DEFAULT_PALETTE} from "../../shared/theme";
 import {scenes} from "./scenes";
 import storySfx from "./sfx.json";
 import ambienceItems from "./ambience.json";
@@ -2766,6 +2797,8 @@ export const Video: React.FC<{safe: boolean}> = ({safe}) => (
     safe={safe}
     background={${opts.horrorBed ? "<><World /><Bed /></>" : "<World />"}}
     sfx={SFX_CUES}
+    watermark={${opts.part ? `\`\${CHANNEL_NAME} · Phần ${opts.part.n}/${opts.part.of}\``  : "CHANNEL_NAME"}}${opts.endCard ? `
+    overlay={<ContinueCard from={Math.round((VOICE.lines[VOICE.lines.length - 1]?.start ?? 0) * FPS)} title=${JSON.stringify(opts.endCard.title)} sub=${JSON.stringify(opts.endCard.sub)} />}` : ""}
   />
 );
 `;
@@ -2882,6 +2915,25 @@ const SPIRIT_TONE =
   "morning light, and illustrate the explanation with the story's own moments (a woman lying frozen in bed with a dark shape by the door, " +
   "an old man sitting quietly on the porch at dawn). NEVER labs, hospitals, screens, brain diagrams or modern offices.";
 
+/** Long ghost stories draw every background by code (shared/figures/scenery); shorts keep the generated pictures.
+ *  STORY_DRAWN_BG=0 brings the generated pictures back. */
+const usesDrawnBackdrops = (style: StudioStyle, aspectRatio: StudioAspectRatio) =>
+  style === "spirit" && aspectRatio === "16:9" && process.env.STORY_DRAWN_BG !== "0";
+
+const writeDrawnBackdrops = (dir: string, job: StudioJob) => {
+  const nar = JSON.parse(readFileSync(join(dir, "narration.json"), "utf8"));
+  const lines = (nar.scenes as any[]).flatMap((sc) => (sc.lines as any[]).map((l) => String(l.text)));
+  let sb: Storyboard | null = null;
+  try {
+    sb = JSON.parse(readFileSync(join(dir, "beats.json"), "utf8"));
+  } catch {
+    sb = null;
+  }
+  const items = planDrawnScenes(lines, sb);
+  writeBackdrops(dir, items);
+  job.logs.push(`[Cảnh tự vẽ] ${items.length} cảnh cho ${lines.length} câu, ${new Set(items.map((i) => i.scene.set)).size} loại bối cảnh, ${items.filter((i) => i.scene.insert).length} cận cảnh (không gọi AI vẽ ảnh)`);
+};
+
 /** Stickman styles: plan one backdrop per beat from the voiced narration, draw them, write backdrops.json. */
 const buildStickmanBackdrops = async (
   id: string,
@@ -2893,8 +2945,14 @@ const buildStickmanBackdrops = async (
   from: number,
   to: number,
 ) => {
-  if (process.env.STICKMAN_AI_BG === "0") return;
   const dir = join(REPO, "src", "videos", id);
+  if (usesDrawnBackdrops(style, aspectRatio)) {
+    job.step = "Đang dựng bối cảnh tự vẽ theo bảng phân cảnh…";
+    job.progress = from;
+    writeDrawnBackdrops(dir, job);
+    return;
+  }
+  if (process.env.STICKMAN_AI_BG === "0") return;
   try {
     const nar = JSON.parse(readFileSync(join(dir, "narration.json"), "utf8"));
     const scenes = (nar.scenes as any[]).map((sc) => ({ id: sc.id, lines: (sc.lines as any[]).map((l) => l.text) }));
@@ -3153,6 +3211,45 @@ const reviewChapters = async (job: StudioJob, id: string, aspectRatio: StudioAsp
   job.logs.push("[Duyệt chương] Đã duyệt hết các chương, đang dựng bản hoàn chỉnh…");
 };
 
+export type StoryPart = { n: number; of: number; prevId?: string };
+
+const readVideoJson = (id: string | undefined, file: string): any => {
+  if (!id) return null;
+  try {
+    return JSON.parse(readFileSync(join(REPO, "src", "videos", id, file), "utf8"));
+  } catch {
+    return null;
+  }
+};
+const narrationLines = (id?: string): any[] => (readVideoJson(id, "narration.json")?.scenes ?? []).flatMap((s: any) => s.lines);
+/** What the episode before already told, so names and places stay the same. */
+const previousEpisode = (id?: string) => {
+  const told = narrationLines(id).map((l) => l.text).join(" ");
+  return told ? `\nPHẦN TRƯỚC ĐÃ KỂ (giữ ĐÚNG tên nhân vật và địa danh này, KHÔNG kể lại): ${told}` : "";
+};
+const previousVoices = (id?: string): Record<string, { voice: string; fx?: any }> =>
+  Object.fromEntries(narrationLines(id).filter((l) => l.role && l.voice).map((l) => [l.role, { voice: l.voice, ...(l.fx ? { fx: l.fx } : {}) }]));
+/** Same person, same age / clothes / hair as in the episode before. */
+const keepLooks = (sb: Storyboard, prevId?: string) => {
+  const before = readVideoJson(prevId, "beats.json")?.cast ?? [];
+  sb.cast = sb.cast.map((c) => before.find((b: any) => b.name === c.name) ?? c);
+};
+
+/** Create from the UI. parts = 2 (long ghost story): episode 2 starts by itself when episode 1 is done. */
+export const startStudioCreate = (opts: Parameters<typeof startCreateAndRender>[0] & { parts?: number }): StudioJob => {
+  const { parts, ...rest } = opts;
+  if (parts !== 2 || rest.style !== "spirit") return startCreateAndRender(rest);
+  const first = startCreateAndRender({ ...rest, part: { n: 1, of: 2 } });
+  first.logs.push("[Chia tập] Phần 2 sẽ tự chạy sau khi phần 1 xong (đừng tắt hay khởi động lại server).");
+  const wait = setInterval(() => {
+    if (first.status === "error") clearInterval(wait);
+    if (first.status !== "done") return;
+    clearInterval(wait);
+    startCreateAndRender({ ...rest, part: { n: 2, of: 2, prevId: first.id } });
+  }, 5000);
+  return first;
+};
+
 export const startCreateAndRender = (opts: {
   id?: string;
   prompt: string;
@@ -3166,6 +3263,8 @@ export const startCreateAndRender = (opts: {
   reviewMode?: "chapter" | "all";
   /** Chapter length in minutes (1–10, default 2). */
   chapterMinutes?: number;
+  /** One episode of a split story. prevId: the episode before it (same names, looks and voices). */
+  part?: StoryPart;
 }): StudioJob => {
   const style: StudioStyle = opts.style ?? "stickman";
   const mode: StudioMode = opts.mode ?? "ai";
@@ -3181,12 +3280,16 @@ export const startCreateAndRender = (opts: {
   // Long ghost-story videos: Anh Minh B is ALWAYS the narrator. Shorts keep the voice picked in the dropdown.
   const chosenVoice = parseVoiceOption(style === "spirit" && aspectRatio === "16:9" ? "vieneu:Anh Minh B" : voiceId);
 
+  const part = opts.part;
+  const linked = findStoryUrl(opts.prompt);
+  const linkName = linked ? new URL(linked).pathname.split("/").filter((x) => x && !/^chuong-\d+$/.test(x)).pop() : undefined;
   let id = opts.id
     ? slugify(opts.id)
-    : slugify(opts.prompt.split(/\r?\n/)[0] ?? "video");
+    : slugify(linkName ?? opts.prompt.split(/\r?\n/)[0] ?? "video");
+  if (part) id = `${id.slice(0, 24).replace(/-+$/, "")}-tap-${part.n}`;
   if (id.startsWith("_")) id = `v-${id}`;
   if (existsSync(join(REPO, "src", "videos", id))) {
-    id = `${id.slice(0, 22)}-${Date.now().toString(36).slice(-3)}`;
+    id = `${id.slice(0, 22).replace(/-+$/, "")}-${Date.now().toString(36).slice(-3)}`;
   }
 
   const job: StudioJob = {
@@ -3201,6 +3304,7 @@ export const startCreateAndRender = (opts: {
     progress: 5,
     logs: [],
     startedAt: Date.now(),
+    ...(part ? { partNo: part.n } : {}),
     reviewMode: opts.reviewMode === "chapter" ? "chapter" : "all",
     chapterMinutes: Math.min(10, Math.max(1, Number(opts.chapterMinutes) || 2)),
   };
@@ -3228,6 +3332,10 @@ export const startCreateAndRender = (opts: {
         visualArg,
       ]);
 
+      let storyPartial = false; // the page holds only part of the story
+      const partRules = part
+        ? `\n\nĐÂY LÀ PHẦN ${part.n}/${part.of} của một truyện chia tập. ${part.n < part.of ? "Dừng ở chỗ đang gay cấn, KHÔNG kết truyện." : "Mở đầu bằng 1–2 câu nhắc lại việc đang dở ở phần trước rồi kể tiếp."} KHÔNG tự viết câu \"còn tiếp\" hay lời mời xem phần sau (hệ thống tự thêm).${previousEpisode(part.prevId)}`
+        : "";
       // A ghost-story topic carrying a story link → read every chapter, retell from the full text.
       const storyUrl = style === "spirit" || style === "story" ? findStoryUrl(opts.prompt) : null;
       if (storyUrl) {
@@ -3235,17 +3343,33 @@ export const startCreateAndRender = (opts: {
         job.progress = 14;
         try {
           const st = await fetchStoryFromUrl(storyUrl, (l) => job.logs.push(l));
+          storyPartial = st.partial;
+          const half = Math.ceil(st.chapters.length / (part?.of ?? 1));
           job.logs.push(`[Truyện] "${st.title}": ${st.chapters.length} chương, ${st.words} chữ`);
-          opts.prompt = `${opts.prompt}\n\nTƯ LIỆU GỐC (${st.chapters.length} chương — KỂ LẠI bằng lời mới, đổi tên người & chi tiết nhận dạng, KHÔNG chép nguyên văn; giữ diễn biến và các chi tiết rợn chính):\n${st.text}`;
+          const mine = part ? st.chapters.slice((part.n - 1) * half, part.n * half) : st.chapters;
+          if (part) job.logs.push(`[Chia tập] Phần ${part.n}/${part.of}: chương ${(part.n - 1) * half + 1}–${(part.n - 1) * half + mine.length}`);
+          const material = mine.map((c) => c.text).join("\n\n");
+          const firstPara = (mine[0]?.text ?? "").split(/\n+/).find((x) => x.trim().length > 40)?.trim().slice(0, 700) ?? "";
+          const openRule =
+            !part || part.n === 1
+              ? `\n\nMỞ ĐẦU: vào thẳng truyện, KHÔNG lời dẫn, KHÔNG tóm tắt, KHÔNG nhắc link. Các câu đầu tiên phải kể lại ĐÚNG đoạn văn đầu tiên của tư liệu, giữ hình ảnh và thứ tự của nó (đoạn đó: «${firstPara}»).`
+              : "";
+          const titleRule = `\n\nTIÊU ĐỀ: dòng đầu của "caption" phải theo dạng "${st.title} — ${part ? `Tập ${part.n}` : "Full"}: <một câu móc nói đúng nội dung/diễn biến chính của phần này>". Không dùng link hay tiêu đề chung chung.`;
+          opts.prompt = `${opts.prompt}${partRules}${openRule}${titleRule}\n\nTƯ LIỆU GỐC (${mine.length} chương — KỂ LẠI bằng lời mới nhưng GIỮ NGUYÊN tên nhân vật, tên làng và địa danh, quan hệ và thứ tự sự việc đúng như truyện (TUYỆT ĐỐI không đổi tên, không bịa tên hay lời thoại mới); không chép nguyên văn từng câu; giữ diễn biến và các chi tiết rợn chính; CHỈ lấy cốt truyện: bỏ số chương, lời chào, lời nhắn của tác giả, quảng cáo, bình luận độc giả):\n${material}`;
           if (opts.duration === "auto") {
-            const a = resolveAutoDuration(st.text, style, aspectRatio);
+            const a = resolveAutoDuration(material, style, aspectRatio);
             duration = a.duration;
             job.logs.push(`[Thời lượng tự động] Truyện ${a.words} chữ → ~${a.minutes.toFixed(1)} phút → chọn "${durationLabelOf(a.duration)}"`);
           }
         } catch (e) {
-          job.logs.push(`[Truyện] Không đọc được truyện từ link (${(e as Error).message}) → viết từ tiêu đề/tóm tắt`);
+          job.logs.push(`[Truyện] Không đọc được truyện từ link (${(e as Error).message})`);
+          // Without the text there is nothing to retell: stop here instead of letting the AI guess from a bare URL.
+          if (opts.prompt.replace(storyUrl, "").trim().length < 200) {
+            throw new Error(`Không tải được truyện từ link (${(e as Error).message}). Trang truyện đang chặn hoặc lỗi mạng, bấm Tạo lại sau ít phút.`);
+          }
+          job.logs.push("[Truyện] → viết từ phần nội dung bạn dán kèm");
         }
-      }
+      } else if (part) opts.prompt = `${opts.prompt}${partRules}`;
 
       if (style === "story") {
         await runStoryCreate(job, id, opts.prompt, duration, aspectRatio, chosenVoice, scriptModel);
@@ -3269,8 +3393,8 @@ export const startCreateAndRender = (opts: {
           ? `${modelLabel} đang sáng tác kịch bản (${durationLabel} • ${aspectRatio})…`
           : "Đang phân tích kịch bản có sẵn & thiết kế nhân vật/đồ vật…";
       job.progress = 20;
-      let plan =
-        (mode === "ai"
+      const written =
+        mode === "ai"
           ? await callAgyJson(
               opts.prompt,
               job,
@@ -3281,7 +3405,13 @@ export const startCreateAndRender = (opts: {
               style,
               visualModel,
             )
-          : null) ?? buildFallbackPlan(opts.prompt);
+          : null;
+      // The fallback plan reads the prompt aloud. For a story from a link that means the URL, our own
+      // instructions and the author's raw text: never do that, stop with an error (nothing is uploaded).
+      if (mode === "ai" && !written && (part || /https?:\/\//i.test(opts.prompt))) {
+        throw new Error("Viết kịch bản thất bại (AI không trả về kịch bản hợp lệ). Đã dừng, không đọc nguyên văn tư liệu. Bấm tạo lại hoặc đổi model.");
+      }
+      let plan = written ?? buildFallbackPlan(opts.prompt);
       if (style !== "stickman-explainer" && !plan.stickmanActs?.length) {
         const vis = await designVisualsFromScenes(
           plan.scenes,
@@ -3292,6 +3422,15 @@ export const startCreateAndRender = (opts: {
         );
         plan = { ...plan, ...vis, scenes: plan.scenes };
       }
+      // Split stories: every episode but the last (and a story the page only half holds) ends with "to be continued".
+      const endCard = !part
+        ? null
+        : part.n < part.of
+          ? { title: "CÒN TIẾP…", sub: `Đón xem PHẦN ${part.n + 1} trên Mây TV`, line: `Còn tiếp. Mời bạn đón xem phần ${part.n === 1 ? "hai" : part.n + 1} trên Mây TV.` }
+          : storyPartial
+            ? { title: "CÒN TIẾP…", sub: "Đón xem phần sau trên Mây TV", line: "Câu chuyện còn tiếp. Mời bạn đón xem phần sau trên Mây TV." }
+            : null;
+      if (endCard) plan = { ...plan, scenes: { ...plan.scenes, share: [...(plan.scenes.share ?? []), endCard.line] } };
       // Story videos: the storyboard (who / where / doing what, per line) decides the acting; the director's camera,
       // sound and cards are kept. Saved next to the video so the backgrounds and later fixes read the same facts.
       if (style === "spirit") {
@@ -3309,6 +3448,9 @@ export const startCreateAndRender = (opts: {
             (l) => job.logs.push(l),
           );
           if (sb) {
+            keepLooks(sb, part?.prevId);
+            // The storyboard knows each character's gender; the voice caster only sees "{Lệ}" otherwise.
+            (job as any).castGender = Object.fromEntries(sb.cast.map((c) => [c.name, c.gender]));
             const acts = [...(plan.stickmanActs ?? [])];
             for (const sid of order) if (!acts.some((a) => a.id === sid)) acts.push({ id: sid } as any);
             plan = { ...plan, stickmanActs: applyStoryboard(acts as any[], sceneLines, sb, true) };
@@ -3345,6 +3487,7 @@ export const startCreateAndRender = (opts: {
           ? castVoices(
               Object.values(plan.scenes).flat().map((t) => splitRole(String(t)).role).filter((r): r is string => Boolean(r)),
               chosenVoice.voice,
+              (job as any).castGender,
             )
           : {};
       if (Object.keys(storyCast).length) {
@@ -3365,7 +3508,7 @@ export const startCreateAndRender = (opts: {
         },
         pause: style === "spirit" ? { line: 0.6, scene: 1.0, adaptive: true } : { line: 0.35, scene: 0.65 },
         outroHold: 0,
-        pronounce: {},
+        pronounce: endCard ? { TV: "ti vi" } : {},
         spelling: {},
         scenes: sceneOrder.map((sid) => {
           const rawArr = plan.scenes[sid]?.length
@@ -3378,13 +3521,14 @@ export const startCreateAndRender = (opts: {
             id: sid,
             lines: rawArr.map((t, li) => {
               const { role, text } = style === "spirit" ? splitRole(t) : { role: null, text: t };
-              const cast = role ? storyCast[role] : undefined;
+              const cast = role ? (previousVoices(part?.prevId)[role] ?? storyCast[role]) : undefined;
               const pause = Number(beats[li]?.sfxPause) || 0;
               return {
                 text: sanitizeSpoken(text),
                 ...(sid === "share" ? {} : { fact: factId }),
                 ...(cast ? { role, voice: cast.voice, ...(cast.fx ? { fx: cast.fx } : {}) } : {}),
                 ...(beats[li]?.sfx && pause > 0 ? { holdAfter: Math.min(3, pause) } : {}),
+                ...(endCard && sid === "share" && li === rawArr.length - 1 ? { holdAfter: 2.5 } : {}),
               };
             }),
           };
@@ -3434,7 +3578,7 @@ export const startCreateAndRender = (opts: {
       if (style !== "stickman" && aspectRatio === "16:9") {
         writeEntryTsx(dir, aspectRatio);
       }
-      writeVideoTsx(dir, { horrorBed: style === "spirit" });
+      writeVideoTsx(dir, { horrorBed: style === "spirit", endCard, part });
 
       writeFileSync(
         join(outDir, "caption.txt"),
@@ -3843,7 +3987,25 @@ export const startFixSegment = (id: string, fix: SegmentFix): StudioJob => {
         writeFileSync(worldFile, `${parsed.before}${JSON.stringify(parsed.acts, null, 2)}${parsed.after}`);
       }
 
-      if (fix.redrawBackground && existsSync(join(dir, "backdrops.json"))) {
+      const drawnNow: DrawnItem[] = (() => {
+        try {
+          return (JSON.parse(readFileSync(join(dir, "backdrops.json"), "utf8")) as DrawnItem[]).filter((b) => b.scene);
+        } catch {
+          return [];
+        }
+      })();
+      if (fix.redrawBackground && drawnNow.length) {
+        job.step = "Đang chọn lại bối cảnh tự vẽ cho đoạn đã chọn…";
+        job.progress = 35;
+        let sb: Storyboard | null = null;
+        try {
+          sb = JSON.parse(readFileSync(join(dir, "beats.json"), "utf8"));
+        } catch {}
+        const part = sb ? { ...sb, beats: sb.beats.slice(from, to + 1) } : null;
+        const fresh = await redrawScenes(picked.map((p) => p.text), part, fix.note, (p, t) => runAgyPrompt(p, VISUAL_MODEL, t, job));
+        writeBackdrops(dir, spliceScenes(drawnNow, fresh, from, to, where.length));
+        job.logs.push(`[Cảnh tự vẽ] đổi bối cảnh câu ${from + 1}–${to + 1}`);
+      } else if (fix.redrawBackground && existsSync(join(dir, "backdrops.json"))) {
         job.step = "Đang lên lại và vẽ lại nền cho đoạn đã chọn…";
         job.progress = 35;
         const subset = [{ id: "fix", lines: picked.map((p) => p.text) }];
