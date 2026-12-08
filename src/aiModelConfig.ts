@@ -17,6 +17,11 @@ export function formatModelDisplayName(modelId?: string): string {
   if (lower.includes("claude-opus-5-5") || lower.includes("opus-5.5") || lower.includes("opus-5-5")) return "Claude Opus 5.5";
   if (lower.includes("claude-sonnet-5-5-high") || lower.includes("sonnet-5-5-high")) return "Claude Sonnet 5.5 High";
   if (lower.includes("claude-sonnet-5-5")) return "Claude Sonnet 5.5";
+  if (lower.includes("gemini-4-neon-xhigh") || lower.includes("neon-4-xhigh")) return "Gemini 4 Neon XHigh";
+  if (lower.includes("gemini-4-neon-high") || lower.includes("neon-4-high")) return "Gemini 4 Neon High";
+  if (lower.includes("gemini-4-neon-medium") || lower.includes("gemini-4-neon-med") || lower.includes("neon-4-med")) return "Gemini 4 Neon Med";
+  if (lower.includes("gemini-4-neon-low") || lower.includes("neon-4-low")) return "Gemini 4 Neon Low";
+  if (lower.includes("gemini-4-neon") || lower.includes("neon")) return "Gemini 4 Neon";
   if (lower.includes("gemini-4-carbon-high") || lower.includes("carbon-4-high") || lower.includes("carbon-4.0-high")) return "Gemini 4 Carbon High";
   if (lower.includes("gemini-4-carbon-medium") || lower.includes("gemini-4-carbon-med") || lower.includes("carbon-4-med")) return "Gemini 4 Carbon Med";
   if (lower.includes("gemini-4-carbon-low") || lower.includes("carbon-4-low")) return "Gemini 4 Carbon Low";

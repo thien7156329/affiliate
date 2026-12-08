@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import path from "node:path";
 
 export const AGY_DEFAULT_MODEL = process.env.AGY_MODEL || "gemini-4-argon-low";
 
@@ -17,18 +18,21 @@ export function resolveAgyExecutable(): string {
   if (process.env.AGY_CLI_PATH && existsSync(process.env.AGY_CLI_PATH)) {
     return process.env.AGY_CLI_PATH;
   }
+  const home = process.env.USERPROFILE || process.env.HOME || "";
+  const binName = process.platform === "win32" ? "agy.exe" : "agy";
   const candidates = [
     process.env.AGY_CLI_PATH,
+    home ? path.join(home, ".gemini", "bin", binName) : "",
     "/Users/letrongthien/Downloads/projects/teams_bot_server/.tools/bin/agy",
     "/usr/local/bin/agy",
     "/opt/homebrew/bin/agy",
-    "agy",
+    binName,
   ].filter(Boolean) as string[];
 
   for (const c of candidates) {
     if (existsSync(c)) return c;
   }
-  return "agy";
+  return binName;
 }
 
 /** Run one isolated, non-interactive AGY turn. Resolves immediately when JSON completes or rejects immediately on error. */
@@ -46,9 +50,12 @@ export async function callAgy(
   const lowerModel = model.toLowerCase();
   const isArgon = lowerModel.includes("argon");
   const isCarbon = lowerModel.includes("carbon");
+  const isNeon = lowerModel.includes("neon");
   const isOpus = lowerModel.includes("opus");
   const defaultTimeout = isOpus
     ? Number(process.env.OPUS_TIMEOUT_MS || 300_000) // 5 phút cho Opus
+    : isNeon
+    ? Number(process.env.NEON_TIMEOUT_MS || 300_000) // 5 phút cho Neon
     : isCarbon
     ? Number(process.env.CARBON_TIMEOUT_MS || 270_000) // 4.5 phút cho Carbon
     : isArgon

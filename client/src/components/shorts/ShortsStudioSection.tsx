@@ -336,18 +336,32 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
       /* private mode */
     }
   };
-  // AI model for script + visual direction; remembered per browser.
+  // AI model for script + visual direction; remembered per browser (default: Gemini 4 Neon High).
+  const STUDIO_AI_MODEL_OPTIONS = [
+    { value: 'gemini-4-neon-high', label: '🌟 Gemini 4 Neon (High) — Mặc định, thông minh & nhanh', short: 'Gemini 4 Neon High' },
+    { value: 'gemini-4-neon-medium', label: '✨ Gemini 4 Neon (Medium) — cân bằng tốc độ', short: 'Gemini 4 Neon Med' },
+    { value: 'gemini-4-carbon-high', label: '🔥 Gemini 4 Carbon (High) — chất lượng cao', short: 'Gemini 4 Carbon High' },
+    { value: 'gemini-4-carbon-medium', label: '⚖️ Gemini 4 Carbon (Medium) — cân bằng', short: 'Gemini 4 Carbon Med' },
+    { value: 'claude-opus-5-5-medium', label: '💎 Opus 5.5 Medium — đẹp nhất, chậm nhất', short: 'Claude Opus 5.5 Med' },
+    { value: 'claude-opus-5-5-low', label: '⚖️ Opus 5.5 Low — nhanh hơn một chút', short: 'Claude Opus 5.5 Low' },
+    { value: 'claude-sonnet-5-5-medium', label: '⚡ Sonnet 5.5 — nhanh', short: 'Claude Sonnet 5.5' },
+  ] as const;
+  const DEFAULT_STUDIO_AI_MODEL = 'gemini-4-neon-high';
+  const aiModelStorageKey = isLongStudio ? 'shortsStudio.aiModel.long.v2' : 'shortsStudio.aiModel.v2';
   const [aiModel, setAiModelState] = useState<string>(() => {
     try {
-      return localStorage.getItem(isLongStudio ? 'shortsStudio.aiModel.long' : 'shortsStudio.aiModel') || (isLongStudio ? 'claude-sonnet-5-5-medium' : 'claude-opus-5-5-medium');
+      const saved = localStorage.getItem(aiModelStorageKey);
+      if (saved && STUDIO_AI_MODEL_OPTIONS.some((o) => o.value === saved)) return saved;
+      return DEFAULT_STUDIO_AI_MODEL;
     } catch {
-      return isLongStudio ? 'claude-sonnet-5-5-medium' : 'claude-opus-5-5-medium';
+      return DEFAULT_STUDIO_AI_MODEL;
     }
   });
+  const activeAiModelShort = STUDIO_AI_MODEL_OPTIONS.find((o) => o.value === aiModel)?.short ?? aiModel;
   const setAiModel = (m: string) => {
     setAiModelState(m);
     try {
-      localStorage.setItem(isLongStudio ? 'shortsStudio.aiModel.long' : 'shortsStudio.aiModel', m);
+      localStorage.setItem(aiModelStorageKey, m);
     } catch {
       /* private mode */
     }
@@ -1053,7 +1067,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                 border: '1px solid rgba(139, 92, 246, 0.35)',
               }}
             >
-              Kịch bản: Claude Opus 5.5 (Fallback: Carbon 4.0 → Argon 4.0)
+              Kịch bản: {activeAiModelShort} (Fallback: Carbon 4)
             </span>
             <span
               style={{
@@ -1065,7 +1079,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                 border: '1px solid rgba(16, 185, 129, 0.35)',
               }}
             >
-              Đạo diễn & Đồ họa: Gemini 4.0 Argon
+              Đạo diễn & Đồ họa: {activeAiModelShort}
             </span>
             <span
               style={{
@@ -1241,9 +1255,9 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                 fontWeight: 600,
               }}
             >
-              <option value="claude-opus-5-5-medium">💎 Opus 5.5 Medium — đẹp nhất, chậm nhất</option>
-              <option value="claude-opus-5-5-low">⚖️ Opus 5.5 Low — nhanh hơn một chút</option>
-              <option value="claude-sonnet-5-5-medium">⚡ Sonnet 5.5 — nhanh nhất</option>
+              {STUDIO_AI_MODEL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
             </select>
           </div>
 

@@ -627,21 +627,29 @@ type GeneratedPlan = {
   };
 };
 
-/** Models the Studio UI may pick for script + visual direction (anything else falls back to the .env defaults). */
+/** Models the Studio UI may pick for script + visual direction (anything else falls back to the default). */
 export const STUDIO_AI_MODELS: Record<string, string> = {
+  "gemini-4-neon-high": "Gemini 4 Neon (High)",
+  "gemini-4-neon-medium": "Gemini 4 Neon (Medium)",
+  "gemini-4-neon-low": "Gemini 4 Neon (Low)",
+  "gemini-4-neon-xhigh": "Gemini 4 Neon (XHigh)",
+  "gemini-4-carbon-high": "Gemini 4 Carbon (High)",
+  "gemini-4-carbon-medium": "Gemini 4 Carbon (Medium)",
+  "gemini-4-carbon-low": "Gemini 4 Carbon (Low)",
   "claude-opus-5-5-medium": "Claude Opus 5.5 (Medium)",
   "claude-opus-5-5-low": "Claude Opus 5.5 (Low)",
   "claude-sonnet-5-5-medium": "Claude Sonnet 5.5",
 };
+export const DEFAULT_STUDIO_AI_MODEL = "gemini-4-neon-high";
 const pickStudioModel = (m?: string): string | undefined => (m && STUDIO_AI_MODELS[m] ? m : undefined);
 
-/** "Trùm cuối": mọi bước AI của Shorts Studio chạy qua AGY bằng model này. */
-const OPUS_BOSS_MODEL = process.env.SCRIPTWRITER_MODEL || "claude-opus-5-5-medium";
-/** Dựng hoạt cảnh (JSON + SVG rất dài, ~9 phút) — Opus medium cho chất lượng hình tốt nhất. */
-const VISUAL_MODEL = process.env.VISUAL_MODEL || "claude-opus-5-5-medium";
+/** Mặc định cho Shorts/Long Studio: Gemini 4 Neon (High) chạy qua AGY CLI. */
+const OPUS_BOSS_MODEL = process.env.STUDIO_DEFAULT_MODEL || DEFAULT_STUDIO_AI_MODEL;
+/** Dựng hoạt cảnh (JSON + SVG) — mặc định dùng Gemini 4 Neon (High). */
+const VISUAL_MODEL = process.env.VISUAL_MODEL || DEFAULT_STUDIO_AI_MODEL;
 /** Storyboard (who / where / what per line) and its checking pass. */
-const STORYBOARD_MODEL = process.env.STORYBOARD_MODEL || "claude-sonnet-5-5";
-const STORY_CHECK_MODEL = process.env.STORY_CHECK_MODEL || "claude-sonnet-5-5";
+const STORYBOARD_MODEL = process.env.STORYBOARD_MODEL || "gemini-4-neon-medium";
+const STORY_CHECK_MODEL = process.env.STORY_CHECK_MODEL || "gemini-4-neon-medium";
 
 // ── 1 AI chạy tại 1 thời điểm + không để tiến trình AI mồ côi ─────────────
 // Opus/Gemini được gọi tuần tự (fallback chỉ khi model trước fail). Các job khác xếp hàng.
@@ -718,7 +726,7 @@ const trackAiProc = (proc: { pid: number; kill: () => void; exited: Promise<numb
     for (const pid of stale) {
       try {
         const cmd = Bun.spawnSync(["ps", "-o", "command=", "-p", String(pid)]).stdout.toString();
-        if (/claude -p|agy --print/.test(cmd)) {
+        if (/claude -p|agy (--print|--model)/.test(cmd)) {
           process.kill(pid, "SIGTERM");
           console.warn(`[ai_studio] Killed orphan AI process ${pid}`);
         }
@@ -751,14 +759,17 @@ const withAiSlot = <T>(job: StudioJob | undefined, fn: () => Promise<T>): Promis
 };
 
 const resolveAgyBin = (): string => {
+  const home = process.env.USERPROFILE || process.env.HOME || "";
+  const binName = process.platform === "win32" ? "agy.exe" : "agy";
   const candidates = [
     process.env.AGY_CLI_PATH,
+    home ? join(home, ".gemini", "bin", binName) : "",
     "/Users/letrongthien/Downloads/projects/teams_bot_server/.tools/bin/agy",
     "/usr/local/bin/agy",
     "/opt/homebrew/bin/agy",
   ].filter(Boolean) as string[];
   for (const c of candidates) if (existsSync(c)) return c;
-  return "agy";
+  return binName;
 };
 
 const resolveClaudeBin = (): string => {
@@ -831,8 +842,8 @@ const runClaudePrompt = async (
   }
 };
 
-/** Fallback Gemini: AGY names from .env (gemini-4-*) → a model this AGY build knows. */
-const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "Gemini 3.8 Flash (High)";
+/** Fallback Gemini: a valid AGY model id when the primary model fails or is unrecognized. */
+const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-4-carbon-medium";
 
 /** Public entry: 1 AI call at a time across all jobs (Opus → fallback Gemini runs inside the same slot). */
 export const runAgyPrompt = (
@@ -842,13 +853,47 @@ export const runAgyPrompt = (
   job?: StudioJob,
 ): Promise<string | null> => withAiSlot(job, () => runAiPromptInner(fullPrompt, model, timeoutSec, job));
 
+const parseAgyStreamResult = (out: string): { text: string | null; isError: boolean; errorMsg?: string } => {
+  let resultText: string | null = null;
+  let isError = false;
+  let errorMsg: string | undefined;
+  let deltas = "";
+  for (const rawLine of out.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line.startsWith("{")) continue;
+    try {
+      const ev = JSON.parse(line);
+      if (ev?.event === "step_update" && typeof ev?.step_update?.text_delta === "string") {
+        deltas += ev.step_update.text_delta;
+      }
+      if (ev?.event === "result" && ev?.result) {
+        if (ev.result.status === "ERROR") {
+          isError = true;
+          errorMsg = ev.result.error || "AGY error";
+        } else if (typeof ev.result.response === "string") {
+          resultText = ev.result.response.trim();
+        }
+      } else if (ev?.status === "ERROR") {
+        isError = true;
+        errorMsg = ev.error || "AGY error";
+      } else if (typeof ev?.response === "string") {
+        resultText = ev.response.trim();
+      }
+    } catch {
+      /* ignore non-JSON line */
+    }
+  }
+  if (!resultText && !isError && deltas.trim()) resultText = deltas.trim();
+  return { text: resultText, isError, errorMsg };
+};
+
 const runAiPromptInner = async (
   fullPrompt: string,
   model: string,
   timeoutSec = 75,
   job?: StudioJob,
 ): Promise<string | null> => {
-  // 1) Opus = Claude Code; if it fails, fall back to Gemini via AGY
+  // 1) Opus/Sonnet = Claude Code; if it fails, fall back to Gemini via AGY
   if (model.startsWith("claude-")) {
     // Opus viết JSON hoạt cảnh 7 cảnh + SVG có thể mất 8–12 phút → cho tối đa CLAUDE_TIMEOUT_SEC (mặc định 30 phút)
     const claudeTimeout = Math.max(timeoutSec + 120, Number(process.env.CLAUDE_TIMEOUT_SEC || 1800));
@@ -870,7 +915,45 @@ const runAiPromptInner = async (
   }
   if (isCancelled(job)) return null;
   const bin = resolveAgyBin();
-  try {
+  const agyTimeout = Math.max(timeoutSec, 120);
+  const t0 = Date.now();
+
+  const runStreamJson = async (): Promise<{ unsupported?: boolean; text: string | null; combined: string }> => {
+    const payload = `${JSON.stringify({ event: "user", message: { content: fullPrompt } })}\n`;
+    const proc = Bun.spawn(
+      [
+        bin,
+        "--model",
+        model,
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--print-timeout",
+        `${agyTimeout}s`,
+        "--disable-slash-commands",
+        "--dangerously-skip-permissions",
+      ],
+      { cwd: REPO, stdin: new Blob([payload]), stdout: "pipe", stderr: "pipe" },
+    );
+    trackAiProc(proc, job);
+    const killTimer = setTimeout(() => killTree(proc.pid), (agyTimeout + 30) * 1000);
+    const [out, errOut] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+    ]);
+    await proc.exited;
+    clearTimeout(killTimer);
+    const combined = `${out}\n${errOut}`;
+    if (/flag provided but not defined.*input-format|unknown flag.*input-format/i.test(combined)) {
+      return { unsupported: true, text: null, combined };
+    }
+    const parsed = parseAgyStreamResult(out);
+    if (parsed.isError) return { text: null, combined: `${combined}\n${parsed.errorMsg ?? ""}` };
+    return { text: parsed.text || null, combined };
+  };
+
+  const runPrintArg = async (): Promise<{ text: string | null; combined: string }> => {
     const proc = Bun.spawn(
       [
         bin,
@@ -881,31 +964,51 @@ const runAiPromptInner = async (
         "--output-format",
         "json",
         "--print-timeout",
-        `${timeoutSec}s`,
+        `${agyTimeout}s`,
         "--disable-slash-commands",
         "--dangerously-skip-permissions",
       ],
       { cwd: REPO, stdout: "pipe", stderr: "pipe", stdin: "ignore" },
     );
     trackAiProc(proc, job);
+    const killTimer = setTimeout(() => killTree(proc.pid), (agyTimeout + 30) * 1000);
     const [out, errOut] = await Promise.all([
       new Response(proc.stdout).text(),
       new Response(proc.stderr).text(),
     ]);
     const code = await proc.exited;
-    if (/not recognized as a known model/.test(out + errOut) && model !== GEMINI_FALLBACK_MODEL) {
-      return runAiPromptInner(fullPrompt, GEMINI_FALLBACK_MODEL, timeoutSec, job);
-    }
-    if (code !== 0 && !out.trim()) return null;
+    clearTimeout(killTimer);
+    const combined = `${out}\n${errOut}`;
+    if (code !== 0 && !out.trim()) return { text: null, combined };
     let text = out.trim();
     try {
       const env = JSON.parse(text);
-      if (env?.status === "ERROR") return null;
+      if (env?.status === "ERROR") return { text: null, combined };
       if (typeof env?.response === "string") text = env.response.trim();
     } catch {
       /* raw output */
     }
-    return text || null;
+    return { text: text || null, combined };
+  };
+
+  try {
+    // Prefer stream-json via stdin so huge prompts (multi-chapter stories) never hit Windows 32KB argv limits.
+    let res = await runStreamJson();
+    if (res.unsupported) res = await runPrintArg();
+    if (isCancelled(job)) return null;
+    if (/not recognized as a known model/.test(res.combined) && model !== GEMINI_FALLBACK_MODEL) {
+      job?.logs.push(`[AGY] ${model} không tồn tại → fallback ${GEMINI_FALLBACK_MODEL}`);
+      return runAiPromptInner(fullPrompt, GEMINI_FALLBACK_MODEL, timeoutSec, job);
+    }
+    if (res.text) {
+      job?.logs.push(`[AGY] ${model} xong sau ${Math.round((Date.now() - t0) / 1000)}s`);
+      return res.text;
+    }
+    if (model !== GEMINI_FALLBACK_MODEL && /quota|rate.?limit|overloaded|exhausted|unavailable/i.test(res.combined)) {
+      job?.logs.push(`[AGY] ${model} bận/hết quota → fallback ${GEMINI_FALLBACK_MODEL}`);
+      return runAiPromptInner(fullPrompt, GEMINI_FALLBACK_MODEL, timeoutSec, job);
+    }
+    return null;
   } catch {
     return null;
   }
@@ -927,15 +1030,14 @@ type ScriptOnlyResult = {
 const callAgyJson = async (
   prompt: string,
   job?: StudioJob,
-  scriptwriterModel = process.env.SCRIPTWRITER_MODEL ||
-    "claude-opus-5-5-medium",
-  argonModel = process.env.AGY_MODEL || "gemini-4-argon-low",
+  scriptwriterModel = OPUS_BOSS_MODEL,
+  argonModel = process.env.AGY_MODEL || "gemini-4-carbon-medium",
   duration: StudioDuration = "medium",
   aspectRatio: StudioAspectRatio = "9:16",
   style: StudioStyle = "stickman",
   visualModel: string = VISUAL_MODEL,
 ): Promise<GeneratedPlan | null> => {
-  const carbonModel = process.env.CARBON_MODEL || "gemini-4-carbon-low";
+  const carbonModel = process.env.CARBON_MODEL || "gemini-4-carbon-high";
   // ── Word budget from real speaking rate (old fixed sentence counts gave ~7.9 min for "10 min") ──
   const targetMin = DURATION_MINUTES[duration] ?? 1.25;
   const targetWords = Math.round(targetMin * SPOKEN_WORDS_PER_MIN);
@@ -3434,11 +3536,13 @@ export const startCreateAndRender = (opts: {
           const order = ["hook", "problem", "layer1", "layer2", "hardest", "payoff", "share"] as const;
           const sceneLines = order.map((sid) => ({ id: sid, count: plan.scenes[sid]?.length ?? 0 }));
           const allLines = order.flatMap((sid) => plan.scenes[sid] ?? []).map(String);
+          const storyboardModel = chosenModel ?? STORYBOARD_MODEL;
+          const storyCheckModel = chosenModel ?? STORY_CHECK_MODEL;
           const sb = await buildStoryboard(
             allLines,
             opts.prompt,
-            (p, t) => runAgyPrompt(p, STORYBOARD_MODEL, t, job),
-            (p, t) => runAgyPrompt(p, STORY_CHECK_MODEL, t, job),
+            (p, t) => runAgyPrompt(p, storyboardModel, t, job),
+            (p, t) => runAgyPrompt(p, storyCheckModel, t, job),
             (l) => job.logs.push(l),
           );
           if (sb) {

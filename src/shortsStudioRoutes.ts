@@ -419,8 +419,8 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
         mode: b.mode === "manual" ? "manual" : "ai",
         duration: b.duration,
         aspectRatio: b.aspectRatio,
-        // UI may pick Opus / Opus low / Sonnet; the preview server validates it against its allowlist.
-        model: b.model || process.env.SCRIPTWRITER_MODEL || "claude-opus-5-5-medium",
+        // UI defaults to Gemini 4 Neon (High); may also pick Carbon / Opus / Sonnet.
+        model: b.model || "gemini-4-neon-high",
         voiceId,
         reviewMode: b.reviewMode === "chapter" ? "chapter" : "all",
         chapterMinutes: Number(b.chapterMinutes) || 2,
@@ -434,7 +434,7 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
         duration: b.duration,
         aspectRatio: b.aspectRatio,
         voiceId,
-        model: b.model,
+        model: b.model || "gemini-4-neon-high",
         reviewMode: b.reviewMode === "chapter" ? "chapter" : "all",
         chapterMinutes: Number(b.chapterMinutes) || 2,
       });
@@ -512,7 +512,7 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       const data = await preview("post", "/api/studio/create", {
         ...saved,
         id,
-        model: saved.model || process.env.SCRIPTWRITER_MODEL || "claude-opus-5-5-medium",
+        model: saved.model || "gemini-4-neon-high",
       });
       saveRequest(data.job.id, saved);
       res.json({ ok: true, resumedFrom: "script", job: toJob(data.job) });
