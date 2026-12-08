@@ -4022,7 +4022,13 @@ export const startFixSegment = (id: string, fix: SegmentFix): StudioJob => {
         writeBackdrops(dir, [...keep, ...fresh].sort((a, b) => a.line - b.line));
       }
 
-      await runStepCmd(job, "Đang render lại video (bun run render)", 60, ["run", "render", id]);
+      await runStepCmd(job, "Đang render lại đoạn đã sửa (chunk 5 phút)", 60, [
+        "run",
+        "render",
+        id,
+        `--from-line=${from}`,
+        `--to-line=${to}`,
+      ]);
       await runStepCmd(job, "Đang xuất ảnh bìa (bun run cover)", 80, ["run", "cover", id]);
       await runStepCmd(job, "Chuẩn hóa âm lượng (bun run normalize)", 90, ["run", "normalize", id]);
       await runStepCmd(job, "Đóng gói bản Upload (bun run encode)", 96, ["run", "encode", id]);

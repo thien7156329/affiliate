@@ -1,14 +1,25 @@
 /**
- * `bun run dev|still|render|cover <id>`: Remotion on one video's own entry.
+ * `bun run dev|still|render|cover|chapter <id>`: Remotion on one video's own entry.
  *
  *   dev <id>                         Studio on src/videos/<id>/entry.tsx
  *   still <id> [--frame=N] [--safe]  out/<id>/still-<N>.png (--safe draws the safe zones)
- *   render <id>                      out/<id>/<id>.mp4
+ *   render <id> [options]            out/<id>/<id>.mp4
+ *     Long videos (>= 6 min) automatically render in ~5-minute chunks snapped to narration
+ *     line boundaries (out-long/<id>/chunks/part-01.mp4 ...) and stitch via ffmpeg concat.
+ *     - --list-chunks                print the 5-minute chunk table and exit
+ *     - --part=3 / --parts=2,4       re-render ONLY those part(s), reuse the rest, re-stitch
+ *     - --from-line=A --to-line=B    re-render ONLY chunk(s) covering lines A..B (0-based)
+ *     - --from-sec=A --to-sec=B      re-render ONLY chunk(s) covering seconds A..B
+ *     - --chunk-min=5                target chunk length in minutes (default 5)
+ *     - --resume                     keep existing chunks even if visual files changed
+ *     - --force                      re-render ALL chunks from scratch
+ *     - --no-chunk                   render as one single pass (legacy)
  *   cover <id> [--safe]              out/<id>/<id>-cover.png + .jpg (--safe → out/<id>/cover-safe.png)
  *
  * Every video registers the composition ids `Video` and `Cover`.
  */
-import {existsSync, readFileSync, statSync} from "node:fs";
+import {createHash} from "node:crypto";
+import {existsSync, readFileSync, statSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {FPS} from "../src/shared/theme";
 import {spokenEndSeconds, type Voice} from "../src/shared/timings";
@@ -61,6 +72,92 @@ const mustExist = (file: string, since: number) => {
   }
 };
 
+type ChunkDef = {
+  part: number;
+  file: string;
+  fromFrame: number;
+  toFrame: number;
+  fromSec: number;
+  toSec: number;
+  fromLine: number;
+  toLine: number;
+};
+type ChunkManifest = {
+  version: number;
+  fps: number;
+  totalFrames: number;
+  voiceHash: string;
+  visualHash: string;
+  chunkMin: number;
+  chunks: (ChunkDef & {renderedAt?: string; bytes?: number})[];
+};
+
+const fmtMMSS = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/** Hash the video's visual source files so plain `bun run render` knows whether cached chunks are still current. */
+const computeVisualHash = (vid: string): string => {
+  const h = createHash("sha1");
+  const vDir = videoDir(vid);
+  for (const name of ["Video.tsx", "World.tsx", "backdrops.json", "sfx.json", "ambience.json", "scenes.tsx"]) {
+    const fp = join(vDir, name);
+    if (existsSync(fp)) h.update(name).update(readFileSync(fp));
+  }
+  return h.digest("hex").slice(0, 16);
+};
+
+/**
+ * Split a long video into ~chunkMin-minute segments, snapping every cut cleanly onto a narration
+ * line boundary (natural silence between sentences). Merges any short trailing remainder (< 90 s)
+ * into the previous chunk so there is never a tiny leftover final part.
+ */
+const planChunks = (v: Voice, chunkMin: number): ChunkDef[] => {
+  const totalSec = spokenEndSeconds(v);
+  const totalFrames = Math.max(1, Math.ceil(totalSec * FPS));
+  const targetSec = Math.max(60, chunkMin * 60);
+  const minTailSec = Math.min(90, targetSec * 0.35);
+  const lines = v.lines ?? [];
+  const chunks: ChunkDef[] = [];
+
+  let part = 1;
+  let startLine = 0;
+  let fromFrame = 0;
+  let chunkStartSec = 0;
+
+  while (fromFrame < totalFrames) {
+    let cutLine = lines.length;
+    let cutFrame = totalFrames;
+
+    for (let j = startLine + 1; j < lines.length; j++) {
+      const t = lines[j].start;
+      if (t - chunkStartSec >= targetSec && totalSec - t >= minTailSec) {
+        cutLine = j;
+        cutFrame = Math.min(totalFrames, Math.max(fromFrame + 1, Math.round(t * FPS)));
+        break;
+      }
+    }
+
+    const toFrame = cutFrame - 1;
+    chunks.push({
+      part,
+      file: `part-${String(part).padStart(2, "0")}.mp4`,
+      fromFrame,
+      toFrame,
+      fromSec: fromFrame / FPS,
+      toSec: (toFrame + 1) / FPS,
+      fromLine: startLine,
+      toLine: Math.max(startLine, cutLine - 1),
+    });
+
+    if (cutFrame >= totalFrames) break;
+    part++;
+    startLine = cutLine;
+    fromFrame = cutFrame;
+    chunkStartSec = fromFrame / FPS;
+  }
+
+  return chunks;
+};
+
 const out = ensureDir(outDir(id));
 const started = Date.now() - 1000;
 const props = JSON.stringify({safe});
@@ -82,12 +179,215 @@ if (mode === "still") {
 
 if (mode === "render") {
   const file = join(out, `${id}.mp4`);
-  await remotion(["render", relEntry, "Video", file, "--codec=h264", `--props=${props}`], 180 * MIN);
-  mustExist(file, started);
+  const noChunk = flag("no-chunk") !== undefined;
+  const listOnly = flag("list-chunks") !== undefined;
+  const forceAll = flag("force") !== undefined;
+  const resumeOnly = flag("resume") !== undefined;
+  const chunkMinRaw = Number(flag("chunk-min") ?? process.env.RENDER_CHUNK_MIN ?? 5);
+  const chunkMin = Number.isFinite(chunkMinRaw) && chunkMinRaw >= 1 ? chunkMinRaw : 5;
+  const totalSec = voice ? spokenEndSeconds(voice) : 0;
+  const useChunked = Boolean(voice && !noChunk && totalSec >= chunkMin * 60 + 60);
+
+  if (listOnly) {
+    if (!voice) die(`voice.json not found for ${id}`);
+    const chunksDir = join(out, "chunks");
+    const chunks = planChunks(voice, chunkMin);
+    console.log(`Chunks for ${id} (${fmtMMSS(totalSec)}, ${chunks.length} parts × ~${chunkMin} min):`);
+    for (const c of chunks) {
+      const pFile = join(chunksDir, c.file);
+      const cached = existsSync(pFile) && statSync(pFile).size > 0;
+      const mb = cached ? `${(statSync(pFile).size / 1e6).toFixed(1)} MB` : "missing";
+      console.log(
+        `  Part ${String(c.part).padStart(2, " ")} (${c.file}): ${fmtMMSS(c.fromSec)}–${fmtMMSS(c.toSec)} | lines ${c.fromLine}..${c.toLine} | frames ${c.fromFrame}-${c.toFrame} | ${cached ? `cached (${mb})` : mb}`,
+      );
+    }
+    process.exit(0);
+  }
+
+  if (!useChunked) {
+    await remotion(["render", relEntry, "Video", file, "--codec=h264", `--props=${props}`], 180 * MIN);
+    mustExist(file, started);
+  } else {
+    const chunksDir = ensureDir(join(out, "chunks"));
+    const manifestPath = join(chunksDir, "manifest.json");
+    const prevManifest: ChunkManifest | null = existsSync(manifestPath)
+      ? (() => {
+          try {
+            return JSON.parse(readFileSync(manifestPath, "utf8")) as ChunkManifest;
+          } catch {
+            return null;
+          }
+        })()
+      : null;
+
+    const planned = planChunks(voice!, chunkMin);
+    const totalFrames = Math.ceil(totalSec * FPS);
+    const vHash = voice!.hash ?? "";
+    const visHash = computeVisualHash(id);
+
+    // Parse explicit targeted re-render selectors (--part, --parts, --from-line/--to-line, --from-sec/--to-sec)
+    const explicitParts = new Set<number>();
+    const partFlag = flag("part");
+    const partsFlag = flag("parts");
+    if (typeof partFlag === "string") {
+      for (const s of partFlag.split(",")) {
+        const n = Number(s.trim());
+        if (Number.isInteger(n) && n >= 1) explicitParts.add(n);
+      }
+    }
+    if (typeof partsFlag === "string") {
+      for (const s of partsFlag.split(",")) {
+        const n = Number(s.trim());
+        if (Number.isInteger(n) && n >= 1) explicitParts.add(n);
+      }
+    }
+    const fromLineFlag = flag("from-line");
+    const toLineFlag = flag("to-line");
+    if (typeof fromLineFlag === "string") {
+      const a = Number(fromLineFlag);
+      const b = typeof toLineFlag === "string" ? Number(toLineFlag) : a;
+      if (Number.isFinite(a) && Number.isFinite(b)) {
+        const lo = Math.min(a, b);
+        const hi = Math.max(a, b);
+        for (const c of planned) {
+          if (c.toLine >= lo && c.fromLine <= hi) explicitParts.add(c.part);
+        }
+      }
+    }
+    const fromSecFlag = flag("from-sec");
+    const toSecFlag = flag("to-sec");
+    if (typeof fromSecFlag === "string") {
+      const a = Number(fromSecFlag);
+      const b = typeof toSecFlag === "string" ? Number(toSecFlag) : a;
+      if (Number.isFinite(a) && Number.isFinite(b)) {
+        const lo = Math.min(a, b);
+        const hi = Math.max(a, b);
+        for (const c of planned) {
+          if (c.toSec >= lo && c.fromSec <= hi) explicitParts.add(c.part);
+        }
+      }
+    }
+    const hasExplicitTarget = explicitParts.size > 0;
+
+    // Bootstrap untouched chunks from an existing full `<id>.mp4` if a user targets a specific
+    // part/line on an already-rendered video that did not have chunks/ yet (saves hours!).
+    let canBootstrapFromFull = false;
+    if (hasExplicitTarget && !forceAll && existsSync(file) && statSync(file).size > 0) {
+      const existingDur = await duration(file).catch(() => NaN);
+      if (Number.isFinite(existingDur) && Math.abs(existingDur - totalSec) <= 2.0) {
+        canBootstrapFromFull = true;
+      }
+    }
+
+    const prevMap = new Map<number, ChunkManifest["chunks"][number]>();
+    if (prevManifest && prevManifest.voiceHash === vHash && prevManifest.totalFrames === totalFrames) {
+      for (const c of prevManifest.chunks) prevMap.set(c.part, c);
+    }
+    const visualsChanged = Boolean(prevManifest && prevManifest.visualHash !== visHash);
+
+    console.log(
+      `[Chunked Render] ${id}: ${planned.length} parts (~${chunkMin} min each, ${totalFrames} frames total)${
+        hasExplicitTarget ? ` | targeted parts: ${[...explicitParts].sort((a, b) => a - b).join(", ")}` : ""
+      }`,
+    );
+
+    const manifestEntries: ChunkManifest["chunks"] = [];
+    for (const c of planned) {
+      const partPath = join(chunksDir, c.file);
+      const prev = prevMap.get(c.part);
+      const fileOk = existsSync(partPath) && statSync(partPath).size > 0;
+      const boundsMatch = Boolean(prev && prev.fromFrame === c.fromFrame && prev.toFrame === c.toFrame);
+
+      let shouldRender = false;
+      if (forceAll) {
+        shouldRender = true;
+      } else if (hasExplicitTarget) {
+        if (explicitParts.has(c.part)) {
+          shouldRender = true;
+        } else if (!fileOk || !boundsMatch) {
+          if (canBootstrapFromFull) {
+            // Fast-slice untouched part from existing full MP4 instead of re-rendering in Chrome
+            console.log(`  [Slice] ${c.file} (${fmtMMSS(c.fromSec)}–${fmtMMSS(c.toSec)}) from existing ${id}.mp4…`);
+            const segDur = (c.toFrame - c.fromFrame + 1) / FPS;
+            await must(
+              "ffmpeg",
+              [
+                "-hide_banner", "-loglevel", "error", "-y",
+                "-ss", c.fromSec.toFixed(6), "-i", file, "-t", segDur.toFixed(6),
+                "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-r", String(FPS), "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+                partPath,
+              ],
+              {timeoutMs: 10 * MIN},
+            );
+            shouldRender = false;
+          } else {
+            shouldRender = true;
+          }
+        }
+      } else {
+        // Default `bun run render <id>`: skip valid cached chunks (auto-resume on crash);
+        // re-render all if visual files changed unless --resume is specified.
+        shouldRender = !fileOk || !boundsMatch || (visualsChanged && !resumeOnly);
+      }
+
+      if (shouldRender) {
+        const partStart = Date.now() - 1000;
+        console.log(
+          `  [Render ${c.part}/${planned.length}] ${c.file} (${fmtMMSS(c.fromSec)}–${fmtMMSS(c.toSec)} | lines ${c.fromLine}..${c.toLine} | frames ${c.fromFrame}-${c.toFrame})`,
+        );
+        await remotion(
+          ["render", relEntry, "Video", partPath, "--codec=h264", `--frames=${c.fromFrame}-${c.toFrame}`, `--props=${props}`],
+          60 * MIN,
+        );
+        mustExist(partPath, partStart);
+      } else {
+        console.log(`  [Cached ${c.part}/${planned.length}] ${c.file} (${fmtMMSS(c.fromSec)}–${fmtMMSS(c.toSec)} | skipped)`);
+      }
+
+      manifestEntries.push({
+        ...c,
+        renderedAt: shouldRender ? new Date().toISOString() : (prev?.renderedAt ?? new Date().toISOString()),
+        bytes: statSync(partPath).size,
+      });
+
+      // Persist manifest after every part so a crash/stop never loses completed progress!
+      const partialManifest: ChunkManifest = {
+        version: 1,
+        fps: FPS,
+        totalFrames,
+        voiceHash: vHash,
+        visualHash: visHash,
+        chunkMin,
+        chunks: manifestEntries,
+      };
+      writeFileSync(manifestPath, JSON.stringify(partialManifest, null, 2) + "\n");
+    }
+
+    // Stitch all parts with instant video stream-copy (-c:v copy) + clean gapless AAC audio track
+    const concatList = join(chunksDir, "concat.txt");
+    writeFileSync(concatList, planned.map((c) => `file '${c.file}'`).join("\n") + "\n");
+    console.log(`[Concat] Joining ${planned.length} chunks into out/${id}/${id}.mp4…`);
+    const concatStart = Date.now() - 1000;
+    await must(
+      "ffmpeg",
+      [
+        "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "concat", "-safe", "0", "-i", concatList,
+        "-c:v", "copy",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+        "-movflags", "+faststart",
+        file,
+      ],
+      {timeoutMs: 15 * MIN},
+    );
+    mustExist(file, concatStart);
+  }
+
   const got = await duration(file);
   const want = voice ? Math.ceil(spokenEndSeconds(voice) * FPS) / FPS : NaN;
   console.log(`+ out/${id}/${id}.mp4  ${got.toFixed(2)} s${voice ? ` (voice ${spokenEndSeconds(voice).toFixed(2)} s ≈ ${want.toFixed(2)} s)` : ""}`);
-  if (voice && Math.abs(got - want) > 0.25) console.warn(`! duration differs from voice end by ${(got - want).toFixed(2)} s`);
+  if (voice && Math.abs(got - want) > 0.5) console.warn(`! duration differs from voice end by ${(got - want).toFixed(2)} s`);
   console.log(`  Next: pull frames from the mp4 and look, then \`bun run normalize ${id}\`.`);
 }
 

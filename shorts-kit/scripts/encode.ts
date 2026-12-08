@@ -36,7 +36,7 @@ await must(
     // setparams retags the FRAMES: Remotion's iec61966-2-1 transfer otherwise rides through the filter graph and
     // wins over -color_trc in the output stream (seen with ffmpeg 8: color_transfer stayed iec61966-2-1).
     "-vf", "scale=in_range=full:out_range=tv:in_color_matrix=bt709:out_color_matrix=bt709,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
-    "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "18",
+    "-c:v", "libx264", "-profile:v", "high", "-preset", process.env.ENCODE_PRESET || "medium", "-crf", "18",
     "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
     // ffmpeg's -color_* flags do not all reach the H.264 VUI; tell x264 directly
     "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709:fullrange=off",
