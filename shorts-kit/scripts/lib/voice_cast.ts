@@ -17,8 +17,8 @@ export const BLENDS: {name: string; gender: "female" | "male"; age: Age; a: stri
   {name: "Bé Gái Nam Bộ", gender: "female", age: "child", a: "Thùy Dung", b: "Mỹ Duyên", weight: 0.6, about: "Bé gái miền Nam"},
   {name: "Ông Ngoại Nam Bộ", gender: "male", age: "elder", a: "Đức Trí", b: "Thái Sơn", weight: 0.6, about: "Nam lớn tuổi miền Nam"},
   {name: "Chú Nam Bộ", gender: "male", age: "adult", a: "Thái Sơn", b: "Đức Trí", weight: 0.65, about: "Nam trung niên miền Nam"},
-  {name: "Anh Trai Nam Bộ", gender: "male", age: "young", a: "Adam", b: "Minh Triết", weight: 0.6, about: "Nam trẻ miền Nam"},
-  {name: "Cu Tí Nam Bộ", gender: "male", age: "child", a: "Minh Triết", b: "Adam", weight: 0.6, about: "Bé trai miền Nam"},
+  {name: "Anh Trai Nam Bộ", gender: "male", age: "young", a: "Adam", b: "Thái Sơn", weight: 0.65, about: "Nam trẻ miền Nam"},
+  {name: "Cu Tí Nam Bộ", gender: "male", age: "child", a: "Adam", b: "Đức Trí", weight: 0.7, about: "Bé trai miền Nam"},
 ];
 
 /** Story-suited presets per region and gender, best storytellers first. */
@@ -28,7 +28,7 @@ const POOL: Record<Region, Record<Gender, string[]>> = {
     f: ["Ngọc Linh", "Quỳnh Anh", "Trúc Ly", "Ngọc Huyền", "Đoan Trang", "Mai Anh"],
   },
   nam: {
-    m: ["Thái Sơn", "Đức Trí", "Minh Triết", "Adam"],
+    m: ["Thái Sơn", "Đức Trí", "Adam"],
     f: ["Thục Đoan", "Mỹ Duyên", "Kim Thanh", "Thùy Dung", "Mai Bé Phương"],
   },
   trung: {

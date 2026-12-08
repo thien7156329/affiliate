@@ -236,12 +236,6 @@ export const VIENEU_VOICES: VoiceOption[] = [
     label: "Thục Đoan — Nữ · Nam · Kể chuyện (VieNeu AI)",
   },
   {
-    id: "vieneu:Minh Triết",
-    engine: "vieneu",
-    voice: "Minh Triết",
-    label: "Minh Triết — Nam · Nam · Tin tức (VieNeu AI)",
-  },
-  {
     id: "vieneu:Mỹ Duyên",
     engine: "vieneu",
     voice: "Mỹ Duyên",
