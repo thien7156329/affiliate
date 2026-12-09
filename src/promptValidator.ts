@@ -2,6 +2,7 @@ import { callAgy, isAgyEnabled } from "./agyClient.js";
 import {
   formatModelDisplayName,
   getValidatorModel,
+  GEMINI_NEON_MODEL,
   GEMINI_CARBON_MODEL,
   GEMINI_ARGON_MODEL,
 } from "./aiModelConfig.js";
@@ -346,6 +347,7 @@ ${cleanPrompt}
       const validatorModel = getValidatorModel();
       const candidateModels = [
         validatorModel,
+        GEMINI_NEON_MODEL,
         GEMINI_CARBON_MODEL,
         GEMINI_ARGON_MODEL,
       ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);

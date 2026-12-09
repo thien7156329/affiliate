@@ -4,7 +4,7 @@ import path from "path";
 import { exec, execSync } from "child_process";
 import { promisify } from "util";
 import { callAgy } from "./agyClient.js";
-import { getValidatorModel, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL } from "./aiModelConfig.js";
+import { getValidatorModel, GEMINI_NEON_MODEL, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL } from "./aiModelConfig.js";
 
 const execAsync = promisify(exec);
 
@@ -305,7 +305,7 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
 
   try {
     const projectRootDir = path.resolve(__dirname, "..");
-    const candidateModels = [model, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL].filter(
+    const candidateModels = [model, GEMINI_NEON_MODEL, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL].filter(
       (m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx
     );
     let rawResp = "";

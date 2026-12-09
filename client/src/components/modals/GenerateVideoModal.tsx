@@ -252,6 +252,8 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
   const inFlightRenderingPartsRef = useRef<Set<number>>(new Set());
   const debateAbortControllerRef = useRef<AbortController | null>(null);
   const pipelineAbortControllerRef = useRef<AbortController | null>(null);
+  const lastImageErrorRef = useRef<string>('');
+  const lastVideoErrorRef = useRef<string>('');
 
   const getDynamicSceneCount = () => {
     // The director's selection is authoritative. Extra saved prompt keys can be
@@ -1362,6 +1364,16 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
               ? initialProduct.images
               : (effectiveImageUrl ? [effectiveImageUrl] : []));
 
+        const totalScenes = getDynamicSceneCount();
+        const allPromptsList = Array.from({ length: totalScenes }, (_, idx) => {
+          const pNum = idx + 1;
+          return curPrompts[`prompt${pNum}`] || (pNum === 1 ? curPrompts.prompt : '') || '';
+        });
+        const allDialoguesList = Array.from({ length: totalScenes }, (_, idx) => {
+          const pNum = idx + 1;
+          return curPrompts[`dialogue${pNum}`] || '';
+        });
+
         const payload: any = {
           product_id: currentProductId || initialProduct?.id,
           product_name: productName.trim(),
@@ -1370,6 +1382,8 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
           scene_index: sIdx,
           prompt,
           dialogue,
+          all_prompts: allPromptsList,
+          all_dialogues: allDialoguesList,
           render_mode: 'browser',
           world_style: worldStyle,
           visual_style: visualStyle,
@@ -1402,6 +1416,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
 
       const data = await res.json();
       if (data.success && data.scene_image_url) {
+        lastImageErrorRef.current = '';
         showToast(`🎉 Đã vẽ xong ảnh Part ${partNum}!`);
         const cleanUrl = data.scene_image_url.split('?')[0];
         const freshUrl = `${cleanUrl}?t=${Date.now()}`;
@@ -1414,7 +1429,9 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
         await refreshPartsStatus();
         return true;
       } else {
-        showToast(`❌ Lỗi vẽ Part ${partNum}: ${data.error || 'Server error'}`);
+        const reason = data.error || 'Server không trả về URL ảnh (kiểm tra terminal backend)';
+        lastImageErrorRef.current = reason;
+        showToast(`❌ Lỗi vẽ Part ${partNum}: ${reason}`, 6000);
         return false;
       }
     } catch (err: any) {
@@ -1422,8 +1439,10 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
         showToast(`⛔ Đã hủy vẽ ảnh Part ${partNum}.`);
         return false;
       }
+      const reason = err?.message || String(err);
+      lastImageErrorRef.current = reason;
       await refreshPartsStatus().catch(() => {});
-      showToast(`❌ Lỗi: ${err.message}`);
+      showToast(`❌ Lỗi vẽ Part ${partNum}: ${reason}`, 6000);
       return false;
     } finally {
       setDrawingParts((prev) => {
@@ -1534,11 +1553,14 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
 
       const data = await res.json();
       if (data.success && data.video_url && data.video_path) {
+        lastVideoErrorRef.current = '';
         showToast(`🎉 Render video Part ${partNum} thành công!`);
         await refreshPartsStatus();
         return true;
       } else {
-        showToast(`❌ Lỗi render Part ${partNum}: ${data.error || 'Server chưa xác nhận video đã tải về local'}`);
+        const reason = data.error || 'Server chưa xác nhận video đã tải về local';
+        lastVideoErrorRef.current = reason;
+        showToast(`❌ Lỗi render Part ${partNum}: ${reason}`, 6000);
         return false;
       }
     } catch (err: any) {
@@ -1546,8 +1568,10 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
         showToast(`⛔ Đã hủy tiến trình render video Part ${partNum}.`);
         return false;
       }
+      const reason = err?.message || String(err);
+      lastVideoErrorRef.current = reason;
       await refreshPartsStatus().catch(() => {});
-      showToast(`❌ Lỗi: ${err.message}`);
+      showToast(`❌ Lỗi render Part ${partNum}: ${reason}`, 6000);
       return false;
     } finally {
       inFlightRenderingPartsRef.current.delete(partNum);
@@ -1759,9 +1783,11 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
         const customRef = refSource === -99
           ? (idx === 0 ? -1 : idx - 1)
           : (refSource === -98 ? (idx === 0 ? -1 : 0) : refSource);
+
         const success = await handleRedrawSingleImage(idx + 1, customRef, feedback);
-        if (!success) {
-          throw new Error(`Tạo ảnh Part ${idx + 1} thất bại. Đã dừng batch.`);
+        if (!success && !isAbortRequested.current) {
+          const detail = lastImageErrorRef.current ? ` — Nguyên nhân: ${lastImageErrorRef.current}` : '';
+          throw new Error(`Tạo ảnh Part ${idx + 1} thất bại${detail}`);
         }
       }
       if (!isAbortRequested.current) {
@@ -1789,10 +1815,25 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
           showToast('⛔ Đã dừng render video hàng loạt.');
           break;
         }
-        const success = await handleRenderSingleVideo(idx + 1);
-        if (!success) {
+        let success = false;
+        const MAX_BATCH_VID_RETRIES = 2;
+        for (let attempt = 1; attempt <= MAX_BATCH_VID_RETRIES; attempt++) {
+          if (isAbortRequested.current) break;
+          if (attempt > 1) {
+            showToast(`🔄 Video Part ${idx + 1} lỗi, tự động thử lại lần ${attempt}/${MAX_BATCH_VID_RETRIES}...`);
+            setPipelineStatusText(`🔄 Tự động render lại video Part ${idx + 1} (lần ${attempt}/${MAX_BATCH_VID_RETRIES})...`);
+            await new Promise((r) => setTimeout(r, 5000));
+            if (isAbortRequested.current) break;
+          }
+          success = await handleRenderSingleVideo(idx + 1);
+          if (success) break;
+        }
+        if (!success && !isAbortRequested.current) {
           completedAll = false;
-          showToast(`⛔ Đã dừng quy trình vì Part ${idx + 1} chưa tạo xong video! Vui lòng kiểm tra lại.`);
+          const detail = lastVideoErrorRef.current ? ` — Nguyên nhân: ${lastVideoErrorRef.current}` : '';
+          const msg = `Part ${idx + 1} render video thất bại sau ${MAX_BATCH_VID_RETRIES} lần thử${detail}`;
+          showToast(`⛔ ${msg}`, 7000);
+          setPipelineStatusText(`❌ Lỗi: ${msg}`);
           break;
         }
       }
@@ -1940,10 +1981,12 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
         const customRef = refSource === -99
           ? (idx === 0 ? -1 : idx - 1)
           : (refSource === -98 ? (idx === 0 ? -1 : 0) : refSource);
+
         showToast(`Step 2/4: 🎨 Đang vẽ ảnh Part ${partNum}/${totalScenes}...`);
         const imageSuccess = await handleRedrawSingleImage(partNum, customRef, feedback);
         if (!imageSuccess) {
-          throw new Error(`Ảnh Part ${partNum} tạo thất bại. Không render video để tránh dùng ảnh stale/fallback.`);
+          const detail = lastImageErrorRef.current ? ` — Nguyên nhân: ${lastImageErrorRef.current}` : '';
+          throw new Error(`Ảnh Part ${partNum} tạo thất bại${detail}`);
         }
       }
 
@@ -1952,10 +1995,25 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
       for (let idx = 0; idx < totalScenes; idx++) {
         if (isAbortRequested.current) throw new Error('Đã dừng quy trình.');
         const partNum = idx + 1;
-        showToast(`Step 3/4: 🎬 Đang render video Part ${partNum}/${totalScenes}...`);
-        const success = await handleRenderSingleVideo(partNum);
+
+        let success = false;
+        const MAX_VID_RETRIES = 2;
+        for (let attempt = 1; attempt <= MAX_VID_RETRIES; attempt++) {
+          if (isAbortRequested.current) throw new Error('Đã dừng quy trình.');
+          if (attempt === 1) {
+            showToast(`Step 3/4: 🎬 Đang render video Part ${partNum}/${totalScenes}...`);
+          } else {
+            showToast(`🔄 Video Part ${partNum} gặp lỗi, tự động thử lại lần ${attempt}/${MAX_VID_RETRIES}...`);
+            setPipelineStatusText(`🔄 Tự động render lại video Part ${partNum} (lần ${attempt}/${MAX_VID_RETRIES})...`);
+            await new Promise((r) => setTimeout(r, 5000));
+            if (isAbortRequested.current) throw new Error('Đã dừng quy trình.');
+          }
+          success = await handleRenderSingleVideo(partNum);
+          if (success) break;
+        }
         if (!success) {
-          throw new Error(`Part ${partNum} chưa tạo xong video hoặc tải về thất bại. Đã dừng flow để đảm bảo tính liên tục!`);
+          const detail = lastVideoErrorRef.current ? ` — Nguyên nhân: ${lastVideoErrorRef.current}` : '';
+          throw new Error(`Video Part ${partNum} thất bại sau ${MAX_VID_RETRIES} lần thử${detail}`);
         }
       }
 

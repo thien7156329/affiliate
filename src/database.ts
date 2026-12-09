@@ -17,6 +17,11 @@ const DB_PATH = path.resolve(__dirname, "../data/products.db");
 
 // ── Singleton connection ────────────────────────────────────────────────────────
 let _db: Database.Database | null = null;
+let _onDbMutation: (() => void) | null = null;
+
+export function setOnDbMutation(cb: (() => void) | null): void {
+  _onDbMutation = cb;
+}
 
 export function getDb(): Database.Database {
   if (!_db) {
@@ -240,6 +245,7 @@ export function createProduct(data: Partial<Product> & { id: string; name: strin
     updated_at: data.updated_at || nowIso,
   });
 
+  _onDbMutation?.();
   return findProductById(data.id)!;
 }
 
@@ -294,6 +300,7 @@ export function updateProduct(id: string, updates: Partial<Product>): Product | 
   if (setClauses.length === 0) return rowToProduct(existing);
 
   db.prepare(`UPDATE products SET ${setClauses.join(", ")} WHERE id = @id`).run(params);
+  _onDbMutation?.();
   return findProductById(id);
 }
 
@@ -303,6 +310,7 @@ export function updateProduct(id: string, updates: Partial<Product>): Product | 
 export function deleteProduct(id: string): boolean {
   const db = getDb();
   const info = db.prepare(`DELETE FROM products WHERE id = ?`).run(id);
+  if (info.changes > 0) _onDbMutation?.();
   return info.changes > 0;
 }
 

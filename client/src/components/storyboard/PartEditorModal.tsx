@@ -1155,13 +1155,13 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', marginBottom: '8px', flexWrap: 'wrap' }}>
               <div>
                 <div style={{ fontSize: '13px', fontWeight: 700, color: '#34d399', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>🤖 Sửa lại video bằng AI Agent Argon 4.0 · Part {partNum}</span>
+                  <span>🤖 Sửa lại video bằng AI Agent Neon 4.0 · Part {partNum}</span>
                   <span style={{ fontSize: '10px', background: 'rgba(16,185,129,0.2)', color: '#6ee7b7', padding: '1px 7px', borderRadius: '999px', fontWeight: 700 }}>
-                    gemini-4-argon-low
+                    gemini-4-neon-low
                   </span>
                 </div>
                 <div style={{ fontSize: '10.5px', color: 'var(--muted)', marginTop: '2px' }}>
-                  Nhập nội dung lỗi cần sửa — AI Agent Argon 4.0 sẽ tạo <b>phiên bản mới</b> từ bản sửa và đặt làm <b>★ Video chính</b> (bản cũ vẫn giữ nguyên ở danh sách trên để bạn xóa thủ công 🗑️ nếu không ưng ý).
+                  Nhập nội dung lỗi cần sửa — AI Agent Neon 4.0 sẽ tạo <b>phiên bản mới</b> từ bản sửa và đặt làm <b>★ Video chính</b> (bản cũ vẫn giữ nguyên ở danh sách trên để bạn xóa thủ công 🗑️ nếu không ưng ý).
                 </div>
               </div>
 

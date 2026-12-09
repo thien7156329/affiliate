@@ -21,15 +21,15 @@ export const DEFAULT_AI_MODELS: ActiveAiModelsState = {
     role: 'Sáng tác kịch bản 3D',
   },
   ai2: {
-    id: 'gemini-4-argon-low',
-    name: 'AI 2 (Gemini 4 Argon Low)',
-    label: 'Gemini 4 Argon Low',
+    id: 'gemini-4-neon-low',
+    name: 'AI 2 (Gemini 4 Neon Low)',
+    label: 'Gemini 4 Neon Low',
     role: 'Kiểm định tiêu chí & bố cục',
   },
   validator: {
-    id: 'gemini-4-argon-low',
-    name: 'Hệ Thống Kiểm Định (Gemini 4 Argon Low)',
-    label: 'Gemini 4 Argon Low',
+    id: 'gemini-4-neon-low',
+    name: 'Hệ Thống Kiểm Định (Gemini 4 Neon Low)',
+    label: 'Gemini 4 Neon Low',
     role: 'Kiểm định an toàn Veo 3',
   },
 };

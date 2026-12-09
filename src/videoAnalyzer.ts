@@ -11,7 +11,7 @@ import fs from "fs";
 import path from "path";
 import { execSync } from "child_process";
 import { callAgy, isAgyEnabled, AGY_DEFAULT_MODEL } from "./agyClient.js";
-import { GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL } from "./aiModelConfig.js";
+import { GEMINI_NEON_MODEL, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL } from "./aiModelConfig.js";
 
 export interface DialogueSegment {
   id?: string;
@@ -84,7 +84,7 @@ Rules:
 Script:
 "${providedScript || "Phim hoạt hình ngắn 60s"}"`;
 
-      const candidateModels = [AGY_DEFAULT_MODEL, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL].filter(
+      const candidateModels = [AGY_DEFAULT_MODEL, GEMINI_NEON_MODEL, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL].filter(
         (m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx
       );
       let rawText = "";

@@ -7,19 +7,41 @@
  */
 
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 import axios from "axios";
 import { randomUUID } from "crypto";
-import { ensureChromeRunning, createBackgroundPage, getFrontmostApp, restoreUserFocus, toHostPath, GEMINI_QUOTA_PHRASES } from "./veoAutomation.js";
+import {
+  ensureChromeRunning,
+  createBackgroundPage,
+  getFrontmostApp,
+  restoreUserFocus,
+  toHostPath,
+  GEMINI_QUOTA_PHRASES,
+} from "./veoAutomation.js";
 import { optimizeImageBuffer } from "./imageOptimizer.js";
-import { normalizeVisualStyle, sanitizePromptForVisualStyle } from "./worldStyles.js";
+import {
+  normalizeVisualStyle,
+  sanitizePromptForVisualStyle,
+} from "./worldStyles.js";
 import { sanitizePromptForVeoPolicy } from "./promptValidator.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DOWNLOADS_DIR = path.resolve(__dirname, "../data/downloads");
 const CHROME_DEBUG_PORT = process.env.CHROME_DEBUG_PORT || "9222";
 const GEMINI_URL = "https://gemini.google.com/app";
+
+// Serialize Gemini Web image generation so two tabs NEVER fight for active-tab focus inside ChromeAuto
+let sceneImageGenQueue: Promise<any> = Promise.resolve();
+function withSceneImageLock<T>(fn: () => Promise<T>): Promise<T> {
+  const next = sceneImageGenQueue.then(fn, fn);
+  sceneImageGenQueue = next.then(
+    () => {},
+    () => {},
+  );
+  return next;
+}
 
 export interface SceneImageResult {
   sceneIndex: number;
@@ -42,7 +64,10 @@ export interface AllSceneImagesResult {
 /**
  * Downloads a remote image URL to a local temporary file for uploading to Gemini.
  */
-export async function downloadLocalCopy(imageUrl: string, tempDir: string = DOWNLOADS_DIR): Promise<string | null> {
+export async function downloadLocalCopy(
+  imageUrl: string,
+  tempDir: string = DOWNLOADS_DIR,
+): Promise<string | null> {
   if (!imageUrl) return null;
   if (fs.existsSync(imageUrl)) return imageUrl;
 
@@ -60,10 +85,19 @@ export async function downloadLocalCopy(imageUrl: string, tempDir: string = DOWN
       fetchUrl = `http://127.0.0.1:${port}${imageUrl}`;
     }
 
-    const response = await axios.get(fetchUrl, { responseType: "arraybuffer", timeout: 15000 });
-    const rawContentType = String(response.headers["content-type"] ?? "image/jpeg");
+    const response = await axios.get(fetchUrl, {
+      responseType: "arraybuffer",
+      timeout: 15000,
+    });
+    const rawContentType = String(
+      response.headers["content-type"] ?? "image/jpeg",
+    );
     const mime = rawContentType.split(";")[0].trim().toLowerCase();
-    const cleanExt = mime.split("/")[1]?.replace(/[^a-z0-9]/gi, "").toLowerCase() || "jpg";
+    const cleanExt =
+      mime
+        .split("/")[1]
+        ?.replace(/[^a-z0-9]/gi, "")
+        .toLowerCase() || "jpg";
     const ext = cleanExt === "jpeg" ? "jpg" : cleanExt;
     const rawBuffer = Buffer.from(response.data);
     const { buffer, ext: optimizedExt } = await optimizeImageBuffer(rawBuffer, {
@@ -86,11 +120,13 @@ export async function downloadLocalCopy(imageUrl: string, tempDir: string = DOWN
  */
 export async function downloadMultipleLocalCopies(
   imageUrls: string | string[],
-  tempDir: string = DOWNLOADS_DIR
+  tempDir: string = DOWNLOADS_DIR,
 ): Promise<string[]> {
   const urls = Array.isArray(imageUrls)
     ? imageUrls.filter((u) => typeof u === "string" && u.trim().length > 0)
-    : (imageUrls && typeof imageUrls === "string" && imageUrls.trim().length > 0 ? [imageUrls] : []);
+    : imageUrls && typeof imageUrls === "string" && imageUrls.trim().length > 0
+      ? [imageUrls]
+      : [];
 
   const results: string[] = [];
   for (const url of urls) {
@@ -100,7 +136,9 @@ export async function downloadMultipleLocalCopies(
         results.push(local);
       }
     } catch (e: any) {
-      console.warn(`⚠️ [SceneImgGen] Failed to prepare reference image ${url}: ${e.message}`);
+      console.warn(
+        `⚠️ [SceneImgGen] Failed to prepare reference image ${url}: ${e.message}`,
+      );
     }
   }
   return results;
@@ -118,18 +156,22 @@ export function buildDetailedSceneImagePrompt(
   referenceLabel: string = "Scene 1",
   redrawInstructions?: string,
   visualStyle: string = "real",
-  hasAttachedReference: boolean = true
+  hasAttachedReference: boolean = true,
 ): string {
   // "raw": the caller (story style) wrote the full single-image prompt itself — no 2x3 storyboard grid.
   if (visualStyle === "raw") {
-    return redrawInstructions?.trim() ? `${scenePrompt}\n\nREVISION NOTE: ${redrawInstructions.trim()}` : scenePrompt;
+    return redrawInstructions?.trim()
+      ? `${scenePrompt}\n\nREVISION NOTE: ${redrawInstructions.trim()}`
+      : scenePrompt;
   }
   const mode = normalizeVisualStyle(visualStyle);
   const isReal = mode === "real";
   const isStickman = mode === "stickman";
-  const refText = referenceLabel.toLowerCase().includes("reference") || referenceLabel.toLowerCase().includes("image")
-    ? referenceLabel
-    : `${referenceLabel} reference image`;
+  const refText =
+    referenceLabel.toLowerCase().includes("reference") ||
+    referenceLabel.toLowerCase().includes("image")
+      ? referenceLabel
+      : `${referenceLabel} reference image`;
 
   // 1. Clean out any Vietnamese dialogue leakage, DUB_TIMELINE, and legacy boilerplate from the visual prompt
   let cleanPrompt = scenePrompt;
@@ -137,7 +179,9 @@ export function buildDetailedSceneImagePrompt(
     cleanPrompt = cleanPrompt.split(/THOẠI TIẾNG VIỆT:/i)[0].trim();
   }
   // Strip DUB_TIMELINE (video timeline codes have no place in a static storyboard image)
-  cleanPrompt = cleanPrompt.replace(/DUB_TIMELINE:[\s\S]*?(?=\n\n|$)/gi, '').trim();
+  cleanPrompt = cleanPrompt
+    .replace(/DUB_TIMELINE:[\s\S]*?(?=\n\n|$)/gi, "")
+    .trim();
 
   // 2. Sanitize prompt according to visualStyle ("real" vs "3d" vs "stickman") and Veo 3 / Imagen 3 safety policies
   cleanPrompt = sanitizePromptForVisualStyle(cleanPrompt, mode);
@@ -184,6 +228,188 @@ export function buildDetailedSceneImagePrompt(
 }
 
 /**
+ * Extracts character names from a scene's prompt + dialogue so later scenes can
+ * automatically pull visual reference from earlier scenes when a character returns
+ * after being absent in intermediate scenes (e.g., Character A in Scene 1, absent in 2-3, returns in 4).
+ */
+export function extractSceneCharacterNames(
+  prompt: string = "",
+  dialogue: string = "",
+): string[] {
+  const names = new Set<string>();
+  const skip = new Set([
+    "foreground",
+    "midground",
+    "background",
+    "camera",
+    "lighting",
+    "setting",
+    "screen-left",
+    "screen-right",
+    "center",
+    "left",
+    "right",
+    "single",
+    "panel",
+    "scene",
+    "part",
+    "shot",
+    "frame",
+    "audio",
+    "sfx",
+    "note",
+    "director",
+    "style",
+    "mood",
+    "color",
+    "prompt",
+    "dialogue",
+    "narrator",
+    "voiceover",
+    "lời dẫn",
+    "người kể",
+    "dẫn chuyện",
+    "thoại tiếng việt",
+    "ultra-photorealistic",
+    "cinematic",
+    "vertical",
+    "wide",
+    "medium",
+    "close-up",
+  ]);
+
+  const addCandidate = (raw: string) => {
+    const cleaned = raw
+      .replace(/^[\s\-•*\d.)]+/, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!cleaned || cleaned.length < 2 || cleaned.length > 40) return;
+    const lower = cleaned.toLowerCase();
+    if (skip.has(lower)) return;
+    if (/^\d+$/.test(cleaned)) return;
+    names.add(cleaned);
+  };
+
+  // 1) Dialogue speaker lines: "Lương Thế Vinh: ..."
+  for (const line of String(dialogue || "").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-ZÀ-Ỹ][^\n:()[\]"]{1,35}?)\s*:/);
+    if (m?.[1]) addCandidate(m[1]);
+  }
+
+  // 2) Embedded dialogue inside prompt ("THOẠI TIẾNG VIỆT:")
+  const p = String(prompt || "");
+  if (/THOẠI TIẾNG VIỆT:/i.test(p)) {
+    const dlgPart = p.split(/THOẠI TIẾNG VIỆT:/i)[1] || "";
+    for (const line of dlgPart.split(/\r?\n/)) {
+      const dm = line.match(/^\s*([A-ZÀ-Ỹ][^\n:()[\]"]{1,35}?)\s*:/);
+      if (dm?.[1]) addCandidate(dm[1]);
+    }
+  }
+
+  // 3) Prompt character descriptions with parenthetical age/appearance: "Lương Thế Vinh (~45yo ...)"
+  const parenRegex =
+    /(?:^|[\n.,;:]\s*(?:screen-left:|screen-right:|center:|midground:|foreground:)?\s*)([A-ZÀ-Ỹ][A-Za-zÀ-ỹ0-9'’-]+(?:\s+[A-ZÀ-Ỹ][A-Za-zÀ-ỹ0-9'’-]+){0,3})\s*\(/g;
+  let m: RegExpExecArray | null;
+  while ((m = parenRegex.exec(p)) !== null) {
+    addCandidate(m[1]);
+  }
+
+  return Array.from(names);
+}
+
+/**
+ * For a given sceneIndex, checks if any recurring character in this scene is missing from
+ * the already-attached scene reference(s). If so, scans earlier generated scenes (sceneIndex-1 -> 0)
+ * on disk to find the most recent scene where that character appeared, and returns those paths + labels.
+ */
+function findMissingCharacterSceneRefs(params: {
+  sceneIndex: number;
+  scenePrompt: string;
+  dialogue?: string;
+  allPrompts?: string[];
+  allDialogues?: string[];
+  outputDir: string;
+  alreadyIncludedSceneIndices: Set<number>;
+  maxExtraRefs?: number;
+}): Array<{ sceneIndex: number; imagePath: string; characters: string[] }> {
+  const {
+    sceneIndex,
+    scenePrompt,
+    dialogue,
+    allPrompts,
+    allDialogues,
+    outputDir,
+    alreadyIncludedSceneIndices,
+    maxExtraRefs = 2,
+  } = params;
+
+  if (
+    sceneIndex <= 0 ||
+    !Array.isArray(allPrompts) ||
+    allPrompts.length === 0
+  ) {
+    return [];
+  }
+
+  const currentChars = extractSceneCharacterNames(
+    scenePrompt || allPrompts[sceneIndex] || "",
+    dialogue || allDialogues?.[sceneIndex] || "",
+  );
+  if (currentChars.length === 0) return [];
+
+  const sceneTextAt = (idx: number) =>
+    `${allPrompts[idx] || ""}\n${allDialogues?.[idx] || ""}`.toLowerCase();
+
+  // Characters already visually covered by the attached scene reference(s)
+  const coveredTexts = Array.from(alreadyIncludedSceneIndices).map(sceneTextAt);
+  const missingChars = currentChars.filter((ch) => {
+    const lc = ch.toLowerCase();
+    return !coveredTexts.some((txt) => txt.includes(lc));
+  });
+  if (missingChars.length === 0) return [];
+
+  // Map earlier sceneIndex -> { imagePath, characters[] }
+  const matchedByScene = new Map<
+    number,
+    { sceneIndex: number; imagePath: string; characters: string[] }
+  >();
+
+  for (const ch of missingChars) {
+    const lc = ch.toLowerCase();
+    for (let k = sceneIndex - 1; k >= 0; k--) {
+      if (alreadyIncludedSceneIndices.has(k)) continue;
+      if (!sceneTextAt(k).includes(lc)) continue;
+
+      const cPng = path.join(outputDir, `scene_${k + 1}.png`);
+      const cJpg = path.join(outputDir, `scene_${k + 1}.jpg`);
+      const foundPath = fs.existsSync(cPng)
+        ? cPng
+        : fs.existsSync(cJpg)
+          ? cJpg
+          : null;
+      if (!foundPath) continue;
+
+      const existing = matchedByScene.get(k);
+      if (existing) {
+        if (!existing.characters.includes(ch)) existing.characters.push(ch);
+      } else {
+        matchedByScene.set(k, {
+          sceneIndex: k,
+          imagePath: foundPath,
+          characters: [ch],
+        });
+      }
+      break; // Found the most recent earlier scene with this character
+    }
+  }
+
+  // Sort by most recent scene first, cap at maxExtraRefs
+  return Array.from(matchedByScene.values())
+    .sort((a, b) => b.sceneIndex - a.sceneIndex)
+    .slice(0, maxExtraRefs);
+}
+
+/**
  * Generates a single scene keyframe image via Gemini Web automation.
  */
 export async function generateSingleSceneImage(
@@ -196,14 +422,17 @@ export async function generateSingleSceneImage(
   dialogue?: string,
   referenceLabel: string = "Scene 1",
   redrawInstructions?: string,
-  visualStyle: string = "real"
+  visualStyle: string = "real",
+  isAborted?: () => boolean,
 ): Promise<SceneImageResult> {
   const startTime = Date.now();
   let page: any = null;
 
   try {
     page = await createBackgroundPage(browser);
-    console.log(`🎨 [SceneImgGen-Scene ${sceneIndex + 1}] Opened tab for scene image generation...`);
+    console.log(
+      `🎨 [SceneImgGen-Scene ${sceneIndex + 1}] Opened tab for scene image generation...`,
+    );
 
     // Intercept image network responses
     let capturedBlobOrUrl: string | null = null;
@@ -213,14 +442,22 @@ export async function generateSingleSceneImage(
       if (!isPromptSubmitted) return;
       const url = response.url();
       const ct = response.headers()["content-type"] || "";
+      const isAvatarOrIcon =
+        url.includes("googleusercontent.com/a/") ||
+        url.includes("googleusercontent.com/ogw/") ||
+        url.includes("=s32") ||
+        url.includes("=s64");
       if (
+        !isAvatarOrIcon &&
         ct.includes("image/") &&
-        (url.includes("googleusercontent") || url.includes("aiusercontent") || url.includes("lh3.googleusercontent"))
+        (url.includes("/rd-gg-dl/") ||
+          url.includes("/gg/") ||
+          url.includes("aiusercontent"))
       ) {
-        if (!capturedBlobOrUrl) {
-          capturedBlobOrUrl = url;
-          console.log(`📸 [SceneImgGen-Scene ${sceneIndex + 1}] Intercepted generated image URL: ${url.slice(0, 80)}...`);
-        }
+        capturedBlobOrUrl = url;
+        console.log(
+          `📸 [SceneImgGen-Scene ${sceneIndex + 1}] Intercepted generated image URL: ${url.slice(0, 80)}...`,
+        );
       }
     });
 
@@ -229,8 +466,13 @@ export async function generateSingleSceneImage(
     // 1. Click "New chat" to isolate context
     try {
       await page.evaluate(() => {
-        const btn = (document.querySelector('[data-test-id="new-chat-button"]') as HTMLElement) ||
-          (Array.from(document.querySelectorAll("a, button, [role='button']")).find((el) => {
+        const btn =
+          (document.querySelector(
+            '[data-test-id="new-chat-button"]',
+          ) as HTMLElement) ||
+          (Array.from(
+            document.querySelectorAll("a, button, [role='button']"),
+          ).find((el) => {
             const text = (el.textContent || "").toLowerCase();
             return (
               text.includes("new chat") ||
@@ -243,32 +485,49 @@ export async function generateSingleSceneImage(
       await new Promise((r) => setTimeout(r, 2000));
     } catch {}
 
-    const inputSelector = 'rich-textarea [contenteditable="true"], textarea, [contenteditable="true"]';
+    const inputSelector =
+      'rich-textarea [contenteditable="true"], textarea, [contenteditable="true"]';
     await page.waitForSelector(inputSelector, { timeout: 30000 });
 
     // 2. Upload reference image(s) (original reference image + previous scene for continuity)
     const pathsToUpload: string[] = Array.isArray(referenceImagePaths)
       ? referenceImagePaths.filter((p) => p && fs.existsSync(p))
-      : (referenceImagePaths && fs.existsSync(referenceImagePaths) ? [referenceImagePaths] : []);
+      : referenceImagePaths && fs.existsSync(referenceImagePaths)
+        ? [referenceImagePaths]
+        : [];
 
     if (pathsToUpload.length > 0) {
       const prevApp = getFrontmostApp();
-      console.log(`📤 [SceneImgGen-Scene ${sceneIndex + 1}] Uploading ${pathsToUpload.length} reference image(s) for character & visual continuity...`);
+      console.log(
+        `📤 [SceneImgGen-Scene ${sceneIndex + 1}] Uploading ${pathsToUpload.length} reference image(s) for character & visual continuity...`,
+      );
       try {
         // Click upload button (+)
         await page.evaluate(() => {
           const btn =
-            (document.querySelector('button[aria-label*="Nội dung tải lên"]') as HTMLButtonElement) ||
-            (document.querySelector('button[aria-label*="Upload"]') as HTMLButtonElement) ||
-            (document.querySelector('button[aria-label*="công cụ"]') as HTMLButtonElement) ||
+            (document.querySelector(
+              'button[aria-label*="Nội dung tải lên"]',
+            ) as HTMLButtonElement) ||
+            (document.querySelector(
+              'button[aria-label*="Upload"]',
+            ) as HTMLButtonElement) ||
+            (document.querySelector(
+              'button[aria-label*="công cụ"]',
+            ) as HTMLButtonElement) ||
             (Array.from(document.querySelectorAll("button")).find(
               (b) =>
                 b.innerHTML.includes("plus") ||
                 b.getAttribute("aria-label")?.includes("Nội dung tải lên") ||
-                b.getAttribute("aria-label")?.includes("Upload")
+                b.getAttribute("aria-label")?.includes("Upload"),
             ) as HTMLButtonElement);
           if (btn) {
-            btn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+            btn.dispatchEvent(
+              new MouseEvent("click", {
+                bubbles: true,
+                cancelable: true,
+                view: window,
+              }),
+            );
           }
         });
         restoreUserFocus(prevApp);
@@ -280,12 +539,50 @@ export async function generateSingleSceneImage(
         await new Promise((r) => setTimeout(r, 600));
 
         // Wait for file input (specifically image input that supports multiple files)
-        const fileInput = await page.waitForSelector('input[type="file"][accept*="image"], input[type="file"]', { timeout: 10000 });
+        // Gemini mounts 3 hidden file inputs after (+): pick the IMAGE one (accept="image/*,video/*").
+        // A combined selector returns the first in DOM order = the documents input, which made uploads flaky.
+        const fileInput =
+          (await page
+            .waitForSelector('input[type="file"][accept*="image"]', {
+              timeout: 8000,
+            })
+            .catch(() => null)) ||
+          (await page.waitForSelector('input[type="file"]', { timeout: 4000 }));
         if (fileInput) {
-          const hostPaths = pathsToUpload.map(toHostPath);
+          // Compress oversized PNGs (>1.5 MB, e.g. 8MB scene_1.png) into fast JPEG copies so Gemini upload never stalls
+          const uploadReadyPaths: string[] = [];
+          for (const p of pathsToUpload) {
+            try {
+              const stat = fs.statSync(p);
+              if (stat.size > 1_500_000) {
+                const { default: sharp } = await import("sharp");
+                const compactPath = path.join(
+                  os.tmpdir(),
+                  `gemini_ref_compact_${path.basename(p, path.extname(p))}_${Date.now()}.jpg`,
+                );
+                await sharp(p)
+                  .resize(1600, 1600, {
+                    fit: "inside",
+                    withoutEnlargement: true,
+                  })
+                  .jpeg({ quality: 86 })
+                  .toFile(compactPath);
+                uploadReadyPaths.push(compactPath);
+                console.log(
+                  `🗜️  [SceneImgGen-Scene ${sceneIndex + 1}] Compressed ${path.basename(p)} (${(stat.size / 1024 / 1024).toFixed(1)}MB -> ${(fs.statSync(compactPath).size / 1024).toFixed(0)}KB) for fast Gemini upload`,
+                );
+                continue;
+              }
+            } catch {}
+            uploadReadyPaths.push(p);
+          }
+
+          const hostPaths = uploadReadyPaths.map(toHostPath);
           await (fileInput as any).uploadFile(...hostPaths);
           restoreUserFocus(prevApp);
-          console.log(`✅ [SceneImgGen-Scene ${sceneIndex + 1}] Attached ${pathsToUpload.length} image(s). Waiting 4.5s for thumbnail preview...`);
+          console.log(
+            `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Attached ${uploadReadyPaths.length} image(s). Waiting 4.5s for thumbnail preview...`,
+          );
           await new Promise((r) => setTimeout(r, 4500));
 
           // Close any open menu overlay
@@ -293,7 +590,9 @@ export async function generateSingleSceneImage(
           await new Promise((r) => setTimeout(r, 400));
         }
       } catch (uploadErr: any) {
-        console.warn(`⚠️  [SceneImgGen-Scene ${sceneIndex + 1}] Upload failed: ${uploadErr.message}`);
+        console.warn(
+          `⚠️  [SceneImgGen-Scene ${sceneIndex + 1}] Upload failed: ${uploadErr.message}`,
+        );
       } finally {
         restoreUserFocus(prevApp);
         await page.keyboard.press("Escape").catch(() => {});
@@ -311,7 +610,10 @@ export async function generateSingleSceneImage(
       }
     }
 
-    const hasPreviousScene = pathsToUpload.length > 1 || sceneIndex > 0 || Boolean(referenceLabel && referenceLabel !== "Scene 1");
+    const hasPreviousScene =
+      pathsToUpload.length > 1 ||
+      sceneIndex > 0 ||
+      Boolean(referenceLabel && referenceLabel !== "Scene 1");
     const fullPrompt = buildDetailedSceneImagePrompt(
       cleanScenePrompt,
       sceneIndex,
@@ -320,211 +622,505 @@ export async function generateSingleSceneImage(
       referenceLabel,
       redrawInstructions,
       visualStyle,
-      pathsToUpload.length > 0
+      pathsToUpload.length > 0,
     );
     const prevAppTyping = getFrontmostApp();
-    console.log(`✏️  [SceneImgGen-Scene ${sceneIndex + 1}] Typing detailed scene prompt (Ref: ${referenceLabel || "Auto"}${redrawInstructions ? ` | Note: "${redrawInstructions.slice(0, 50)}..."` : ""})...`);
+    console.log(
+      `✏️  [SceneImgGen-Scene ${sceneIndex + 1}] Typing detailed scene prompt (Ref: ${referenceLabel || "Auto"}${redrawInstructions ? ` | Note: "${redrawInstructions.slice(0, 50)}..."` : ""})...`,
+    );
 
-    await page.evaluate((sel: string, text: string) => {
-      const el = document.querySelector(sel) as HTMLElement;
-      if (el) {
-        el.focus();
-        el.innerText = text;
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    }, inputSelector, fullPrompt);
+    await page.evaluate(
+      (sel: string, text: string) => {
+        const el = document.querySelector(sel) as HTMLElement;
+        if (el) {
+          el.focus();
+          el.innerText = text;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      },
+      inputSelector,
+      fullPrompt,
+    );
     restoreUserFocus(prevAppTyping);
 
-    // Record existing generated images BEFORE submitting prompt to reliably detect the new image
-    const initialGeneratedCount = await page.evaluate(() => {
+    // Record existing generated image srcs BEFORE submitting prompt so we NEVER get fooled by counts
+    const initialImageSrcs: string[] = await page.evaluate(() => {
       const imgs = Array.from(
-        document.querySelectorAll("button.image-button img, single-image img, generated-image img")
+        document.querySelectorAll(
+          "button.image-button img, single-image img, generated-image img",
+        ),
       ) as HTMLImageElement[];
-      return imgs.filter(
-        (img) =>
-          !img.closest("user-query, .user-query, rich-textarea, uploader-file, .file-preview") &&
-          img.naturalWidth > 200
-      ).length;
+      return imgs
+        .filter(
+          (img) =>
+            !img.closest(
+              "user-query, .user-query, rich-textarea, uploader-file, .file-preview",
+            ) &&
+            img.naturalWidth > 200 &&
+            Boolean(img.src),
+        )
+        .map((img) => img.src);
     });
-    console.log(`📊 [SceneImgGen-Scene ${sceneIndex + 1}] Existing model generated images before submit: ${initialGeneratedCount}`);
+    const initialGeneratedCount = initialImageSrcs.length;
+    console.log(
+      `📊 [SceneImgGen-Scene ${sceneIndex + 1}] Existing model generated images before submit: ${initialGeneratedCount}`,
+    );
 
-    // 4. Click Send / Generate
-    await page.evaluate(() => {
-      // 1. Search strictly inside the input area container first
-      const inputArea = document.querySelector('input-area-v2, .input-area, .chat-input-container, input-container, fieldset.input-area-container');
-      if (inputArea) {
-        const areaSendBtn = inputArea.querySelector(
-          '.send-button button, .send-button-container button, gem-icon-button.send-button button, button[aria-label="Send message"], button[aria-label="Gửi tin nhắn"], button mat-icon[data-mat-icon-name="arrow_upward"], button mat-icon[fonticon="arrow_upward"]'
+    // 4. Click Send and VERIFY the prompt really left the input box.
+    // While reference images are still uploading, Gemini ignores the click (button looks enabled) — the old code
+    // clicked once, assumed success and then waited 90-135s on a prompt that was never sent.
+    const readSubmitState = () =>
+      page.evaluate(() => {
+        const el = document.querySelector(
+          'rich-textarea [contenteditable="true"], textarea, [contenteditable="true"]',
         ) as HTMLElement | null;
-        if (areaSendBtn) {
-          const btn = (areaSendBtn.tagName === 'BUTTON' ? areaSendBtn : areaSendBtn.closest('button')) as HTMLButtonElement | null;
-          if (btn && !btn.disabled) {
-            btn.click();
-            return;
+        return {
+          inputLen: (
+            (el?.innerText ||
+              (el as HTMLTextAreaElement | null)?.value ||
+              "") as string
+          ).trim().length,
+          userQueries: document.querySelectorAll("user-query").length,
+        };
+      });
+    const before = await readSubmitState();
+    // Make sure our tab is the ACTIVE tab of the ChromeAuto window: a background tab is
+    // visibilityState="hidden", Chrome stops producing frames and the trusted click below never completes.
+    {
+      const prevApp = getFrontmostApp();
+      await page.bringToFront().catch(() => {});
+      restoreUserFocus(prevApp);
+    }
+    let submitted = false;
+    const sendDeadline = Date.now() + 45000;
+    let clickRound = 0;
+    while (!submitted && Date.now() < sendDeadline) {
+      if (isAborted?.())
+        throw new Error(
+          "Đã hủy tạo ảnh theo yêu cầu (client disconnected/stopped)",
+        );
+      clickRound++;
+      // Primary: REAL (trusted) mouse click via CDP. With images attached, Gemini ignores synthetic JS
+      // `button.click()` events — verified live: JS click did nothing, puppeteer mouse click sent at once.
+      let clicked = false;
+      try {
+        const sendHandle = await page.$(
+          'input-container .send-button button, .send-button button, button[aria-label="Gửi tin nhắn"], button[aria-label="Send message"]',
+        );
+        if (sendHandle) {
+          const enabled = await sendHandle.evaluate(
+            (b: any) =>
+              !b.disabled && b.getAttribute("aria-disabled") !== "true",
+          );
+          if (enabled) {
+            await sendHandle.click({ delay: 40 });
+            clicked = true;
           }
         }
-      }
+      } catch {}
+      // Fallback: synthetic JS click (works for text-only prompts)
+      if (!clicked)
+        clicked = await page.evaluate(() => {
+          // 1. Search strictly inside the input area container first
+          const inputArea = document.querySelector(
+            "input-area-v2, .input-area, .chat-input-container, input-container, fieldset.input-area-container",
+          );
+          if (inputArea) {
+            const areaSendBtn = inputArea.querySelector(
+              '.send-button button, .send-button-container button, gem-icon-button.send-button button, button[aria-label="Send message"], button[aria-label="Gửi tin nhắn"], button mat-icon[data-mat-icon-name="arrow_upward"], button mat-icon[fonticon="arrow_upward"]',
+            ) as HTMLElement | null;
+            if (areaSendBtn) {
+              const btn = (
+                areaSendBtn.tagName === "BUTTON"
+                  ? areaSendBtn
+                  : areaSendBtn.closest("button")
+              ) as HTMLButtonElement | null;
+              if (
+                btn &&
+                !btn.disabled &&
+                btn.getAttribute("aria-disabled") !== "true"
+              ) {
+                btn.click();
+                return true;
+              }
+            }
+          }
 
-      // 2. High-priority dedicated Send button selectors (strictly excluding sidebar/history/menus)
-      const selectors = [
-        '.send-button button',
-        '.send-button-container button',
-        'gem-icon-button.send-button button',
-        'button[aria-label="Send message"]',
-        'button[aria-label="Gửi tin nhắn"]',
-        'button mat-icon[data-mat-icon-name="arrow_upward"]',
-        'button mat-icon[fonticon="arrow_upward"]',
-      ];
-      for (const sel of selectors) {
-        const target = document.querySelector(sel) as HTMLElement | null;
-        if (target) {
-          const btn = (target.tagName === 'BUTTON' ? target : target.closest('button')) as HTMLButtonElement | null;
-          if (
-            btn &&
-            !btn.disabled &&
-            !btn.closest('side-navigation-v2, bard-sidenav-container, bard-sidenav-content, mat-menu-panel, [role="navigation"], [role="menu"], aside, nav, .sidebar-list')
-          ) {
-            btn.click();
-            return;
+          // 2. High-priority dedicated Send button selectors (strictly excluding sidebar/history/menus)
+          const selectors = [
+            ".send-button button",
+            ".send-button-container button",
+            "gem-icon-button.send-button button",
+            'button[aria-label="Send message"]',
+            'button[aria-label="Gửi tin nhắn"]',
+            'button mat-icon[data-mat-icon-name="arrow_upward"]',
+            'button mat-icon[fonticon="arrow_upward"]',
+          ];
+          for (const sel of selectors) {
+            const target = document.querySelector(sel) as HTMLElement | null;
+            if (target) {
+              const btn = (
+                target.tagName === "BUTTON" ? target : target.closest("button")
+              ) as HTMLButtonElement | null;
+              if (
+                btn &&
+                !btn.disabled &&
+                btn.getAttribute("aria-disabled") !== "true" &&
+                !btn.closest(
+                  'side-navigation-v2, bard-sidenav-container, bard-sidenav-content, mat-menu-panel, [role="navigation"], [role="menu"], aside, nav, .sidebar-list',
+                )
+              ) {
+                btn.click();
+                return true;
+              }
+            }
           }
-        }
+          return false;
+        });
+      if (!clicked && clickRound % 4 === 0) {
+        // Button missing/disabled for a while: try Enter inside the editor
+        await page
+          .focus('rich-textarea [contenteditable="true"]')
+          .catch(() => {});
+        await page.keyboard.press("Enter").catch(() => {});
       }
-    });
+      await new Promise((r) => setTimeout(r, 2500));
+      const now = await readSubmitState();
+      submitted =
+        now.userQueries > before.userQueries ||
+        (before.inputLen > 0 && now.inputLen === 0);
+      if (!submitted && clicked) {
+        console.log(
+          `⏳ [SceneImgGen-Scene ${sceneIndex + 1}] Send #${clickRound} chưa ăn (ảnh tham chiếu còn đang upload?) — thử bấm lại...`,
+        );
+      }
+    }
+
+    if (!submitted) {
+      throw new Error(
+        "Prompt không gửi được sau 45s (ảnh tham chiếu upload kẹt hoặc nút Gửi bị khóa)",
+      );
+    }
 
     isPromptSubmitted = true;
-    console.log(`📤 [SceneImgGen-Scene ${sceneIndex + 1}] Prompt submitted! Waiting for Gemini to render new 3D scene...`);
+    console.log(
+      `📤 [SceneImgGen-Scene ${sceneIndex + 1}] Prompt submitted (sau ${clickRound} lần bấm)! Waiting for Gemini to render new scene...`,
+    );
 
-    // 5. Poll for NEW generated image in DOM (up to 90 seconds)
+    // 5. Poll for NEW generated image in DOM: 90s base timeout, with automatic +45s grace (up to 135s)
+    // ONLY if Gemini is still actively generating (Stop button / loading indicator visible) so we never kill a 95%-done image!
     const pollStart = Date.now();
-    const MAX_WAIT_MS = 90000;
+    const BASE_WAIT_MS = 90000;
+    const HARD_MAX_WAIT_MS = 165000;
+    let effectiveMaxWaitMs = BASE_WAIT_MS;
+    let graceExtended = false;
     let targetImageSrc: string | null = null;
 
     // Wait at least 6s before polling to allow Gemini to acknowledge prompt and start generation
     await new Promise((r) => setTimeout(r, 6000));
 
-    while (Date.now() - pollStart < MAX_WAIT_MS) {
+    while (Date.now() - pollStart < effectiveMaxWaitMs) {
+      if (isAborted?.()) {
+        throw new Error(
+          "Đã hủy tạo ảnh theo yêu cầu (client disconnected/stopped)",
+        );
+      }
       await new Promise((r) => setTimeout(r, 3000));
+      if (isAborted?.()) {
+        throw new Error(
+          "Đã hủy tạo ảnh theo yêu cầu (client disconnected/stopped)",
+        );
+      }
       const elapsed = Math.round((Date.now() - pollStart) / 1000);
 
-      const check = await page.evaluate((initialCount: number, quotaPhrases: string[]) => {
-        // STRICTLY find generated images inside model responses
-        const allCandidates = Array.from(
-          document.querySelectorAll("button.image-button img, single-image img, generated-image img")
-        ) as HTMLImageElement[];
+      const check = await page.evaluate(
+        (
+          initialCount: number,
+          initialSrcs: string[],
+          quotaPhrases: string[],
+        ) => {
+          // STRICTLY find generated images inside model responses
+          const allCandidates = Array.from(
+            document.querySelectorAll(
+              "button.image-button img, single-image img, generated-image img",
+            ),
+          ) as HTMLImageElement[];
 
-        // Filter out any image that is part of the user input or file attachment
-        const valid = allCandidates.filter((img) => {
-          if (img.closest("user-query, .user-query, rich-textarea, uploader-file, .file-preview")) {
-            return false;
+          // Filter out any image that is part of the user input or file attachment
+          const valid = allCandidates.filter((img) => {
+            if (
+              img.closest(
+                "user-query, .user-query, rich-textarea, uploader-file, .file-preview",
+              )
+            ) {
+              return false;
+            }
+            const hasValidSrc =
+              img.src &&
+              (img.src.startsWith("blob:") ||
+                img.src.includes("googleusercontent") ||
+                img.src.includes("aiusercontent"));
+            const isLargeEnough =
+              (img.naturalWidth > 250 || img.width > 250) &&
+              (img.naturalHeight > 200 || img.height > 200);
+            const isReady = img.classList.contains("loaded") || img.complete;
+            return hasValidSrc && isLargeEnough && isReady;
+          });
+
+          // Condition A: Any generated image with a brand-new src (or count increased)
+          const brandNewImg = valid.find(
+            (img) => !initialSrcs.includes(img.src),
+          );
+          if (brandNewImg || valid.length > initialCount) {
+            const latestImg = brandNewImg || valid[valid.length - 1];
+            return {
+              found: true,
+              src: latestImg.src,
+              width: latestImg.naturalWidth || latestImg.width,
+              height: latestImg.naturalHeight || latestImg.height,
+              count: valid.length,
+            };
           }
-          const hasValidSrc =
-            img.src &&
-            (img.src.startsWith("blob:") ||
-              img.src.includes("googleusercontent") ||
-              img.src.includes("aiusercontent"));
-          const isLargeEnough = (img.naturalWidth > 250 || img.width > 250) && (img.naturalHeight > 200 || img.height > 200);
-          const isReady = img.classList.contains("loaded") || img.complete;
-          return hasValidSrc && isLargeEnough && isReady;
-        });
 
-        // Condition A: A new generated image appeared in the model response
-        if (valid.length > initialCount) {
-          const latestImg = valid[valid.length - 1];
+          // Condition B: Full size download button appeared
+          const dlBtns = Array.from(document.querySelectorAll("button")).filter(
+            (b) => {
+              const a = (b.getAttribute("aria-label") || "").toLowerCase();
+              return a.includes("kích thước đầy đủ") || a.includes("full size");
+            },
+          );
+          if (dlBtns.length > initialCount && valid.length > 0) {
+            const latestImg = valid[valid.length - 1];
+            return {
+              found: true,
+              src: latestImg.src,
+              width: latestImg.naturalWidth || latestImg.width,
+              height: latestImg.naturalHeight || latestImg.height,
+              count: valid.length,
+            };
+          }
+
+          // Check for Gemini refusal / policy block messages in text
+          const responseEls = Array.from(
+            document.querySelectorAll(
+              "message-content, .model-response, model-response, .response-container, [data-test-id*='response']",
+            ),
+          );
+          for (const el of responseEls) {
+            if (
+              el.closest(
+                "user-query, .user-query, rich-textarea, input-area-v2, .input-area, .file-preview",
+              )
+            )
+              continue;
+            const txt = (el.textContent || "").trim();
+            if (
+              txt.includes("Tôi không thể tạo hoặc chỉnh sửa hình ảnh") ||
+              txt.includes("Tôi không thể tạo hình ảnh") ||
+              txt.includes("I cannot generate or edit images") ||
+              txt.includes("I can't generate or edit images") ||
+              txt.includes("I cannot generate images") ||
+              txt.includes("I can't generate images") ||
+              txt.includes("không thể tạo hình ảnh này") ||
+              txt.includes("safety guidelines") ||
+              txt.includes("vi phạm chính sách") ||
+              txt.includes("third-party content") ||
+              txt.includes("interests of third-party") ||
+              // Gemini's soft refusal (seen live on Part 4): reply with text instead of an image
+              txt.includes("having a hard time fulfilling") ||
+              txt.includes("something else instead") ||
+              txt.includes("I can't help with that") ||
+              txt.includes("gặp khó khăn khi thực hiện") ||
+              txt.includes("không thể thực hiện yêu cầu") ||
+              txt.includes("việc khác không")
+            ) {
+              return {
+                found: false,
+                src: null,
+                count: valid.length,
+                refusal: txt.slice(0, 300),
+              };
+            }
+            // Gemini server-side glitch (seen live): retry right away instead of waiting out the timeout
+            if (
+              txt.includes("encountering an error") ||
+              txt.includes("Something went wrong") ||
+              txt.includes("try something else for you") ||
+              txt.includes("Đã xảy ra lỗi") ||
+              txt.includes("đang gặp lỗi")
+            ) {
+              return {
+                found: false,
+                src: null,
+                count: valid.length,
+                refusal: null,
+                geminiError: txt
+                  .replace(/^Gemini đã nói\s*/i, "")
+                  .slice(0, 200),
+              };
+            }
+            const low = txt.toLowerCase();
+            if (quotaPhrases.some((p) => low.includes(p))) {
+              return {
+                found: false,
+                src: null,
+                count: valid.length,
+                refusal: `QUOTA: ${txt.slice(0, 200)}`,
+              };
+            }
+          }
+
+          // Check if Gemini is still actively generating (Stop button or progress indicator visible)
+          // Still generating: Stop button, or Gemini's "Creating your image" status / "Trả lời ngay" (Answer now) button
+          const bodyTxt = document.body?.innerText || "";
+          const isStillGenerating =
+            Boolean(
+              document.querySelector(
+                'button[aria-label*="Stop"], button[aria-label*="Dừng phản hồi"], button[aria-label*="Dừng tạo"]',
+              ),
+            ) ||
+            /Creating your image|Đang tạo hình ảnh|Đang tạo ảnh|Trả lời ngay|Answer now/i.test(
+              bodyTxt.slice(-1500),
+            );
           return {
-            found: true,
-            src: latestImg.src,
-            width: latestImg.naturalWidth || latestImg.width,
-            height: latestImg.naturalHeight || latestImg.height,
+            found: false,
+            src: null,
             count: valid.length,
+            refusal: null,
+            isStillGenerating,
           };
-        }
-
-        // Condition B: Full size download button appeared
-        const dlBtns = Array.from(document.querySelectorAll("button")).filter((b) => {
-          const a = (b.getAttribute("aria-label") || "").toLowerCase();
-          return a.includes("kích thước đầy đủ") || a.includes("full size");
-        });
-        if (dlBtns.length > initialCount && valid.length > 0) {
-          const latestImg = valid[valid.length - 1];
-          return {
-            found: true,
-            src: latestImg.src,
-            width: latestImg.naturalWidth || latestImg.width,
-            height: latestImg.naturalHeight || latestImg.height,
-            count: valid.length,
-          };
-        }
-
-        // Check for Gemini refusal / policy block messages in text
-        const responseEls = Array.from(document.querySelectorAll("message-content, .model-response, model-response, .response-container, [data-test-id*='response']"));
-        for (const el of responseEls) {
-          if (el.closest("user-query, .user-query, rich-textarea, input-area-v2, .input-area, .file-preview")) continue;
-          const txt = (el.textContent || "").trim();
-          if (
-            txt.includes("Tôi không thể tạo hoặc chỉnh sửa hình ảnh") ||
-            txt.includes("Tôi không thể tạo hình ảnh") ||
-            txt.includes("I cannot generate or edit images") ||
-            txt.includes("I can't generate or edit images") ||
-            txt.includes("I cannot generate images") ||
-            txt.includes("I can't generate images") ||
-            txt.includes("không thể tạo hình ảnh này") ||
-            txt.includes("safety guidelines") ||
-            txt.includes("vi phạm chính sách") ||
-            txt.includes("third-party content") ||
-            txt.includes("interests of third-party")
-          ) {
-            return { found: false, src: null, count: valid.length, refusal: txt.slice(0, 300) };
-          }
-          const low = txt.toLowerCase();
-          if (quotaPhrases.some((p) => low.includes(p))) {
-            return { found: false, src: null, count: valid.length, refusal: `QUOTA: ${txt.slice(0, 200)}` };
-          }
-        }
-
-        return { found: false, src: null, count: valid.length, refusal: null };
-      }, initialGeneratedCount, GEMINI_QUOTA_PHRASES);
+        },
+        initialGeneratedCount,
+        initialImageSrcs,
+        GEMINI_QUOTA_PHRASES,
+      );
 
       if (check.refusal) {
-        console.error(`❌ [SceneImgGen-Scene ${sceneIndex + 1}] Gemini refusal detected: ${check.refusal}`);
+        console.error(
+          `❌ [SceneImgGen-Scene ${sceneIndex + 1}] Gemini refusal detected: ${check.refusal}`,
+        );
         throw new Error(`Gemini từ chối tạo ảnh: "${check.refusal}"`);
+      }
+      if ((check as any).geminiError) {
+        console.error(
+          `❌ [SceneImgGen-Scene ${sceneIndex + 1}] Gemini báo lỗi server: ${(check as any).geminiError}`,
+        );
+        throw new Error(
+          `Gemini báo lỗi (thử lại): "${(check as any).geminiError}"`,
+        );
       }
 
       if (check.found && check.src) {
         targetImageSrc = check.src;
-        console.log(`🎯 [SceneImgGen-Scene ${sceneIndex + 1}] New AI generated image ready at ${elapsed}s! (${check.width}x${check.height}px, total ${check.count})`);
+        console.log(
+          `🎯 [SceneImgGen-Scene ${sceneIndex + 1}] New AI generated image ready at ${elapsed}s! (${check.width}x${check.height}px, total ${check.count})`,
+        );
         break;
       }
 
-      console.log(`⏳ [SceneImgGen-Scene ${sceneIndex + 1}] Gemini is generating scene image... (${elapsed}s)`);
+      // If nearing 90s and Gemini is still actively generating (or network just caught the image), grant +45s grace
+      if (
+        !graceExtended &&
+        Date.now() - pollStart >= BASE_WAIT_MS - 4000 &&
+        (check.isStillGenerating || Boolean(capturedBlobOrUrl))
+      ) {
+        graceExtended = true;
+        effectiveMaxWaitMs = HARD_MAX_WAIT_MS;
+        console.log(
+          `⏳ [SceneImgGen-Scene ${sceneIndex + 1}] Gemini vẫn đang tạo ảnh ở ${elapsed}s → gia hạn thêm tới 165s để không cắt ngang!`,
+        );
+      }
+
+      console.log(
+        `⏳ [SceneImgGen-Scene ${sceneIndex + 1}] Gemini is generating scene image... (${elapsed}s)`,
+      );
     }
 
     if (!targetImageSrc) {
-      throw new Error(`Timeout waiting for scene image ${sceneIndex + 1} from Gemini`);
+      // Diagnose WHY Gemini did not produce an image so the UI can show an exact root cause
+      let diagReason = `Quá ${Math.round(effectiveMaxWaitMs / 1000)}s Gemini chưa trả về ảnh (mạng chậm hoặc Gemini đang quá tải)`;
+      try {
+        const diag = await page.evaluate(() => {
+          const url = location.href;
+          const bodyText = (document.body?.innerText || "").slice(0, 1500);
+          const inputEl = document.querySelector(
+            'rich-textarea [contenteditable="true"], textarea, [contenteditable="true"]',
+          ) as HTMLElement | null;
+          const inputRemaining = (
+            inputEl?.innerText ||
+            (inputEl as HTMLTextAreaElement)?.value ||
+            ""
+          ).trim().length;
+          const respEls = Array.from(
+            document.querySelectorAll(
+              "message-content, .model-response, model-response, .response-container",
+            ),
+          );
+          const lastResp =
+            respEls.length > 0
+              ? (respEls[respEls.length - 1].textContent || "")
+                  .trim()
+                  .slice(0, 220)
+              : "";
+          const hasLogin =
+            url.includes("accounts.google.com") ||
+            /\b(sign in|đăng nhập)\b/i.test(bodyText.slice(0, 400));
+          const tail = (document.body?.innerText || "")
+            .slice(-350)
+            .replace(/\s+/g, " ")
+            .trim();
+          return { url, inputRemaining, lastResp, hasLogin, tail };
+        });
+        console.log(
+          `🔎 [SceneImgGen-Scene ${sceneIndex + 1}] Timeout DOM tail: ${diag.tail}`,
+        );
+        if (diag.hasLogin) {
+          diagReason =
+            "ChromeAuto bị đăng xuất khỏi Gemini — hãy bấm 'Hiện Chrome' để đăng nhập lại";
+        } else if (diag.inputRemaining > 80) {
+          diagReason =
+            "Prompt chưa được gửi đi (nút Gửi bị khóa hoặc ảnh tham chiếu upload bị kẹt)";
+        } else if (diag.lastResp) {
+          diagReason = `Gemini chỉ trả về chữ, không tạo ảnh: "${diag.lastResp}"`;
+        }
+      } catch {}
+      console.error(
+        `❌ [SceneImgGen-Scene ${sceneIndex + 1}] Diagnosis: ${diagReason}`,
+      );
+      throw new Error(`Timeout tạo ảnh Part ${sceneIndex + 1}: ${diagReason}`);
     }
 
     // 6. Download and save the image locally (extracting via Canvas / Element Screenshot / HTTP)
     const targetFilename = `scene_${sceneIndex + 1}.png`;
     const targetPath = path.join(outputDir, targetFilename);
 
-    console.log(`📦 [SceneImgGen-Scene ${sceneIndex + 1}] Extracting generated image to ${targetFilename}...`);
+    console.log(
+      `📦 [SceneImgGen-Scene ${sceneIndex + 1}] Extracting generated image to ${targetFilename}...`,
+    );
     let imageSaved = false;
 
-    // Method 1: HTML5 Canvas extraction from the model's generated image element
+    // Method 1: HTML5 Canvas extraction (use high-quality JPEG over CDP to avoid 10MB+ PNG IPC stalls, then save cleanly)
     try {
       const base64Data = await page.evaluate((targetSrc: string) => {
         const allCandidates = Array.from(
-          document.querySelectorAll("button.image-button img, single-image img, generated-image img")
+          document.querySelectorAll(
+            "button.image-button img, single-image img, generated-image img",
+          ),
         ) as HTMLImageElement[];
 
         const valid = allCandidates.filter((img) => {
           return (
-            !img.closest("user-query, .user-query, rich-textarea, uploader-file, .file-preview") &&
+            !img.closest(
+              "user-query, .user-query, rich-textarea, uploader-file, .file-preview",
+            ) &&
             (img.naturalWidth > 250 || img.width > 250)
           );
         });
 
-        const targetImg = (targetSrc ? valid.find((i) => i.src === targetSrc) : null) || valid[valid.length - 1];
+        const targetImg =
+          (targetSrc ? valid.find((i) => i.src === targetSrc) : null) ||
+          valid[valid.length - 1];
         if (!targetImg) return null;
 
         const canvas = document.createElement("canvas");
@@ -533,53 +1129,95 @@ export async function generateSingleSceneImage(
         const ctx = canvas.getContext("2d");
         if (!ctx) return null;
         ctx.drawImage(targetImg, 0, 0);
-        return canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
+        // JPEG 0.94 is ~350-600KB instead of 8-11MB PNG so CDP transfer completes in <100ms
+        return canvas
+          .toDataURL("image/jpeg", 0.94)
+          .replace(/^data:image\/jpeg;base64,/, "");
       }, targetImageSrc);
 
       if (base64Data && base64Data.length > 1000) {
-        fs.writeFileSync(targetPath, Buffer.from(base64Data, "base64"));
+        const jpgBuf = Buffer.from(base64Data, "base64");
+        try {
+          const { default: sharp } = await import("sharp");
+          await sharp(jpgBuf).png({ compressionLevel: 6 }).toFile(targetPath);
+        } catch {
+          fs.writeFileSync(targetPath, jpgBuf);
+        }
         imageSaved = true;
-        console.log(`✅ [SceneImgGen-Scene ${sceneIndex + 1}] Successfully extracted image via Canvas (${Math.round(base64Data.length * 0.75 / 1024)} KB)`);
+        console.log(
+          `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Successfully extracted image via Canvas (${Math.round(fs.statSync(targetPath).size / 1024)} KB)`,
+        );
       }
     } catch (canvasErr: any) {
-      console.warn(`⚠️  [SceneImgGen-Scene ${sceneIndex + 1}] Canvas extraction failed: ${canvasErr.message}`);
+      console.warn(
+        `⚠️  [SceneImgGen-Scene ${sceneIndex + 1}] Canvas extraction failed: ${canvasErr.message}`,
+      );
     }
 
-    // Method 2: Puppeteer Element Screenshot fallback directly from generated-image element
+    // Method 2: Puppeteer Element Screenshot fallback directly from generated-image element (with 15s timeout)
     if (!imageSaved) {
       try {
-        const imgHandles = await page.$$("generated-image img, single-image img, button.image-button img");
+        const imgHandles = await page.$$(
+          "generated-image img, single-image img, button.image-button img",
+        );
         if (imgHandles.length > 0) {
           const lastHandle = imgHandles[imgHandles.length - 1];
-          const buf = await lastHandle.screenshot({ type: "png" });
+          const buf = await Promise.race([
+            lastHandle.screenshot({ type: "png" }),
+            new Promise<null>((_, rej) =>
+              setTimeout(
+                () => rej(new Error("Element screenshot timed out after 15s")),
+                15000,
+              ),
+            ),
+          ]);
           if (buf && buf.length > 5000) {
             fs.writeFileSync(targetPath, buf);
             imageSaved = true;
-            console.log(`✅ [SceneImgGen-Scene ${sceneIndex + 1}] Extracted image via element screenshot (${Math.round(buf.length / 1024)} KB)`);
+            console.log(
+              `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Extracted image via element screenshot (${Math.round(buf.length / 1024)} KB)`,
+            );
           }
         }
       } catch (screenErr: any) {
-        console.warn(`⚠️  [SceneImgGen-Scene ${sceneIndex + 1}] Element screenshot failed: ${screenErr.message}`);
+        console.warn(
+          `⚠️  [SceneImgGen-Scene ${sceneIndex + 1}] Element screenshot failed: ${screenErr.message}`,
+        );
       }
     }
 
     // Method 3: HTTP Axios Download fallback (if public URL)
-    if (!imageSaved && targetImageSrc.startsWith("http") && !targetImageSrc.startsWith("blob:")) {
+    if (
+      !imageSaved &&
+      targetImageSrc.startsWith("http") &&
+      !targetImageSrc.startsWith("blob:")
+    ) {
       try {
-        const response = await axios.get(targetImageSrc, { responseType: "arraybuffer", timeout: 20000 });
+        const response = await axios.get(targetImageSrc, {
+          responseType: "arraybuffer",
+          timeout: 20000,
+        });
         fs.writeFileSync(targetPath, response.data);
         imageSaved = true;
-        console.log(`✅ [SceneImgGen-Scene ${sceneIndex + 1}] Downloaded image via Axios`);
+        console.log(
+          `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Downloaded image via Axios`,
+        );
       } catch (httpErr: any) {
-        console.warn(`⚠️  [SceneImgGen-Scene ${sceneIndex + 1}] Axios download failed: ${httpErr.message}`);
+        console.warn(
+          `⚠️  [SceneImgGen-Scene ${sceneIndex + 1}] Axios download failed: ${httpErr.message}`,
+        );
       }
     }
 
     if (!imageSaved || !fs.existsSync(targetPath)) {
-      throw new Error(`Failed to extract or save scene image ${sceneIndex + 1} from Gemini`);
+      throw new Error(
+        `Failed to extract or save scene image ${sceneIndex + 1} from Gemini`,
+      );
     }
 
-    console.log(`✅ [SceneImgGen-Scene ${sceneIndex + 1}] Saved scene image: ${targetPath}`);
+    console.log(
+      `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Saved scene image: ${targetPath}`,
+    );
     const durationMs = Date.now() - startTime;
 
     return {
@@ -591,7 +1229,9 @@ export async function generateSingleSceneImage(
       durationMs,
     };
   } catch (err: any) {
-    console.error(`❌ [SceneImgGen-Scene ${sceneIndex + 1}] Error: ${err.message}`);
+    console.error(
+      `❌ [SceneImgGen-Scene ${sceneIndex + 1}] Error: ${err.message}`,
+    );
     const durationMs = Date.now() - startTime;
     return {
       sceneIndex,
@@ -615,18 +1255,26 @@ export async function generateAllSceneImages(
   productSlug: string = "video",
   customOutputDir?: string,
   dialogues?: string[],
-  visualStyle: string = "real"
+  visualStyle: string = "real",
 ): Promise<AllSceneImagesResult> {
   const startTime = Date.now();
   const outputDir = customOutputDir || DOWNLOADS_DIR;
   if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
 
   const rawUrls: string[] = Array.isArray(originalImageUrl)
-    ? originalImageUrl.filter((u) => typeof u === "string" && u.trim().length > 0)
-    : (originalImageUrl && typeof originalImageUrl === "string" && originalImageUrl.trim().length > 0 ? [originalImageUrl] : []);
+    ? originalImageUrl.filter(
+        (u) => typeof u === "string" && u.trim().length > 0,
+      )
+    : originalImageUrl &&
+        typeof originalImageUrl === "string" &&
+        originalImageUrl.trim().length > 0
+      ? [originalImageUrl]
+      : [];
 
   console.log(`\n${"═".repeat(60)}`);
-  console.log(`🎨 [SceneImgGen] Starting Generation of ${prompts.length} Scene Images via Gemini Web Browser...`);
+  console.log(
+    `🎨 [SceneImgGen] Starting Generation of ${prompts.length} Scene Images via Gemini Web Browser...`,
+  );
   console.log(`   Original Reference Images: ${rawUrls.length} file(s)`);
   console.log(`   Target Directory: ${outputDir}`);
   console.log(`${"═".repeat(60)}\n`);
@@ -634,9 +1282,14 @@ export async function generateAllSceneImages(
   // Download all original reference images to local path (Ground Truth identity)
   const localRefImages = await downloadMultipleLocalCopies(rawUrls, outputDir);
   if (localRefImages.length > 0) {
-    console.log(`✅ [SceneImgGen] Successfully prepared ${localRefImages.length} original ground-truth reference image(s).`);
+    console.log(
+      `✅ [SceneImgGen] Successfully prepared ${localRefImages.length} original ground-truth reference image(s).`,
+    );
   } else if (rawUrls.length > 0) {
-    console.warn(`⚠️  [SceneImgGen] Could not download reference images from:`, rawUrls);
+    console.warn(
+      `⚠️  [SceneImgGen] Could not download reference images from:`,
+      rawUrls,
+    );
   }
 
   let browser: any = null;
@@ -658,9 +1311,13 @@ export async function generateAllSceneImages(
         defaultViewport: null,
       });
       ownsBrowser = false;
-      console.log(`✅ [SceneImgGen] Connected to running Chrome session on port ${CHROME_DEBUG_PORT}`);
+      console.log(
+        `✅ [SceneImgGen] Connected to running Chrome session on port ${CHROME_DEBUG_PORT}`,
+      );
     } catch (connectErr: any) {
-      throw new Error(`Cannot connect to Chrome on port ${CHROME_DEBUG_PORT}: ${connectErr.message}`);
+      throw new Error(
+        `Cannot connect to Chrome on port ${CHROME_DEBUG_PORT}: ${connectErr.message}`,
+      );
     }
 
     const results: SceneImageResult[] = [];
@@ -669,34 +1326,67 @@ export async function generateAllSceneImages(
     let previousSceneImagePath: string | undefined;
 
     for (let i = 0; i < prompts.length; i++) {
-      console.log(`\n🖼️  [SceneImgGen] Generating Scene ${i + 1}/${prompts.length}...`);
+      console.log(
+        `\n🖼️  [SceneImgGen] Generating Scene ${i + 1}/${prompts.length}...`,
+      );
       const dialogueText = dialogues && dialogues[i] ? dialogues[i] : undefined;
 
       // Formula: [All Original Product Images (Identity)] + [Immediately Preceding Scene Keyframe (Continuity)]
       const refImages: string[] = [...localRefImages];
-      let referenceLabel = localRefImages.length > 1
-        ? `Original Product References (${localRefImages.length} angles)`
-        : "Original Reference";
+      let referenceLabel =
+        localRefImages.length > 1
+          ? `Original Product References (${localRefImages.length} angles)`
+          : "Original Reference";
 
-      if (i > 0 && previousSceneImagePath && fs.existsSync(previousSceneImagePath)) {
+      const includedIndices = new Set<number>();
+      if (
+        i > 0 &&
+        previousSceneImagePath &&
+        fs.existsSync(previousSceneImagePath)
+      ) {
         refImages.push(previousSceneImagePath);
+        includedIndices.add(i - 1);
         referenceLabel = `${localRefImages.length} Original Product Reference(s) and Previous Scene ${i} Keyframe`;
-        console.log(`🎯 [SceneImgGen] Scene ${i + 1}: ${localRefImages.length} original identity image(s) + Scene ${i} current-state reference`);
+        console.log(
+          `🎯 [SceneImgGen] Scene ${i + 1}: ${localRefImages.length} original identity image(s) + Scene ${i} current-state reference`,
+        );
       } else {
-        console.log(`🎯 [SceneImgGen] Scene 1: ${localRefImages.length} original identity image(s)`);
+        console.log(
+          `🎯 [SceneImgGen] Scene 1: ${localRefImages.length} original identity image(s)`,
+        );
+      }
+
+      // Character-aware continuity: if a character returns after missing earlier scenes, attach their last appearance
+      const extraCharRefs = findMissingCharacterSceneRefs({
+        sceneIndex: i,
+        scenePrompt: prompts[i],
+        dialogue: dialogueText,
+        allPrompts: prompts,
+        allDialogues: dialogues,
+        outputDir,
+        alreadyIncludedSceneIndices: includedIndices,
+      });
+      for (const cr of extraCharRefs) {
+        if (!refImages.includes(cr.imagePath)) {
+          refImages.push(cr.imagePath);
+          referenceLabel += ` + Character Identity Reference from Part ${cr.sceneIndex + 1} (for: ${cr.characters.join(", ")} — MUST keep exact face, hair & outfit)`;
+          console.log(
+            `🧬 [SceneImgGen] Scene ${i + 1}: Auto-attached Part ${cr.sceneIndex + 1} (${path.basename(cr.imagePath)}) for returning character(s): ${cr.characters.join(", ")}`,
+          );
+        }
       }
 
       const res = await generateSingleSceneImage(
         browser,
         prompts[i],
-        refImages.length > 0 ? refImages : (rawUrls[0] || ""),
+        refImages.length > 0 ? refImages : rawUrls[0] || "",
         i,
         productSlug,
         outputDir,
         dialogueText,
         referenceLabel,
         undefined,
-        visualStyle
+        visualStyle,
       );
 
       results.push(res);
@@ -710,13 +1400,17 @@ export async function generateAllSceneImages(
       // Short delay between image generation requests to respect account pacing
       if (i < prompts.length - 1) {
         const delayMs = 3000;
-        console.log(`⏳ [SceneImgGen] Pacing delay ${delayMs}ms before next scene...`);
+        console.log(
+          `⏳ [SceneImgGen] Pacing delay ${delayMs}ms before next scene...`,
+        );
         await new Promise((r) => setTimeout(r, delayMs));
       }
     }
 
     const durationMs = Date.now() - startTime;
-    console.log(`\n🎉 [SceneImgGen] Completed ${sceneImagePaths.length}/${prompts.length} scene images in ${(durationMs / 1000).toFixed(1)}s!`);
+    console.log(
+      `\n🎉 [SceneImgGen] Completed ${sceneImagePaths.length}/${prompts.length} scene images in ${(durationMs / 1000).toFixed(1)}s!`,
+    );
 
     return {
       success: sceneImagePaths.length > 0,
@@ -749,96 +1443,261 @@ export async function generateSingleSceneImageStandalone(
   customReferencePath?: string,
   referenceLabel?: string,
   redrawInstructions?: string,
-  visualStyle: string = "real"
+  visualStyle: string = "real",
+  allPrompts?: string[],
+  allDialogues?: string[],
+  isAborted?: () => boolean,
 ): Promise<SceneImageResult> {
-  const outputDir = customOutputDir || DOWNLOADS_DIR;
-  if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
-
-  const rawUrls: string[] = Array.isArray(originalImageUrl)
-    ? originalImageUrl.filter((u) => typeof u === "string" && u.trim().length > 0)
-    : (originalImageUrl && typeof originalImageUrl === "string" && originalImageUrl.trim().length > 0 ? [originalImageUrl] : []);
-
-  const localRefImages = await downloadMultipleLocalCopies(rawUrls, outputDir);
-
-  let browser: any = null;
-  try {
-    let puppeteer: any;
-    try {
-      puppeteer = (await import("puppeteer")).default;
-    } catch {
-      throw new Error("puppeteer is not installed.");
+  return withSceneImageLock(async () => {
+    if (isAborted?.()) {
+      return {
+        sceneIndex,
+        success: false,
+        prompt: scenePrompt,
+        error: "Đã hủy tạo ảnh trước khi bắt đầu",
+        durationMs: 0,
+      };
     }
+    const outputDir = customOutputDir || DOWNLOADS_DIR;
+    if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
 
-    await ensureChromeRunning();
-    browser = await puppeteer.connect({
-      browserURL: `http://127.0.0.1:${CHROME_DEBUG_PORT}`,
-      defaultViewport: null,
-    });
+    const rawUrls: string[] = Array.isArray(originalImageUrl)
+      ? originalImageUrl.filter(
+          (u) => typeof u === "string" && u.trim().length > 0,
+        )
+      : originalImageUrl &&
+          typeof originalImageUrl === "string" &&
+          originalImageUrl.trim().length > 0
+        ? [originalImageUrl]
+        : [];
 
-    const refImages: string[] = [];
-    let activeRefLabel = referenceLabel || `Scene 1`;
-
-    if (customReferencePath && fs.existsSync(customReferencePath)) {
-      if (localRefImages.length > 0) {
-        refImages.push(...localRefImages);
-      }
-      refImages.push(customReferencePath);
-      activeRefLabel = referenceLabel || `Original Reference and Custom Reference (${path.basename(customReferencePath)})`;
-      console.log(`🎯 [SceneImgGen-Scene ${sceneIndex + 1}] Dùng ${localRefImages.length} ảnh gốc + ảnh tham khảo chỉ định: ${path.basename(customReferencePath)}`);
-    } else if (sceneIndex === 0) {
-      if (localRefImages.length > 0) {
-        refImages.push(...localRefImages);
-      } else if (rawUrls[0]) {
-        refImages.push(rawUrls[0]);
-      }
-      activeRefLabel = referenceLabel || (localRefImages.length > 1 ? `Original Product References (${localRefImages.length} angles)` : "Original Reference");
-    } else {
-      let prevScenePath: string | null = null;
-      for (let prev = sceneIndex; prev >= 1; prev--) {
-        const cPng = path.join(outputDir, `scene_${prev}.png`);
-        const cJpg = path.join(outputDir, `scene_${prev}.jpg`);
-        if (fs.existsSync(cPng)) {
-          prevScenePath = cPng;
-          break;
-        }
-        if (fs.existsSync(cJpg)) {
-          prevScenePath = cJpg;
-          break;
-        }
-      }
-
-      // Always include ALL original product images for character identity
-      if (localRefImages.length > 0) {
-        refImages.push(...localRefImages);
-      }
-
-      // Plus the immediately preceding scene keyframe for continuity
-      if (prevScenePath) {
-        refImages.push(prevScenePath);
-        activeRefLabel = referenceLabel || `${localRefImages.length} Original Product Reference(s) and Previous Scene Keyframe (${path.basename(prevScenePath)})`;
-        console.log(`🎯 [SceneImgGen-Scene ${sceneIndex + 1}] Dùng ${localRefImages.length} ảnh gốc + ảnh cảnh liền trước: ${path.basename(prevScenePath)}`);
-      } else {
-        activeRefLabel = referenceLabel || "Original Reference";
-      }
-    }
-
-    return await generateSingleSceneImage(
-      browser,
-      scenePrompt,
-      refImages.length > 0 ? refImages : (rawUrls[0] || ""),
-      sceneIndex,
-      productSlug,
+    const localRefImages = await downloadMultipleLocalCopies(
+      rawUrls,
       outputDir,
-      dialogue,
-      activeRefLabel,
-      redrawInstructions,
-      visualStyle
     );
-  } finally {
-    if (browser) {
+
+    let browser: any = null;
+    try {
+      let puppeteer: any;
       try {
-        browser.disconnect?.();
-      } catch {}
+        puppeteer = (await import("puppeteer")).default;
+      } catch {
+        throw new Error("puppeteer is not installed.");
+      }
+
+      await ensureChromeRunning();
+      browser = await puppeteer.connect({
+        browserURL: `http://127.0.0.1:${CHROME_DEBUG_PORT}`,
+        defaultViewport: null,
+      });
+
+      const refImages: string[] = [];
+      const includedSceneIndices = new Set<number>();
+      let activeRefLabel = referenceLabel || `Scene 1`;
+
+      if (customReferencePath && fs.existsSync(customReferencePath)) {
+        if (localRefImages.length > 0) {
+          refImages.push(...localRefImages);
+        }
+        refImages.push(customReferencePath);
+        const customSceneMatch = path
+          .basename(customReferencePath)
+          .match(/^scene_(\d+)\./i);
+        if (customSceneMatch)
+          includedSceneIndices.add(Number(customSceneMatch[1]) - 1);
+        activeRefLabel =
+          referenceLabel ||
+          `Original Reference and Custom Reference (${path.basename(customReferencePath)})`;
+        console.log(
+          `🎯 [SceneImgGen-Scene ${sceneIndex + 1}] Dùng ${localRefImages.length} ảnh gốc + ảnh tham khảo chỉ định: ${path.basename(customReferencePath)}`,
+        );
+      } else if (sceneIndex === 0) {
+        if (localRefImages.length > 0) {
+          refImages.push(...localRefImages);
+        } else if (rawUrls[0]) {
+          refImages.push(rawUrls[0]);
+        }
+        activeRefLabel =
+          referenceLabel ||
+          (localRefImages.length > 1
+            ? `Original Product References (${localRefImages.length} angles)`
+            : "Original Reference");
+      } else {
+        let prevScenePath: string | null = null;
+        let prevSceneIdx = -1;
+        for (let prev = sceneIndex; prev >= 1; prev--) {
+          const cPng = path.join(outputDir, `scene_${prev}.png`);
+          const cJpg = path.join(outputDir, `scene_${prev}.jpg`);
+          if (fs.existsSync(cPng)) {
+            prevScenePath = cPng;
+            prevSceneIdx = prev - 1;
+            break;
+          }
+          if (fs.existsSync(cJpg)) {
+            prevScenePath = cJpg;
+            prevSceneIdx = prev - 1;
+            break;
+          }
+        }
+
+        // Always include ALL original product images for character identity
+        if (localRefImages.length > 0) {
+          refImages.push(...localRefImages);
+        }
+
+        // Plus the immediately preceding scene keyframe for continuity
+        if (prevScenePath) {
+          refImages.push(prevScenePath);
+          if (prevSceneIdx >= 0) includedSceneIndices.add(prevSceneIdx);
+          activeRefLabel =
+            referenceLabel ||
+            `${localRefImages.length} Original Product Reference(s) and Previous Scene Keyframe (${path.basename(prevScenePath)})`;
+          console.log(
+            `🎯 [SceneImgGen-Scene ${sceneIndex + 1}] Dùng ${localRefImages.length} ảnh gốc + ảnh cảnh liền trước: ${path.basename(prevScenePath)}`,
+          );
+        } else {
+          activeRefLabel = referenceLabel || "Original Reference";
+        }
+      }
+
+      // Character-aware cross-scene reference matching:
+      // If Character A appeared in Scene 1, was absent in Scenes 2-3, and returns in Scene 4,
+      // automatically attach Scene 1's generated image so Gemini preserves Character A's exact likeness!
+      const extraCharRefs = findMissingCharacterSceneRefs({
+        sceneIndex,
+        scenePrompt,
+        dialogue,
+        allPrompts,
+        allDialogues,
+        outputDir,
+        alreadyIncludedSceneIndices: includedSceneIndices,
+      });
+      for (const cr of extraCharRefs) {
+        if (!refImages.includes(cr.imagePath)) {
+          refImages.push(cr.imagePath);
+          activeRefLabel += ` + Character Identity Reference from Part ${cr.sceneIndex + 1} (for: ${cr.characters.join(", ")} — MUST keep exact face, hair & outfit)`;
+          console.log(
+            `🧬 [SceneImgGen-Scene ${sceneIndex + 1}] Tự động đính kèm thêm ảnh Part ${cr.sceneIndex + 1} (${path.basename(cr.imagePath)}) để giữ đúng mặt/trang phục nhân vật: ${cr.characters.join(", ")}`,
+          );
+        }
+      }
+
+      const baseRefs: string | string[] =
+        refImages.length > 0 ? refImages : rawUrls[0] || "";
+      const MAX_ATTEMPTS = 2;
+      let lastResult: SceneImageResult | null = null;
+
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        if (isAborted?.()) {
+          console.warn(
+            `⛔ [SceneImgGen-Scene ${sceneIndex + 1}] Aborted by client — stopping immediately.`,
+          );
+          break;
+        }
+        // Animal-restraint / punishment props (chain on a pet, switch/whip) make Gemini refuse or hang —
+        // swap them for harmless props on EVERY attempt (story meaning stays the same).
+        const softenSensitiveProps = (t: string) =>
+          t
+            .replace(
+              /\b(?:thin\s+)?(?:dark\s+)?(?:iron|metal|steel)\s+chains?\b/gi,
+              "decorative silk ribbon",
+            )
+            .replace(/\bchains?\b/gi, "ribbon")
+            .replace(/\bunhooks?\b/gi, "unties")
+            .replace(
+              /\b(?:bamboo|wooden)\s+switch(?:es)?\b/gi,
+              "folded paper fan",
+            )
+            .replace(/\bswitch\b/gi, "fan")
+            .replace(
+              /\b(?:whips?|lash(?:es)?|shackles?|handcuffs?|leash(?:es)?)\b/gi,
+              "ribbon",
+            )
+            .replace(/\bcages?\b/gi, "woven basket");
+        let attemptPrompt = softenSensitiveProps(scenePrompt);
+        let attemptRefs: string | string[] = baseRefs;
+        let attemptDialogue = dialogue;
+        let attemptLabel = activeRefLabel;
+
+        if (attempt > 1) {
+          const lastErr = String(lastResult?.error || "");
+          const isQuota =
+            /QUOTA:|reached your limit|hết lượt|exceeded.*limit/i.test(lastErr);
+          const isAbortErr = /Đã hủy|aborted|disconnected/i.test(lastErr);
+          if (isQuota || isAbortErr) {
+            console.warn(
+              `⛔ [SceneImgGen-Scene ${sceneIndex + 1}] Stopping retries (${isQuota ? "Quota" : "Aborted"}).`,
+            );
+            break;
+          }
+          const isRefusal =
+            /từ chối|refusal|safety|third-party|chính sách/i.test(lastErr);
+          console.warn(
+            `🔄 [SceneImgGen-Scene ${sceneIndex + 1}] Attempt 1 failed (${lastErr.slice(0, 120)}). Retrying (2/${MAX_ATTEMPTS}) after 3s...`,
+          );
+          await new Promise((r) => setTimeout(r, 3000));
+          if (isAborted?.()) break;
+
+          if (isRefusal || /Timeout/i.test(lastErr)) {
+            const mode = normalizeVisualStyle(visualStyle);
+            attemptPrompt = softenSensitiveProps(
+              sanitizePromptForVeoPolicy(scenePrompt, mode).sanitized,
+            );
+            // Drop spoken lines (not needed for a still image) and keep ONLY the previous-scene keyframe:
+            // the original/character photos of real-looking people are what most often trip the filter.
+            attemptDialogue = undefined;
+            if (Array.isArray(baseRefs) && baseRefs.length > 1) {
+              const sceneRef =
+                baseRefs.find((p) => /scene_\d+\.(png|jpe?g)$/i.test(p)) ||
+                baseRefs[baseRefs.length - 1];
+              attemptRefs = [sceneRef];
+              attemptLabel = "Previous Scene Keyframe";
+            }
+            console.log(
+              `🛡️ [SceneImgGen-Scene ${sceneIndex + 1}] Retry #2: safer prompt, no dialogue, 1 reference (${Array.isArray(attemptRefs) ? attemptRefs.map((p) => path.basename(p)).join(", ") : "none"}).`,
+            );
+          }
+        }
+
+        lastResult = await generateSingleSceneImage(
+          browser,
+          attemptPrompt,
+          attemptRefs,
+          sceneIndex,
+          productSlug,
+          outputDir,
+          attemptDialogue,
+          attemptLabel,
+          redrawInstructions,
+          visualStyle,
+          isAborted,
+        );
+
+        if (lastResult.success) {
+          if (attempt > 1) {
+            console.log(
+              `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Recovered on attempt ${attempt}/${MAX_ATTEMPTS}!`,
+            );
+          }
+          return lastResult;
+        }
+      }
+
+      return (
+        lastResult || {
+          sceneIndex,
+          success: false,
+          prompt: scenePrompt,
+          error: `Failed to generate scene ${sceneIndex + 1} after ${MAX_ATTEMPTS} attempts`,
+          durationMs: 0,
+        }
+      );
+    } finally {
+      if (browser) {
+        try {
+          browser.disconnect?.();
+        } catch {}
+      }
     }
-  }
+  });
 }

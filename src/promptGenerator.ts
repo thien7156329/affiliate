@@ -35,6 +35,7 @@ import {
   formatModelDisplayName,
   getScriptwriterModel,
   getAuditorModel,
+  GEMINI_NEON_MODEL,
   GEMINI_CARBON_MODEL,
   GEMINI_ARGON_MODEL,
 } from "./aiModelConfig.js";
@@ -75,6 +76,7 @@ export async function callScriptwriter(
   if (isAgyEnabled()) {
     const candidateModels = [
       primaryModel,
+      GEMINI_NEON_MODEL,
       GEMINI_CARBON_MODEL,
       GEMINI_ARGON_MODEL,
       "gemini-4-argon-medium",
@@ -137,9 +139,10 @@ export async function callAuditor(
   const primaryAuditor = getAuditorModel();
 
   if (isAgyEnabled()) {
-    // Priority order in AGY: Primary Auditor -> Gemini 4 Carbon -> Gemini 4 Argon Low -> Gemini 4 Argon Medium
+    // Priority order in AGY: Primary Auditor (Neon) -> Gemini 4 Neon -> Gemini 4 Carbon -> Gemini 4 Argon Low -> Gemini 4 Argon Medium
     const candidateAgyModels = [
       primaryAuditor,
+      GEMINI_NEON_MODEL,
       GEMINI_CARBON_MODEL,
       GEMINI_ARGON_MODEL,
       "gemini-4-argon-medium",
@@ -160,9 +163,12 @@ export async function callAuditor(
       }
 
       const lowerModel = model.toLowerCase();
+      const isNeon = lowerModel.includes("neon");
       const isArgon = lowerModel.includes("argon");
       const isCarbon = lowerModel.includes("carbon");
-      const modelTimeout = isCarbon
+      const modelTimeout = isNeon
+        ? Number(process.env.NEON_TIMEOUT_MS || 270_000)
+        : isCarbon
         ? Number(process.env.CARBON_TIMEOUT_MS || 270_000)
         : isArgon
         ? Number(process.env.ARGON_TIMEOUT_MS || 240_000)
@@ -182,7 +188,7 @@ export async function callAuditor(
 
         if (isQuotaError) {
           markModelQuotaBlocked(model, "Quota reached / 429", 30 * 60 * 1000);
-        } else if ((isArgon || isCarbon) && i === 0) {
+        } else if ((isNeon || isArgon || isCarbon) && i === 0) {
           // Transient glitch retry once for primary model when NOT quota-blocked
           try {
             console.log(`🔄 [Auditor] Retrying AI 2 (${formatModelDisplayName(model)}) once more after transient failure...`);
@@ -615,6 +621,7 @@ export async function callBedrock(
       : userPrompt;
     const agyCandidates = [
       AGY_DEFAULT_MODEL,
+      GEMINI_NEON_MODEL,
       GEMINI_CARBON_MODEL,
       GEMINI_ARGON_MODEL,
     ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);

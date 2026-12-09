@@ -1031,13 +1031,14 @@ const callAgyJson = async (
   prompt: string,
   job?: StudioJob,
   scriptwriterModel = OPUS_BOSS_MODEL,
-  argonModel = process.env.AGY_MODEL || "gemini-4-carbon-medium",
+  argonModel = "gemini-4-argon-low",
   duration: StudioDuration = "medium",
   aspectRatio: StudioAspectRatio = "9:16",
   style: StudioStyle = "stickman",
   visualModel: string = VISUAL_MODEL,
 ): Promise<GeneratedPlan | null> => {
-  const carbonModel = process.env.CARBON_MODEL || "gemini-4-carbon-high";
+  const neonModel = process.env.NEON_MODEL || process.env.AGY_MODEL || "gemini-4-neon-low";
+  const carbonModel = process.env.CARBON_MODEL || "gemini-4-carbon-low";
   // ── Word budget from real speaking rate (old fixed sentence counts gave ~7.9 min for "10 min") ──
   const targetMin = DURATION_MINUTES[duration] ?? 1.25;
   const targetWords = Math.round(targetMin * SPOKEN_WORDS_PER_MIN);
@@ -1128,34 +1129,26 @@ QUY TẮC BẮT BUỘC:
     job.logs.push(`[Scriptwriter] ${scriptwriterModel} failed (fallback disabled)`);
   }
 
-  // 2) Fallback #1: Gemini 4.0 Carbon if Opus 5.5 fails
-  if (allowFallback && !scriptObj && scriptwriterModel !== carbonModel) {
-    if (job) {
-      job.step = `Opus 5.5 bận/lỗi → Fallback sang Gemini 4.0 Carbon (${carbonModel}) viết kịch bản…`;
-      job.logs.push(`[Scriptwriter] Fallback to ${carbonModel}...`);
-    }
-    scriptObj = parseScript(
-      await runAgyPrompt(
-        `${scriptSys}\n\nNỘI DUNG YÊU CẦU:\n${prompt}`,
-        carbonModel,
-        scriptTimeoutSec + 15,
-      ),
+  // 2) Fallback chain (Neon -> Carbon -> Argon) if Opus 5.5 fails
+  if (allowFallback && !scriptObj) {
+    const geminiFallbacks = [neonModel, carbonModel, argonModel].filter(
+      (m, i, arr) => Boolean(m) && m !== scriptwriterModel && arr.indexOf(m) === i,
     );
-  }
-
-  // 3) Fallback #2: Gemini 4.0 Argon ONLY if Carbon also fails
-  if (allowFallback && !scriptObj && scriptwriterModel !== argonModel && carbonModel !== argonModel) {
-    if (job) {
-      job.step = `Gemini 4.0 Carbon lỗi → Fallback xuống Gemini 4.0 Argon (${argonModel}) viết kịch bản…`;
-      job.logs.push(`[Scriptwriter] Carbon failed -> Fallback to ${argonModel}...`);
+    for (const fbModel of geminiFallbacks) {
+      if (job) {
+        job.step = `Fallback sang ${fbModel} viết kịch bản…`;
+        job.logs.push(`[Scriptwriter] Fallback to ${fbModel}...`);
+      }
+      scriptObj = parseScript(
+        await runAgyPrompt(
+          `${scriptSys}\n\nNỘI DUNG YÊU CẦU:\n${prompt}`,
+          fbModel,
+          scriptTimeoutSec + 15,
+          job,
+        ),
+      );
+      if (scriptObj) break;
     }
-    scriptObj = parseScript(
-      await runAgyPrompt(
-        `${scriptSys}\n\nNỘI DUNG YÊU CẦU:\n${prompt}`,
-        argonModel,
-        scriptTimeoutSec,
-      ),
-    );
   }
 
   if (!scriptObj) return null;
@@ -1428,13 +1421,20 @@ Trả về DUY NHẤT 1 JSON object hợp lệ (không bọc markdown):
 
   const visualFullPrompt = `${visualSys}\n\n${style === "spirit" ? LINE_BEATS_RULES + SPIRIT_VISUAL_RULES : AGE_GENDER_RULE}${FIGURE_LOOK_RULE}\n\nCHỦ ĐỀ / KỊCH BẢN GỐC: ${prompt.slice(0, 300)}\n\nKỊCH BẢN 7 PHÂN CẢNH:\n${JSON.stringify(scenes, null, 2)}`;
   let rawVisual = await runAgyPrompt(visualFullPrompt, argonModel, 600, job);
-  const carbonFallback = process.env.CARBON_MODEL || "gemini-4-carbon-low";
-  if (process.env.SCRIPTWRITER_FALLBACK === "1" && !rawVisual && argonModel !== carbonFallback) {
-    if (job) {
-      job.step = `${argonModel} bận/lỗi → Fallback sang Gemini 4.0 Carbon (${carbonFallback}) thiết kế đồ họa…`;
-      job.logs.push(`[Visual Director] ${argonModel} failed -> Fallback to ${carbonFallback}...`);
+  const visualFallbacks = [
+    process.env.NEON_MODEL || process.env.AGY_MODEL || "gemini-4-neon-low",
+    process.env.CARBON_MODEL || "gemini-4-carbon-low",
+    "gemini-4-argon-low",
+  ].filter((m, i, arr) => Boolean(m) && m !== argonModel && arr.indexOf(m) === i);
+  if (process.env.SCRIPTWRITER_FALLBACK === "1" && !rawVisual) {
+    for (const fbModel of visualFallbacks) {
+      if (job) {
+        job.step = `${argonModel} bận/lỗi → Fallback sang ${fbModel} thiết kế đồ họa…`;
+        job.logs.push(`[Visual Director] ${argonModel} failed -> Fallback to ${fbModel}...`);
+      }
+      rawVisual = await runAgyPrompt(visualFullPrompt, fbModel, 600, job);
+      if (rawVisual) break;
     }
-    rawVisual = await runAgyPrompt(visualFullPrompt, carbonFallback, 600);
   }
   let vis: Partial<GeneratedPlan> = {};
   if (rawVisual) {

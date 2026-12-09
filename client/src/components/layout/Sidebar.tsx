@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 
 interface SidebarProps {
   activeSection: string;
@@ -8,16 +8,95 @@ interface SidebarProps {
   onTriggerDryRun?: () => void;
 }
 
+interface DbSyncState {
+  enabled: boolean;
+  machine?: string;
+  inProgress?: boolean;
+  lastPushAt?: string | null;
+  lastPullAt?: string | null;
+  lastError?: string | null;
+  remoteIsNewer?: boolean;
+  remoteManifest?: {
+    updatedAt: string;
+    machine: string;
+  } | null;
+}
+
 export const Sidebar: React.FC<SidebarProps> = memo(({
   activeSection,
   onSelectSection,
   isOpen,
   onClose,
 }) => {
+  const [syncState, setSyncState] = useState<DbSyncState | null>(null);
+  const [syncBusy, setSyncBusy] = useState<'push' | 'pull' | null>(null);
+  const [syncNote, setSyncNote] = useState<string>('');
+
+  const fetchSyncStatus = async () => {
+    try {
+      const res = await fetch('/api/db-sync/status');
+      const data = await res.json();
+      if (data.success) setSyncState(data);
+    } catch {}
+  };
+
+  useEffect(() => {
+    void fetchSyncStatus();
+    const t = setInterval(() => void fetchSyncStatus(), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const handleSyncPush = async () => {
+    setSyncBusy('push');
+    setSyncNote('Đang đẩy DB lên S3...');
+    try {
+      const res = await fetch('/api/db-sync/push', { method: 'POST' });
+      const data = await res.json();
+      if (data.status) setSyncState(data.status);
+      if (data.success) {
+        const cnt = Array.isArray(data.uploaded) ? data.uploaded.length : 0;
+        setSyncNote(cnt > 0 ? `✅ Đã đẩy ${cnt} file lên S3` : '✅ DB đã khớp S3');
+      } else {
+        setSyncNote(`❌ ${data.error || 'Đẩy thất bại'}`);
+      }
+    } catch (e: any) {
+      setSyncNote(`❌ ${e?.message || 'Lỗi mạng'}`);
+    } finally {
+      setSyncBusy(null);
+    }
+  };
+
+  const handleSyncPull = async () => {
+    setSyncBusy('pull');
+    setSyncNote('Đang kéo DB từ S3...');
+    try {
+      const res = await fetch('/api/db-sync/pull', { method: 'POST' });
+      const data = await res.json();
+      if (data.status) setSyncState(data.status);
+      if (data.success) {
+        setSyncNote('✅ Đã kéo DB mới nhất! Đang tải lại...');
+        setTimeout(() => window.location.reload(), 600);
+      } else {
+        setSyncNote(`❌ ${data.error || 'Kéo thất bại'}`);
+      }
+    } catch (e: any) {
+      setSyncNote(`❌ ${e?.message || 'Lỗi mạng'}`);
+    } finally {
+      setSyncBusy(null);
+    }
+  };
+
   const handleSelect = (section: string) => {
     onSelectSection(section);
     onClose();
   };
+
+  const remoteTimeLabel = syncState?.remoteManifest?.updatedAt
+    ? new Date(syncState.remoteManifest.updatedAt).toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null;
 
   return (
     <>
@@ -63,13 +142,83 @@ export const Sidebar: React.FC<SidebarProps> = memo(({
           Video Dài 16:9 (AI)
         </a>
 
-        <a
-          className={`nav-item ${activeSection === 'pay-qr' ? 'active' : ''}`}
-          onClick={() => handleSelect('pay-qr')}
-        >
-          <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3"/></svg>
-          Quét QR thanh toán
-        </a>
+        {syncState?.enabled && (
+          <div
+            style={{
+              marginTop: 'auto',
+              padding: '10px',
+              borderRadius: '10px',
+              background: syncState.remoteIsNewer
+                ? 'rgba(249, 115, 22, 0.14)'
+                : 'rgba(15, 23, 42, 0.65)',
+              border: syncState.remoteIsNewer
+                ? '1px solid rgba(249, 115, 22, 0.55)'
+                : '1px solid rgba(148, 163, 184, 0.18)',
+              fontSize: '11.5px',
+              color: '#cbd5e1',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700 }}>
+              <span style={{ color: syncState.remoteIsNewer ? '#fb923c' : '#e2e8f0' }}>
+                {syncState.remoteIsNewer ? '☁️ Máy khác mới hơn' : '☁️ Sync DB (S3)'}
+              </span>
+              {remoteTimeLabel && (
+                <span style={{ fontSize: '10px', color: '#94a3b8' }}>{remoteTimeLabel}</span>
+              )}
+            </div>
+            {syncState.remoteManifest?.machine && (
+              <div style={{ fontSize: '10.5px', color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                Nguồn: {syncState.remoteManifest.machine}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                type="button"
+                disabled={Boolean(syncBusy)}
+                onClick={handleSyncPush}
+                style={{
+                  flex: 1,
+                  padding: '5px 6px',
+                  borderRadius: '6px',
+                  border: '1px solid rgba(249, 115, 22, 0.45)',
+                  background: 'rgba(249, 115, 22, 0.16)',
+                  color: '#fdba74',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: syncBusy ? 'wait' : 'pointer',
+                }}
+              >
+                {syncBusy === 'push' ? '...' : '⬆️ Đẩy'}
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(syncBusy)}
+                onClick={handleSyncPull}
+                style={{
+                  flex: 1,
+                  padding: '5px 6px',
+                  borderRadius: '6px',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  color: '#7dd3fc',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: syncBusy ? 'wait' : 'pointer',
+                }}
+              >
+                {syncBusy === 'pull' ? '...' : '⬇️ Kéo'}
+              </button>
+            </div>
+            {syncNote && (
+              <div style={{ fontSize: '10.5px', color: syncNote.startsWith('❌') ? '#f87171' : '#86efac' }}>
+                {syncNote}
+              </div>
+            )}
+          </div>
+        )}
       </aside>
 
       <div

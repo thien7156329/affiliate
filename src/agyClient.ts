@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-export const AGY_DEFAULT_MODEL = process.env.AGY_MODEL || "gemini-4-argon-low";
+export const AGY_DEFAULT_MODEL = process.env.AGY_MODEL || "gemini-4-neon-low";
 
 type AgyJsonOutput = {
   status?: string;
@@ -48,9 +48,9 @@ export async function callAgy(
 
   const executable = resolveAgyExecutable();
   const lowerModel = model.toLowerCase();
+  const isNeon = lowerModel.includes("neon");
   const isArgon = lowerModel.includes("argon");
   const isCarbon = lowerModel.includes("carbon");
-  const isNeon = lowerModel.includes("neon");
   const isOpus = lowerModel.includes("opus");
   const defaultTimeout = isOpus
     ? Number(process.env.OPUS_TIMEOUT_MS || 300_000) // 5 phút cho Opus

@@ -107,8 +107,12 @@ import {
   uploadVideoToFacebook,
   getFacebookConfig,
 } from "./facebookService.js";
-import { registerShortsStudioRoutes, isStudioVideo } from "./shortsStudioRoutes.js";
+import {
+  registerShortsStudioRoutes,
+  isStudioVideo,
+} from "./shortsStudioRoutes.js";
 import { registerStoryAssetRoutes } from "./storyAssetRoutes.js";
+import { registerDbSyncRoutes, scheduleDbPush } from "./dbSyncService.js";
 
 // ─── Process Error Handlers (Prevents nodemon crashes on network ECONNRESET) ──
 process.on("uncaughtException", (err: any) => {
@@ -195,7 +199,18 @@ function extractVideoThumbnailSync(
     // on each request (a blocking execSync per video per poll → the server spun at 100% CPU).
     execFileSync(
       ffmpeg,
-      ["-y", "-ss", "00:00:01", "-i", videoPath, "-vframes", "1", "-q:v", "2", outputPath],
+      [
+        "-y",
+        "-ss",
+        "00:00:01",
+        "-i",
+        videoPath,
+        "-vframes",
+        "1",
+        "-q:v",
+        "2",
+        outputPath,
+      ],
       { stdio: "ignore", timeout: 30_000 },
     );
     return existsSync(outputPath);
@@ -520,6 +535,7 @@ async function loadMetadata(): Promise<VideoMetadata[]> {
 async function saveMetadata(list: VideoMetadata[]): Promise<void> {
   await ensureDataDir();
   await fs.writeFile(METADATA_FILE, JSON.stringify(list, null, 2), "utf-8");
+  scheduleDbPush("metadata");
 }
 
 async function appendMetadata(entry: VideoMetadata): Promise<void> {
@@ -1168,6 +1184,9 @@ registerShortsStudioRoutes(app, {
   s3Bucket: S3_BUCKET,
   s3Prefix: S3_PREFIX,
 });
+
+// ── Online DB Auto-Sync (S3) between machines ─────────────────────────────────
+registerDbSyncRoutes(app, { s3Client, s3Bucket: S3_BUCKET });
 
 // Serve Web Dashboard: React app (client/dist) or legacy /public folder
 const CLIENT_DIST_DIR = path.resolve(__dirname, "../client/dist");
@@ -1994,8 +2013,10 @@ app.get("/api/videos", async (req: any, res: any) => {
     const fmt = String(req.query.format || "");
     const list = (await loadMetadata()).filter((v: any) => {
       if (isStudioVideo(v)) return false;
-      if (fmt === "long") return v.video_format === "long" || v.aspect_ratio === "16:9";
-      if (fmt === "short") return !(v.video_format === "long" || v.aspect_ratio === "16:9");
+      if (fmt === "long")
+        return v.video_format === "long" || v.aspect_ratio === "16:9";
+      if (fmt === "short")
+        return !(v.video_format === "long" || v.aspect_ratio === "16:9");
       return true;
     });
     const page = parseInt(req.query.page as string) || 1;
@@ -4954,12 +4975,41 @@ app.post("/api/pipeline/generate-scene-images", async (req: any, res: any) => {
   }
 });
 
+// ── Helper: Keep-alive JSON chunked heartbeat (chống Cloudflare HTTP 524 100s timeout) ──
+function startJsonKeepAlive(res: any, intervalMs: number = 15_000) {
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("X-Accel-Buffering", "no");
+  if (typeof res.flushHeaders === "function") res.flushHeaders();
+  try {
+    res.write(" ");
+  } catch {}
+  const timer = setInterval(() => {
+    if (!res.writableEnded) {
+      try {
+        res.write(" ");
+      } catch {}
+    }
+  }, intervalMs);
+  const stop = () => clearInterval(timer);
+  res.on?.("close", stop);
+  return {
+    send(payload: any) {
+      stop();
+      if (!res.writableEnded) res.end(JSON.stringify(payload));
+    },
+    stop,
+  };
+}
+
 // ── REST: Tạo 1 ảnh phân cảnh đơn lẻ (Progressive Realtime Scene Generation) ─────────
 app.post(
   "/api/pipeline/generate-single-scene-image",
   async (req: any, res: any) => {
-    if (req.setTimeout) req.setTimeout(180000);
-    if (res.setTimeout) res.setTimeout(180000);
+    // 2 attempts × (≤45s send + ≤165s render) + uploads → allow 8 minutes
+    if (req.setTimeout) req.setTimeout(480000);
+    if (res.setTimeout) res.setTimeout(480000);
+    let keepAlive: ReturnType<typeof startJsonKeepAlive> | null = null;
     try {
       const {
         product_name = "scene",
@@ -4974,6 +5024,9 @@ app.post(
         reference_label,
         redraw_instructions,
         render_mode = "browser",
+        visual_style = "real",
+        all_prompts,
+        all_dialogues,
       } = req.body;
 
       if (!prompt) {
@@ -4981,6 +5034,8 @@ app.post(
           .status(400)
           .json({ success: false, error: "prompt phân cảnh là bắt buộc" });
       }
+
+      keepAlive = startJsonKeepAlive(res);
 
       const productSlug =
         product_name
@@ -5044,6 +5099,10 @@ app.post(
       const { generateSingleSceneImageStandalone } =
         await import("./sceneImageGenerator.js");
 
+      let clientDisconnected = false;
+      res.on?.("close", () => {
+        if (!res.writableEnded) clientDisconnected = true;
+      });
       const result = await generateSingleSceneImageStandalone(
         prompt,
         image_url,
@@ -5055,6 +5114,10 @@ app.post(
         targetRefPath,
         targetRefLabel,
         redraw_instructions,
+        visual_style,
+        Array.isArray(all_prompts) ? all_prompts : undefined,
+        Array.isArray(all_dialogues) ? all_dialogues : undefined,
+        () => clientDisconnected,
       );
 
       const filename = result.imagePath
@@ -5062,7 +5125,7 @@ app.post(
         : `scene_${scene_index + 1}.png`;
       const webUrl = `/downloads/${activeJobFolder}/scenes/${filename}`;
 
-      res.json({
+      const respPayload = {
         success: result.success,
         scene_index,
         job_folder: activeJobFolder,
@@ -5070,12 +5133,15 @@ app.post(
         scene_image_url: webUrl,
         error: result.error,
         duration_ms: result.durationMs,
-      });
+      };
+      if (keepAlive) keepAlive.send(respPayload);
+      else res.json(respPayload);
     } catch (err: any) {
       console.error(
         `❌ [API /generate-single-scene-image] Error: ${err.message}`,
       );
-      res.status(500).json({ success: false, error: err.message });
+      if (keepAlive) keepAlive.send({ success: false, error: err.message });
+      else res.status(500).json({ success: false, error: err.message });
     }
   },
 );
@@ -5086,6 +5152,7 @@ app.post(
   async (req: any, res: any) => {
     if (req.setTimeout) req.setTimeout(600000); // 10 minutes timeout for Veo video gen
     if (res.setTimeout) res.setTimeout(600000);
+    let keepAlive: ReturnType<typeof startJsonKeepAlive> | null = null;
     try {
       const {
         product_name = "scene",
@@ -5105,6 +5172,8 @@ app.post(
           .status(400)
           .json({ success: false, error: "prompt phân cảnh là bắt buộc" });
       }
+
+      keepAlive = startJsonKeepAlive(res);
 
       const productSlug =
         product_name
@@ -5139,13 +5208,15 @@ app.post(
       );
 
       if (!result.success || !result.localPath) {
-        return res.status(500).json({
+        const failPayload = {
           success: false,
           error:
             result.error || `Tạo video phân cảnh ${scene_index + 1} thất bại`,
           scene_index,
           duration_ms: result.durationMs,
-        });
+        };
+        if (keepAlive) return keepAlive.send(failPayload);
+        return res.status(500).json(failPayload);
       }
 
       const filename = path.basename(result.localPath);
@@ -5157,7 +5228,7 @@ app.post(
         ? `/downloads/${activeJobFolder}/${voicedFilename}`
         : null;
 
-      res.json({
+      const okPayload = {
         success: true,
         scene_index,
         job_folder: activeJobFolder,
@@ -5166,12 +5237,15 @@ app.post(
         voiced_path: result.voicedPath || null, // Bản lồng tiếng đi kèm
         voiced_url: voicedWebUrl,
         duration_ms: result.durationMs,
-      });
+      };
+      if (keepAlive) keepAlive.send(okPayload);
+      else res.json(okPayload);
     } catch (err: any) {
       console.error(
         `❌ [API /generate-single-scene-video] Error: ${err.message}`,
       );
-      res.status(500).json({ success: false, error: err.message });
+      if (keepAlive) keepAlive.send({ success: false, error: err.message });
+      else res.status(500).json({ success: false, error: err.message });
     }
   },
 );
@@ -5699,6 +5773,181 @@ app.post("/api/pipeline/dub-video", async (req: any, res: any) => {
 });
 
 // ── REST: Kiểm tra trạng thái các file Part Ảnh & Video trong job folder ──────
+// ── Helper: Slug & active_versions.json for Part Video Version Management ─────
+function toProductJobSlug(name: string): string {
+  return (
+    String(name || "scene")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9\s-_]/g, "")
+      .replace(/[\s_]+/g, "-") || "scene"
+  );
+}
+
+async function readActiveVersionsMap(jobDir: string): Promise<Record<string, string>> {
+  const f = path.join(jobDir, "active_versions.json");
+  if (!existsSync(f)) return {};
+  try {
+    return JSON.parse(await fs.readFile(f, "utf-8")) || {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeActiveVersionsMap(jobDir: string, map: Record<string, string>): Promise<void> {
+  if (!existsSync(jobDir)) await fs.mkdir(jobDir, { recursive: true });
+  await fs.writeFile(path.join(jobDir, "active_versions.json"), JSON.stringify(map, null, 2), "utf-8");
+}
+
+// ── REST: List all rendered video versions for a single Part ─────────────────
+app.get("/api/pipeline/part-versions", async (req: any, res: any) => {
+  try {
+    const job_folder = req.query.job_folder as string;
+    const product_name = (req.query.product_name as string) || "scene";
+    const scene_index = parseInt(String(req.query.scene_index ?? "0"), 10) || 0;
+    const partNum = scene_index + 1;
+
+    const activeJobFolder = job_folder || toProductJobSlug(product_name);
+    const downloadsDir = path.resolve(__dirname, `../data/downloads/${activeJobFolder}`);
+    const scenesDir = path.join(downloadsDir, "scenes");
+
+    const imgPath = path.join(scenesDir, `scene_${partNum}.png`);
+    const image_url = existsSync(imgPath)
+      ? `/downloads/${activeJobFolder}/scenes/scene_${partNum}.png`
+      : null;
+
+    const activeMap = await readActiveVersionsMap(downloadsDir);
+    const pinnedActive = activeMap[String(partNum)] || activeMap[`part${partNum}`] || null;
+
+    const versions: any[] = [];
+    if (existsSync(downloadsDir)) {
+      const files = await fs.readdir(downloadsDir);
+      const partRegex = new RegExp(`_part${partNum}_`, "i");
+      for (const f of files) {
+        if (
+          !f.endsWith(".mp4") ||
+          f.includes("_merged") ||
+          f.includes("_voiced") ||
+          f.includes(".orig") ||
+          f.includes(".bak")
+        ) {
+          continue;
+        }
+        if (!partRegex.test(f)) continue;
+        const fullP = path.join(downloadsDir, f);
+        try {
+          const st = statSync(fullP);
+          const dur = getVideoDurationWithFfmpeg(fullP, 0);
+          const origBackup = `${fullP}.orig.mp4`;
+          versions.push({
+            filename: f,
+            url: `/downloads/${activeJobFolder}/${f}`,
+            duration_sec: dur,
+            mtimeMs: st.mtimeMs,
+            size_bytes: st.size,
+            size_mb: (st.size / (1024 * 1024)).toFixed(2),
+            created_at: new Date(st.mtimeMs).toISOString(),
+            is_active: false,
+            is_trimmed: existsSync(origBackup),
+          });
+        } catch {}
+      }
+    }
+
+    // Sort newest first
+    versions.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    if (versions.length > 0) {
+      const matched = pinnedActive ? versions.find((v) => v.filename === pinnedActive) : null;
+      if (matched) matched.is_active = true;
+      else versions[0].is_active = true;
+    }
+
+    res.json({
+      success: true,
+      job_folder: activeJobFolder,
+      part_number: partNum,
+      image_url,
+      versions,
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ── REST: Pin a specific rendered version as active for a Part ───────────────
+app.post("/api/pipeline/set-active-part-version", async (req: any, res: any) => {
+  try {
+    const { job_folder, product_name = "scene", scene_index = 0, filename } = req.body || {};
+    if (!filename) {
+      return res.status(400).json({ success: false, error: "Thiếu filename" });
+    }
+    const safeName = path.basename(String(filename));
+    const partNum = Number(scene_index) + 1;
+    const activeJobFolder = job_folder || toProductJobSlug(product_name);
+    const downloadsDir = path.resolve(__dirname, `../data/downloads/${activeJobFolder}`);
+    const targetPath = path.join(downloadsDir, safeName);
+
+    if (!existsSync(targetPath)) {
+      return res.status(404).json({ success: false, error: `Không tìm thấy file ${safeName}` });
+    }
+
+    const activeMap = await readActiveVersionsMap(downloadsDir);
+    activeMap[String(partNum)] = safeName;
+    await writeActiveVersionsMap(downloadsDir, activeMap);
+
+    res.json({
+      success: true,
+      filename: safeName,
+      url: `/downloads/${activeJobFolder}/${safeName}`,
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ── REST: Delete a specific rendered version of a Part ───────────────────────
+app.post("/api/pipeline/delete-part-version", async (req: any, res: any) => {
+  try {
+    const { job_folder, product_name = "scene", scene_index = 0, filename } = req.body || {};
+    if (!filename) {
+      return res.status(400).json({ success: false, error: "Thiếu filename" });
+    }
+    const safeName = path.basename(String(filename));
+    const partNum = Number(scene_index) + 1;
+    const activeJobFolder = job_folder || toProductJobSlug(product_name);
+    const downloadsDir = path.resolve(__dirname, `../data/downloads/${activeJobFolder}`);
+    const targetPath = path.join(downloadsDir, safeName);
+
+    if (!existsSync(targetPath)) {
+      return res.status(404).json({ success: false, error: `Không tìm thấy file ${safeName}` });
+    }
+
+    await fs.unlink(targetPath);
+    // Clean up any orig backup & extracted frame sidecars for this version
+    const baseNoExt = safeName.replace(/\.mp4$/i, "");
+    try {
+      const files = await fs.readdir(downloadsDir);
+      for (const f of files) {
+        if (f === `${safeName}.orig.mp4` || f.startsWith(`${baseNoExt}_frame`)) {
+          await fs.unlink(path.join(downloadsDir, f)).catch(() => {});
+        }
+      }
+    } catch {}
+
+    const activeMap = await readActiveVersionsMap(downloadsDir);
+    if (activeMap[String(partNum)] === safeName) {
+      delete activeMap[String(partNum)];
+      await writeActiveVersionsMap(downloadsDir, activeMap);
+    }
+
+    res.json({ success: true, deleted: safeName });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get("/api/pipeline/job-parts-status", async (req: any, res: any) => {
   try {
     const job_folder = req.query.job_folder as string;
@@ -5779,6 +6028,7 @@ app.get("/api/pipeline/job-parts-status", async (req: any, res: any) => {
     }
 
     const totalParts = maxPart > 0 ? maxPart : 8;
+    const activeMap = await readActiveVersionsMap(downloadsDir);
     const parts: any[] = [];
     for (let i = 1; i <= totalParts; i++) {
       // Check scene image
@@ -5798,6 +6048,14 @@ app.get("/api/pipeline/job-parts-status", async (req: any, res: any) => {
       let voicedVideoPath: string | null = null;
       let voicedVideoUrl: string | null = null;
       let voicedVideoMtime: number = 0;
+
+      const pinnedFile = activeMap[String(i)] || activeMap[`part${i}`] || null;
+      if (pinnedFile && existsSync(path.join(downloadsDir, pinnedFile))) {
+        videoFile = pinnedFile;
+        videoPath = path.join(downloadsDir, pinnedFile);
+        videoUrl = `/downloads/${activeJobFolder}/${pinnedFile}`;
+        videoMtime = Number.MAX_SAFE_INTEGER;
+      }
 
       if (existsSync(downloadsDir)) {
         const files = await fs.readdir(downloadsDir);
@@ -6271,6 +6529,7 @@ app.post("/api/chrome/show", async (_req: any, res: any) => {
             height: 900,
           },
         });
+        await pages[0].bringToFront().catch(() => {});
       }
       await session.detach();
     }
@@ -6465,7 +6724,9 @@ app.get("/api/tiktok/status", async (_req: any, res: any) => {
     const { checkTikTokConnection } = await import("./tiktokUploader.js");
     const st = await checkTikTokConnection(debugPort, false);
     const info = st.connected
-      ? await fetch(`http://127.0.0.1:${debugPort}/json/version`, { signal: AbortSignal.timeout(2000) })
+      ? await fetch(`http://127.0.0.1:${debugPort}/json/version`, {
+          signal: AbortSignal.timeout(2000),
+        })
           .then((r) => r.json() as Promise<any>)
           .catch(() => ({}))
       : {};
@@ -6478,7 +6739,12 @@ app.get("/api/tiktok/status", async (_req: any, res: any) => {
       message: st.message,
     });
   } catch (err: any) {
-    res.json({ success: false, connected: false, loggedIn: false, message: err.message });
+    res.json({
+      success: false,
+      connected: false,
+      loggedIn: false,
+      message: err.message,
+    });
   }
 });
 
@@ -6531,9 +6797,21 @@ app.post("/api/tiktok/launch-chrome", async (_req: any, res: any) => {
 
     // Launch Chrome with TikTok Studio
     // Windows installs Chrome under Program Files, Program Files (x86) or the user's LocalAppData.
-    const winCandidates = [process.env.PROGRAMFILES, process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA]
+    const winCandidates = [
+      process.env.PROGRAMFILES,
+      process.env["PROGRAMFILES(X86)"],
+      process.env.LOCALAPPDATA,
+    ]
       .filter(Boolean)
-      .map((root) => path.join(root as string, "Google", "Chrome", "Application", "chrome.exe"));
+      .map((root) =>
+        path.join(
+          root as string,
+          "Google",
+          "Chrome",
+          "Application",
+          "chrome.exe",
+        ),
+      );
     const chromePath = [
       process.env.CHROME_PATH,
       process.env.CHROME_EXECUTABLE_PATH,
@@ -6542,7 +6820,13 @@ app.post("/api/tiktok/launch-chrome", async (_req: any, res: any) => {
       "/usr/bin/google-chrome",
     ].find((p) => p && existsSync(p)) as string | undefined;
     if (!chromePath) {
-      return res.status(500).json({ success: false, error: "Không tìm thấy Chrome trên máy này (đặt CHROME_PATH trong .env)." });
+      return res
+        .status(500)
+        .json({
+          success: false,
+          error:
+            "Không tìm thấy Chrome trên máy này (đặt CHROME_PATH trong .env).",
+        });
     }
 
     const { spawn } = await import("child_process");
@@ -6553,6 +6837,12 @@ app.post("/api/tiktok/launch-chrome", async (_req: any, res: any) => {
         `--user-data-dir=${chromeAutoDir}`,
         "--no-first-run",
         "--no-default-browser-check",
+        // Same ChromeAuto profile is shared with Gemini/Veo automation: without these flags Chrome stops
+        // rendering pages whose window is behind other apps (Gemini image gen then hangs).
+        "--disable-background-timer-throttling",
+        "--disable-backgrounding-occluded-windows",
+        "--disable-renderer-backgrounding",
+        "--disable-features=CalculatePageVisibilityState",
         "https://www.tiktok.com/creator-center/upload",
       ],
       { detached: true, stdio: "ignore" },
@@ -6562,10 +6852,18 @@ app.post("/api/tiktok/launch-chrome", async (_req: any, res: any) => {
     let up = false;
     for (let i = 0; i < 20 && !up; i++) {
       await new Promise((r) => setTimeout(r, 500));
-      up = await fetch(`http://127.0.0.1:${debugPort}/json/version`).then((r) => r.ok).catch(() => false);
+      up = await fetch(`http://127.0.0.1:${debugPort}/json/version`)
+        .then((r) => r.ok)
+        .catch(() => false);
     }
     if (!up) {
-      return res.status(500).json({ success: false, error: "Đã gọi Chrome nhưng cổng debug không mở. Hãy tắt hết cửa sổ Chrome dùng hồ sơ ChromeAuto rồi bấm lại." });
+      return res
+        .status(500)
+        .json({
+          success: false,
+          error:
+            "Đã gọi Chrome nhưng cổng debug không mở. Hãy tắt hết cửa sổ Chrome dùng hồ sơ ChromeAuto rồi bấm lại.",
+        });
     }
 
     res.json({
@@ -6723,7 +7021,9 @@ app.post("/api/tiktok/publish-bot", async (req: any, res: any) => {
       caption: caption?.trim() || "",
       tags,
       mode: mode === "post" ? "post" : "draft",
-      visibility: (["public", "friends", "private"].includes(visibility) ? visibility : "public") as any,
+      visibility: (["public", "friends", "private"].includes(visibility)
+        ? visibility
+        : "public") as any,
       debugPort: Number(process.env.CHROME_DEBUG_PORT || 9222),
     });
 
@@ -6738,7 +7038,8 @@ app.post("/api/tiktok/publish-bot", async (req: any, res: any) => {
         if (idx !== -1) {
           if (result.mode === "post") {
             (list[idx] as any).tiktok_status = "published";
-            (list[idx] as any).tiktok_video_id = (list[idx] as any).tiktok_video_id || `tiktok_bot_${Date.now()}`;
+            (list[idx] as any).tiktok_video_id =
+              (list[idx] as any).tiktok_video_id || `tiktok_bot_${Date.now()}`;
             (list[idx] as any).tiktok_published_at = new Date().toISOString();
           } else {
             (list[idx] as any).tiktok_draft_at = new Date().toISOString();
@@ -6986,7 +7287,9 @@ async function main() {
       .send(new HeadBucketCommand({ Bucket: S3_BUCKET }))
       .then(() => console.log(`✅ S3 bucket connected: ${S3_BUCKET}`))
       .catch((err: any) => {
-        console.warn(`⚠️  S3 bucket check failed (${S3_BUCKET}): ${err.message}`);
+        console.warn(
+          `⚠️  S3 bucket check failed (${S3_BUCKET}): ${err.message}`,
+        );
         console.warn(
           "   → Server is still running; S3 uploads will fail until credentials are valid.",
         );
