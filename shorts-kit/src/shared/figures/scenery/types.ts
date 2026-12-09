@@ -31,11 +31,17 @@ export const SETS = [
   "funeral_tent",
   "market",
   "beach",
+  // Mekong Delta / Southern river horror sets
+  "mekong_canal", // Rạch Mưng Lớn with nipa palms & upstream water hyacinths
+  "stilt_house", // wooden stilt house with thatch roof over the canal
+  "stilt_interior", // inside a Mekong stilt house (thatch walls, mosquito net, canal view)
+  "khmer_pagoda", // Khmer temple with tiered curved spires & sugar palms
+  "swamp_shrine", // mossy Miếu Âm Nương under a gnarled kapok tree beside flooded marsh
 ] as const;
 export type SetKind = (typeof SETS)[number];
 
 export const INDOOR_SETS: ReadonlySet<SetKind> = new Set<SetKind>([
-  "main_room", "old_room", "altar_room", "bedroom", "kitchen", "hallway", "stairs", "cellar", "hospital", "cafe", "office", "vehicle_cab",
+  "main_room", "old_room", "altar_room", "bedroom", "kitchen", "hallway", "stairs", "cellar", "hospital", "cafe", "office", "vehicle_cab", "stilt_interior",
 ]);
 
 /** Close-up of one thing, shown instead of the set (a line about an object, nobody on stage). */
@@ -50,6 +56,7 @@ export const PROPS = [
   "van", "bus", "truck", "motorbike", "coffin", "twin_coffins", "talisman_coffins", "grave", "dark_figure", "dark_row",
   "flames", "altar", "boat", "banyan", "well", "lantern", "sign", "rain", "fog", "boxes", "bubbles",
   "speakers", "trung_bird", "hex_circle", "hex_circle_burning", "red_altar_glow", "eerie_green", "wood_pile", "high_window_beam",
+  "hyacinths", "blood_moon", "spirit_mirror",
 ] as const;
 export type PropKind = (typeof PROPS)[number];
 

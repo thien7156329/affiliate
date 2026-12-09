@@ -694,6 +694,254 @@ const VehicleCab: SetFC = ({spec, frame, uid}) => (
 );
 const DASH = 900;
 
+/** Floating purple water hyacinths (bè lục bình tím) drifting UPSTREAM (right -> left). */
+const HyacinthRaft: React.FC<{y: number; frame: number; seed: number; count?: number; night: boolean}> = ({y, frame, seed, count = 9, night}) => (
+  <g>
+    {Array.from({length: count}, (_, i) => {
+      const span = 2240;
+      const baseX = ((rnd(seed, `hx${i}`) * span - frame * (0.65 + (i % 3) * 0.18)) % span + span) % span - 160;
+      const dy = (i % 4) * 26 + Math.sin(frame / 28 + i * 1.3) * 4;
+      const sc = 0.72 + (i % 3) * 0.24;
+      const leaf = night ? "#1b4436" : "#2e6d47";
+      const flower = night ? "#8d58b8" : "#a86cd8";
+      return (
+        <g key={i} transform={`translate(${baseX} ${y + dy}) scale(${sc})`}>
+          <ellipse cx={0} cy={8} rx={44} ry={13} fill={leaf} stroke={LINE} strokeWidth={3} />
+          <ellipse cx={-22} cy={4} rx={22} ry={10} fill={night ? "#235443" : "#3a8456"} stroke={LINE} strokeWidth={2.5} />
+          <ellipse cx={22} cy={6} rx={20} ry={9} fill={night ? "#15362b" : "#25583a"} stroke={LINE} strokeWidth={2.5} />
+          {/* purple water hyacinth flower spike */}
+          <ellipse cx={-4} cy={-10} rx={8} ry={13} fill={flower} stroke={LINE} strokeWidth={2} />
+          <ellipse cx={8} cy={-7} rx={7} ry={10} fill="#b882e4" stroke={LINE} strokeWidth={2} />
+          <circle cx={-4} cy={-12} r={3} fill="#f2d26b" />
+        </g>
+      );
+    })}
+  </g>
+);
+
+/** Nipa palm frond cluster (bụi dừa nước miền Tây). */
+const NipaCluster: React.FC<{x: number; y: number; s?: number; frame: number; night: boolean}> = ({x, y, s = 1, frame, night}) => {
+  const sway = Math.sin(frame / 36 + x * 0.01) * 2.5;
+  const c1 = night ? "#112822" : "#26573a";
+  const c2 = night ? "#19382e" : "#346e49";
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s}) rotate(${sway})`}>
+      {[-58, -32, -8, 16, 42, 64].map((deg, idx) => (
+        <path
+          key={deg}
+          d={`M 0 0 Q ${deg * 2.4} -140 ${deg * 3.8} -240 Q ${deg * 2.6} -110 14 0 Z`}
+          fill={idx % 2 === 0 ? c1 : c2}
+          stroke={LINE}
+          strokeWidth={3}
+        />
+      ))}
+    </g>
+  );
+};
+
+/** 1) Mekong Delta Canal (Rạch Mưng Lớn) — nipa palms, dark water, moon reflection, upstream water hyacinths, wooden jetty. */
+const MekongCanal: SetFC = ({spec, frame, uid}) => {
+  const night = spec.time === "night";
+  const dusk = spec.time === "dusk";
+  const blood = Boolean(spec.props?.includes("blood_moon"));
+  const waterTop = 530;
+  const waterColor = blood ? "#23121b" : night ? "#0e1d2b" : dusk ? "#3a2d3a" : "#2f5f68";
+  const reflColor = blood ? "#c83232" : night ? "#cfe4ff" : "#f5c57a";
+  return (
+    <g>
+      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}ms`} />
+      {/* distant Mekong tree line */}
+      <path d={`M -40 ${waterTop} Q 260 450 540 490 T 1180 475 T 1960 495 V ${waterTop + 20} H -40 Z`} fill={night ? "#0e1c1a" : dusk ? "#2d282c" : "#2d5239"} />
+      {/* canal water */}
+      <rect x={-40} y={waterTop} width={2000} height={360} fill={waterColor} />
+      {/* shimmering moon reflection on dark water */}
+      {(night || dusk || blood) && (
+        <g opacity={blood ? 0.55 : 0.4}>
+          {Array.from({length: 11}, (_, i) => {
+            const w = 150 - i * 8 + Math.sin(frame / 16 + i) * 14;
+            return <rect key={i} x={960 - w / 2} y={waterTop + 22 + i * 24} width={w} height={8} rx={4} fill={reflColor} opacity={0.65 - i * 0.04} />;
+          })}
+        </g>
+      )}
+      {/* water ripples */}
+      {Array.from({length: 14}, (_, i) => {
+        const x = ((i * 155 - frame * 0.9) % 2040 + 2040) % 2040 - 60;
+        return <path key={i} d={`M ${x} ${waterTop + 40 + (i % 5) * 48} q 36 -8 72 0`} fill="none" stroke={reflColor} strokeWidth={3} opacity={0.22} />;
+      })}
+      {/* upstream floating water hyacinths */}
+      <HyacinthRaft y={waterTop + 72} frame={frame} seed={spec.seed} count={10} night={night || dusk} />
+      {/* nipa palms framing both banks */}
+      <NipaCluster x={90} y={waterTop + 130} s={1.15} frame={frame} night={night || dusk} />
+      <NipaCluster x={290} y={waterTop + 95} s={0.85} frame={frame} night={night || dusk} />
+      <NipaCluster x={1820} y={waterTop + 135} s={1.2} frame={frame} night={night || dusk} />
+      <NipaCluster x={1610} y={waterTop + 95} s={0.88} frame={frame} night={night || dusk} />
+      {/* muddy riverbank + wooden landing planks at DRAWN_FEET */}
+      <Ground y={BASE - 76} fill={night ? "#1d2420" : dusk ? "#3b3228" : "#5a4d3a"} />
+      <Box x={-40} y={BASE - 36} w={2000} h={48} fill={night ? "#36271d" : "#6b4c33"} />
+      {[120, 420, 720, 1020, 1320, 1620].map((px) => (
+        <line key={px} x1={px} y1={BASE - 36} x2={px - 18} y2={BASE + 12} stroke={LINE} strokeWidth={4} opacity={0.5} />
+      ))}
+    </g>
+  );
+};
+
+/** 2) Mekong Stilt House (Nhà sàn mái lá bên bến rạch của ông Sáu). */
+const StiltHouse: SetFC = ({spec, frame, uid}) => {
+  const night = spec.time === "night";
+  const dusk = spec.time === "dusk";
+  const waterY = 670;
+  return (
+    <g>
+      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}sh`} />
+      <path d={`M -40 ${waterY} Q 340 570 760 610 T 1560 585 T 1960 610 V ${waterY + 20} H -40 Z`} fill={night ? "#0e1d1a" : "#2f533a"} />
+      {/* dark canal water under the stilts */}
+      <rect x={-40} y={waterY} width={2000} height={220} fill={night ? "#0d1b28" : dusk ? "#332938" : "#2c5a63"} />
+      <HyacinthRaft y={waterY + 38} frame={frame} seed={spec.seed + 7} count={7} night={night || dusk} />
+      {/* wooden stilts standing in the canal */}
+      {[490, 660, 840, 1060, 1260, 1430].map((sx) => (
+        <Box key={sx} x={sx} y={560} w={24} h={240} fill={night ? "#32231a" : "#5c3f2b"} />
+      ))}
+      {/* stilt house body (wooden slats + ragged thatch roof) */}
+      <Box x={470} y={330} w={990} h={245} fill={night ? "#463527" : "#7c5e44"} />
+      {Array.from({length: 14}, (_, i) => (
+        <line key={i} x1={490 + i * 70} y1={330} x2={490 + i * 70} y2={575} stroke={LINE} strokeWidth={2.5} opacity={0.35} />
+      ))}
+      {/* open doorway & warm oil lamp glow inside */}
+      <Box x={770} y={390} w={170} h={185} fill={night ? "#2b1d12" : "#3f2e22"} />
+      <Box x={1090} y={400} w={160} h={110} fill={night ? "#c98b3c" : "#5e7a8c"} />
+      {lampOn(spec) && (
+        <g>
+          <Glow id={`${uid}sl`} x={855} y={455} r={240} color="#ffaa4c" opacity={0.58} />
+          <circle cx={855} cy={435} r={10} fill="#ffe69a" />
+        </g>
+      )}
+      {/* tattered nipa-leaf thatch roof */}
+      <Path d="M 410 345 L 540 165 H 1390 L 1525 345 Q 1340 365 1170 342 Q 960 368 760 344 Q 580 362 410 345 Z" fill={night ? "#362b21" : "#6c563b"} sw={6} />
+      {[560, 720, 880, 1040, 1200, 1360].map((rx) => (
+        <line key={rx} x1={rx} y1={170} x2={rx - 20} y2={342} stroke={LINE} strokeWidth={3} opacity={0.35} />
+      ))}
+      {/* wooden porch & ladder steps leading down to the canal dock */}
+      <Box x={440} y={565} w={1040} h={26} fill={night ? "#3e2d20" : "#6e4e35"} />
+      <Path d="M 790 590 L 730 855 H 950 L 910 590 Z" fill={night ? "#3b2a1e" : "#6a4c34"} />
+      {[640, 695, 750, 805].map((sy) => (
+        <line key={sy} x1={745} y1={sy} x2={935} y2={sy} stroke={LINE} strokeWidth={5} />
+      ))}
+      <NipaCluster x={140} y={760} s={1.15} frame={frame} night={night || dusk} />
+      <NipaCluster x={1790} y={770} s={1.2} frame={frame} night={night || dusk} />
+      {/* foreground wooden dock */}
+      <Ground y={BASE - 76} fill={night ? "#2b1f17" : "#5e432d"} />
+      <Box x={-40} y={BASE - 40} w={2000} h={52} fill={night ? "#3a2a1e" : "#705036"} />
+    </g>
+  );
+};
+
+/** 3) Inside Mekong Stilt House (vách lá nứa, mùng rách đung đưa, cửa sổ nhìn ra rạch & trăng). */
+const StiltInterior: SetFC = ({spec, frame, uid}) => {
+  const night = spec.time === "night";
+  const sway = Math.sin(frame / 28) * 6;
+  return (
+    <g>
+      <Room wall={night ? "#463729" : "#6c563d"} low={night ? "#31241a" : "#523d2b"} floor={night ? "#3d2c1f" : "#6c4e35"} planks />
+      {/* vertical bamboo/thatch wall texture */}
+      {Array.from({length: 24}, (_, i) => (
+        <line key={i} x1={i * 84} y1={0} x2={i * 84} y2={BASE - 80} stroke={LINE} strokeWidth={2} opacity={0.22} />
+      ))}
+      {/* wide wooden window looking out onto dark canal + moon */}
+      <Box x={640} y={130} w={640} h={340} fill={night ? "#0f1e30" : "#5e869c"} />
+      <rect x={640} y={350} width={640} height={120} fill={night ? "#0a1622" : "#2e5c66"} />
+      {night && <circle cx={1120} cy={220} r={42} fill={spec.props?.includes("blood_moon") ? "#c83232" : "#e8f0ff"} opacity={0.9} />}
+      <Box x={640} y={130} w={640} h={340} fill="none" stroke="#3a2618" sw={16} />
+      {[800, 960, 1120].map((wx) => <line key={wx} x1={wx} y1={130} x2={wx} y2={470} stroke="#3a2618" strokeWidth={8} />)}
+      {/* torn mosquito net hanging & swaying on the left */}
+      <g transform={`translate(210 70) rotate(${sway * 0.25})`}>
+        <Path d={`M -40 0 H 250 L ${270 + sway} 590 Q 140 540 80 610 L ${-55 + sway} 570 Z`} fill="#d8d4c8" opacity={0.42} sw={3} />
+        <line x1={-40} y1={0} x2={250} y2={0} stroke="#523a28" strokeWidth={10} />
+      </g>
+      {/* low wooden tea table & ceramic teapot */}
+      <Table x={1350} w={300} h={92} />
+      <circle cx={1460} cy={BASE - 114} r={22} fill="#8a6042" stroke={LINE} strokeWidth={3} />
+      <Box x={1515} y={BASE - 114} w={22} h={20} fill="#d9d1c0" r={4} />
+      {/* warm oil lamp hanging from timber beam */}
+      <HangLamp x={960} y={96} frame={frame} id={`${uid}si`} on={lampOn(spec)} />
+    </g>
+  );
+};
+
+/** 4) Khmer Pagoda & Ancient Stupas (Chùa Khmer mái cong vàng chóp nhọn + cây thốt nốt + tháp cốt). */
+const KhmerPagoda: SetFC = ({spec, frame, uid}) => {
+  const night = spec.time === "night";
+  const dusk = spec.time === "dusk";
+  const gold = night ? "#7c6028" : dusk ? "#b58536" : "#d8a842";
+  const roof = night ? "#4a2420" : "#8f3829";
+  return (
+    <g>
+      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}kp`} />
+      {/* tall sugar palms (cây thốt nốt) */}
+      <Palm x={170} y={840} s={1.2} frame={frame} />
+      <Palm x={1750} y={850} s={1.25} frame={frame} />
+      <Palm x={1560} y={810} s={0.9} frame={frame} />
+      {/* Khmer pagoda main hall */}
+      <Box x={560} y={460} w={800} h={390} fill={night ? "#5b4c39" : "#b89f78"} />
+      {/* carved ornate columns */}
+      {[620, 740, 860, 1060, 1180, 1300].map((cx) => (
+        <Box key={cx} x={cx} y={460} w={28} h={390} fill={gold} />
+      ))}
+      <Box x={895} y={560} w={130} h={290} fill={night ? "#261a14" : "#4a2d1d"} />
+      {/* tiered curved Khmer roofs with golden Naga horns & tall central spire */}
+      <Path d="M 440 475 Q 540 450 610 365 H 1310 Q 1380 450 1480 475 Z" fill={roof} sw={6} />
+      <Path d="M 520 375 Q 610 350 680 275 H 1240 Q 1310 350 1400 375 Z" fill={roof} sw={6} />
+      <Path d="M 610 285 Q 760 220 960 155 Q 1160 220 1310 285 Z" fill={gold} sw={5} />
+      {/* central golden spire (tháp nhọn) */}
+      <Path d="M 940 165 L 960 45 L 980 165 Z" fill={gold} sw={4} />
+      {/* ancient mossy Khmer stupa (tháp cốt) on the left */}
+      <g transform="translate(270 855)">
+        <Box x={-70} y={-90} w={140} h={90} fill={night ? "#3d3d38" : "#78756a"} />
+        <Path d="M -52 -90 L -26 -210 L 0 -275 L 26 -210 L 52 -90 Z" fill={night ? "#464840" : "#898578"} sw={4} />
+      </g>
+      <Ground y={BASE - 76} fill={night ? "#2b2a26" : "#7f7256"} />
+      <Box x={520} y={BASE - 76} w={880} h={34} fill={night ? "#4a4339" : "#9c8d72"} />
+    </g>
+  );
+};
+
+/** 5) Swamp Shrine (Miếu Âm Nương giữa bưng hoang dưới gốc cây gòn cổ thụ). */
+const SwampShrine: SetFC = ({spec, frame, uid}) => {
+  const night = spec.time === "night";
+  const dusk = spec.time === "dusk";
+  return (
+    <g>
+      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}ss`} />
+      {/* flooded marsh / reeds background */}
+      <rect x={-40} y={620} width={2000} height={240} fill={night ? "#101e24" : dusk ? "#332c36" : "#3a5f5d"} />
+      <NipaCluster x={150} y={760} s={1.05} frame={frame} night={night || dusk} />
+      <NipaCluster x={1780} y={770} s={1.15} frame={frame} night={night || dusk} />
+      {/* gnarled ancient kapok tree (cây gòn cổ thụ) on the right */}
+      <g transform="translate(1410 850)">
+        <Path d="M -95 0 Q -60 -220 -70 -440 L -190 -590 M -50 -410 L 20 -610 M 70 0 Q 55 -210 68 -430 L 185 -570" fill={night ? "#231c18" : "#4b392c"} sw={16} />
+        <Path d="M -95 0 Q -58 -220 -68 -430 H 68 Q 55 -210 90 0 Z" fill={night ? "#2a211c" : "#554032"} sw={6} />
+        <ellipse cx={-30} cy={-580} rx={270} ry={130} fill={night ? "#14261f" : "#2f5737"} stroke={LINE} strokeWidth={5} />
+        <ellipse cx={120} cy={-520} rx={190} ry={105} fill={night ? "#101f19" : "#27492e"} stroke={LINE} strokeWidth={5} />
+      </g>
+      {/* mossy vine-covered Miếu Âm Nương */}
+      <g transform="translate(650 855)">
+        <Box x={-190} y={-50} w={380} h={55} fill={night ? "#3c3b36" : "#7a766b"} />
+        <Box x={-155} y={-340} w={310} h={290} fill={night ? "#4a4338" : "#8b7f69"} />
+        {/* moss & creeping vines */}
+        <path d="M -155 -340 Q -120 -260 -130 -180 M 120 -340 Q 95 -240 135 -150" fill="none" stroke={night ? "#1d402b" : "#3a7347"} strokeWidth={12} />
+        {/* inner niche with clay statue & ash bowl */}
+        <Box x={-95} y={-285} w={190} h={175} fill="#1b1412" />
+        <circle cx={0} cy={-218} r={20} fill="#7d6654" stroke={LINE} strokeWidth={3} />
+        <Path d="M -26 -150 Q 0 -202 26 -150 Z" fill="#6b5646" sw={3} />
+        <IncenseBowl x={0} y={-110} frame={frame} s={0.95} />
+        {/* curved mossy tiled roof */}
+        <Path d="M -230 -330 Q -120 -380 0 -465 Q 120 -380 230 -330 Z" fill={night ? "#362520" : "#6c392c"} sw={6} />
+        {lampOn(spec) && <Glow id={`${uid}msl`} x={0} y={-170} r={210} color="#d94e34" opacity={0.34} />}
+      </g>
+      <Ground y={BASE - 76} fill={night ? "#1c241d" : "#4b5139"} />
+    </g>
+  );
+};
+
 export const SET_ART: Record<SetKind, SetFC> = {
   main_room: MainRoom,
   old_room: OldRoom,
@@ -720,4 +968,9 @@ export const SET_ART: Record<SetKind, SetFC> = {
   funeral_tent: FuneralTent,
   market: Market,
   beach: Beach,
+  mekong_canal: MekongCanal,
+  stilt_house: StiltHouse,
+  stilt_interior: StiltInterior,
+  khmer_pagoda: KhmerPagoda,
+  swamp_shrine: SwampShrine,
 };

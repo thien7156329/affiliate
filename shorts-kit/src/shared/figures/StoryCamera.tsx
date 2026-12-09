@@ -64,10 +64,10 @@ const NotePage: React.FC<{note: StoryNote; reveal: number; opacity: number; widt
   );
 };
 
-/** Shot sizes. The zoom origin sits ON the character, so the framed character never leaves the picture. */
-const SCALE = {wide: 1, medium: 1.5, closeup: 1.95} as const;
-// Shot-size changes are hard cuts (like the reference stories): a 3-frame snap, not a slide.
-const EASE = 3;
+/** Shot sizes. Base wide overscan (1.06) gives clean headroom for cinematic pans without exposing black edges. */
+const SCALE = {wide: 1.06, medium: 1.46, closeup: 1.88} as const;
+// Smooth cinematic glide (~0.73 s at 30 fps) between shots instead of jarring 3-frame snaps.
+const EASE = 22;
 
 /** Face position of each slot as a fraction of the frame (portrait / landscape stage layouts). */
 const TARGET = {
@@ -151,25 +151,74 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
   };
   const c0 = keepFeet(prev, camOf(prev));
   const c1 = keepFeet(now, camOf(now));
-  // a barely visible drift keeps wide shots alive
-  const drift = 1 + 0.015 * (0.5 + 0.5 * Math.sin(t / 5));
-  // The scene is a fixed stage: the camera never zooms, pans or drifts — only the characters move inside it.
-  void drift;
-  // Story shots: eased zoom between shot sizes plus a slow push-in while a line plays (the picture is never frozen).
-  const s0 = scaleOf(c0, 1);
-  const s1 = scaleOf(c1, lineP);
-  const creep = 1 + 0.02 * lineP; // held shots stay nearly still, like the reference
-  const s = (s0 + (s1 - s0) * e) * (c1 === "wide" ? creep : 1);
+  // Smooth ease-in-out for shot transitions + per-line Ken Burns pan / dolly motion
+  const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const camE = easeInOut(k);
+  const lpSmooth = easeInOut(lineP);
+
+  // Alternate cinematic camera moves across wide lines: pan L->R, dolly-in, pan R->L, dolly-out
+  const movePattern = g % 4;
+  const wideScale =
+    movePattern === 1
+      ? SCALE.wide + 0.075 * lpSmooth // smooth dolly-in
+      : movePattern === 3
+        ? SCALE.wide + 0.07 * (1 - lpSmooth) // smooth dolly-out
+        : SCALE.wide + 0.03 * lpSmooth; // gentle push during horizontal pan
+  const shotScale = (c: Cam, p: number) =>
+    c === "wide"
+      ? wideScale
+      : c === "push"
+        ? SCALE.wide + 0.12 * easeInOut(p)
+        : (c.startsWith("medium") ? SCALE.medium : SCALE.closeup) * (1 + 0.035 * easeInOut(p));
+
+  const s0 = c0 === "wide" ? SCALE.wide : c0 === "push" ? SCALE.wide + 0.1 : c0.startsWith("medium") ? SCALE.medium : SCALE.closeup;
+  const s1 = shotScale(c1, lineP);
+  const s = s0 + (s1 - s0) * camE;
+
   const o0 = originOf(c0, g - 1);
   const o1 = originOf(c1, g);
-  const ox = o0[0] + (o1[0] - o0[0]) * e;
-  const oy = o0[1] + (o1[1] - o0[1]) * e;
+  const ox = o0[0] + (o1[0] - o0[0]) * camE;
+  const oy = o0[1] + (o1[1] - o0[1]) * camE;
 
   // Grade follows tension, smoothed between lines.
   const ten0 = Math.max(0, Math.min(3, Number(prev?.tension) || 0));
   const ten1 = Math.max(0, Math.min(3, Number(now?.tension) || 0));
-  const ten = (ten0 + (ten1 - ten0) * e) / 3;
+  const ten = (ten0 + (ten1 - ten0) * camE) / 3;
   const filter = ten > 0.01 ? `saturate(${1 - 0.45 * ten}) brightness(${1 - 0.3 * ten}) sepia(${0.35 * ten}) contrast(${1 + 0.08 * ten})` : undefined;
+
+  // Cinematic pan + Steadicam handheld float + Dutch tilt on high tension + stinger micro-shake
+  const panDir = movePattern === 0 ? 1 : movePattern === 2 ? -1 : 0;
+  const rawPanX =
+    c1 === "wide" && panDir !== 0
+      ? panDir * (lpSmooth - 0.5) * width * 0.038
+      : c1.endsWith("_left")
+        ? width * 0.012 * (lpSmooth - 0.5)
+        : c1.endsWith("_right")
+          ? -width * 0.012 * (lpSmooth - 0.5)
+          : 0;
+  const floatAmp = 3.2 + ten * 4.5;
+  const floatX = Math.sin(t * 0.72) * floatAmp + Math.sin(t * 1.65) * (floatAmp * 0.35);
+  const floatY = Math.cos(t * 0.58) * (floatAmp * 0.65) + Math.sin(t * 1.35) * (floatAmp * 0.25);
+
+  // Brief impact camera shake on horror stingers / tension === 3 line starts
+  const isStinger = ten1 >= 3 || (now as any)?.sfx === "stinger";
+  const fSinceStart = Math.max(0, f - lineStart);
+  const shakeEnv = isStinger && fSinceStart < 16 ? Math.pow(1 - fSinceStart / 16, 2) : 0;
+  const shakeX = shakeEnv * Math.sin(f * 2.7) * 11;
+  const shakeY = shakeEnv * Math.cos(f * 3.1) * 7;
+
+  // Subtle Dutch angle during eerie high-tension moments (needs small extra scale headroom so corners never clip)
+  const dutchDeg = ten > 0.55 ? Math.sin(t * 0.35 + g) * (ten - 0.55) * 2.2 : 0;
+  const tiltPad = Math.abs(dutchDeg) > 0.05 ? 1.028 : 1;
+  const finalScale = s * tiltPad;
+
+  // Clamp total translation strictly inside overscan margin so edges NEVER show black borders
+  const maxTx = Math.max(0, ((finalScale - 1) * width) * Math.min(ox, 1 - ox) - 6);
+  const maxTy = Math.max(0, ((finalScale - 1) * height) * Math.min(oy, 1 - oy) - 6);
+  const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+  const tx = clamp(rawPanX + floatX + shakeX, maxTx);
+  const ty = clamp(floatY + shakeY, maxTy);
+  const camTransform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${finalScale.toFixed(4)}) rotate(${dutchDeg.toFixed(3)}deg)`;
 
   const card = now?.card;
   const lineEnd = Math.round((voice.lines[g]?.end ?? 0) * fps);
@@ -180,7 +229,7 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
 
   return (
     <AbsoluteFill style={{overflow: "hidden"}}>
-      <AbsoluteFill style={{transform: `scale(${s})`, transformOrigin: `${ox * 100}% ${oy * 100}%`, filter}}>{children}</AbsoluteFill>
+      <AbsoluteFill style={{transform: camTransform, transformOrigin: `${ox * 100}% ${oy * 100}%`, filter}}>{children}</AbsoluteFill>
       {(() => {
         const where = (now as any)?.shadow as "left" | "right" | "back" | undefined;
         if (!where) return null;

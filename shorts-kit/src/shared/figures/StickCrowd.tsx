@@ -57,7 +57,7 @@ export const StickCrowd: React.FC<{
   clear?: [number, number];
   eerie?: boolean;
 }> = ({kind = "village", count = 6, width, floorY, scale, frame, clear, eerie = true}) => {
-  const cast = CASTS[kind];
+  const cast = CASTS[kind] ?? CASTS.village;
   const capped = Math.max(2, Math.min(6, count));
 
   // Define safe walkable left & right flanking zones outside the main cast's clear band

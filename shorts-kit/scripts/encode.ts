@@ -27,6 +27,9 @@ if (!existsSync(loud)) {
   src = raw;
 }
 const rate = String(T.audioSampleRate ?? 48000);
+const srcProbe = await ffprobeJson(src);
+const srcSeconds = Number(srcProbe.format.duration) || 0;
+const preset = process.env.ENCODE_PRESET || (isLongVideo(id) ? "veryfast" : "medium");
 
 await must(
   "ffmpeg",
@@ -36,7 +39,7 @@ await must(
     // setparams retags the FRAMES: Remotion's iec61966-2-1 transfer otherwise rides through the filter graph and
     // wins over -color_trc in the output stream (seen with ffmpeg 8: color_transfer stayed iec61966-2-1).
     "-vf", "scale=in_range=full:out_range=tv:in_color_matrix=bt709:out_color_matrix=bt709,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
-    "-c:v", "libx264", "-profile:v", "high", "-preset", process.env.ENCODE_PRESET || "medium", "-crf", "18",
+    "-c:v", "libx264", "-profile:v", "high", "-preset", preset, "-crf", "18",
     "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
     // ffmpeg's -color_* flags do not all reach the H.264 VUI; tell x264 directly
     "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709:fullrange=off",
@@ -44,7 +47,7 @@ await must(
     "-movflags", "+faststart",
     dst,
   ],
-  {timeoutMs: 1_800_000},
+  {timeoutMs: 5_400_000},
 );
 
 // ---------------------------------------------------------------- verify
@@ -80,9 +83,12 @@ const isValidFrameSize =
   (v.width === 1920 && v.height === 1080);
 const isLandscapeVideo = v.width === 1920 && v.height === 1080;
 
+const outSeconds = Number(probe.format.duration) || 0;
+const durationOk = srcSeconds <= 0 || Math.abs(outSeconds - srcSeconds) <= 2.5;
 const checks: [string, string, boolean][] = [
   ["video codec", String(v.codec_name), v.codec_name === "h264"],
   ["size", `${v.width}x${v.height}`, isValidFrameSize],
+  ["duration", `${outSeconds.toFixed(1)}s (src ${srcSeconds.toFixed(1)}s)`, durationOk],
   ["pix_fmt", String(v.pix_fmt), v.pix_fmt === "yuv420p"],
   ["color_range", String(v.color_range), v.color_range === "tv"],
   ["color_primaries", String(v.color_primaries), v.color_primaries === "bt709"],

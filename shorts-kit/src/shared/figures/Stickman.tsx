@@ -654,14 +654,17 @@ export const Stickman: React.FC<{
   const extraHair = isExtraHair(hairStyle) ? hairStyle : undefined;
   const hairCtx = (side: boolean) => ({...hairColours(age === "elder", gender === "f"), side, hatOn: hat !== "none"});
   const colorSeed = colorKey ? hashKey(colorKey) : seed;
-  // ghost stories: a spirit character ("Hồn ma", "Ma nữ"…) is a pale, see-through figure in a white robe, hovering
-  const ghost = eerie && isGhostName(colorKey);
+  // ghost stories: a spirit character ("Hồn ma", "Ma nữ"…) is a pale, see-through figure hovering;
+  // "Bà áo đỏ" keeps her iconic crimson blood-red áo bà ba!
+  const isRedGhost = Boolean(colorKey && /áo đỏ|ao do/i.test(colorKey));
+  const ghost = eerie && (isGhostName(colorKey) || isRedGhost);
   if (ghost) {
-    if (!ROBES.has(outfit)) outfit = "ao_nau_song";
+    if (isRedGhost) outfit = "ao_ba_ba";
+    else if (!ROBES.has(outfit)) outfit = "ao_nau_song";
     color = "#E6EEF6";
   }
-  // living people in a ghost story wear faded, earthy colours (no bright clothes); ghosts are almost white
-  const tone = (c: string) => (ghost ? mixHex(c, "#E8EEF5", 0.82) : eerie ? mixHex(c, "#6B6A66", 0.3) : c);
+  // living people in a ghost story wear faded, earthy colours (no bright clothes); ghosts are pale (or blood-red for Bà áo đỏ)
+  const tone = (c: string) => (isRedGhost ? "#A61C1C" : ghost ? mixHex(c, "#E8EEF5", 0.82) : eerie ? mixHex(c, "#6B6A66", 0.3) : c);
   // everyday shirts get a per-character colour; costume outfits use their own palettes indexed by the same seed
   const SLEEVE = tone(
     colorKey && (outfit === "office_shirt" || outfit === "hoodie" || outfit === "none")
@@ -709,11 +712,19 @@ export const Stickman: React.FC<{
   const t = f * (pose === "run" || pose === "dribble_ball" ? 0.32 : isClimb ? 0.22 : pose === "walk" ? 0.22 : isDance ? 0.24 : 0.1);
   const kickSwing = isKick ? Math.sin(f * 0.24) : 0;
 
-  // Acted Idles & Speech Cadence (from claude-animated-shorts motion.md):
-  // - Non-speaking listeners stay grounded and calm (minimal idle bob, occasional gentle head nod).
-  // - Active speakers (`talking === true`) have lively speech-synced cadence & head tilt.
-  const talkCadence = talking ? Math.sin(f * 0.28 + seed) * 2.6 : 0;
-  const breathe = talking ? Math.sin(f * 0.12 + seed) * 2.0 : Math.sin(f * 0.05 + seed * 2) * 0.7;
+  // Acted Idles & Speech Cadence:
+  // Multi-harmonic breathing, natural weight shifting, and phase-lagged follow-through so characters feel fluid & alive.
+  const talkCadence = talking
+    ? Math.sin(f * 0.23 + seed) * 2.1 + Math.sin(f * 0.37 + seed * 2) * 0.95
+    : 0;
+  const breathe = talking
+    ? Math.sin(f * 0.11 + seed) * 2.1 + Math.sin(f * 0.22 + seed) * 0.45
+    : Math.sin(f * 0.065 + seed * 2) * 1.25 + Math.sin(f * 0.13 + seed) * 0.3;
+  const organicSway =
+    !isSeated && !isKneel && !isLocomotion
+      ? Math.sin(f * 0.048 + seed * 1.7) * (talking ? 3.2 : 1.8) + Math.sin(f * 0.095 + seed) * (talking ? 1.1 : 0.45)
+      : 0;
+  const neckFollowX = Math.sin(f * 0.048 + seed * 1.7 - 0.55) * (talking ? 2.4 : 1.2);
 
   // Walk/Run bob: 4-5% of height, lowest at foot contact (cos(2*t)), matching motion.md
   const walkPhase = ((f * (pose === "run" || pose === "dribble_ball" ? 0.048 : 0.036) + seed * 0.17) % 1 + 1) % 1;
@@ -779,8 +790,8 @@ export const Stickman: React.FC<{
                               : isDance
                                 ? Math.sin(t * 0.5) * 10
                                 : talking
-                                  ? 3 + Math.sin(f * 0.14 + seed) * 2.2
-                                  : 1.5);
+                                  ? 3 + Math.sin(f * 0.14 + seed) * 2.4 + organicSway * 0.6
+                                  : 1.5 + organicSway);
 
   const hipY =
     customRig?.hipY ??
@@ -822,8 +833,8 @@ export const Stickman: React.FC<{
             : pose === "tired"
               ? 12
               : talking
-                ? 2 + Math.sin(f * 0.18 + seed) * 2.4
-                : 1);
+                ? 2 + Math.sin(f * 0.18 + seed) * 2.6 + neckFollowX * 0.5
+                : 1 + neckFollowX);
   const headY =
     customRig?.head?.[1] ??
     shY -
@@ -950,11 +961,13 @@ export const Stickman: React.FC<{
   const lKneeY = lKneeRig ? lKneeRig[1] : isKneel ? -3 : isSeated ? -44 : isClimb ? hipY + 18 + lStep * 10 : pose === "crouch_inspect" ? -26 : isLocomotion ? lIK[1] : (hipY + lFootY) * 0.52;
   const rKneeY = rKneeRig ? rKneeRig[1] : isKneel ? -3 : isSeated ? -40 : isClimb ? hipY + 18 + rStep * 10 : pose === "crouch_inspect" ? -24 : isLocomotion ? rIK[1] : (hipY + rFootY) * 0.52;
 
-  // Arms & Hand Gestures (default 3/4 inward posture: both arms angled naturally toward the conversation partner +X!)
-  let lElbow: [number, number] = [shX - 10, shY + 28];
-  let lHand: [number, number] = [shX + 14, shY + 46 + Math.sin(f * 0.08) * 2];
-  let rElbow: [number, number] = [shX + 24, shY + 28];
-  let rHand: [number, number] = [shX + 36, shY + 46 - Math.sin(f * 0.08) * 2];
+  // Arms & Hand Gestures (default 3/4 inward posture with gentle phase-lagged elbow/wrist follow-through)
+  const armSway = Math.sin(f * 0.075 + seed) * (talking ? 4.2 : 2.2);
+  const wristLag = Math.sin(f * 0.075 + seed - 0.55) * (talking ? 5.2 : 2.8);
+  let lElbow: [number, number] = [shX - 10 + armSway * 0.45, shY + 28 + Math.cos(f * 0.065 + seed) * 1.6];
+  let lHand: [number, number] = [shX + 14 + wristLag * 0.7, shY + 46 + Math.sin(f * 0.08 + seed) * 3.0];
+  let rElbow: [number, number] = [shX + 24 - armSway * 0.45, shY + 28 - Math.cos(f * 0.065 + seed) * 1.6];
+  let rHand: [number, number] = [shX + 36 - wristLag * 0.7, shY + 46 - Math.sin(f * 0.08 + seed) * 3.0];
   let lGesture: "open" | "point" | "chin" | "chest" | "grip" = "open";
   let rGesture: "open" | "point" | "chin" | "chest" | "grip" = "open";
   let lHandAngle = 18;

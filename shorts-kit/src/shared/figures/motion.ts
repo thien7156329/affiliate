@@ -72,21 +72,26 @@ export const groundKey = (k: MotionKey): MotionKey => {
 export const sampleMotion = (c: MotionClip, sec: number, loop = false): MotionKey => breathe(groundKey(sampleRaw(c, sec, loop)), sec);
 
 const breathe = (k: MotionKey, sec: number): MotionKey => {
-  const b = Math.sin(sec * 2.4) * 1.3; // chest rises / falls ~2.6 px, ≈ 0.4 Hz like the drawn idle
+  // Multi-harmonic breath + subtle weight sway + phase-lagged arm/head follow-through
+  const b = Math.sin(sec * 2.1) * 1.55 + Math.sin(sec * 4.2) * 0.25;
+  const elbowLag = Math.sin(sec * 2.1 - 0.55) * 1.45;
+  const weightSway = Math.sin(sec * 1.05) * 1.5;
+  const headLag = Math.sin(sec * 1.05 - 0.5) * 1.3;
   // hands drift a little apart / together — but joined hands move as one (they must not separate)
-  const sw = Math.sin(sec * 1.7 + 0.8) * 1.2 * sstep((Math.hypot(k.lHand[0] - k.rHand[0], k.lHand[1] - k.rHand[1]) - 6) / 14);
-  const up = (p: P2, k2 = 1): P2 => [p[0], p[1] - b * k2];
+  const sw = Math.sin(sec * 1.65 + 0.8) * 1.6 * sstep((Math.hypot(k.lHand[0] - k.rHand[0], k.lHand[1] - k.rHand[1]) - 6) / 14);
+  const up = (p: P2, k2 = 1, dx = 0): P2 => [p[0] + dx, p[1] - b * k2];
   // a hand on the floor stays put (faded in smoothly near the floor, no on/off switch)
   const hand = (p: P2, s: number): P2 => {
     const w = sstep((-p[1] - 10) / 14);
-    return [p[0] + sw * s * w, p[1] - b * w];
+    return [p[0] + (sw * s + weightSway * 0.7) * w, p[1] - elbowLag * w];
   };
   return {
     ...k,
+    shX: k.shX + weightSway,
     shY: k.shY - b,
-    head: up(k.head, 1.1),
-    lElbow: up(k.lElbow, 0.9),
-    rElbow: up(k.rElbow, 0.9),
+    head: up(k.head, 1.15, weightSway + headLag * 0.65),
+    lElbow: [k.lElbow[0] + weightSway * 0.85, k.lElbow[1] - elbowLag * 0.9],
+    rElbow: [k.rElbow[0] + weightSway * 0.85, k.rElbow[1] - elbowLag * 0.9],
     lHand: hand(k.lHand, -1),
     rHand: hand(k.rHand, 1),
   };

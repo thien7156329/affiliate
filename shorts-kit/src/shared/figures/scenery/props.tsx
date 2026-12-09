@@ -295,6 +295,49 @@ export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, ui
       );
     case "lantern":
       return <g><Lantern x={330} y={330} frame={frame} uid={`${uid}la`} /><Lantern x={1600} y={300} frame={frame} uid={`${uid}lb`} /></g>;
+    case "blood_moon":
+      return (
+        <g>
+          <Glow id={`${uid}bm`} x={1480} y={190} r={340} color="#d92b2b" opacity={0.55} />
+          <circle cx={1480} cy={190} r={78} fill="#b82424" stroke="#ff7a7a" strokeWidth={4} opacity={0.92} />
+          <circle cx={1460} cy={175} r={18} fill="#8a1818" opacity={0.45} />
+          <circle cx={1505} cy={210} r={12} fill="#8a1818" opacity={0.4} />
+          <rect x={-60} y={-60} width={2040} height={1200} fill="#7a1014" opacity={0.14} style={{mixBlendMode: "multiply"}} />
+        </g>
+      );
+    case "hyacinths":
+      return (
+        <g>
+          {Array.from({length: 7}, (_, i) => {
+            const span = 2160;
+            const x = ((i * 310 - frame * (0.8 + (i % 2) * 0.25)) % span + span) % span - 120;
+            const y = 735 + (i % 3) * 28 + Math.sin(frame / 22 + i) * 4;
+            return (
+              <g key={i} transform={`translate(${x} ${y})`}>
+                <ellipse cx={0} cy={8} rx={48} ry={14} fill="#1f4d3a" stroke={LINE} strokeWidth={3} />
+                <ellipse cx={-10} cy={-8} rx={9} ry={14} fill="#9e62cf" stroke={LINE} strokeWidth={2} />
+                <ellipse cx={8} cy={-6} rx={7} ry={11} fill="#b882e4" stroke={LINE} strokeWidth={2} />
+                <circle cx={-10} cy={-10} r={3} fill="#f2d26b" />
+              </g>
+            );
+          })}
+        </g>
+      );
+    case "spirit_mirror":
+      return (
+        <g transform={`translate(${left ? 410 : 1510} ${BASE})`}>
+          {/* ash circle on the ground */}
+          <ellipse cx={0} cy={-6} rx={170} ry={28} fill="none" stroke="#d9d6cc" strokeWidth={6} strokeDasharray="18 10" opacity={0.8} />
+          {/* weathered wooden mirror stand & cracked dark mirror */}
+          <Box x={-78} y={-290} w={156} h={210} fill="#4b3220" />
+          <Box x={-62} y={-274} w={124} h={178} fill="#263140" />
+          <path d="M -52 -260 L 42 -110 M 35 -250 L -28 -140" stroke="#9db2c8" strokeWidth={3} opacity={0.55} />
+          <Box x={-90} y={-80} w={180} h={18} fill="#3c2618" />
+          <Box x={-65} y={-62} w={18} h={64} fill="#3c2618" />
+          <Box x={47} y={-62} w={18} h={64} fill="#3c2618" />
+          <Glow id={`${uid}sm`} x={0} y={-185} r={150} color="#9bc4e8" opacity={0.32} />
+        </g>
+      );
     case "sign": {
       const text = (spec.label || "XÓM TRONG").slice(0, 16).toUpperCase();
       const x = left ? 330 : 1590;

@@ -73,10 +73,10 @@ export const vieneu: Engine = {
         renameSync(tmp, f);
       }
     }
-    // age voices: elders lower, slower, with a slight tremble; children higher (length kept)
+    // Keep elder/child voices clean without asetrate/atempo formant warping (which makes Vietnamese syllables slur/muffle).
     const AGE_FX: Record<string, string> = {
-      elder: "asetrate=48000*0.9,aresample=48000,atempo=1.04,tremolo=f=6:d=0.12,equalizer=f=150:t=q:w=1:g=2",
-      child: "asetrate=48000*1.16,aresample=48000,atempo=0.88",
+      elder: "equalizer=f=180:t=q:w=1.2:g=2.5,equalizer=f=3200:t=q:w=1.2:g=-1.5",
+      child: "equalizer=f=2400:t=q:w=1.2:g=2",
     };
     for (const [i, l] of lines.entries()) {
       const chain = l.fx ? AGE_FX[l.fx] : undefined;
@@ -86,14 +86,14 @@ export const vieneu: Engine = {
       await must("ffmpeg", ["-y", "-v", "error", "-i", f, "-af", chain, tmp]);
       renameSync(tmp, f);
     }
-    // "ghost" lines: pitch down ~12 %, slow tremble, long hall echo (in place).
+    // "ghost" lines: clean airy hall echo + slight warmth without asetrate pitch-warp so every word stays crisp.
     for (const [i, l] of lines.entries()) {
       if (l.fx !== "ghost") continue;
       const f = join(work, `line-${i}.wav`);
       const tmp = join(work, `line-${i}.ghost.wav`);
       await must("ffmpeg", [
         "-y", "-v", "error", "-i", f, "-af",
-        "asetrate=48000*0.88,aresample=48000,atempo=1.08,tremolo=f=5:d=0.25,aecho=0.8:0.85:120|260|520:0.45|0.3|0.2,apad=pad_dur=0.6,volume=1.1",
+        "equalizer=f=220:t=q:w=1.2:g=2,aecho=0.85:0.75:95|210:0.28|0.15,apad=pad_dur=0.45",
         tmp,
       ]);
       renameSync(tmp, f);

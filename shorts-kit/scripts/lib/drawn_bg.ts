@@ -22,6 +22,11 @@ const SET_WORDS: [SetKind, string][] = [
   ["hospital", "benh vien|phong kham|cap cuu|tram xa|nha xac|hospital|clinic|emergency"],
   ["funeral_tent", "dam tang|rap tang|nha tang|le tang|funeral"],
   ["altar_room", "ban tho|phong tho|gian tho|altar room|ancestor"],
+  ["khmer_pagoda", "chua khmer|khmer|thap cot|chua co|pagoda"],
+  ["swamp_shrine", "mieu am nuong|mieu hoang|giua bung|goc gon|cay gon"],
+  ["stilt_interior", "trong nha san|vach nua|mung rach|nha ong sau"],
+  ["stilt_house", "nha san|ben rach|san nha san|mai la"],
+  ["mekong_canal", "rach mung|luc binh|van khe|miet duoi|song nuoc|xuong|ghe"],
   ["graveyard", "nghia dia|nghia trang|khu mo|ngoi mo|go ma|graveyard|cemetery|tomb|graves?"],
   ["shrine", "mieu|dinh lang|ngoi chua|san chua|cay da|shrine|temple|pagoda|banyan"],
   ["cellar", "ham|ho dat|duoi gam|nha kho|cellar|basement|pit|storage"],
@@ -48,6 +53,10 @@ const LINE_WORDS: [SetKind, string][] = [
   ["hospital", "bệnh viện|phòng cấp cứu|trạm xá|nhà xác"],
   ["funeral_tent", "đám tang|đám ma|rạp tang|nhà tang lễ"],
   ["altar_room", "bàn thờ|phòng thờ|bát nhang|lư hương"],
+  ["khmer_pagoda", "chùa khmer|sư cụ|tháp cốt|vườn chùa"],
+  ["swamp_shrine", "miếu âm nương|miếu hoang|gốc gòn|cây gòn"],
+  ["stilt_house", "nhà sàn|mép sàn|bến rạch|mái lá"],
+  ["mekong_canal", "rạch mưng|lục bình|bè lục bình|vạn khê"],
   ["graveyard", "nghĩa địa|nghĩa trang|ngôi mộ|nấm mộ|gò mả"],
   ["shrine", "ngôi miếu|cái miếu|miếu|ngôi chùa|cây đa"],
   ["stairs", "cầu thang"],
@@ -106,6 +115,9 @@ const PROP_LINE: [PropKind, string][] = [
   ["fog", "sương"],
   ["boxes", "thùng các tông|thùng giấy"],
   ["bubbles", "bọt nước|sủi bọt|bọt khí"],
+  ["blood_moon", "trăng máu|trăng đỏ|trăng ngả đỏ|đỏ như máu"],
+  ["hyacinths", "lục bình|hoa lục bình|bè lục bình"],
+  ["spirit_mirror", "gương âm|soi gương|khlok chnam|tấm gương|mảnh vỡ"],
 ];
 
 const INSERT_LINE: [InsertKind, string][] = [

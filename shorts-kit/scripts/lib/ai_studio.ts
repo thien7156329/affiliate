@@ -259,6 +259,85 @@ export const VIENEU_VOICES: VoiceOption[] = [
     voice: "Adam",
     label: "Adam — Nam · Nam · Tự nhiên (VieNeu AI)",
   },
+  // ── Giọng mới thu thập & đã duyệt (sạch tiếng, không bóp méo) ──
+  {
+    id: "vieneu:Ông Tư Nam Bộ",
+    engine: "vieneu",
+    voice: "Ông Tư Nam Bộ",
+    label: "⭐ [Đã duyệt] Ông Tư Nam Bộ — Nam lớn tuổi · Trầm ấm Nam Bộ (Vai các ông)",
+  },
+  {
+    id: "vieneu:Minh Khang",
+    engine: "vieneu",
+    voice: "Minh Khang",
+    label: "🎙️ [Train Mới] Minh Khang — Nam trầm ấm · Kể chuyện",
+  },
+  {
+    id: "vieneu:Hoàng Long",
+    engine: "vieneu",
+    voice: "Hoàng Long",
+    label: "🎙️ [Train Mới] Hoàng Long — Nam chững chạc · Tự sự",
+  },
+  {
+    id: "vieneu:Quốc Bảo",
+    engine: "vieneu",
+    voice: "Quốc Bảo",
+    label: "🎙️ [Train Mới] Quốc Bảo — Nam rõ tiếng · Kể chuyện",
+  },
+  {
+    id: "vieneu:Tấn Phát",
+    engine: "vieneu",
+    voice: "Tấn Phát",
+    label: "⭐ [Train Mới] Tấn Phát — Nam trung niên · Truyền cảm (Đã duyệt)",
+  },
+  {
+    id: "vieneu:Hữu Nghĩa",
+    engine: "vieneu",
+    voice: "Hữu Nghĩa",
+    label: "🎙️ [Train Mới] Hữu Nghĩa — Nam sâu lắng · Đọc truyện",
+  },
+  {
+    id: "vieneu:Cố Đô Huế",
+    engine: "vieneu",
+    voice: "Cố Đô Huế",
+    label: "🎙️ [Train Mới] Cố Đô Huế — Nam · Miền Trung Huế",
+  },
+  {
+    id: "vieneu:Út Tiền Giang",
+    engine: "vieneu",
+    voice: "Út Tiền Giang",
+    label: "🎙️ [Train Mới] Út Tiền Giang — Nữ · Miền Tây Tiền Giang",
+  },
+  {
+    id: "vieneu:Ngọc Hà",
+    engine: "vieneu",
+    voice: "Ngọc Hà",
+    label: "🎙️ [Train Mới] Ngọc Hà — Nữ dịu dàng · Kể chuyện",
+  },
+  {
+    id: "vieneu:Thanh Thảo",
+    engine: "vieneu",
+    voice: "Thanh Thảo",
+    label: "🎙️ [Train Mới] Thanh Thảo — Nữ trong trẻo · Tự sự",
+  },
+  {
+    id: "vieneu:Lan Anh",
+    engine: "vieneu",
+    voice: "Lan Anh",
+    label: "⭐ [Train Mới] Lan Anh — Nữ truyền cảm · Đọc truyện (Đã duyệt)",
+  },
+  {
+    id: "vieneu:Minh Thư",
+    engine: "vieneu",
+    voice: "Minh Thư",
+    label: "⭐ [Train Mới] Minh Thư — Nữ rõ tiếng · Kể chuyện (Đã duyệt)",
+  },
+  {
+    id: "vieneu:Bích Ngọc",
+    engine: "vieneu",
+    voice: "Bích Ngọc",
+    label: "⭐ [Train Mới] Bích Ngọc — Nữ ấm áp · Tự sự (Đã duyệt)",
+  },
   {
     id: "vieneu:Minh Đức",
     engine: "vieneu",
@@ -3601,8 +3680,7 @@ export const startCreateAndRender = (opts: {
           engine: chosenVoice.engine,
           voice: chosenVoice.voice,
           tempo: style === "spirit" ? 0.86 : 1.0,
-          // deeper narrator for ghost stories — except cloned voices, which already sound as recorded
-          ...(style === "spirit" && !isClonedVoice(chosenVoice.voice) ? { pitch: Number(process.env.SPIRIT_NARRATOR_PITCH || 0.9) } : {}),
+          // Keep natural unwarped pitch for all narrators (no asetrate pitch distortion)
         },
         pause: style === "spirit" ? { line: 0.6, scene: 1.0, adaptive: true } : { line: 0.35, scene: 0.65 },
         outroHold: 0,

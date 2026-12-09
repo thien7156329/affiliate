@@ -232,10 +232,21 @@ const BlendStickman: React.FC<React.ComponentProps<typeof Stickman> & {prevPose?
       </g>
     );
   }
-  // The ghost cross-fade (old pose drawn faded under the new one) read as a trailing shadow while walking — removed.
-  // Pose changes now land on line starts only; true joint interpolation would be the proper fix.
+  // Smooth 2D squash-and-stretch settle when transitioning into a new pose (no ghost trail, organic weight!)
   void prevPose;
-  void blend;
+  if (blend < 0.999) {
+    const clamped = Math.max(0, Math.min(1, blend));
+    const eased = 1 - Math.pow(1 - clamped, 3);
+    const arc = Math.sin(eased * Math.PI);
+    const sx = 1 - arc * 0.032;
+    const sy = 1 + arc * 0.038;
+    const dy = -arc * 4.5;
+    return (
+      <g transform={`translate(${p.x} ${p.y + dy}) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(${-p.x} ${-p.y})`}>
+        <Stickman {...p} />
+      </g>
+    );
+  }
   return <Stickman {...p} />;
 };
 
