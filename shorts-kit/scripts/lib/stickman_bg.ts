@@ -155,9 +155,13 @@ const ensureLocal = async (hit: LibEntry): Promise<boolean> => {
   }
 };
 
-/** New drawings go to S3 + the catalogue in the background; uploads are queued one after another. */
+/**
+ * Uploading AI-generated backgrounds (`bg-library`) to S3 is disabled by default
+ * to keep S3 storage clean. Set UPLOAD_BG_LIBRARY_TO_S3=1 in .env to opt back in.
+ */
 let uploadQueue: Promise<unknown> = Promise.resolve();
 const shareToS3 = (absFile: string, meta: {tags?: string[]; prompt?: string; aspect?: "9:16" | "16:9"; tone?: string; floor?: number}, log?: Log) => {
+  if (process.env.UPLOAD_BG_LIBRARY_TO_S3 !== "1") return;
   if (!propsConfigured()) return;
   uploadQueue = uploadQueue
     .then(async () => {
@@ -267,10 +271,12 @@ export const cleanGeminiMark = (absFile: string): boolean => {
   const x = Math.round(w - s * 0.156 - r);
   const y = Math.round(h - s * 0.156 - r);
   const tmp = absFile.replace(/(\.\w+)$/, ".clean$1");
+  const isJpg = /\.jpe?g$/i.test(absFile);
   const res = Bun.spawnSync([
     tool("ffmpeg"), "-y", "-loglevel", "error", "-i", absFile,
     "-filter_complex", `[0]split[a][b];[b]crop=${2 * r}:${2 * r}:${x - 2 * r - 2}:${y}[p];[a][p]overlay=${x}:${y}[o];[o]split[o1][o2];[o2]crop=${2 * r + 8}:${2 * r + 8}:${x - 4}:${y - 4},gblur=sigma=1.0[s];[o1][s]overlay=${x - 4}:${y - 4}[f]`,
     "-map", "[f]",
+    ...(isJpg ? ["-q:v", "4"] : ["-compression_level", "9"]),
     "-update", "1", "-frames:v", "1", tmp,
   ]);
   if (res.exitCode !== 0 || !existsSync(tmp)) return false;
@@ -383,8 +389,8 @@ export const renderBackdrops = async (
       }
       if (!file && !geminiDown) {
         try {
-          await gemini(ask, join(REPO, "public", `${base}.png`), aspectRatio);
-          file = `${base}.png`;
+          await gemini(ask, join(REPO, "public", `${base}.jpg`), aspectRatio);
+          file = `${base}.jpg`;
         } catch (e) {
           const msg = (e as Error).message;
           ui.log(`[Backdrop] Gemini: ${msg.slice(0, 200)}`);

@@ -412,6 +412,41 @@ function findMissingCharacterSceneRefs(params: {
 /**
  * Generates a single scene keyframe image via Gemini Web automation.
  */
+/**
+ * Compress downloaded step/scene image with sharp so `scene_X.png` stays lightweight
+ * (~350–500 KB instead of 6–9 MB raw PNG) while keeping valid PNG format & HD clarity.
+ */
+async function compressAndSaveStepImage(
+  inputBuffer: Buffer,
+  targetPath: string,
+  sceneLabel: string,
+): Promise<void> {
+  const origKB = Math.round(inputBuffer.length / 1024);
+  try {
+    const { default: sharp } = await import("sharp");
+    await sharp(inputBuffer)
+      .resize({
+        width: 1280,
+        height: 1280,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .png({
+        palette: true,
+        quality: 85,
+        compressionLevel: 9,
+        effort: 8,
+      })
+      .toFile(targetPath);
+    const finalKB = Math.round(fs.statSync(targetPath).size / 1024);
+    console.log(
+      `🗜️  [${sceneLabel}] Compressed step image: ${origKB} KB → ${finalKB} KB`,
+    );
+  } catch {
+    fs.writeFileSync(targetPath, inputBuffer);
+  }
+}
+
 export async function generateSingleSceneImage(
   browser: any,
   scenePrompt: string,
@@ -1129,20 +1164,19 @@ export async function generateSingleSceneImage(
         const ctx = canvas.getContext("2d");
         if (!ctx) return null;
         ctx.drawImage(targetImg, 0, 0);
-        // JPEG 0.94 is ~350-600KB instead of 8-11MB PNG so CDP transfer completes in <100ms
+        // JPEG 0.90 is ~250-450KB instead of 8-11MB PNG so CDP transfer completes in <100ms
         return canvas
-          .toDataURL("image/jpeg", 0.94)
+          .toDataURL("image/jpeg", 0.9)
           .replace(/^data:image\/jpeg;base64,/, "");
       }, targetImageSrc);
 
       if (base64Data && base64Data.length > 1000) {
         const jpgBuf = Buffer.from(base64Data, "base64");
-        try {
-          const { default: sharp } = await import("sharp");
-          await sharp(jpgBuf).png({ compressionLevel: 6 }).toFile(targetPath);
-        } catch {
-          fs.writeFileSync(targetPath, jpgBuf);
-        }
+        await compressAndSaveStepImage(
+          jpgBuf,
+          targetPath,
+          `SceneImgGen-Scene ${sceneIndex + 1}`,
+        );
         imageSaved = true;
         console.log(
           `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Successfully extracted image via Canvas (${Math.round(fs.statSync(targetPath).size / 1024)} KB)`,
@@ -1172,10 +1206,14 @@ export async function generateSingleSceneImage(
             ),
           ]);
           if (buf && buf.length > 5000) {
-            fs.writeFileSync(targetPath, buf);
+            await compressAndSaveStepImage(
+              Buffer.from(buf),
+              targetPath,
+              `SceneImgGen-Scene ${sceneIndex + 1}`,
+            );
             imageSaved = true;
             console.log(
-              `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Extracted image via element screenshot (${Math.round(buf.length / 1024)} KB)`,
+              `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Extracted image via element screenshot (${Math.round(fs.statSync(targetPath).size / 1024)} KB)`,
             );
           }
         }
@@ -1197,10 +1235,14 @@ export async function generateSingleSceneImage(
           responseType: "arraybuffer",
           timeout: 20000,
         });
-        fs.writeFileSync(targetPath, response.data);
+        await compressAndSaveStepImage(
+          Buffer.from(response.data),
+          targetPath,
+          `SceneImgGen-Scene ${sceneIndex + 1}`,
+        );
         imageSaved = true;
         console.log(
-          `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Downloaded image via Axios`,
+          `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Downloaded image via Axios (${Math.round(fs.statSync(targetPath).size / 1024)} KB)`,
         );
       } catch (httpErr: any) {
         console.warn(

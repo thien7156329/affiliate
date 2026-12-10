@@ -1,9 +1,10 @@
 /**
- * bun run props:sync — upload every image used to make videos to S3 "dao-cu-tao-video/" and refresh index.json.
- *   bg-library   shorts-kit/public/img/bg-library   (AI backgrounds, with tags/prompt/aspect from its index.json)
+ * bun run props:sync — upload props to S3 "dao-cu-tao-video/" and refresh index.json.
  *   story        shorts-kit/public/img/story        (picture-book panels / character sheets)
  *   product      data/downloads                     (product photos, Gemini scene keyframes)
  *   long         data/long-downloads
+ *   (bg-library is skipped by default so Gemini-generated video backgrounds stay local;
+ *    pass --include-bg or UPLOAD_BG_LIBRARY_TO_S3=1 to include bg-library.)
  * Safe to re-run: content already in the catalogue is skipped.
  */
 import {existsSync, readdirSync, readFileSync, statSync} from "node:fs";
@@ -36,8 +37,10 @@ const lib: {file: string; tags?: string[]; prompt?: string; aspect?: "9:16" | "1
 })();
 const libMeta = new Map(lib.map((e) => [e.file.split("/").pop(), e]));
 
+const includeBg = process.argv.includes("--include-bg") || process.env.UPLOAD_BG_LIBRARY_TO_S3 === "1";
+
 const groups: [string, string][] = [
-  ["bg-library", join(KIT, "public/img/bg-library")],
+  ...(includeBg ? [["bg-library", join(KIT, "public/img/bg-library")] as [string, string]] : []),
   ["story", join(KIT, "public/img/story")],
   ["product", join(ROOT, "data/downloads")],
   ["long", join(ROOT, "data/long-downloads")],

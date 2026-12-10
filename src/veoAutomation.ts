@@ -1488,7 +1488,7 @@ export async function generateVeoVideo(
           : "ffmpeg";
         const { execSync } = await import("child_process");
         execSync(
-          `"${ffmpegCmd}" -y -i "${downloadedFile}" -ss 00:00:01 -vframes 1 -q:v 2 "${localThumbPath}"`,
+          `"${ffmpegCmd}" -y -i "${downloadedFile}" -ss 00:00:01 -vframes 1 -vf "scale='min(960,iw)':-2" -q:v 4 "${localThumbPath}"`,
           { stdio: "ignore" },
         );
         thumbSuccess = true;

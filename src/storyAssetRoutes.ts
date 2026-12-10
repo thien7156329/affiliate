@@ -43,7 +43,19 @@ const drawImage = async (prompt: string, refs: string[], out: string, label: str
     const res = await generateSingleSceneImage(browser, prompt, refs, 0, "story", work, undefined, label, undefined, "raw");
     if (!res.success || !res.imagePath || !fs.existsSync(res.imagePath)) throw new Error(res.error || "Gemini returned no image");
     fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.copyFileSync(res.imagePath, out);
+    if (/\.jpe?g$/i.test(out)) {
+      try {
+        const { default: sharp } = await import("sharp");
+        await sharp(res.imagePath)
+          .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 84, mozjpeg: true })
+          .toFile(out);
+      } catch {
+        fs.copyFileSync(res.imagePath, out);
+      }
+    } else {
+      fs.copyFileSync(res.imagePath, out);
+    }
     return { ok: true, out, ms: res.durationMs };
   } finally {
     try { browser.disconnect(); } catch {}
