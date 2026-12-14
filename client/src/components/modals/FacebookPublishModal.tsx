@@ -139,6 +139,13 @@ export const FacebookPublishModal: React.FC<FacebookPublishModalProps> = memo(({
   const [selectedTarget, setSelectedTarget] = useState<'full' | 'all' | string>('full');
   const [title, setTitle] = useState(defaultTitle);
   const [description, setDescription] = useState(() => cleanStoryDescriptionForFB(defaultDescription, defaultTitle, defaultVideoFormat));
+  const [customThumbnailUrl, setCustomThumbnailUrl] = useState(defaultThumbnailUrl || '');
+
+  useEffect(() => {
+    if (isOpen) {
+      setCustomThumbnailUrl(defaultThumbnailUrl || '');
+    }
+  }, [isOpen, defaultThumbnailUrl]);
 
   // Upload State
   const [isUploading, setIsUploading] = useState(false);
@@ -299,6 +306,7 @@ export const FacebookPublishModal: React.FC<FacebookPublishModalProps> = memo(({
             title: item.title,
             description: description.trim(),
             video_type: videoType,
+            thumbnail_url: customThumbnailUrl || defaultThumbnailUrl || undefined,
           }),
         });
 
@@ -759,6 +767,107 @@ export const FacebookPublishModal: React.FC<FacebookPublishModalProps> = memo(({
             </div>
           </div>
 
+          {/* Cover Thumbnail Preview & Custom Picker (like YouTube) */}
+          <div
+            style={{
+              background: 'var(--bg3)',
+              border: '1px solid var(--border)',
+              borderRadius: '8px',
+              padding: '10px 12px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+            }}
+          >
+            <div
+              style={{
+                width: videoType === 'feed' ? '128px' : '64px',
+                height: videoType === 'feed' ? '72px' : '96px',
+                borderRadius: '6px',
+                overflow: 'hidden',
+                background: '#0b101d',
+                border: '1px solid #263248',
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {customThumbnailUrl ? (
+                <img
+                  src={customThumbnailUrl}
+                  alt="Facebook Cover"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
+              ) : (
+                <span style={{ fontSize: '10px', color: '#94a3b8', textAlign: 'center', padding: '4px' }}>
+                  ✨ Auto Title Cover
+                </span>
+              )}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text)', marginBottom: '3px' }}>
+                🖼️ Ảnh bìa Facebook (Thumbnail):
+              </div>
+              <div style={{ fontSize: '10.5px', color: 'var(--muted)', marginBottom: '7px', lineHeight: 1.4 }}>
+                {customThumbnailUrl
+                  ? 'Sẽ tự động gắn ảnh bìa này lên Facebook ngay khi đăng (không bị cắt khung ngẫu nhiên).'
+                  : 'Chưa có ảnh bìa sẵn — hệ thống sẽ tự tạo ảnh bìa có Tiêu đề + Tóm tắt nổi bật khi đăng.'}
+              </div>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <label
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    border: '1px solid rgba(56, 189, 248, 0.4)',
+                    background: 'rgba(56, 189, 248, 0.12)',
+                    color: '#7dd3fc',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  📁 Chọn ảnh bìa từ máy
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === 'string') setCustomThumbnailUrl(reader.result);
+                      };
+                      reader.readAsDataURL(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                {customThumbnailUrl && customThumbnailUrl !== defaultThumbnailUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomThumbnailUrl(defaultThumbnailUrl || '')}
+                    style={{
+                      padding: '4px 9px',
+                      borderRadius: '6px',
+                      border: '1px solid #334155',
+                      background: '#1e293b',
+                      color: '#cbd5e1',
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    🔄 Dùng mặc định
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
           {/* Title */}
           <div>
             <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: 'var(--text)', marginBottom: '5px' }}>
@@ -845,7 +954,9 @@ export const FacebookPublishModal: React.FC<FacebookPublishModalProps> = memo(({
                 🎉 Đã đăng video lên Facebook thành công!
               </div>
               <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                📌 Lưu ý: Video Reels nằm trong tab <b>Thước phim (Reels)</b> của Fanpage. Bạn có thể bấm nút bên dưới để mở xem trực tiếp video vừa đăng:
+                {videoType === 'feed'
+                  ? '📌 Lưu ý: Với Video Dài (15–40 phút), Facebook cần thêm 3–5 phút để encode HD xong trước khi hiện công khai trên Fanpage.'
+                  : <>📌 Lưu ý: Video Reels nằm trong tab <b>Thước phim (Reels)</b> của Fanpage. Bạn có thể bấm nút bên dưới để mở xem trực tiếp video vừa đăng:</>}
               </div>
               {publishedResults.map((r, idx) => (
                 <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', background: 'var(--bg2)', padding: '8px 12px', borderRadius: '7px', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
@@ -909,18 +1020,31 @@ export const FacebookPublishModal: React.FC<FacebookPublishModalProps> = memo(({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: '12px',
             background: 'var(--bg3)',
           }}
         >
-          <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
+          <div
+            style={{
+              fontSize: '11.5px',
+              color: 'var(--muted)',
+              flex: 1,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={uploadProgressText}
+          >
             {isUploading && <span>⏳ {uploadProgressText}</span>}
           </div>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexShrink: 0 }}>
             <button
               type="button"
               className="btn-cancel"
               onClick={onClose}
               disabled={isUploading}
+              style={{ whiteSpace: 'nowrap' }}
             >
               Đóng
             </button>
@@ -940,6 +1064,7 @@ export const FacebookPublishModal: React.FC<FacebookPublishModalProps> = memo(({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
+                whiteSpace: 'nowrap',
                 boxShadow: '0 3px 12px rgba(24, 119, 242, 0.4)',
                 opacity: isUploading ? 0.7 : 1,
               }}

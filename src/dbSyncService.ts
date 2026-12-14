@@ -32,7 +32,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, "../data");
 const BK_DIR = path.join(DATA_DIR, "BK");
 
-const S3_SYNC_PREFIX = (process.env.DB_SYNC_PREFIX || "db-sync/").replace(/\/?$/, "/");
+const S3_SYNC_PREFIX = (process.env.DB_SYNC_PREFIX || "db-sync/").replace(
+  /\/?$/,
+  "/",
+);
 const MANIFEST_KEY = `${S3_SYNC_PREFIX}manifest.json`;
 
 export const SYNC_FILES = [
@@ -81,7 +84,11 @@ let _lastError: string | null = null;
 let _cachedRemoteManifest: DbSyncManifest | null = null;
 
 function isSyncEnabled(): boolean {
-  if (["1", "true", "yes"].includes((process.env.DISABLE_DB_SYNC || "").toLowerCase())) {
+  if (
+    ["1", "true", "yes"].includes(
+      (process.env.DISABLE_DB_SYNC || "").toLowerCase(),
+    )
+  ) {
     return false;
   }
   return Boolean(_s3Client && _s3Bucket);
@@ -165,10 +172,18 @@ export async function pushDbToS3(reason: string = "manual"): Promise<{
   error?: string;
 }> {
   if (!isSyncEnabled()) {
-    return { success: false, uploaded: [], error: "S3 DB Sync chưa được bật hoặc thiếu cấu hình S3" };
+    return {
+      success: false,
+      uploaded: [],
+      error: "S3 DB Sync chưa được bật hoặc thiếu cấu hình S3",
+    };
   }
   if (_inProgress) {
-    return { success: false, uploaded: [], error: "Đang có tiến trình sync khác chạy" };
+    return {
+      success: false,
+      uploaded: [],
+      error: "Đang có tiến trình sync khác chạy",
+    };
   }
 
   _inProgress = true;
@@ -265,10 +280,18 @@ export async function pullDbFromS3(reason: string = "manual"): Promise<{
   error?: string;
 }> {
   if (!isSyncEnabled()) {
-    return { success: false, downloaded: [], error: "S3 DB Sync chưa được bật hoặc thiếu cấu hình S3" };
+    return {
+      success: false,
+      downloaded: [],
+      error: "S3 DB Sync chưa được bật hoặc thiếu cấu hình S3",
+    };
   }
   if (_inProgress) {
-    return { success: false, downloaded: [], error: "Đang có tiến trình sync khác chạy" };
+    return {
+      success: false,
+      downloaded: [],
+      error: "Đang có tiến trình sync khác chạy",
+    };
   }
 
   _inProgress = true;
@@ -279,7 +302,11 @@ export async function pullDbFromS3(reason: string = "manual"): Promise<{
   try {
     const manifest = await fetchRemoteManifest();
     if (!manifest) {
-      return { success: false, downloaded: [], error: "Chưa có bản backup DB nào trên S3" };
+      return {
+        success: false,
+        downloaded: [],
+        error: "Chưa có bản backup DB nào trên S3",
+      };
     }
 
     // 1. Download all files into memory first & validate before touching local disk
@@ -293,7 +320,9 @@ export async function pullDbFromS3(reason: string = "manual"): Promise<{
         // Verify valid SQLite 3 header ("SQLite format 3\0")
         const magic = buf.subarray(0, 16).toString("utf8");
         if (!magic.startsWith("SQLite format 3")) {
-          throw new Error("File products.db trên S3 không hợp lệ (sai SQLite header)");
+          throw new Error(
+            "File products.db trên S3 không hợp lệ (sai SQLite header)",
+          );
         }
       } else if (name.endsWith(".json")) {
         // Verify valid JSON
@@ -304,7 +333,11 @@ export async function pullDbFromS3(reason: string = "manual"): Promise<{
     }
 
     if (staged.size === 0) {
-      return { success: false, downloaded: [], error: "Không tải được file hợp lệ nào từ S3" };
+      return {
+        success: false,
+        downloaded: [],
+        error: "Không tải được file hợp lệ nào từ S3",
+      };
     }
 
     // 2. Backup current local files into data/BK/pre-pull-<ts>/
@@ -323,15 +356,87 @@ export async function pullDbFromS3(reason: string = "manual"): Promise<{
       closeDb();
       for (const sidecar of ["products.db-wal", "products.db-shm"]) {
         const sp = path.join(DATA_DIR, sidecar);
-        if (fs.existsSync(sp)) await fsp.rm(sp, { force: true }).catch(() => {});
+        if (fs.existsSync(sp))
+          await fsp.rm(sp, { force: true }).catch(() => {});
       }
     }
 
-    // 4. Write all staged files atomically (write tmp -> rename)
+    // 4. Write all staged files atomically (with smart merge for metadata.json / deleted_videos.json so published flags & videos from neither machine are lost)
+    const PRESERVE_PAT = /^(youtube_|fb_|tiktok_)|^is_published$|^s3_/;
+    const mergeMetadataBuffers = (
+      localPath: string,
+      remoteBuf: Buffer,
+    ): Buffer => {
+      try {
+        if (!fs.existsSync(localPath)) return remoteBuf;
+        const localData = JSON.parse(fs.readFileSync(localPath, "utf-8"));
+        const remoteData = JSON.parse(remoteBuf.toString("utf-8"));
+        if (!Array.isArray(localData) || !Array.isArray(remoteData))
+          return remoteBuf;
+
+        const map = new Map<string, any>();
+        for (const item of localData) {
+          if (item && item.id) map.set(String(item.id), item);
+        }
+        for (const item of remoteData) {
+          if (!item || !item.id) continue;
+          const id = String(item.id);
+          if (!map.has(id)) {
+            map.set(id, item);
+          } else {
+            const loc = map.get(id);
+            const tLoc =
+              Date.parse(loc.updated_at || loc.created_at || "") || 0;
+            const tRem =
+              Date.parse(item.updated_at || item.created_at || "") || 0;
+            const [older, newer] = tLoc <= tRem ? [loc, item] : [item, loc];
+            const merged: any = { ...older, ...newer };
+            for (const src of [older, newer]) {
+              for (const [k, v] of Object.entries(src)) {
+                if (
+                  PRESERVE_PAT.test(k) &&
+                  v !== undefined &&
+                  v !== null &&
+                  v !== "" &&
+                  !merged[k]
+                ) {
+                  merged[k] = v;
+                }
+              }
+            }
+            map.set(id, merged);
+          }
+        }
+        const mergedList = Array.from(map.values()).sort(
+          (a, b) =>
+            (Date.parse(b.created_at || b.updated_at || "") || 0) -
+            (Date.parse(a.created_at || a.updated_at || "") || 0),
+        );
+        return Buffer.from(JSON.stringify(mergedList, null, 2), "utf-8");
+      } catch {
+        return remoteBuf;
+      }
+    };
+
     for (const [name, buf] of staged.entries()) {
       const dest = path.join(DATA_DIR, name);
+      let finalBuf = buf;
+      if (name === "metadata.json" || name === "long_videos.json") {
+        finalBuf = mergeMetadataBuffers(dest, buf);
+      } else if (name === "deleted_videos.json" && fs.existsSync(dest)) {
+        try {
+          const loc = JSON.parse(fs.readFileSync(dest, "utf-8"));
+          const rem = JSON.parse(buf.toString("utf-8"));
+          if (Array.isArray(loc) && Array.isArray(rem)) {
+            finalBuf = Buffer.from(
+              JSON.stringify(Array.from(new Set([...loc, ...rem])), null, 2),
+              "utf-8",
+            );
+          }
+        } catch {}
+      }
       const tmp = `${dest}.sync_tmp_${Date.now()}`;
-      await fsp.writeFile(tmp, buf);
+      await fsp.writeFile(tmp, finalBuf);
       await fsp.rename(tmp, dest);
       downloaded.push(name);
     }
@@ -349,7 +454,9 @@ export async function pullDbFromS3(reason: string = "manual"): Promise<{
   } catch (err: any) {
     _lastError = err?.message || String(err);
     console.error(`❌ [DbSync] Pull failed: ${_lastError}`);
-    try { getDb(); } catch {}
+    try {
+      getDb();
+    } catch {}
     return { success: false, downloaded, error: _lastError || "Pull failed" };
   } finally {
     _inProgress = false;
@@ -373,15 +480,17 @@ export function scheduleDbPush(source: string = "auto"): void {
   }, 8000);
 }
 
-export async function getDbSyncStatus(refreshRemote: boolean = false): Promise<DbSyncStatus> {
+export async function getDbSyncStatus(
+  refreshRemote: boolean = false,
+): Promise<DbSyncStatus> {
   const remoteManifest = refreshRemote
     ? await fetchRemoteManifest()
     : _cachedRemoteManifest;
   const localNewestMs = getLocalNewestMs();
   const remoteIsNewer = Boolean(
     remoteManifest &&
-      remoteManifest.machine !== os.hostname() &&
-      remoteManifest.updatedAtMs > localNewestMs + 5000,
+    remoteManifest.machine !== os.hostname() &&
+    remoteManifest.updatedAtMs > localNewestMs + 5000,
   );
   return {
     enabled: isSyncEnabled(),
@@ -441,7 +550,9 @@ export function registerDbSyncRoutes(
         const remote = await fetchRemoteManifest();
         const localNewest = getLocalNewestMs();
         if (!remote) {
-          console.log("☁️  [DbSync] Chưa có DB trên S3 — tự động đẩy bản hiện tại lên làm mốc đầu tiên...");
+          console.log(
+            "☁️  [DbSync] Chưa có DB trên S3 — tự động đẩy bản hiện tại lên làm mốc đầu tiên...",
+          );
           await pushDbToS3("startup-initial");
         } else if (
           remote.machine !== os.hostname() &&

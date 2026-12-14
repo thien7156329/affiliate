@@ -11,7 +11,13 @@ import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 import axios from "axios";
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
+import { callAgy, isAgyEnabled } from "./agyClient.js";
+import {
+  GEMINI_NEON_MODEL,
+  GEMINI_CARBON_MODEL,
+  GEMINI_ARGON_MODEL,
+} from "./aiModelConfig.js";
 import {
   ensureChromeRunning,
   createBackgroundPage,
@@ -72,6 +78,14 @@ export async function downloadLocalCopy(
   if (fs.existsSync(imageUrl)) return imageUrl;
 
   try {
+    const urlHash = createHash("sha1").update(imageUrl).digest("hex").slice(0, 10);
+    for (const cachedExt of ["jpg", "png", "webp"]) {
+      const cachedPath = path.join(tempDir, `orig_ref_${urlHash}.${cachedExt}`);
+      if (fs.existsSync(cachedPath) && fs.statSync(cachedPath).size > 1000) {
+        return cachedPath;
+      }
+    }
+
     let fetchUrl = imageUrl;
     if (imageUrl.includes(".amazonaws.com/")) {
       const parts = imageUrl.split(".amazonaws.com/");
@@ -105,7 +119,7 @@ export async function downloadLocalCopy(
       maxHeight: 1920,
       quality: 82,
     });
-    const tempFilename = `gemini_ref_${randomUUID().split("-")[0]}.${optimizedExt || ext}`;
+    const tempFilename = `orig_ref_${urlHash}.${optimizedExt || ext}`;
     const localPath = path.join(tempDir, tempFilename);
     fs.writeFileSync(localPath, buffer);
     return localPath;
@@ -206,6 +220,7 @@ export function buildDetailedSceneImagePrompt(
   if (isReal) {
     prompt += `\n\nSTRICT 6-PANEL TIMELINE PROGRESSION & CONTINUITY (100% REAL-LIFE LIVE-ACTION MODE):
 - Smooth 6-Step Motion Continuity (Panel 1 → Panel 6): The 6 panels in the 2x3 grid MUST depict 6 smooth, consecutive micro-moments of ONE continuous single-take camera shot in the SAME environment and SAME 180-degree camera axis (e.g. if Character A is on the left and Character B on the right in Panel 1, keep them on the exact same sides across Panels 2–6 so motion flows seamlessly without jump-cuts!).
+- Near-Identical Framing: all 6 panels use nearly the SAME camera position and lens, changing only slightly from panel to panel (no jump from an aerial view to a close-up, no new angle per panel); characters move only a little between panels and riders stay in their palanquin/hammock in every panel with their face clearly visible (curtains open, vehicle not hidden in the background); walking characters are shown mid-stride, never standing still.
 - Prop & Costume Permanence Across All 6 Panels: Every prop, container, or item held or used in the scene MUST remain 100% consistent in shape, material, and hand placement from Panel 1 through Panel 6 (never vanishing in middle panels). Avoid sharp metal blades/sickles/knives in hands (use bare hands or safe bamboo/wooden props).
 - Visual Fidelity & Adult Likeness: Ultra-realistic live-action photography shot on 8K ARRI Alexa cinema camera, authentic adult human skin pores (strictly adult actors, never minor/child-looking faces unless specified), natural hair strands, realistic fabric weave, and cohesive lighting matching the attached reference image(s).
 - Face-to-Face 3/4 Blocking: Conversing characters MUST turn their bodies, shoulders, and heads toward each other at a clear 3/4 inward angle with locked eye contact across the panels (never staring sideways into empty space or straight into the lens).
@@ -1474,6 +1489,270 @@ export async function generateAllSceneImages(
  * Generates a single scene image on-demand and connects/disconnects Chrome cleanly.
  * Ideal for progressive UI rendering scene-by-scene without long HTTP timeouts.
  */
+type OrigRefIndexEntry = {
+  file: string;
+  type: "character" | "setting" | "prop";
+  label: string;
+  keywords: string[];
+};
+
+function normMatchText(s: string): string {
+  return String(s || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase();
+}
+
+/**
+ * Automatically analyzes a product's original reference images ONCE (cached in `orig_refs_index.json`)
+ * and selects only the top 1–3 images matching the current scene's characters & setting so Gemini
+ * never gets overwhelmed or diluted by 8–10 unrelated reference photos.
+ */
+async function selectSmartOriginalRefsForScene(
+  localRefImages: string[],
+  outputDir: string,
+  scenePrompt: string,
+  sceneDialogue: string | undefined,
+  sceneIndex: number,
+  maxRefs: number = 5,
+): Promise<{ selected: string[]; labels: string[] }> {
+  if (localRefImages.length <= maxRefs) {
+    return { selected: localRefImages, labels: [] };
+  }
+
+  const indexPath = path.join(outputDir, "orig_refs_index.json");
+  let indexMap: Record<string, OrigRefIndexEntry> = {};
+  try {
+    if (fs.existsSync(indexPath)) {
+      const raw = JSON.parse(fs.readFileSync(indexPath, "utf8"));
+      if (raw && typeof raw === "object") indexMap = raw;
+    }
+  } catch {}
+
+  const missingFiles = localRefImages.filter(
+    (p) => !indexMap[path.basename(p)],
+  );
+
+  if (missingFiles.length > 0) {
+    const applyParsedEntries = (parsed: any[]): boolean => {
+      let added = 0;
+      for (const item of parsed) {
+        const fname = path.basename(String(item?.file || ""));
+        if (!fname) continue;
+        const rawType = String(item?.type || "setting").toLowerCase();
+        const type: "character" | "setting" | "prop" =
+          rawType === "character"
+            ? "character"
+            : rawType === "prop"
+              ? "prop"
+              : "setting";
+        const kws: string[] = Array.isArray(item?.keywords)
+          ? item.keywords.map((k: any) => String(k).trim()).filter(Boolean)
+          : [];
+        // Add common English/Vietnamese synonyms so "mouse"/"mice" always match "rat"/"chuột"
+        const joined = normMatchText(`${item?.label || ""} ${kws.join(" ")}`);
+        if (/\b(rat|rodent|mouse|mice|chuot)\b/.test(joined)) {
+          kws.push("mouse", "mice", "rat", "chuột");
+        }
+        if (/\b(cat|feline|kitty|meo)\b/.test(joined)) {
+          kws.push("cat", "fat cat", "mèo");
+        }
+        indexMap[fname] = {
+          file: fname,
+          type,
+          label: String(item?.label || fname).slice(0, 60),
+          keywords: Array.from(new Set(kws)),
+        };
+        added++;
+      }
+      if (added > 0) {
+        try {
+          fs.writeFileSync(indexPath, JSON.stringify(indexMap, null, 2));
+        } catch {}
+      }
+      return added > 0;
+    };
+
+    let indexedOk = false;
+
+    // 1. Fast direct Gemini Vision REST API (inline 384px JPEG thumbnails — completes in ~2-3s!)
+    const rawKeys = (
+      process.env.GEMINI_API_KEYS ||
+      process.env.GEMINI_API_KEY ||
+      ""
+    )
+      .split(",")
+      .map((k) => k.trim())
+      .filter(Boolean);
+
+    if (rawKeys.length > 0) {
+      try {
+        const { default: sharp } = await import("sharp");
+        const parts: any[] = [
+          {
+            text:
+              `Classify each reference image below in order for a video storyboard pipeline. ` +
+              `Return ONLY a JSON array: [{"file":"<exact filename>","type":"character"|"setting"|"prop","label":"<short 2-6 word label>","keywords":["<12-16 lowercase English AND Vietnamese keywords describing subject, species (include both mouse & rat if rodent), outfit, place, objects>"]}]`,
+          },
+        ];
+        for (const abs of missingFiles) {
+          const fname = path.basename(abs);
+          const thumbBuf = await sharp(abs)
+            .resize(384, 384, { fit: "inside", withoutEnlargement: true })
+            .jpeg({ quality: 72 })
+            .toBuffer();
+          parts.push({ text: `FILE: ${fname}` });
+          parts.push({
+            inlineData: {
+              mimeType: "image/jpeg",
+              data: thumbBuf.toString("base64"),
+            },
+          });
+        }
+
+        const restModels = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+        outer: for (const model of restModels) {
+          for (const apiKey of rawKeys.slice(0, 3)) {
+            try {
+              const resp = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    contents: [{ parts }],
+                    generationConfig: { responseMimeType: "application/json" },
+                  }),
+                  signal: AbortSignal.timeout(30_000),
+                },
+              );
+              const j: any = await resp.json().catch(() => null);
+              const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (resp.ok && txt) {
+                const clean = String(txt)
+                  .replace(/^```json\s*/i, "")
+                  .replace(/```\s*$/i, "")
+                  .trim();
+                const parsed = JSON.parse(clean);
+                if (Array.isArray(parsed) && applyParsedEntries(parsed)) {
+                  console.log(
+                    `🧠 [SceneImgGen] Indexed ${missingFiles.length} ảnh gốc thành công bằng ${model} (đã lưu cache orig_refs_index.json)`,
+                  );
+                  indexedOk = true;
+                  break outer;
+                }
+              }
+            } catch (e: any) {
+              console.warn(
+                `⚠️  [SceneImgGen] Vision REST ${model} failed: ${e.message}`,
+              );
+            }
+          }
+        }
+      } catch (e: any) {
+        console.warn(`⚠️  [SceneImgGen] Vision prep failed: ${e.message}`);
+      }
+    }
+
+    // 2. Fallback to AGY CLI (Gemini 4 Neon → Carbon → Argon) if REST Vision didn't succeed
+    if (!indexedOk && isAgyEnabled()) {
+      const fileList = missingFiles.map((p) => path.basename(p));
+      const sysPrompt =
+        `You are a visual asset tagger for a video storyboard pipeline. ` +
+        `Inspect each local image file in the directory and classify what it depicts.\n` +
+        `Return ONLY a JSON array: [{"file":"<exact basename>","type":"character"|"setting"|"prop","label":"<short 2-5 word label>","keywords":["<10-15 lowercase English AND Vietnamese keywords describing subject, species, outfit, place, objects>"]}]`;
+      const userPrompt =
+        `Inspect these ${fileList.length} image files in "${outputDir}" (use your file reading tool on each image):\n` +
+        fileList.map((f, i) => `${i + 1}. ${path.join(outputDir, f)}`).join("\n");
+
+      const candidateModels = [
+        GEMINI_NEON_MODEL,
+        GEMINI_CARBON_MODEL,
+        GEMINI_ARGON_MODEL,
+      ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
+
+      for (const model of candidateModels) {
+        try {
+          console.log(
+            `🧠 [SceneImgGen] Fallback analyzing ${missingFiles.length} original reference image(s) with ${model}...`,
+          );
+          const raw = await callAgy(
+            sysPrompt,
+            userPrompt,
+            true,
+            model,
+            120_000,
+            [outputDir],
+          );
+          const clean = raw
+            .replace(/^```json\s*/i, "")
+            .replace(/```\s*$/i, "")
+            .trim();
+          const parsed = JSON.parse(clean);
+          if (Array.isArray(parsed) && applyParsedEntries(parsed)) {
+            indexedOk = true;
+            break;
+          }
+        } catch (err: any) {
+          console.warn(
+            `⚠️  [SceneImgGen] Smart ref indexing failed on ${model}: ${err.message}`,
+          );
+        }
+      }
+    }
+  }
+
+  const hay = normMatchText(`${scenePrompt || ""} ${sceneDialogue || ""}`);
+  const scored = localRefImages.map((absPath, idx) => {
+    const fname = path.basename(absPath);
+    const meta = indexMap[fname];
+    let score = 0;
+    if (meta && meta.keywords.length > 0) {
+      const weight =
+        meta.type === "character" ? 3 : meta.type === "prop" ? 2 : 1.5;
+      const seenKw = new Set<string>();
+      for (const kw of meta.keywords) {
+        const nk = normMatchText(kw);
+        if (nk.length < 2 || seenKw.has(nk)) continue;
+        seenKw.add(nk);
+        if (hay.includes(nk)) score += weight;
+      }
+    }
+    return { absPath, fname, meta, score, idx };
+  });
+
+  const matched = scored
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  if (matched.length === 0) {
+    // Fallback safely to the primary image (index 0) so we never send 9 unrelated photos
+    return { selected: [localRefImages[0]], labels: [] };
+  }
+
+  // Pick up to maxRefs (prefer up to 2 matching characters + 1 matching setting so indoor/outdoor never mix)
+  const picked: typeof matched = [];
+  const charMatches = matched.filter((m) => m.meta?.type === "character");
+  const settingMatches = matched.filter((m) => m.meta?.type !== "character");
+
+  for (const c of charMatches.slice(0, 2)) picked.push(c);
+  for (const s of settingMatches) {
+    if (picked.length >= maxRefs) break;
+    picked.push(s);
+  }
+  for (const m of matched) {
+    if (picked.length >= maxRefs) break;
+    if (!picked.includes(m)) picked.push(m);
+  }
+
+  const labels = picked.map((p) => p.meta?.label || p.fname);
+  console.log(
+    `🧠 [SceneImgGen-Scene ${sceneIndex + 1}] Smart-selected ${picked.length}/${localRefImages.length} ảnh gốc khớp cảnh: ${picked.map((p) => `${p.meta?.label || p.fname} (score=${p.score.toFixed(1)})`).join(", ")}`,
+  );
+  return { selected: picked.map((p) => p.absPath), labels };
+}
+
 export async function generateSingleSceneImageStandalone(
   scenePrompt: string,
   originalImageUrl: string | string[],
@@ -1537,9 +1816,24 @@ export async function generateSingleSceneImageStandalone(
       const includedSceneIndices = new Set<number>();
       let activeRefLabel = referenceLabel || `Scene 1`;
 
+      // Smart per-scene filtering of original reference images (max 5 matching characters/settings)
+      const { selected: smartOrigRefs, labels: smartOrigLabels } =
+        await selectSmartOriginalRefsForScene(
+          localRefImages,
+          outputDir,
+          scenePrompt,
+          dialogue,
+          sceneIndex,
+          5,
+        );
+      const origSummary =
+        smartOrigLabels.length > 0
+          ? `Original Refs (${smartOrigLabels.join(", ")})`
+          : `${smartOrigRefs.length} Original Reference(s)`;
+
       if (customReferencePath && fs.existsSync(customReferencePath)) {
-        if (localRefImages.length > 0) {
-          refImages.push(...localRefImages);
+        if (smartOrigRefs.length > 0) {
+          refImages.push(...smartOrigRefs);
         }
         refImages.push(customReferencePath);
         const customSceneMatch = path
@@ -1549,21 +1843,17 @@ export async function generateSingleSceneImageStandalone(
           includedSceneIndices.add(Number(customSceneMatch[1]) - 1);
         activeRefLabel =
           referenceLabel ||
-          `Original Reference and Custom Reference (${path.basename(customReferencePath)})`;
+          `${origSummary} and Custom Reference (${path.basename(customReferencePath)})`;
         console.log(
-          `🎯 [SceneImgGen-Scene ${sceneIndex + 1}] Dùng ${localRefImages.length} ảnh gốc + ảnh tham khảo chỉ định: ${path.basename(customReferencePath)}`,
+          `🎯 [SceneImgGen-Scene ${sceneIndex + 1}] Dùng ${smartOrigRefs.length}/${localRefImages.length} ảnh gốc + ảnh tham khảo chỉ định: ${path.basename(customReferencePath)}`,
         );
       } else if (sceneIndex === 0) {
-        if (localRefImages.length > 0) {
-          refImages.push(...localRefImages);
+        if (smartOrigRefs.length > 0) {
+          refImages.push(...smartOrigRefs);
         } else if (rawUrls[0]) {
           refImages.push(rawUrls[0]);
         }
-        activeRefLabel =
-          referenceLabel ||
-          (localRefImages.length > 1
-            ? `Original Product References (${localRefImages.length} angles)`
-            : "Original Reference");
+        activeRefLabel = referenceLabel || origSummary;
       } else {
         let prevScenePath: string | null = null;
         let prevSceneIdx = -1;
@@ -1582,9 +1872,9 @@ export async function generateSingleSceneImageStandalone(
           }
         }
 
-        // Always include ALL original product images for character identity
-        if (localRefImages.length > 0) {
-          refImages.push(...localRefImages);
+        // Include smart-matched original reference images for THIS scene's characters & setting
+        if (smartOrigRefs.length > 0) {
+          refImages.push(...smartOrigRefs);
         }
 
         // Plus the immediately preceding scene keyframe for continuity
@@ -1593,12 +1883,12 @@ export async function generateSingleSceneImageStandalone(
           if (prevSceneIdx >= 0) includedSceneIndices.add(prevSceneIdx);
           activeRefLabel =
             referenceLabel ||
-            `${localRefImages.length} Original Product Reference(s) and Previous Scene Keyframe (${path.basename(prevScenePath)})`;
+            `${origSummary} + Previous Scene Keyframe (${path.basename(prevScenePath)})`;
           console.log(
-            `🎯 [SceneImgGen-Scene ${sceneIndex + 1}] Dùng ${localRefImages.length} ảnh gốc + ảnh cảnh liền trước: ${path.basename(prevScenePath)}`,
+            `🎯 [SceneImgGen-Scene ${sceneIndex + 1}] Dùng ${smartOrigRefs.length}/${localRefImages.length} ảnh gốc + ảnh cảnh liền trước: ${path.basename(prevScenePath)}`,
           );
         } else {
-          activeRefLabel = referenceLabel || "Original Reference";
+          activeRefLabel = referenceLabel || origSummary;
         }
       }
 

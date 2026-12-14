@@ -1514,18 +1514,31 @@ export const YouTubePublishModal: React.FC<YouTubePublishModalProps> = memo(({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: '12px',
             background: 'var(--bg3)',
           }}
         >
-          <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
+          <div
+            style={{
+              fontSize: '11px',
+              color: 'var(--muted)',
+              flex: 1,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={uploadProgressText || ''}
+          >
             {uploadProgressText || 'YouTube Data API v3 • Upload an toàn qua Google OAuth'}
           </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
             <button
               type="button"
               className="btn-cancel"
               onClick={onClose}
               disabled={isUploading}
+              style={{ whiteSpace: 'nowrap' }}
             >
               Đóng
             </button>
@@ -1545,6 +1558,7 @@ export const YouTubePublishModal: React.FC<YouTubePublishModalProps> = memo(({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
+                whiteSpace: 'nowrap',
                 boxShadow: isUploading ? 'none' : '0 2px 10px rgba(239, 68, 68, 0.4)',
               }}
             >

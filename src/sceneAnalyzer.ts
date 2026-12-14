@@ -2,7 +2,7 @@ import { callAgy, isAgyEnabled } from "./agyClient.js";
 import { GEMINI_NEON_MODEL, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL } from "./aiModelConfig.js";
 import { callCodexSol, isCodexEnabled } from "./codexClient.js";
 
-export const ALLOWED_SCENE_COUNTS = [3, 4, 5, 6, 8, 10, 12, 15, 18] as const;
+export const ALLOWED_SCENE_COUNTS = [3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 24] as const;
 export type AllowedSceneCount = (typeof ALLOWED_SCENE_COUNTS)[number];
 
 export const SCENE_OPTIONS = [
@@ -15,6 +15,8 @@ export const SCENE_OPTIONS = [
   { count: 12, label: '📖 12 Cảnh (~2 Phút)', sublabel: 'Cổ Tích Đầy Đủ' },
   { count: 15, label: '🔥 15 Cảnh (~2.5 Phút)', sublabel: 'Đua Tài / Cao Trào' },
   { count: 18, label: '🎬 18 Cảnh (~3 Phút)', sublabel: 'Kịch Bản Dài' },
+  { count: 20, label: '🎥 20 Cảnh (~3.3 Phút)', sublabel: 'Chi Tiết Điện Ảnh' },
+  { count: 24, label: '🎞️ 24 Cảnh (~4 Phút)', sublabel: 'Siêu Chi Tiết / 2 Phần' },
 ] as const;
 
 export interface SceneSuggestionResult {
@@ -36,6 +38,12 @@ export function snapToAllowedSceneCount(n: number): AllowedSceneCount {
     }
   }
   return closest;
+}
+
+/** Smallest allowed count that is >= n (rounding up never forces the writer to drop an event). */
+export function snapUpToAllowedSceneCount(n: number): AllowedSceneCount {
+  for (const c of ALLOWED_SCENE_COUNTS) if (c >= n) return c;
+  return ALLOWED_SCENE_COUNTS[ALLOWED_SCENE_COUNTS.length - 1];
 }
 
 export function analyzeStorySceneCountHeuristic(text: string): SceneSuggestionResult {
@@ -139,8 +147,11 @@ export function analyzeStorySceneCountHeuristic(text: string): SceneSuggestionRe
   let finalCount: AllowedSceneCount = wordBasedCount;
   let reason = '';
 
-  if (dialogueCount >= 2 && estimatedBeats >= 3 && estimatedBeats <= 8) {
-    finalCount = snapToAllowedSceneCount(estimatedBeats);
+  // Dialogue turns only size short dialogue jokes; a long narrated story with a few speech verbs
+  // ("thưa", "quát") must never drop below its word-based count (987 words once gave 3 scenes).
+  const beatSnapped = snapToAllowedSceneCount(estimatedBeats);
+  if (dialogueCount >= 2 && estimatedBeats >= 3 && estimatedBeats <= 8 && beatSnapped >= wordBasedCount) {
+    finalCount = beatSnapped;
     reason = `Cốt truyện gồm ${hasIntro ? '1 đoạn mở đầu + ' : ''}${dialogueCount} lượt đối thoại (~${wordCount} từ) → Rất vừa vặn với ${finalCount} Cảnh.`;
   } else if (wordCount < 110) {
     finalCount = wordBasedCount;
@@ -164,27 +175,58 @@ export function analyzeStorySceneCountHeuristic(text: string): SceneSuggestionRe
 
 export async function suggestScenesWithAi(
   description: string,
-  productName: string = ''
+  productName: string = '',
+  detailMode: 'standard' | 'detailed' = 'standard'
 ): Promise<SceneSuggestionResult> {
   const fallback = analyzeStorySceneCountHeuristic(description);
   if (!description || !description.trim()) return fallback;
 
-  const systemPrompt = `Bạn là đạo diễn kịch bản video ngắn (Shorts / Reels / TikTok) chuyên nghiệp cho Veo AI video generation.
+  const isDetailed = detailMode === 'detailed';
+  const systemPrompt = isDetailed
+    ? `Bạn là Đạo Diễn Phân Cảnh Điện Ảnh Siêu Chi Tiết (Ultra-Detailed Cinematic Storyboard Director) cho Veo 3 AI video generation.
+Mỗi cảnh (scene) chỉ dài 8–10 giây và CHỈ ĐƯỢC phép thể hiện ĐÚNG 1 nhịp hành động hoặc 1 cú máy rõ nét (KHÔNG ĐƯỢC gộp 2–3 diễn biến vào chung 1 cảnh!).
+
+QUY TẮC BẮT BUỘC CHO CHẾ ĐỘ SIÊU CHI TIẾT:
+1. Số lượng cảnh đề xuất (suggested_scenes) chọn từ: [8, 10, 12, 15, 18, 20, 24] — ƯU TIÊN tách sâu thành 15, 18, 20 hoặc 24 cảnh đối với truyện có nhiều tình tiết, nhiều nhân vật, nghi thức, đạo cụ hoặc 2 tuyến đối lập.
+2. TÁCH SÂU MICRO-BEAT THEO NGÔN NGỮ ĐIỆN ẢNH:
+   - Mở đầu có góc quay rộng / flycam từ trên cao (Aerial / Bird's-eye establishing shot) bao quát toàn bộ bối cảnh.
+   - Khi có đoàn người/đoàn vật di chuyển: tách thành các cú lia máy (tracking/panning shot) cận cảnh từng nhóm nhân vật, đạo cụ, nhạc cụ, cờ hoa...
+   - Khi có nghi thức, trao đổi hoặc lễ vật: tách riêng cảnh đối thoại/vái lạy, cảnh đặc tả cận cảnh (Close-up insert shot) từng mâm lễ vật/đạo cụ quan trọng, và cảnh biểu cảm phản ứng (Reaction shot) của đối phương.
+   - Khóa chặt mọi đạo cụ đặc trưng của nhân vật (ví dụ: tẩu thuốc, gậy chống, mâm lễ, kiệu hoa...) trong từng cảnh liên quan.
+3. Mỗi mục trong "breakdown" PHẢI ghi rõ: "[Góc quay] + Bối cảnh + Hành động chi tiết + Đạo cụ/Nhân vật khóa nét".
+4. Trả về ĐÚNG ĐỊNH DẠNG JSON sau:
+{
+  "suggested_scenes": <chỉ chọn từ 8, 10, 12, 15, 18, 20, 24>,
+  "reason": "<1 câu tiếng Việt giải thích lý do tách sâu thành X cảnh chi tiết>",
+  "breakdown": [
+    "Cảnh 1: [Góc máy...] <mô tả siêu chi tiết 1 nhịp hành động & đạo cụ>",
+    "Cảnh 2: [Góc máy...] <mô tả siêu chi tiết 1 nhịp hành động & đạo cụ>",
+    ...
+  ]
+}`
+    : `Bạn là đạo diễn kịch bản video ngắn (Shorts / Reels / TikTok) chuyên nghiệp cho Veo AI video generation.
 Mỗi cảnh (scene) tương ứng với đúng 10 giây video độc lập.
 Nhiệm vụ: Phân tích cốt truyện được cung cấp và đề xuất số lượng phân cảnh video tối ưu nhất.
 
+CÁCH ĐẾM (BẮT BUỘC, KHÔNG ĐƯỢC BỎ SÓT):
+- Đọc lần lượt từng đoạn văn, liệt kê MỌI tình tiết theo đúng thứ tự (mỗi đoạn thường có 1-3 tình tiết). Tình tiết lặp lại có khác biệt (ví dụ đám rước thứ hai, lần ghé thứ hai) là tình tiết RIÊNG, phải có cảnh riêng.
+- Mỗi câu thoại trong ngoặc kép cần 1 cảnh riêng (tối đa 2 câu ngắn của 2 người đối đáp liền nhau được chung 1 cảnh).
+- Đoạn tả cảnh dài / đoàn người đông / mâm lễ nhiều món: thêm cảnh toàn cảnh hoặc lia máy riêng.
+- "breakdown" có ĐÚNG 1 dòng cho mỗi cảnh, đủ mọi tình tiết từ đầu đến cuối truyện. Số dòng breakdown = số cảnh thật sự cần.
+
 QUY TẮC BẮT BUỘC:
-1. Số lượng cảnh đề xuất (suggested_scenes) BẮT BUỘC phải là 1 trong các số sau: [3, 4, 5, 6, 8, 10, 12, 15, 18].
+1. Số lượng cảnh đề xuất (suggested_scenes) BẮT BUỘC phải là 1 trong các số sau: [3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 24].
    - 3 Cảnh (~30s): Truyện ngắn/joke siêu nhanh, 1 intro + 2 thoại/nhịp.
-   - 4 Cảnh (~40s): Truyện cười 3-4 nhân vật/nhịp thoại, punchline bất ngờ ở cuối (VD: 3 con chuột lè nhè).
+   - 4 Cảnh (~40s): Truyện cười 3-4 nhân vật/nhịp thoại, punchline bất ngờ ở cuối.
    - 5 Cảnh (~50s): Kịch bản ngắn gọn có cao trào rõ ràng.
    - 6 Cảnh (~60s): Tình huống kịch tính tròn 1 phút.
    - 8 Cảnh (~80s): Chuẩn video ngắn cốt truyện đầy đủ (Mặc định).
    - 10-12 Cảnh: Truyện ngụ ngôn, cổ tích trung bình.
    - 15-18 Cảnh: Kịch bản dài, nhiều chương hồi, cao trào phức tạp.
+   - 20-24 Cảnh: Kịch bản siêu chi tiết hoặc truyện 2 phần liền mạch.
 2. Trả về ĐÚNG ĐỊNH DẠNG JSON sau:
 {
-  "suggested_scenes": <chỉ chọn từ 3, 4, 5, 6, 8, 10, 12, 15, 18>,
+  "suggested_scenes": <chỉ chọn từ 3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 24>,
   "reason": "<1 câu tiếng Việt súc tích giải thích tại sao số cảnh này là tốt nhất>",
   "breakdown": [
     "Cảnh 1: <tóm tắt ngắn nội dung cảnh 1>",
@@ -225,7 +267,12 @@ ${description.trim()}
     // Parse JSON
     const cleanJson = aiResponseStr.replace(/```json\s*/i, '').replace(/```\s*$/i, '').trim();
     const parsed = JSON.parse(cleanJson);
-    const suggestedNum = snapToAllowedSceneCount(Number(parsed.suggested_scenes) || fallback.suggested_scenes);
+    // The AI sometimes under-counts a story. Never go below its own breakdown or the word-based
+    // estimate, and round UP so no event has to be cut to fit.
+    const breakdownLen = Array.isArray(parsed.breakdown) ? parsed.breakdown.length : 0;
+    const suggestedNum = snapUpToAllowedSceneCount(
+      Math.max(Number(parsed.suggested_scenes) || 0, breakdownLen, fallback.suggested_scenes)
+    );
     const opt = SCENE_OPTIONS.find(o => o.count === suggestedNum);
 
     return {

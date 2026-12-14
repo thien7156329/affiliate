@@ -46,7 +46,9 @@ export interface FacebookStatus {
 }
 
 export interface FacebookUploadParams {
-  filePath: string;
+  filePath?: string;
+  remoteVideoUrl?: string; // Presigned S3 / public HTTP URL — lets Facebook pull large videos directly via file_url
+  thumbnailBuffer?: Buffer; // Custom cover image buffer (auto-attached via POST /{video_id}/thumbnails)
   title: string;
   description: string;
   pageId?: string;
@@ -378,17 +380,55 @@ async function uploadReelToFacebookInternal(
 }
 
 /**
+ * Gắn ảnh bìa (Custom Thumbnail) cho video Facebook qua Graph API POST /{video_id}/thumbnails
+ */
+export async function setFacebookVideoThumbnail(
+  videoId: string,
+  pageId: string,
+  thumbBuffer: Buffer,
+): Promise<{ success: boolean; thumbnailId?: string; error?: string }> {
+  try {
+    const { token: pageAccessToken } = await getPageAccessToken(pageId);
+    const formData = new FormData();
+    formData.append("access_token", pageAccessToken);
+    formData.append("is_preferred", "true");
+    formData.append(
+      "source",
+      new Blob([new Uint8Array(thumbBuffer)], { type: "image/jpeg" }),
+      "cover.jpg",
+    );
+
+    const res = await fetch(
+      `https://graph.facebook.com/v21.0/${videoId}/thumbnails`,
+      { method: "POST", body: formData },
+    );
+    const data: any = await res.json();
+    if (data.error) {
+      return {
+        success: false,
+        error: data.error.message || `FB Thumbnail Error (${data.error.code})`,
+      };
+    }
+    console.log(`🖼️  [Facebook] Đã gắn ảnh bìa (thumbnail) cho video ${videoId} thành công!`);
+    return { success: true, thumbnailId: data.id };
+  } catch (err: any) {
+    return { success: false, error: err?.message || String(err) };
+  }
+}
+
+/**
  * Tải file video lên Fanpage Facebook qua Graph Video API (Hỗ trợ Reels / Shorts và Standard Video)
  */
 export async function uploadVideoToFacebook(
   params: FacebookUploadParams
 ): Promise<FacebookUploadResult> {
-  const { filePath, title, description, pageId, videoType = "reel" } = params;
+  const { filePath, remoteVideoUrl, thumbnailBuffer, title, description, pageId, videoType = "reel" } = params;
 
-  if (!fs.existsSync(filePath)) {
+  const hasLocalFile = Boolean(filePath && fs.existsSync(filePath));
+  if (!hasLocalFile && !remoteVideoUrl) {
     return {
       success: false,
-      error: `File video không tồn tại trên server: ${filePath}`,
+      error: `File video không tồn tại trên server: ${filePath || "(trống)"}`,
     };
   }
 
@@ -419,8 +459,8 @@ export async function uploadVideoToFacebook(
     caption = `${title.trim()}\n\n${caption}`;
   }
 
-  // 1. Thử đăng dạng Facebook Reel nếu videoType là "reel" hoặc "auto"
-  if (videoType === "reel" || videoType === "auto") {
+  // 1. Thử đăng dạng Facebook Reel nếu videoType là "reel" hoặc "auto" (chỉ khi có file local)
+  if ((videoType === "reel" || videoType === "auto") && hasLocalFile && filePath) {
     try {
       const reelResult = await uploadReelToFacebookInternal(
         filePath,
@@ -436,19 +476,79 @@ export async function uploadVideoToFacebook(
     }
   }
 
-  // 2. Standard Video Upload (Graph Video API)
+  // 2A. Fast path: Standard Video Upload via `file_url` (Facebook pulls directly from S3 — instant even for 500MB-1GB videos!)
+  if (remoteVideoUrl) {
+    try {
+      console.log(`☁️  [Facebook] Đẩy video trực tiếp qua file_url (S3 → Facebook) lên Fanpage: "${pageName}" (${targetPageId})...`);
+      const uploadUrl = `https://graph-video.facebook.com/v21.0/${targetPageId}/videos`;
+      const bodyParams = new URLSearchParams();
+      bodyParams.set("access_token", pageAccessToken);
+      bodyParams.set("file_url", remoteVideoUrl);
+      if (title) bodyParams.set("title", title);
+      if (caption) bodyParams.set("description", caption);
+
+      const res = await fetch(uploadUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: bodyParams.toString(),
+      });
+      const data: any = await res.json();
+
+      if (!data.error && data.id) {
+        const videoId = data.id;
+        const postUrl = `https://www.facebook.com/${targetPageId}/videos/${videoId}`;
+        console.log(`✅ [Facebook] Đẩy video qua S3 file_url thành công! ID: ${videoId}, URL: ${postUrl}`);
+        if (thumbnailBuffer && thumbnailBuffer.length > 1000) {
+          const tRes = await setFacebookVideoThumbnail(videoId, targetPageId, thumbnailBuffer);
+          if (!tRes.success) {
+            console.warn(`⚠️ [Facebook] Gắn thumbnail cho ${videoId} chưa thành công ngay (${tRes.error})`);
+          }
+        }
+        return {
+          success: true,
+          videoId,
+          postUrl,
+          reelUrl: `https://www.facebook.com/reel/${videoId}`,
+          videoType: "feed",
+          pageId: targetPageId,
+          pageName,
+        };
+      }
+      console.warn(`⚠️ [Facebook file_url] Lỗi (${data.error?.message || "unknown"})${hasLocalFile ? " → fallback sang upload file local..." : ""}`);
+      if (!hasLocalFile) {
+        return {
+          success: false,
+          error: data.error?.message || `Lỗi Facebook Graph API (Code: ${data.error?.code})`,
+          pageId: targetPageId,
+          pageName,
+        };
+      }
+    } catch (urlErr: any) {
+      console.warn(`⚠️ [Facebook file_url] Exception: ${urlErr.message}${hasLocalFile ? " → fallback sang upload file local..." : ""}`);
+      if (!hasLocalFile) {
+        return {
+          success: false,
+          error: `Lỗi upload lên Facebook qua S3: ${urlErr.message}`,
+          pageId: targetPageId,
+          pageName,
+        };
+      }
+    }
+  }
+
+  // 2B. Standard Video Upload from local file (Graph Video API)
   try {
     console.log(`🚀 [Facebook] Bắt đầu đẩy video chuẩn lên Fanpage: "${pageName}" (${targetPageId})...`);
     console.log(`📁 File: ${filePath}`);
 
-    const fileBuffer = await fs.promises.readFile(filePath);
+    const fileBuffer = await fs.promises.readFile(filePath!);
     const blob = new Blob([fileBuffer], { type: "video/mp4" });
 
     const formData = new FormData();
     formData.append("access_token", pageAccessToken);
     if (title) formData.append("title", title);
     if (caption) formData.append("description", caption);
-    formData.append("source", blob, path.basename(filePath));
+    formData.append("source", blob, path.basename(filePath!));
 
     // Endpoint Graph Video API
     const uploadUrl = `https://graph-video.facebook.com/v21.0/${targetPageId}/videos`;
@@ -474,6 +574,12 @@ export async function uploadVideoToFacebook(
     const postUrl = `https://www.facebook.com/${targetPageId}/videos/${videoId}`;
 
     console.log(`✅ [Facebook] Đẩy video lên FB thành công! ID: ${videoId}, URL: ${postUrl}`);
+    if (thumbnailBuffer && thumbnailBuffer.length > 1000) {
+      const tRes = await setFacebookVideoThumbnail(videoId, targetPageId, thumbnailBuffer);
+      if (!tRes.success) {
+        console.warn(`⚠️ [Facebook] Gắn thumbnail cho ${videoId} chưa thành công ngay (${tRes.error})`);
+      }
+    }
 
     return {
       success: true,

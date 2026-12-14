@@ -26,3 +26,8 @@ scratch/
 # local exports / accidental npm lockfile (shorts-kit uses bun)
 affiliate-db-export-*.zip
 shorts-kit/package-lock.json
+
+# Gemini-generated video backgrounds (local cache only, never commit to git)
+shorts-kit/public/img/bg-library/*.png
+shorts-kit/public/img/bg-library/*.jpg
+shorts-kit/public/img/bg-library/*.webp

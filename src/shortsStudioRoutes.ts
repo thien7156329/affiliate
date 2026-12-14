@@ -15,7 +15,8 @@ import { existsSync, readFileSync, readdirSync, statSync, createReadStream, mkdi
 import { spawn } from "child_process";
 import axios from "axios";
 import { Upload } from "@aws-sdk/lib-storage";
-import type { S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, type S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 export interface ShortsStudioDeps {
   rootDir: string; // project root (contains shorts-kit/)
@@ -319,9 +320,72 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
     return `https://${deps.s3Bucket}.s3.${region}.amazonaws.com/${key}`;
   };
 
+  const presignS3Key = async (key?: string): Promise<string | null> => {
+    if (!key || !deps.s3Bucket) return null;
+    try {
+      return await getSignedUrl(
+        deps.s3Client,
+        new GetObjectCommand({ Bucket: deps.s3Bucket, Key: key }),
+        { expiresIn: 7200 },
+      );
+    } catch {
+      return null;
+    }
+  };
+
+  const buildRemoteEntry = (dbVideo: any, remoteVideoUrl?: string | null, remoteCoverUrl?: string | null) => {
+    const id = String(dbVideo.shorts_id || String(dbVideo.id || "").replace(/^(long_|shorts_)/, ""));
+    const isLong =
+      dbVideo.aspect_ratio === "16:9" ||
+      dbVideo.video_format === "long" ||
+      String(dbVideo.id || "").startsWith("long_");
+    const aspect: "9:16" | "16:9" = isLong ? "16:9" : "9:16";
+    const hasS3 = Boolean(dbVideo.s3_key || dbVideo.s3_url);
+    const caption = String(dbVideo.caption || dbVideo.description || "");
+    const parsed = parseCaption(caption);
+    const updatedAt = Date.parse(dbVideo.updated_at || dbVideo.created_at || "") || Number(dbVideo.s3_mtime || 0);
+    return {
+      id,
+      flow: "H",
+      style: "stickman",
+      aspectRatio: aspect,
+      state: hasS3 ? "ready" : "attention",
+      progress: { done: hasS3 ? 4 : 0, total: 4, nextStep: hasS3 ? null : "render" },
+      updatedAt,
+      files: { uploadMp4: null, draftMp4: null, coverJpg: null, voiceWav: null },
+      remoteOnly: true,
+      remoteVideoUrl: remoteVideoUrl || dbVideo.s3_url || null,
+      remoteCoverUrl: remoteCoverUrl || dbVideo.thumbnail_url || dbVideo.images?.[0] || null,
+      title: dbVideo.title || parsed.title || id,
+      caption,
+      description: caption,
+      pinnedComment: "",
+      tags: Array.isArray(dbVideo.tags) && dbVideo.tags.length ? dbVideo.tags : parsed.tags,
+      narrationSummary: caption.split(/\r?\n/).slice(0, 3).join(" ").slice(0, 260),
+      dbVideo,
+      s3Synced: hasS3,
+    };
+  };
+
   const syncVideo = async (id: string, payload: { title?: string; caption?: string; tags?: string[]; forceS3Upload?: boolean } = {}) => {
     const nar = readNarration(id);
-    if (!nar) throw new Error(`Không tìm thấy video "${id}"`);
+    if (!nar) {
+      // Remote-only video synced via DB + S3 from another machine: update metadata directly without requiring local MP4
+      const list = await deps.loadMetadata();
+      const entry = list.find((v) => v.shorts_id === id || v.id === `long_${id}` || v.id === `shorts_${id}`);
+      if (!entry) throw new Error(`Không tìm thấy video "${id}"`);
+      const now = new Date().toISOString();
+      if (payload.title) entry.title = payload.title;
+      if (payload.caption !== undefined) {
+        entry.caption = payload.caption;
+        entry.description = payload.caption;
+        entry.description_vi = payload.caption;
+      }
+      if (payload.tags?.length) entry.tags = payload.tags;
+      entry.updated_at = now;
+      await deps.saveMetadata(list);
+      return entry;
+    }
     const aspect = aspectOf(id, nar);
     const f = filesOf(id, aspect);
     const mp4 = f.abs.upload || f.abs.draft;
@@ -395,8 +459,18 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       const format = String(req.query.format || "short");
       const [dbList, jobs, voices] = await Promise.all([deps.loadMetadata(), listJobsSafe(), getVoices()]);
       const running = new Set(jobs.filter((j) => j.status === "running" || j.status === "review").map((j) => j.videoId));
-      const videos = listStudioIds()
-        .map((id) => buildEntry(id, dbList, running))
+      const localIds = new Set(listStudioIds());
+      const localEntries = Array.from(localIds).map((id) => buildEntry(id, dbList, running));
+      const seenRemote = new Set<string>();
+      const remoteEntries: any[] = [];
+      for (const v of dbList) {
+        if (!isStudioVideo(v)) continue;
+        const sid = String(v.shorts_id || String(v.id || "").replace(/^(long_|shorts_)/, ""));
+        if (!sid || localIds.has(sid) || seenRemote.has(sid)) continue;
+        seenRemote.add(sid);
+        remoteEntries.push(buildRemoteEntry(v));
+      }
+      const videos = [...localEntries, ...remoteEntries]
         .filter((v) => (format === "long" ? v.aspectRatio === "16:9" : v.aspectRatio !== "16:9"))
         .sort((a, b) => b.updatedAt - a.updatedAt);
       res.json({ success: true, videos, jobs, voices });
@@ -508,7 +582,11 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       if (!saved?.prompt) {
         return res.status(404).json({ ok: false, error: "Không còn ý tưởng gốc của video này — hãy Xóa và tạo lại" });
       }
-      await preview("delete", `/api/video/${encodeURIComponent(id)}`);
+      try {
+        await preview("delete", `/api/video/${encodeURIComponent(id)}`);
+      } catch {
+        /* remote-only video may not exist on local disk */
+      }
       const data = await preview("post", "/api/studio/create", {
         ...saved,
         id,
@@ -565,8 +643,26 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
     try {
       const id = req.params.id;
       const nar = readNarration(id);
-      if (!nar) return res.status(404).json({ success: false, error: "Không tìm thấy video" });
+      if (!nar) {
+        const dbList = await deps.loadMetadata();
+        const dbVideo = dbList.find((v) => v.shorts_id === id || v.id === `long_${id}` || v.id === `shorts_${id}`);
+        if (!dbVideo) return res.status(404).json({ success: false, error: "Không tìm thấy video" });
+        const signedVideo = await presignS3Key(dbVideo.s3_key);
+        const entry = buildRemoteEntry(dbVideo, signedVideo || dbVideo.s3_url || null);
+        return res.json({
+          success: true,
+          ...entry,
+          captionText: entry.dbVideo?.caption || entry.caption,
+          narration: { voice: undefined, sentences: [] },
+          timeline: [],
+          fixes: [],
+        });
+      }
       const entry = buildEntry(id, await deps.loadMetadata(), new Set());
+      const signedVideo =
+        !entry.files.uploadMp4 && !entry.files.draftMp4 && entry.dbVideo?.s3_key
+          ? await presignS3Key(entry.dbVideo.s3_key)
+          : null;
       const sentences = (nar.scenes || []).flatMap((s: any) =>
         (s.lines || []).map((l: any, i: number) => ({ id: `${s.id}#${i + 1}`, scene: s.id, text: l.text })),
       );
@@ -592,6 +688,8 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       res.json({
         success: true,
         ...entry,
+        ...(signedVideo ? { remoteVideoUrl: signedVideo } : {}),
+        ...(!entry.files.coverJpg && entry.dbVideo?.thumbnail_url ? { remoteCoverUrl: entry.dbVideo.thumbnail_url } : {}),
         captionText: entry.dbVideo?.caption || entry.caption,
         narration: { voice: nar.voice ? `${nar.voice.engine}:${nar.voice.voice}` : undefined, sentences },
         timeline,
@@ -606,7 +704,11 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
     try {
       const id = req.params.id;
       if (!ID_RE.test(id)) return res.status(400).json({ ok: false, error: "ID không hợp lệ" });
-      await preview("delete", `/api/video/${encodeURIComponent(id)}`);
+      try {
+        await preview("delete", `/api/video/${encodeURIComponent(id)}`);
+      } catch {
+        /* remote-only video may not exist on local disk */
+      }
       const list = await deps.loadMetadata();
       const next = list.filter((v) => !(v.shorts_id === id || v.id === `shorts_${id}` || v.id === `long_${id}`));
       if (next.length !== list.length) await deps.saveMetadata(next);

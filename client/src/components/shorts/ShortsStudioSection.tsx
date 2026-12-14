@@ -2392,50 +2392,67 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                 alignItems: 'center',
                 gap: '16px',
                 padding: '14px 22px',
-                background: 'rgba(15, 23, 42, 0.75)',
+                background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.96) 0%, rgba(11, 17, 30, 0.96) 100%)',
                 borderBottom: '1px solid #1e293b',
                 flexShrink: 0,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '17px', fontWeight: 800, color: '#f8fafc', whiteSpace: 'nowrap' }}>
-                  🎬 Chi tiết & Đồng bộ Đa Nền Tảng
-                </span>
-                <span
-                  style={{
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    padding: '3px 10px',
-                    borderRadius: '999px',
-                    background: 'rgba(56, 189, 248, 0.15)',
-                    color: '#38bdf8',
-                    border: '1px solid rgba(56, 189, 248, 0.35)',
-                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                  }}
-                >
-                  {editingVideoId}
-                </span>
-                {detailData?.dbVideo?.s3_url && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0, flex: 1 }}>
+                {/* Row 1: Title + ID + Status Badges */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '16px', fontWeight: 800, color: '#f8fafc', whiteSpace: 'nowrap', letterSpacing: '-0.01em' }}>
+                    🎬 Chi tiết & Đồng bộ Đa Nền Tảng
+                  </span>
                   <span
                     style={{
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      padding: '3px 9px',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      padding: '3px 10px',
                       borderRadius: '999px',
-                      background: 'rgba(16, 185, 129, 0.14)',
-                      color: '#34d399',
-                      border: '1px solid rgba(16, 185, 129, 0.35)',
-                      whiteSpace: 'nowrap',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      color: '#38bdf8',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
+                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                     }}
                   >
-                    ☁️ Đã đẩy S3 & DB
+                    {editingVideoId}
                   </span>
-                )}
-                {(() => {
-                  const modalPub = getVideoPublishFlags(detailData?.dbVideo);
-                  const isTogglingModal = togglingPublishId === editingVideoId;
-                  return (
-                    <>
+                  {detailData?.dbVideo?.s3_url && (
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        padding: '3px 9px',
+                        borderRadius: '999px',
+                        background: 'rgba(16, 185, 129, 0.14)',
+                        color: '#34d399',
+                        border: '1px solid rgba(16, 185, 129, 0.35)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      ☁️ S3 & DB
+                    </span>
+                  )}
+                  {detailData?.remoteOnly && (
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        padding: '3px 9px',
+                        borderRadius: '999px',
+                        background: 'rgba(249, 115, 22, 0.14)',
+                        color: '#fb923c',
+                        border: '1px solid rgba(249, 115, 22, 0.35)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      🌐 Đồng bộ máy khác
+                    </span>
+                  )}
+                  {(() => {
+                    const modalPub = getVideoPublishFlags(detailData?.dbVideo);
+                    const isTogglingModal = togglingPublishId === editingVideoId;
+                    return (
                       <button
                         type="button"
                         disabled={isTogglingModal}
@@ -2463,6 +2480,17 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                       >
                         {isTogglingModal ? '⏳...' : modalPub.isPublished ? '✅ Đã đăng' : '🏳️ Chưa đăng'}
                       </button>
+                    );
+                  })()}
+                </div>
+
+                {/* Row 2: Published Platform Links (only when present) */}
+                {(() => {
+                  const modalPub = getVideoPublishFlags(detailData?.dbVideo);
+                  if (!modalPub.hasYt && !modalPub.hasFb && !modalPub.hasTt) return null;
+                  return (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>Đã xuất bản:</span>
                       {modalPub.hasYt && (
                         <a
                           href={modalPub.ytUrl || 'https://studio.youtube.com'}
@@ -2471,11 +2499,11 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                           style={{
                             fontSize: '11px',
                             fontWeight: 700,
-                            padding: '3px 9px',
+                            padding: '2px 9px',
                             borderRadius: '999px',
-                            background: 'rgba(239, 68, 68, 0.16)',
+                            background: 'rgba(239, 68, 68, 0.14)',
                             color: '#fca5a5',
-                            border: '1px solid rgba(239, 68, 68, 0.45)',
+                            border: '1px solid rgba(239, 68, 68, 0.4)',
                             textDecoration: 'none',
                             whiteSpace: 'nowrap',
                           }}
@@ -2491,11 +2519,11 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                           style={{
                             fontSize: '11px',
                             fontWeight: 700,
-                            padding: '3px 9px',
+                            padding: '2px 9px',
                             borderRadius: '999px',
-                            background: 'rgba(59, 130, 246, 0.16)',
+                            background: 'rgba(59, 130, 246, 0.14)',
                             color: '#93c5fd',
-                            border: '1px solid rgba(59, 130, 246, 0.45)',
+                            border: '1px solid rgba(59, 130, 246, 0.4)',
                             textDecoration: 'none',
                             whiteSpace: 'nowrap',
                           }}
@@ -2511,11 +2539,11 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                           style={{
                             fontSize: '11px',
                             fontWeight: 700,
-                            padding: '3px 9px',
+                            padding: '2px 9px',
                             borderRadius: '999px',
-                            background: 'rgba(236, 72, 153, 0.16)',
+                            background: 'rgba(236, 72, 153, 0.14)',
                             color: '#f9a8d4',
-                            border: '1px solid rgba(236, 72, 153, 0.45)',
+                            border: '1px solid rgba(236, 72, 153, 0.4)',
                             textDecoration: 'none',
                             whiteSpace: 'nowrap',
                           }}
@@ -2523,12 +2551,12 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                           🎵 TikTok ↗
                         </a>
                       )}
-                    </>
+                    </div>
                   );
                 })()}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                 {detailData?.dbVideo && (
                   <button
                     type="button"
@@ -2544,10 +2572,10 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                       });
                     }}
                     style={{
-                      padding: '8px 16px',
+                      padding: '8px 15px',
                       borderRadius: '10px',
-                      border: '1px solid rgba(16, 185, 129, 0.5)',
-                      background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.24) 0%, rgba(5, 150, 105, 0.32) 100%)',
+                      border: '1px solid rgba(16, 185, 129, 0.55)',
+                      background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(5, 150, 105, 0.38) 100%)',
                       color: '#6ee7b7',
                       fontSize: '12.5px',
                       fontWeight: 700,
@@ -2556,16 +2584,17 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '6px',
+                      boxShadow: '0 2px 10px rgba(16, 185, 129, 0.18)',
                     }}
                   >
-                    🚀 Đăng YouTube / Facebook / TikTok
+                    🚀 Đăng Đa Nền Tảng
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => setEditingVideoId(null)}
                   style={{
-                    padding: '8px 14px',
+                    padding: '8px 13px',
                     borderRadius: '10px',
                     border: '1px solid #334155',
                     background: '#1e293b',
@@ -2595,24 +2624,23 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                   display: 'grid',
                   gridTemplateColumns:
                     isLongStudio || detailData?.narration?.aspectRatio === '16:9' || detailData?.dbVideo?.aspect_ratio === '16:9'
-                      ? '450px 1fr'
-                      : '300px 1fr',
+                      ? 'minmax(420px, 46%) minmax(0, 1fr)'
+                      : '310px minmax(0, 1fr)',
                   gap: '18px',
-                  padding: '18px 22px',
+                  padding: '18px 20px',
                   overflowY: 'auto',
-                  alignItems: 'stretch',
+                  alignItems: 'start',
                 }}
               >
-                {/* Left Column: Video Player Preview + Clean S3 Cloud Actions */}
+                {/* Left Column: Video Player Preview + Meta Chips + Clean S3 Cloud Actions */}
                 <div
                   style={{
-                    background: '#090d16',
+                    background: '#0b101d',
                     border: '1px solid #1e293b',
                     borderRadius: '14px',
-                    padding: '12px',
+                    padding: '14px',
                     display: 'flex',
                     flexDirection: 'column',
-                    justifyContent: 'space-between',
                     gap: '12px',
                   }}
                 >
@@ -2626,18 +2654,23 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
+                      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
                     }}
                   >
-                    {detailData.files?.uploadMp4 || detailData.files?.draftMp4 ? (
+                    {detailData.files?.uploadMp4 || detailData.files?.draftMp4 || detailData.remoteVideoUrl || detailData.dbVideo?.s3_url ? (
                       <video
                         ref={setDetailVideoEl}
                         controls
                         preload="metadata"
-                        src={`/api/shorts-studio/file/${detailData.files.uploadMp4 || detailData.files.draftMp4}?v=${detailData._cacheKey || 1}`}
+                        src={
+                          detailData.files?.uploadMp4 || detailData.files?.draftMp4
+                            ? `/api/shorts-studio/file/${detailData.files.uploadMp4 || detailData.files.draftMp4}?v=${detailData._cacheKey || 1}`
+                            : (detailData.remoteVideoUrl || detailData.dbVideo?.s3_url)
+                        }
                         poster={
                           detailData.files?.coverJpg
                             ? `/api/shorts-studio/file/${detailData.files.coverJpg}?v=${detailData._cacheKey || 1}`
-                            : undefined
+                            : (detailData.remoteCoverUrl || detailData.dbVideo?.thumbnail_url || undefined)
                         }
                         style={{
                           width: '100%',
@@ -2645,7 +2678,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                             isLongStudio || detailData?.narration?.aspectRatio === '16:9' || detailData?.dbVideo?.aspect_ratio === '16:9'
                               ? '16 / 9'
                               : '9 / 16',
-                          maxHeight: '470px',
+                          maxHeight: '460px',
                           objectFit: 'contain',
                           display: 'block',
                           background: '#000',
@@ -2657,6 +2690,36 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                       </div>
                     )}
                   </div>
+
+                  {/* Quick Video File Info Strip */}
+                  {(detailData.dbVideo?.size_bytes || detailData.dbVideo?.duration_seconds) && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '7px 11px',
+                        borderRadius: '8px',
+                        background: 'rgba(15, 23, 42, 0.7)',
+                        border: '1px solid #1e293b',
+                        fontSize: '11.5px',
+                        color: '#94a3b8',
+                      }}
+                    >
+                      <span>
+                        📐 {detailData.aspectRatio || detailData.dbVideo?.aspect_ratio || (isLongStudio ? '16:9' : '9:16')}
+                      </span>
+                      {detailData.dbVideo?.duration_seconds ? (
+                        <span>
+                          ⏱ {Math.floor(detailData.dbVideo.duration_seconds / 60)}:{String(Math.round(detailData.dbVideo.duration_seconds % 60)).padStart(2, '0')}
+                        </span>
+                      ) : null}
+                      {detailData.dbVideo?.size_bytes ? (
+                        <span>💾 {(detailData.dbVideo.size_bytes / 1e6).toFixed(1)} MB</span>
+                      ) : null}
+                    </div>
+                  )}
 
                   {/* Timeline of every line: pick a broken stretch, say how to fix it, the Studio redoes just that */}
                   {Array.isArray(detailData.timeline) && detailData.timeline.length > 0 && (
@@ -2685,13 +2748,13 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                     />
                   )}
 
-                  {/* Clean S3 Action Card (No ugly wrapped URL text!) */}
+                  {/* Clean S3 Action Card */}
                   <div
                     style={{
                       background: '#0f172a',
                       border: '1px solid #1e293b',
                       borderRadius: '10px',
-                      padding: '10px 12px',
+                      padding: '11px 12px',
                     }}
                   >
                     <div
@@ -2699,17 +2762,17 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        marginBottom: '8px',
+                        marginBottom: '9px',
                       }}
                     >
-                      <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#34d399' }}>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#34d399' }}>
                         ☁️ Lưu trữ AWS S3 & Database
                       </span>
-                      <span style={{ fontSize: '10.5px', color: '#64748b', fontFamily: 'monospace' }}>
+                      <span style={{ fontSize: '11px', color: '#64748b', fontFamily: 'monospace' }}>
                         {detailData.dbVideo?.s3_bucket || 's3-affiliate'}
                       </span>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                       {detailData.dbVideo?.s3_url && (
                         <>
                           <button
@@ -2719,12 +2782,12 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                               showToast('📋 Đã copy link S3 vào bộ nhớ tạm!');
                             }}
                             style={{
-                              padding: '6px 8px',
-                              borderRadius: '7px',
+                              padding: '7px 10px',
+                              borderRadius: '8px',
                               border: '1px solid #334155',
                               background: '#1e293b',
                               color: '#e2e8f0',
-                              fontSize: '11.5px',
+                              fontSize: '12px',
                               fontWeight: 600,
                               cursor: 'pointer',
                               whiteSpace: 'nowrap',
@@ -2733,16 +2796,16 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                             📋 Copy link S3
                           </button>
                           <a
-                            href={detailData.dbVideo.s3_url}
+                            href={detailData.remoteVideoUrl || detailData.dbVideo.s3_url}
                             target="_blank"
                             rel="noreferrer"
                             style={{
-                              padding: '6px 8px',
-                              borderRadius: '7px',
+                              padding: '7px 10px',
+                              borderRadius: '8px',
                               border: '1px solid rgba(56, 189, 248, 0.35)',
                               background: 'rgba(56, 189, 248, 0.1)',
                               color: '#38bdf8',
-                              fontSize: '11.5px',
+                              fontSize: '12px',
                               fontWeight: 600,
                               textDecoration: 'none',
                               textAlign: 'center',
@@ -2757,15 +2820,18 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                   </div>
                 </div>
 
-                {/* Right Column: Card 1 (Meta) + Card 2 (Script Sentences) */}
+                {/* Right Column: Card 1 (Meta) + Card 2 (Script Sentences or Remote Sync Info) */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
                   {/* Card 1: Tiêu đề & Nội dung đồng bộ S3 + DB */}
                   <div
                     style={{
-                      background: '#090d16',
-                      border: '1px solid rgba(56, 189, 248, 0.3)',
+                      background: '#0b101d',
+                      border: '1px solid rgba(56, 189, 248, 0.28)',
                       borderRadius: '14px',
-                      padding: '14px 16px',
+                      padding: '15px 16px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '11px',
                     }}
                   >
                     <div
@@ -2774,19 +2840,19 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         gap: '10px',
-                        marginBottom: '10px',
-                        flexWrap: 'wrap',
+                        paddingBottom: '10px',
+                        borderBottom: '1px solid #1e293b',
                       }}
                     >
-                      <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#38bdf8' }}>
-                        📝 1. Tiêu đề & Nội dung bài đăng (YouTube / Facebook / TikTok)
+                      <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#38bdf8', minWidth: 0 }}>
+                        📝 1. Tiêu đề & Nội dung bài đăng
                       </div>
                       <button
                         type="button"
                         disabled={isSavingMeta}
                         onClick={handleSaveTitleAndCaptionToDb}
                         style={{
-                          padding: '7px 14px',
+                          padding: '7px 13px',
                           borderRadius: '8px',
                           border: 'none',
                           background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)',
@@ -2795,81 +2861,78 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                           fontWeight: 700,
                           cursor: isSavingMeta ? 'wait' : 'pointer',
                           whiteSpace: 'nowrap',
+                          flexShrink: 0,
                           boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
                         }}
                       >
-                        {isSavingMeta ? '⏳ Đang lưu & đẩy S3...' : '☁️ Lưu Tiêu Đề & Đẩy lên S3 + DB'}
+                        {isSavingMeta ? '⏳ Đang lưu...' : '☁️ Lưu & Đẩy S3 + DB'}
                       </button>
                     </div>
 
-                    {/* Title + Hashtags side by side */}
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: '1.25fr 1fr',
-                        gap: '10px',
-                        marginBottom: '8px',
-                      }}
-                    >
-                      <div>
-                        <label style={{ display: 'block', fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>
-                          Tiêu đề Video (Title)
-                        </label>
-                        <input
-                          type="text"
-                          value={editTitle}
-                          onChange={(e) => setEditTitle(e.target.value)}
-                          style={{
-                            width: '100%',
-                            background: '#111827',
-                            border: '1px solid #263248',
-                            borderRadius: '8px',
-                            padding: '7px 10px',
-                            color: '#f8fafc',
-                            fontSize: '13px',
-                            fontWeight: 600,
-                          }}
-                        />
-                      </div>
-
-                      <div>
-                        <label style={{ display: 'block', fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>
-                          Hashtags (cách nhau bởi dấu cách)
-                        </label>
-                        <input
-                          type="text"
-                          value={editTags}
-                          onChange={(e) => setEditTags(e.target.value)}
-                          style={{
-                            width: '100%',
-                            background: '#111827',
-                            border: '1px solid #263248',
-                            borderRadius: '8px',
-                            padding: '7px 10px',
-                            color: '#7dd3fc',
-                            fontSize: '12.5px',
-                          }}
-                        />
-                      </div>
+                    {/* Full-width Title */}
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#94a3b8', marginBottom: '5px' }}>
+                        Tiêu đề Video (Title)
+                      </label>
+                      <input
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        style={{
+                          width: '100%',
+                          boxSizing: 'border-box',
+                          background: '#111827',
+                          border: '1px solid #263248',
+                          borderRadius: '8px',
+                          padding: '8px 11px',
+                          color: '#f8fafc',
+                          fontSize: '13px',
+                          fontWeight: 600,
+                        }}
+                      />
                     </div>
 
+                    {/* Full-width Hashtags */}
                     <div>
-                      <label style={{ display: 'block', fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>
+                      <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#94a3b8', marginBottom: '5px' }}>
+                        Hashtags (cách nhau bởi dấu cách)
+                      </label>
+                      <input
+                        type="text"
+                        value={editTags}
+                        onChange={(e) => setEditTags(e.target.value)}
+                        style={{
+                          width: '100%',
+                          boxSizing: 'border-box',
+                          background: '#111827',
+                          border: '1px solid #263248',
+                          borderRadius: '8px',
+                          padding: '8px 11px',
+                          color: '#7dd3fc',
+                          fontSize: '12.5px',
+                        }}
+                      />
+                    </div>
+
+                    {/* Full-width Description / Caption */}
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#94a3b8', marginBottom: '5px' }}>
                         Nội dung mô tả / Caption đầy đủ
                       </label>
                       <textarea
-                        rows={2}
+                        rows={4}
                         value={editCaption}
                         onChange={(e) => setEditCaption(e.target.value)}
                         style={{
                           width: '100%',
+                          boxSizing: 'border-box',
                           background: '#111827',
                           border: '1px solid #263248',
                           borderRadius: '8px',
-                          padding: '7px 10px',
+                          padding: '8px 11px',
                           color: '#e2e8f0',
                           fontSize: '12.5px',
-                          lineHeight: 1.45,
+                          lineHeight: 1.5,
                           fontFamily: 'inherit',
                           resize: 'vertical',
                         }}
@@ -2877,186 +2940,211 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                     </div>
                   </div>
 
-                  {/* Card 2: Sửa Kịch Bản Thoại & Render Lại */}
+                  {/* Card 2: Sửa Kịch Bản Thoại & Render Lại (hoặc thông báo Remote Sync) */}
                   <div
                     style={{
-                      background: '#090d16',
+                      background: '#0b101d',
                       border: '1px solid #1e293b',
                       borderRadius: '14px',
-                      padding: '14px 16px',
+                      padding: '15px 16px',
                       display: 'flex',
                       flexDirection: 'column',
-                      flex: 1,
+                      gap: '10px',
                       minHeight: 0,
                     }}
                   >
                     <div
                       style={{
                         display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '10px',
-                        marginBottom: '10px',
-                        flexWrap: 'wrap',
+                        flexDirection: 'column',
+                        gap: '8px',
                       }}
                     >
-                      <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#d2a8ff', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#d2a8ff' }}>
                         🎙️ 2. Kịch bản từng câu & Giọng đọc ({editSentences.length} câu)
                       </div>
-                      <select
-                        value={editVoice}
-                        onChange={(e) => setEditVoice(e.target.value)}
-                        style={{
-                          maxWidth: '360px',
-                          width: '100%',
-                          background: '#111827',
-                          border: '1px solid #263248',
-                          borderRadius: '8px',
-                          padding: '6px 10px',
-                          color: '#38bdf8',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                        }}
-                      >
-                        {voices.map((v) => (
-                          <option key={v.id} value={v.id}>
-                            {v.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div
-                      style={{
-                        maxHeight: '235px',
-                        overflowY: 'auto',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '7px',
-                        paddingRight: '6px',
-                        marginBottom: '12px',
-                      }}
-                    >
-                      {editSentences.map((s, i) => (
-                        <div
-                          key={i}
+                      {!(detailData.remoteOnly && editSentences.length === 0) && (
+                        <select
+                          value={editVoice}
+                          onChange={(e) => setEditVoice(e.target.value)}
                           style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
+                            width: '100%',
+                            boxSizing: 'border-box',
+                            background: '#111827',
+                            border: '1px solid #263248',
+                            borderRadius: '8px',
+                            padding: '8px 10px',
+                            color: '#38bdf8',
+                            fontSize: '12.5px',
+                            fontWeight: 600,
                           }}
                         >
-                          <span
-                            style={{
-                              minWidth: '30px',
-                              height: '28px',
-                              borderRadius: '6px',
-                              background: '#161f30',
-                              border: '1px solid #263248',
-                              color: '#94a3b8',
-                              fontSize: '11px',
-                              fontWeight: 700,
-                              fontFamily: 'monospace',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0,
-                            }}
-                          >
-                            #{i + 1}
-                          </span>
-                          <input
-                            type="text"
-                            value={s.text}
-                            onChange={(e) => {
-                              const next = [...editSentences];
-                              next[i] = { ...next[i], text: e.target.value };
-                              setEditSentences(next);
-                            }}
-                            style={{
-                              flex: 1,
-                              minWidth: 0,
-                              background: '#111827',
-                              border: '1px solid #263248',
-                              borderRadius: '8px',
-                              padding: '7px 11px',
-                              color: '#f1f5f9',
-                              fontSize: '12.5px',
-                            }}
-                          />
+                          {voices.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.label}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+
+                    {detailData.remoteOnly && editSentences.length === 0 ? (
+                      <div
+                        style={{
+                          padding: '12px 14px',
+                          borderRadius: '10px',
+                          background: 'rgba(249, 115, 22, 0.08)',
+                          border: '1px dashed rgba(249, 115, 22, 0.35)',
+                          color: '#cbd5e1',
+                          fontSize: '12.5px',
+                          lineHeight: 1.55,
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, color: '#fdba74', marginBottom: '4px' }}>
+                          🌐 Video được render trên máy khác (đã đồng bộ qua S3)
+                        </div>
+                        Bạn có thể <b>xem trực tiếp</b>, <b>chỉnh sửa tiêu đề/caption</b> và <b>Đăng YouTube / Facebook / TikTok</b> ngay tại đây. Nếu cần sửa câu thoại & render lại MP4 trên máy này, chạy{' '}
+                        <code style={{ background: '#1e293b', padding: '1px 6px', borderRadius: '4px', color: '#7dd3fc' }}>
+                          bun run videos:pull {editingVideoId}
+                        </code>
+                        .
+                      </div>
+                    ) : (
+                      <>
+                        <div
+                          style={{
+                            maxHeight: '235px',
+                            overflowY: 'auto',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '7px',
+                            paddingRight: '4px',
+                          }}
+                        >
+                          {editSentences.map((s, i) => (
+                            <div
+                              key={i}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                              }}
+                            >
+                              <span
+                                style={{
+                                  minWidth: '30px',
+                                  height: '28px',
+                                  borderRadius: '6px',
+                                  background: '#161f30',
+                                  border: '1px solid #263248',
+                                  color: '#94a3b8',
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  fontFamily: 'monospace',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                #{i + 1}
+                              </span>
+                              <input
+                                type="text"
+                                value={s.text}
+                                onChange={(e) => {
+                                  const next = [...editSentences];
+                                  next[i] = { ...next[i], text: e.target.value };
+                                  setEditSentences(next);
+                                }}
+                                style={{
+                                  flex: 1,
+                                  minWidth: 0,
+                                  background: '#111827',
+                                  border: '1px solid #263248',
+                                  borderRadius: '8px',
+                                  padding: '7px 11px',
+                                  color: '#f1f5f9',
+                                  fontSize: '12.5px',
+                                }}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setEditSentences(editSentences.filter((_, idx) => idx !== i))}
+                                title="Xóa câu thoại này"
+                                style={{
+                                  width: '28px',
+                                  height: '28px',
+                                  background: 'rgba(248, 81, 73, 0.08)',
+                                  border: '1px solid rgba(248, 81, 73, 0.3)',
+                                  color: '#f87171',
+                                  borderRadius: '7px',
+                                  cursor: 'pointer',
+                                  fontSize: '12px',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '10px',
+                            paddingTop: '10px',
+                            borderTop: '1px solid #1e293b',
+                          }}
+                        >
                           <button
                             type="button"
-                            onClick={() => setEditSentences(editSentences.filter((_, idx) => idx !== i))}
-                            title="Xóa câu thoại này"
+                            onClick={() =>
+                              setEditSentences([...editSentences, { id: `s${editSentences.length + 1}`, text: '' }])
+                            }
                             style={{
-                              width: '28px',
-                              height: '28px',
-                              background: 'rgba(248, 81, 73, 0.08)',
-                              border: '1px solid rgba(248, 81, 73, 0.3)',
-                              color: '#f87171',
-                              borderRadius: '7px',
-                              cursor: 'pointer',
+                              padding: '7px 14px',
+                              borderRadius: '8px',
+                              border: '1px dashed #334155',
+                              background: '#111827',
+                              color: '#94a3b8',
                               fontSize: '12px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0,
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              whiteSpace: 'nowrap',
                             }}
                           >
-                            ✕
+                            + Thêm câu thoại
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isRebuilding}
+                            onClick={handleRebuildVideo}
+                            style={{
+                              padding: '8px 16px',
+                              borderRadius: '8px',
+                              border: 'none',
+                              background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
+                              color: '#fff',
+                              fontSize: '12.5px',
+                              fontWeight: 700,
+                              cursor: isRebuilding ? 'wait' : 'pointer',
+                              whiteSpace: 'nowrap',
+                              boxShadow: '0 4px 12px rgba(22, 163, 74, 0.3)',
+                            }}
+                          >
+                            {isRebuilding ? '⏳ Đang gửi lệnh...' : '🔄 Đọc lại giọng & Render lại MP4'}
                           </button>
                         </div>
-                      ))}
-                    </div>
-
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        paddingTop: '10px',
-                        borderTop: '1px solid #1e293b',
-                        marginTop: 'auto',
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setEditSentences([...editSentences, { id: `s${editSentences.length + 1}`, text: '' }])
-                        }
-                        style={{
-                          padding: '7px 14px',
-                          borderRadius: '8px',
-                          border: '1px dashed #334155',
-                          background: '#111827',
-                          color: '#94a3b8',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        + Thêm câu thoại
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isRebuilding}
-                        onClick={handleRebuildVideo}
-                        style={{
-                          padding: '8px 18px',
-                          borderRadius: '8px',
-                          border: 'none',
-                          background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
-                          color: '#fff',
-                          fontSize: '12.5px',
-                          fontWeight: 700,
-                          cursor: isRebuilding ? 'wait' : 'pointer',
-                          boxShadow: '0 4px 12px rgba(22, 163, 74, 0.3)',
-                        }}
-                      >
-                        {isRebuilding ? '⏳ Đang gửi lệnh...' : '🔄 Đọc lại giọng & Render lại MP4'}
-                      </button>
-                    </div>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>

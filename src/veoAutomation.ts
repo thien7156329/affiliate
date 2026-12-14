@@ -2089,9 +2089,9 @@ export function buildVeoScenePrompt(
   if (isReal) {
     sections.push(
       hasStoryboard && hasPrevFrame
-        ? "Using Image 1 (previous scene's 9:16 frame) for recurring character facial likeness & 9:16 vertical framing, follow Image 2 (the 2x3 sequential storyboard sheet: top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below for THIS scene's exact cast, outfits, props, setting, and chronological action beats to render ONE continuous borderless LIVE-ACTION 9:16 vertical cinema shot (no grid lines or split panels in the output video):"
+        ? "Using Image 1 (previous scene's 9:16 frame) for recurring character facial likeness & 9:16 vertical framing, follow Image 2 (the 2x3 sequential storyboard sheet: top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below for THIS scene's exact cast, outfits, props, setting, and chronological action beats to render ONE continuous borderless LIVE-ACTION 9:16 vertical cinema shot (no grid lines or split panels in the output video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
         : hasStoryboard
-          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below to render ONE continuous borderless LIVE-ACTION 9:16 vertical cinema shot (no grid lines or split panels in the output video):"
+          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below to render ONE continuous borderless LIVE-ACTION 9:16 vertical cinema shot (no grid lines or split panels in the output video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
           : hasAnyUpload
             ? "Using the attached reference image for recurring character likeness & visual style while strictly obeying the Scene Prompt below for THIS scene's cast, outfits, props, and actions, render ONE continuous photorealistic LIVE-ACTION 9:16 vertical cinema shot:"
             : "Render ONE continuous borderless photorealistic LIVE-ACTION 9:16 vertical cinema shot strictly following the Scene Prompt below:",
@@ -2099,9 +2099,9 @@ export function buildVeoScenePrompt(
   } else if (isStickman) {
     sections.push(
       hasStoryboard && hasPrevFrame
-        ? "Using Image 1 for recurring character continuity and following Image 2 (the 2x3 sequential storyboard sheet: Panel 1 → Panel 6) plus the Scene Prompt below for THIS scene's cast, outfits, props, setting, and timeline action, render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video (no grid lines in video):"
+        ? "Using Image 1 for recurring character continuity and following Image 2 (the 2x3 sequential storyboard sheet: Panel 1 → Panel 6) plus the Scene Prompt below for THIS scene's cast, outfits, props, setting, and timeline action, render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video (no grid lines in video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
         : hasStoryboard
-          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (Panel 1 → Panel 6) and the Scene Prompt below to render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video (no grid lines or split panels in the output video):"
+          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (Panel 1 → Panel 6) and the Scene Prompt below to render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video (no grid lines or split panels in the output video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
           : hasAnyUpload
             ? "Using the attached reference frame for style continuity while strictly following the Scene Prompt below for THIS scene's cast, outfits, props, and actions, render ONE continuous 2D Chibi Comic Marshmallow Stickman 9:16 vertical video:"
             : "Render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video strictly following the Scene Prompt below:",
@@ -2109,12 +2109,18 @@ export function buildVeoScenePrompt(
   } else {
     sections.push(
       hasStoryboard && hasPrevFrame
-        ? "Using Image 1 (previous scene's 9:16 frame) for recurring character likeness & 9:16 vertical framing, follow Image 2 (the 2x3 sequential storyboard sheet: top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below for THIS scene's exact cast, outfits, props, setting, and chronological action beats to render ONE continuous borderless cinematic 3D 9:16 vertical shot (no grid lines or split panels in the video):"
+        ? "Using Image 1 (previous scene's 9:16 frame) for recurring character likeness & 9:16 vertical framing, follow Image 2 (the 2x3 sequential storyboard sheet: top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below for THIS scene's exact cast, outfits, props, setting, and chronological action beats to render ONE continuous borderless cinematic 3D 9:16 vertical shot (no grid lines or split panels in the video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
         : hasStoryboard
-          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below to render ONE continuous borderless cinematic 3D 9:16 vertical shot (no grid lines or split panels in the video):"
+          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below to render ONE continuous borderless cinematic 3D 9:16 vertical shot (no grid lines or split panels in the video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
           : hasAnyUpload
             ? "Using the attached reference image for recurring character likeness & visual style while strictly obeying the Scene Prompt below for THIS scene's cast, outfits, props, and actions, render ONE continuous high-fidelity cinematic 3D 9:16 vertical shot:"
             : "Render ONE continuous borderless high-fidelity cinematic 3D 9:16 vertical shot strictly following the Scene Prompt below:",
+    );
+  }
+  const knownUploads = (hasPrevFrame ? 1 : 0) + (hasStoryboard ? 1 : 0);
+  if ((uploadContext?.totalUploaded ?? 0) > knownUploads && knownUploads > 0) {
+    sections.push(
+      "Reference priority: the frame from the previous video is the main reference for every recurring character's face, body proportions and outfit; any further attached images are original character/setting references, used only for details the earlier images do not show.",
     );
   }
   sections.push(cleanPrompt);
@@ -3945,7 +3951,14 @@ export async function generateSingleVeoSegment(
         targetPartsToExtract.push(p);
       }
     } else if (sceneIndex > 0) {
-      targetPartsToExtract.push(sceneIndex);
+      // Default: the NEAREST earlier part that really has a rendered video (prev-video frames come first).
+      for (let p = sceneIndex; p >= 1; p--) {
+        const fp = await resolveEndFrameFromPartVideo(p);
+        if (fp && fs.existsSync(fp)) {
+          targetPartsToExtract.push(p);
+          break;
+        }
+      }
     }
 
     for (const pNum of targetPartsToExtract) {
@@ -4053,15 +4066,39 @@ export async function generateSingleVeoSegment(
         );
       }
     }
-    if (!currentSceneImage) {
-      for (const refImg of downloadedRefImages) {
-        if (
-          refImg &&
-          fs.existsSync(refImg) &&
-          !pathsToUpload.includes(refImg)
-        ) {
-          pathsToUpload.push(refImg);
-        }
+    // Original reference images come LAST (after previous-video frames and the storyboard):
+    // only the ones whose tagged keywords match this scene, and never more than 5 images in total.
+    const MAX_TOTAL_UPLOADS = 5;
+    let origCandidates: string[] = downloadedRefImages;
+    const origIndexPath = path.join(outputDir, "scenes", "orig_refs_index.json");
+    if (currentSceneImage && fs.existsSync(origIndexPath)) {
+      try {
+        const idx = JSON.parse(fs.readFileSync(origIndexPath, "utf-8")) as Record<
+          string,
+          { file: string; keywords?: string[] }
+        >;
+        const text = `${prompt || ""} ${dialogue || ""}`.toLowerCase();
+        origCandidates = Object.values(idx)
+          .map((e) => ({
+            file: path.join(outputDir, "scenes", e.file),
+            score: (e.keywords || []).filter(
+              (k) => k && k.length > 2 && text.includes(k.toLowerCase()),
+            ).length,
+          }))
+          .filter((e) => e.score > 0 && fs.existsSync(e.file))
+          .sort((a, b) => b.score - a.score)
+          .map((e) => e.file);
+      } catch {}
+    } else if (currentSceneImage) {
+      origCandidates = [];
+    }
+    for (const refImg of origCandidates) {
+      if (pathsToUpload.length >= MAX_TOTAL_UPLOADS) break;
+      if (refImg && fs.existsSync(refImg) && !pathsToUpload.includes(refImg)) {
+        pathsToUpload.push(refImg);
+        console.log(
+          `🖼️ [VeoAuto-Single] Part ${sceneIndex + 1}: Ảnh #${pathsToUpload.length} (Ảnh gốc tham chiếu, ưu tiên thấp) = ${path.basename(refImg)}.`,
+        );
       }
     }
   }

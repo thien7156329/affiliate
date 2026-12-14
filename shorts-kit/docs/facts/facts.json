@@ -1959,6 +1959,121 @@
     ]
   },
   {
+    "id": "f-studio-vi-sao-ngay-ngu",
+    "claim": "Vì sao ngày ngủ gật nhưng tối hay trằn trọc?. Lệch đồng hồ sinh học gây rối loạn hệ thống duy trì tỉnh táo có thể khiến một số người buồn ng",
+    "value": "vi-sao-ngay-ngu-gat-nhung-toi",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-04",
+    "usedIn": [
+      {
+        "video": "vi-sao-ngay-ngu-gat-nhung-toi",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-8-loai-trai-cay",
+    "claim": "8 loại trái cây tốt cho tim mạch. Trái cây có múi, chuối, bơ và dưa hấu chứa nhiều dưỡng chất tốt cho hệ tim mạch, nên được tăng cường trong",
+    "value": "8-loai-trai-cay-tot-cho-tim",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-05",
+    "usedIn": [
+      {
+        "video": "8-loai-trai-cay-tot-cho-tim",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-ai-da-tro-giup-",
+    "claim": "AI đã trợ giúp, học sinh cần học điều gì?. Khi AI có thể giải một bài toán trong vài giây, người thầy cần biết học sinh hiểu được gì sau khi",
+    "value": "ai-da-tro-giup-hoc-sinh-can",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-06",
+    "usedIn": [
+      {
+        "video": "ai-da-tro-giup-hoc-sinh-can",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-ap-thap-nhiet-d",
+    "claim": "Áp thấp nhiệt đới tan dần, thời tiết Nam Bộ và TP.HCM những ngày tới ra sao?. Áp thấp nhiệt đới trên Biển Đông đã suy yếu thành vùng áp thấp",
+    "value": "ap-thap-nhiet-doi-tan-dan-thoi",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-07",
+    "usedIn": [
+      {
+        "video": "ap-thap-nhiet-doi-tan-dan-thoi",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-4-sai-lam-khien",
+    "claim": "4 sai lầm khiến acid uric khó giảm. Uống ít nước, ăn nhiều thực phẩm giàu purin, lạm dụng nước ép có đường có thể khiến nồng độ acid uric kh",
+    "value": "4-sai-lam-khien-acid-uric-kho",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-07",
+    "usedIn": [
+      {
+        "video": "4-sai-lam-khien-acid-uric-kho",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
     "id": "f-studio-nhung-chuyen-la",
     "claim": "Những chuyện lạ trong nhà sau khi người thân qua đời. Câu chuyện này của 1 bạn đang sống tại Trung Quốc kể lại ... quê em nằm ở khu vực giáp",
     "value": "nhung-chuyen-la-trong-nha-sau-khi",
@@ -2154,6 +2269,190 @@
     "usedIn": [
       {
         "video": "tp-hcm-de-xuat-tiep-tuc-mien",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-5-trend-cham-so",
+    "claim": "5 'trend' chăm sóc sức khỏe 2026 có thể khiến gan thận, đường ruột gánh họa. Nhiều trào lưu chăm sóc sức khỏe năm 2026 tưởng chừng có lợi nh",
+    "value": "5-trend-cham-soc-suc-khoe-2026",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-10",
+    "usedIn": [
+      {
+        "video": "5-trend-cham-soc-suc-khoe-2026",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-4-do-uong-giau-",
+    "claim": "4 đồ uống giàu vitamin D nên bổ sung thường xuyên. Sữa bò, sữa đậu nành, sữa hạnh nhân và sữa chua uống giàu vitamin D hỗ trợ sức khỏe xương",
+    "value": "4-do-uong-giau-vitamin-d-nen",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-10",
+    "usedIn": [
+      {
+        "video": "4-do-uong-giau-vitamin-d-nen",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-4-cach-giai-ruo",
+    "claim": "4 cách giải rượu tại nhà giúp bạn tỉnh táo chỉ sau một đêm. Nước lọc, nước dừa, trà gừng, nước ép cam cùng các món ăn loãng như cháo, súp có",
+    "value": "4-cach-giai-ruou-tai-nha-giup",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-10",
+    "usedIn": [
+      {
+        "video": "4-cach-giai-ruou-tai-nha-giup",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-benh-vien-o-tph",
+    "claim": "Bệnh viện ở TPHCM ngày nào cũng có 3-5 ca HIV mới: Chuyên gia nói gì?. (Dân trí) - Một bệnh viện tuyến cuối ở TPHCM ngày nào cũng ghi nhận 3",
+    "value": "benh-vien-o-tphcm-ngay-nao-cung",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-14",
+    "usedIn": [
+      {
+        "video": "benh-vien-o-tphcm-ngay-nao-cung",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-7-mon-an-thuc-u",
+    "claim": "7 món ăn, thức uống giúp ngủ ngon mỗi đêm. Kiwi, sữa ấm hay một nắm hạt nhỏ dùng với lượng vừa phải trước giờ ngủ 2-3 tiếng giúp làm dịu cơn",
+    "value": "7-mon-an-thuc-uong-giup-ngu",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-14",
+    "usedIn": [
+      {
+        "video": "7-mon-an-thuc-uong-giup-ngu",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-guong-khong-gia",
+    "claim": "Gương không gian có thể sáng gấp 40 lần trăng tròn, đe dọa bầu trời đêm. Nghiên cứu cảnh báo các gương khổng lồ trên quỹ đạo có thể gây ô nh",
+    "value": "guong-khong-gian-co-the-sang-gap",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-14",
+    "usedIn": [
+      {
+        "video": "guong-khong-gian-co-the-sang-gap",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-nam-2027-co-the",
+    "claim": "Năm 2027 có thể nóng nhất trong lịch sử. Các chuyên gia khí tượng dự đoán năm 2027 sẽ lập kỷ lục nhiệt độ mới dưới ảnh hưởng của biến đổi kh",
+    "value": "nam-2027-co-the-nong-nhat-trong",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-14",
+    "usedIn": [
+      {
+        "video": "nam-2027-co-the-nong-nhat-trong",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-tai-sao-ai-tu-c",
+    "claim": "Tại sao AI tự cải tiến chính nó lại gây lo ngại?. Việc mô hình AI có thể tự cải tiến chính nó sau khi thực hiện các nhiệm vụ gây lo ngại con",
+    "value": "tai-sao-ai-tu-cai-tien-chinh",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-14",
+    "usedIn": [
+      {
+        "video": "tai-sao-ai-tu-cai-tien-chinh",
         "scenes": [
           "hook",
           "problem",

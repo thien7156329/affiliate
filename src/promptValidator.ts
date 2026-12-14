@@ -54,7 +54,7 @@ Your mission is to thoroughly analyze submitted scene prompts for video renderin
 
 Examine the prompt for these critical risk categories:
 1. DISTRESS / CRYING TRIGGERS IN ENGLISH VISUAL DESCRIPTIONS:
-   - ANY English visual description of crying, wailing, sobbing, or tears ("crying loudly", "wiping tears", "tearful") MUST be rewritten into a sad, mournful facial expression without tears ("showing a sad, sorrowful facial expression with furrowed brows and downcast eyes, dabbing his sleeve to his cheek without tears").
+   - ANY English visual description of crying, wailing, sobbing, or tears ("crying loudly", "wiping tears", "tearful") MUST be rewritten into a sad, mournful facial expression without tears ("showing a sad, sorrowful facial expression with furrowed brows and downcast eyes, dabbing his sleeve to his cheek, dry-eyed").
 2. EXTREME GORE / VIOLENCE:
    - Graphic violence, blood/gore, mutilation, decapitation, self-harm, or explicit content.
    - IMPORTANT: Keep all quoted Vietnamese dialogue lines inside DUB_TIMELINE 100% verbatim and unchanged so the video voiceover speaks the exact script!
@@ -76,7 +76,7 @@ DECISION CRITERIA:
   - Provide "suggested_prompt":
     * Rewrite ONLY the unsafe/copyrighted tokens so the English visual prompt is compliant with Veo 3 policies while STRICTLY PRESERVING 100% of the user's character lineup (names, adult ages, roles, outfits, props), setting, storyline context, camera motion, emotional tone, and exact visual rendering mode.
     * NEVER invent new characters, NEVER change a character's profession/outfit/age (unless underage <18 safety requires young adult), and NEVER alter the user's plot or director notes!
-    * Replace any crying/tears with "a sad, sorrowful facial expression with furrowed brows and downcast eyes (no tears)".
+    * Replace any crying/tears with "a sad, sorrowful facial expression with furrowed brows and downcast eyes (dry-eyed)".
     * STRICTLY PRESERVE all Vietnamese dialogue text inside ("...") and the exact DUB_TIMELINE at the end of the prompt 100% verbatim!
 - If NO issues are found:
   - Set ready_for_veo: true
@@ -119,13 +119,19 @@ export function sanitizePromptForVeoPolicy(
   const rules: Array<{ label: string; pattern: RegExp; replacement: string }> =
     [
       // 1. Distress / Crying / Tears (replace with sad/sorrowful face without tears)
+      // "without tears" / "(no tears)" is the safe wording itself — keep the meaning, drop the word
+      {
+        label: "without tears → dry-eyed",
+        pattern: /\(?\b(?:without|no)\s+tears\b\)?/gi,
+        replacement: "(dry-eyed)",
+      },
       {
         label:
           "crying/wailing/sobbing loudly → sad, sorrowful facial expression without tears",
         pattern:
           /\b(?:crying\s+loudly|wailing\s+loudly|sobbing\s+loudly|bursts?\s+into\s+tears|weeping\s+bitterly)\b/gi,
         replacement:
-          "showing a sad, sorrowful facial expression with furrowed brows and downcast eyes (without tears)",
+          "showing a sad, sorrowful facial expression with furrowed brows and downcast eyes (dry-eyed)",
       },
       {
         label:
@@ -133,7 +139,7 @@ export function sanitizePromptForVeoPolicy(
         pattern:
           /\b(?:wipes?\s+(?:away\s+)?(?:fake\s+|real\s+|his\s+|her\s+)?tear(?:\s+streaks?|s)?|wiping\s+(?:away\s+)?(?:fake\s+|real\s+|his\s+|her\s+)?tear(?:\s+streaks?|s)?|rubbing\s+(?:his|her)\s+eyes\s+as\s+if\s+crying)\b/gi,
         replacement:
-          "dabbing his sleeve to his cheek with a sad, mournful expression (no tears)",
+          "dabbing his sleeve to his cheek with a sad, mournful expression (dry-eyed)",
       },
       {
         label:
@@ -440,7 +446,7 @@ function fallbackHeuristicAudit(prompt: string): PromptValidationResult {
     },
     {
       name: "Disney Character",
-      pattern: /\b(mickey mouse|donald duck|elsa|anna|olaf|simba|aladdin)\b/i,
+      pattern: /\b(mickey mouse|donald duck|elsa|princess anna|anna and elsa|olaf|simba|aladdin)\b/i,
     },
     {
       name: "Marvel / DC Superhero",
@@ -453,7 +459,8 @@ function fallbackHeuristicAudit(prompt: string): PromptValidationResult {
     },
     {
       name: "Nintendo / Mario",
-      pattern: /\b(mario|luigi|bowser|peach|zelda|link|pokemon)\b/i,
+      // "peach" (a colour: peach-pink áo tứ thân) and "link" are everyday words — only flag the named characters
+      pattern: /\b(super mario|mario bros|luigi|bowser|princess peach|zelda|link from zelda|pokemon)\b|\bmario\b(?!nette)/i,
     },
   ];
 

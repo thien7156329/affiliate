@@ -103,6 +103,9 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
   const [drawingParts, setDrawingParts] = useState<boolean[]>(() => new Array(8).fill(false));
   const [renderingParts, setRenderingParts] = useState<boolean[]>(() => new Array(8).fill(false));
   const [selectedSceneCount, setSelectedSceneCount] = useState<number>(8);
+  const [videoFlowMode, setVideoFlowMode] = useState<'standard' | 'detailed'>('standard');
+  // "AI tự quyết": the scene count is decided by the AI (event + dialogue count) when the debate starts
+  const [autoSceneMode, setAutoSceneMode] = useState<boolean>(false);
   const [productDescription, setProductDescription] = useState('');
   const [suggestedScenes, setSuggestedScenes] = useState<SceneSuggestion | null>(null);
   const [isAnalyzingAi, setIsAnalyzingAi] = useState<boolean>(false);
@@ -168,16 +171,30 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
     });
     setDrawingParts(new Array(val).fill(false));
     setRenderingParts(new Array(val).fill(false));
+    // Scenes above the new count are parked in _hiddenScenes (not deleted), and come back when the
+    // count goes up again — lowering the count used to erase them for good.
     const nextPrompts: Record<string, string> = {};
+    let hidden: Record<string, string> = {};
+    try { hidden = JSON.parse((promptsObjRef.current || {})._hiddenScenes || '{}'); } catch { hidden = {}; }
     for (const [k, v] of Object.entries(promptsObjRef.current || {})) {
+      if (k === '_hiddenScenes') continue;
       const m = k.match(/^(?:prompt|dialogue)(\d+)$/i);
       if (m) {
         const idx = parseInt(m[1], 10);
         if (idx <= val) nextPrompts[k] = v;
+        else hidden[k] = v;
       } else {
         nextPrompts[k] = v;
       }
     }
+    for (const [k, v] of Object.entries(hidden)) {
+      const m = k.match(/^(?:prompt|dialogue)(\d+)$/i);
+      if (m && parseInt(m[1], 10) <= val && !nextPrompts[k]) {
+        nextPrompts[k] = v;
+        delete hidden[k];
+      }
+    }
+    if (Object.keys(hidden).length) nextPrompts._hiddenScenes = JSON.stringify(hidden);
     nextPrompts._sceneCount = String(val);
     promptsObjRef.current = nextPrompts;
     setPromptsObj(nextPrompts);
@@ -207,7 +224,8 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
   };
 
   // Deep AI analysis of story scenes using Gemini / Codex backend
-  const handleDeepAiAnalyzeScenes = async () => {
+  const handleDeepAiAnalyzeScenes = async (overrideMode?: 'standard' | 'detailed') => {
+    const mode = overrideMode || videoFlowMode;
     const text = productDescription.trim();
     if (!text) {
       showToast('⚠️ Vui lòng nhập nội dung Cốt truyện gốc trước!');
@@ -223,6 +241,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
           description: text,
           product_name: productName,
           use_ai: true,
+          detail_mode: mode,
         }),
       });
       const data = await res.json();
@@ -234,7 +253,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
           breakdown: data.breakdown,
         });
         setShowSceneBreakdown(true);
-        showToast(`🤖 AI đề xuất: ${data.label}`);
+        showToast(mode === 'detailed' ? `🎬 AI phân tích Siêu Chi Tiết: ${data.label}` : `🤖 AI đề xuất: ${data.label}`);
       } else {
         showToast('⚠️ Không thể lấy gợi ý AI: ' + (data.error || 'Lỗi không xác định'));
       }
@@ -339,6 +358,13 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
   // Video Render Mode & Image Attachment Modes
   const [videoRenderMode, setVideoRenderMode] = useState<'browser'>('browser');
   const [includePrevFrame, setIncludePrevFrame] = useState<boolean | string>(true);
+  const [autoReviewVideo, setAutoReviewVideoState] = useState<boolean>(() => {
+    try { return localStorage.getItem('autoReviewVideo') === '1'; } catch { return false; }
+  });
+  const setAutoReviewVideo = (v: boolean) => {
+    setAutoReviewVideoState(v);
+    try { localStorage.setItem('autoReviewVideo', v ? '1' : '0'); } catch {}
+  };
   const [refImagesMode, setRefImagesMode] = useState<string>('all');
 
   const handleSetVideoRenderMode = (_mode: 'browser') => {
@@ -968,6 +994,34 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
     setIsDebating(true);
     setShowDebateBox(true);
     setDebateElapsedSec(0);
+
+    // "AI tự quyết": count events + spoken lines first, then write with that count and event list.
+    let sceneCountForRun = selectedSceneCount;
+    let autoBreakdown: string[] | undefined;
+    if (autoSceneMode && !continuePrev && productDescription.trim()) {
+      setDebateStatusText('🤖 AI đang đếm tình tiết & câu thoại để chọn số cảnh...');
+      try {
+        const sres = await fetch('/api/prompts/suggest-scenes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ description: productDescription.trim(), product_name: productName, use_ai: true, detail_mode: 'standard' }),
+        });
+        const sdata = await sres.json();
+        if (sdata.success && sdata.suggested_scenes) {
+          sceneCountForRun = Number(sdata.suggested_scenes);
+          autoBreakdown = Array.isArray(sdata.breakdown) && sdata.breakdown.length ? sdata.breakdown : undefined;
+          applySceneCount(sceneCountForRun, false);
+          setSuggestedScenes({ count: sdata.suggested_scenes, label: sdata.label, reason: sdata.reason, breakdown: sdata.breakdown });
+          setShowSceneBreakdown(true);
+          showToast(`🤖 AI tự quyết: ${sceneCountForRun} cảnh${sdata.source === 'ai' ? '' : ' (AI lỗi, tính theo số chữ)'} — xem danh sách tình tiết bên trên`);
+        } else {
+          showToast(`⚠️ AI chưa chọn được số cảnh, dùng ${sceneCountForRun} cảnh`);
+        }
+      } catch (err: any) {
+        showToast(`⚠️ AI chưa chọn được số cảnh (${err.message}), dùng ${sceneCountForRun} cảnh`);
+      }
+    }
+
     const debateTimer = setInterval(() => {
       setDebateElapsedSec((prev) => prev + 1);
     }, 1000);
@@ -1036,7 +1090,9 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
           product_description: productDescription.trim(),
           world_style: worldStyle,
           visual_style: visualStyle,
-          scene_count: selectedSceneCount,
+          scene_count: sceneCountForRun,
+          detail_mode: videoFlowMode,
+          scene_breakdown: videoFlowMode === 'detailed' && suggestedScenes?.breakdown?.length ? suggestedScenes.breakdown : autoBreakdown,
           user_feedback: customFb || consensusPreFeedback.trim() || undefined,
           previous_proposal: continuePrev ? existingProposalDraft : undefined,
           start_round: targetStartRound,
@@ -1093,7 +1149,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
                   evt.prompts_obj && typeof evt.prompts_obj === 'object' && Object.keys(evt.prompts_obj).length > 0
                     ? evt.prompts_obj
                     : evt.message?.content
-                    ? parsePromptInputToObj(evt.message.content, selectedSceneCount)
+                    ? parsePromptInputToObj(evt.message.content, sceneCountForRun)
                     : null;
 
                 if (candidateObj && Object.keys(candidateObj).some((k) => /^prompt\d+$/i.test(k))) {
@@ -1540,6 +1596,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
           render_mode: videoRenderMode,
           world_style: worldStyle,
           visual_style: visualStyle,
+          auto_review: autoReviewVideo,
         }),
       });
 
@@ -1554,7 +1611,27 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
       const data = await res.json();
       if (data.success && data.video_url && data.video_path) {
         lastVideoErrorRef.current = '';
-        showToast(`🎉 Render video Part ${partNum} thành công!`);
+        const review = data.review;
+        if (review?.final_prompt && typeof review.final_prompt === 'string' && review.final_prompt !== prompt) {
+          // The AI reviewer rewrote this part's prompt to fix render errors: keep it so later renders use it
+          const updated = { ...promptsObjRef.current, [`prompt${partNum}`]: review.final_prompt };
+          promptsObjRef.current = updated;
+          setPromptsObj(updated);
+          persistPrompts(updated).catch(() => {});
+        }
+        if (review) {
+          const last = Array.isArray(review.attempts) ? review.attempts[review.attempts.length - 1] : null;
+          const renders = Array.isArray(review.attempts) ? review.attempts.filter((a: any) => !a.skipped).length : 0;
+          if (review.skipped) {
+            showToast(`🎉 Part ${partNum} xong. ⚠️ Không kiểm tra được: ${review.note || 'không có AI xem video'}`, 8000);
+          } else if (review.passed) {
+            showToast(`🎉 Part ${partNum} xong — 🔍 AI kiểm tra đạt${renders > 1 ? ` sau ${renders} lần render` : ''}.`, 6000);
+          } else {
+            showToast(`⚠️ Part ${partNum}: vẫn còn lỗi sau ${renders} lần render — ${(last?.issues || []).slice(0, 2).join('; ')}`, 10000);
+          }
+        } else {
+          showToast(`🎉 Render video Part ${partNum} thành công!`);
+        }
         await refreshPartsStatus();
         return true;
       } else {
@@ -2329,7 +2406,65 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                  {/* Video Flow Mode Switcher: Standard vs Ultra-Detailed Cinematic */}
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      borderRadius: '7px',
+                      overflow: 'hidden',
+                      border: '1px solid rgba(148, 163, 184, 0.3)',
+                      background: 'rgba(15, 23, 42, 0.7)',
+                    }}
+                    title="Chọn Flow chuẩn (nhanh) hoặc Flow Chi Tiết Điện Ảnh (tách sâu từng góc máy, lia camera & đặc tả đạo cụ)"
+                  >
+                    <button
+                      type="button"
+                      disabled={isAnalyzingAi}
+                      onClick={() => {
+                        if (videoFlowMode !== 'standard') {
+                          setVideoFlowMode('standard');
+                          if (productDescription.trim()) handleDeepAiAnalyzeScenes('standard');
+                        }
+                      }}
+                      style={{
+                        border: 'none',
+                        padding: '4px 9px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: isAnalyzingAi ? 'wait' : 'pointer',
+                        background: videoFlowMode === 'standard' ? 'rgba(56, 189, 248, 0.25)' : 'transparent',
+                        color: videoFlowMode === 'standard' ? '#7dd3fc' : '#94a3b8',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      ⚡ Flow Chuẩn
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isAnalyzingAi}
+                      onClick={() => {
+                        setVideoFlowMode('detailed');
+                        if (productDescription.trim()) handleDeepAiAnalyzeScenes('detailed');
+                      }}
+                      style={{
+                        border: 'none',
+                        borderLeft: '1px solid rgba(148, 163, 184, 0.25)',
+                        padding: '4px 10px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: isAnalyzingAi ? 'wait' : 'pointer',
+                        background: videoFlowMode === 'detailed'
+                          ? 'linear-gradient(135deg, rgba(249, 115, 22, 0.32) 0%, rgba(234, 88, 12, 0.42) 100%)'
+                          : 'transparent',
+                        color: videoFlowMode === 'detailed' ? '#fdba74' : '#94a3b8',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      🎬 Flow Chi Tiết
+                    </button>
+                  </div>
+
                   {selectedSceneCount !== suggestedScenes.count && (
                     <button
                       type="button"
@@ -2356,7 +2491,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
 
                   <button
                     type="button"
-                    onClick={handleDeepAiAnalyzeScenes}
+                    onClick={() => handleDeepAiAnalyzeScenes()}
                     disabled={isAnalyzingAi}
                     style={{
                       background: 'rgba(124, 58, 237, 0.25)',
@@ -2692,8 +2827,17 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
                 </button>
               )}
               <select
-                value={selectedSceneCount}
-                onChange={(e) => applySceneCount(parseInt(e.target.value, 10), false)}
+                value={autoSceneMode ? 0 : selectedSceneCount}
+                onChange={(e) => {
+                  const v = parseInt(e.target.value, 10);
+                  if (v === 0) {
+                    setAutoSceneMode(true);
+                    showToast('🤖 AI sẽ tự đếm tình tiết & câu thoại để chọn số cảnh khi bấm Thảo luận 2 AI');
+                    return;
+                  }
+                  setAutoSceneMode(false);
+                  applySceneCount(v, false);
+                }}
                 disabled={isDebating}
                 title="Chọn số lượng cảnh / thời lượng video"
                 style={{
@@ -2708,6 +2852,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
                   cursor: 'pointer',
                 }}
               >
+                <option value={0}>🤖 AI tự quyết (đếm theo tình tiết & thoại)</option>
                 {SCENE_OPTIONS.map((opt) => {
                   const isSuggested = suggestedScenes?.count === opt.count;
                   return (
@@ -2848,6 +2993,8 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
             onChangeVideoRenderMode={handleSetVideoRenderMode}
             includePrevFrame={includePrevFrame}
             onChangeIncludePrevFrame={setIncludePrevFrame}
+            autoReviewVideo={autoReviewVideo}
+            onChangeAutoReviewVideo={setAutoReviewVideo}
             refImagesMode={refImagesMode}
             onChangeRefImagesMode={setRefImagesMode}
             visualStyle={visualStyle}

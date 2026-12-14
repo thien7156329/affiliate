@@ -1,5 +1,6 @@
 export const WORLD_STYLE_OPTIONS = [
   { id: 'auto', label: '🎬 Linh hoạt theo cốt truyện', description: 'Tự động sắp đặt bối cảnh, đạo cụ và không gian tự nhiên theo đúng cốt truyện, không gò bó.' },
+  { id: 'vn_folk', label: '🏯 Cổ Trang / Dân Gian VN (Thế kỷ 18–19)', description: 'Làng quê Bắc Bộ xưa (cây đa, đồng lúa, nhà gỗ mái ngói), áo ngũ thân/áo the khăn đóng, kèn bầu, trống cơm, cờ hội, kiệu hoa; góc trên cao đông 15–30+ nhân vật, lia máy mượt, cấm tuyệt đối đồ hiện đại/phương Tây.' },
   { id: 'modern', label: '🏙️ Hiện đại', description: 'Đời sống ngày nay, nhà cửa, đường phố, xe cộ và công nghệ thực tế.' },
   { id: 'medieval', label: '🏰 Trung cổ', description: 'Lâu đài, làng đá, đuốc, áo choàng và ánh sáng điện ảnh cổ điển.' },
   { id: 'western', label: '🤠 Cao bồi', description: 'Miền viễn Tây, thị trấn gỗ, sa mạc bụi đỏ và ánh hoàng hôn.' },
