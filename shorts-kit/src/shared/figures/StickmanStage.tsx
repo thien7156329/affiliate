@@ -232,21 +232,9 @@ const BlendStickman: React.FC<React.ComponentProps<typeof Stickman> & {prevPose?
       </g>
     );
   }
-  // Smooth 2D squash-and-stretch settle when transitioning into a new pose (no ghost trail, organic weight!)
+  // Grounded clean pose rendering (removed squash/bounce jump on line boundaries that caused visible jitter)
   void prevPose;
-  if (blend < 0.999) {
-    const clamped = Math.max(0, Math.min(1, blend));
-    const eased = 1 - Math.pow(1 - clamped, 3);
-    const arc = Math.sin(eased * Math.PI);
-    const sx = 1 - arc * 0.032;
-    const sy = 1 + arc * 0.038;
-    const dy = -arc * 4.5;
-    return (
-      <g transform={`translate(${p.x} ${p.y + dy}) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(${-p.x} ${-p.y})`}>
-        <Stickman {...p} />
-      </g>
-    );
-  }
+  void blend;
   return <Stickman {...p} />;
 };
 
@@ -4131,6 +4119,7 @@ export const StickmanStage: React.FC<{
   // sitting round a meal / tea tray: the pair draws in close on both sides, the third person sits behind it facing us
   const activeGlobalLineIdx = Math.max(0, voice.lines.indexOf(sceneLines[sceneLineIdx]));
   const activeBackdropScene = [...(backdrops ?? [])].reverse().find((b) => b.line <= activeGlobalLineIdx)?.scene;
+  const isInsertBackdrop = Boolean(activeBackdropScene?.insert);
   const backdropHasAltar = Boolean(
     activeBackdropScene &&
       (activeBackdropScene.set === "altar_room" ||
@@ -6314,6 +6303,8 @@ export const StickmanStage: React.FC<{
             )}
           </g>
 
+          {!isInsertBackdrop && (
+          <g>
           {crowdKind && (
             <StickCrowd
               kind={crowdKind}
@@ -6509,6 +6500,8 @@ export const StickmanStage: React.FC<{
               prevPose={(prevLineBeat?.third?.pose as StickPose | undefined) ?? "stand"}
               blend={poseBlend}
             />
+          )}
+          </g>
           )}
         </svg>
       </div>

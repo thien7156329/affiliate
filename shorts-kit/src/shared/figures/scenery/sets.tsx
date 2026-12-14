@@ -719,22 +719,36 @@ const HyacinthRaft: React.FC<{y: number; frame: number; seed: number; count?: nu
   </g>
 );
 
-/** Nipa palm frond cluster (bụi dừa nước miền Tây). */
+/** Lush Mekong nipa palm frond cluster (bụi dừa nước miền Tây uốn cong tự nhiên). */
 const NipaCluster: React.FC<{x: number; y: number; s?: number; frame: number; night: boolean}> = ({x, y, s = 1, frame, night}) => {
-  const sway = Math.sin(frame / 36 + x * 0.01) * 2.5;
-  const c1 = night ? "#112822" : "#26573a";
-  const c2 = night ? "#19382e" : "#346e49";
+  const sway = Math.sin(frame / 36 + x * 0.01) * 2.2;
+  const c1 = night ? "#122b23" : "#255839";
+  const c2 = night ? "#1c3e32" : "#34724a";
+  const rib = night ? "#0b1a15" : "#1c4029";
   return (
     <g transform={`translate(${x} ${y}) scale(${s}) rotate(${sway})`}>
-      {[-58, -32, -8, 16, 42, 64].map((deg, idx) => (
-        <path
-          key={deg}
-          d={`M 0 0 Q ${deg * 2.4} -140 ${deg * 3.8} -240 Q ${deg * 2.6} -110 14 0 Z`}
-          fill={idx % 2 === 0 ? c1 : c2}
-          stroke={LINE}
-          strokeWidth={3}
-        />
-      ))}
+      {[-62, -36, -12, 14, 38, 62].map((deg, idx) => {
+        const dx = deg * 4.1;
+        const h = idx === 2 || idx === 3 ? 255 : idx === 1 || idx === 4 ? 225 : 185;
+        return (
+          <g key={deg}>
+            <path
+              d={`M 0 0 Q ${dx * 0.48} ${-h * 0.82} ${dx} ${-h * 0.68} Q ${dx * 0.56} ${-h * 0.45} 12 0 Z`}
+              fill={idx % 2 === 0 ? c1 : c2}
+              stroke={LINE}
+              strokeWidth={3}
+            />
+            <path
+              d={`M 4 -4 Q ${dx * 0.5} ${-h * 0.66} ${dx * 0.94} ${-h * 0.67}`}
+              fill="none"
+              stroke={rib}
+              strokeWidth={3}
+              opacity={0.7}
+            />
+          </g>
+        );
+      })}
+      <ellipse cx={0} cy={4} rx={58} ry={16} fill={c1} stroke={LINE} strokeWidth={3} />
     </g>
   );
 };
@@ -749,7 +763,7 @@ const MekongCanal: SetFC = ({spec, frame, uid}) => {
   const reflColor = blood ? "#c83232" : night ? "#cfe4ff" : "#f5c57a";
   return (
     <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}ms`} />
+      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}ms`} noMoon={blood} />
       {/* distant Mekong tree line */}
       <path d={`M -40 ${waterTop} Q 260 450 540 490 T 1180 475 T 1960 495 V ${waterTop + 20} H -40 Z`} fill={night ? "#0e1c1a" : dusk ? "#2d282c" : "#2d5239"} />
       {/* canal water */}
@@ -768,8 +782,8 @@ const MekongCanal: SetFC = ({spec, frame, uid}) => {
         const x = ((i * 155 - frame * 0.9) % 2040 + 2040) % 2040 - 60;
         return <path key={i} d={`M ${x} ${waterTop + 40 + (i % 5) * 48} q 36 -8 72 0`} fill="none" stroke={reflColor} strokeWidth={3} opacity={0.22} />;
       })}
-      {/* upstream floating water hyacinths */}
-      <HyacinthRaft y={waterTop + 72} frame={frame} seed={spec.seed} count={10} night={night || dusk} />
+      {/* upstream floating water hyacinths — strictly inside canal water above the wooden pier */}
+      <HyacinthRaft y={waterTop + 56} frame={frame} seed={spec.seed} count={9} night={night || dusk} />
       {/* nipa palms framing both banks */}
       <NipaCluster x={90} y={waterTop + 130} s={1.15} frame={frame} night={night || dusk} />
       <NipaCluster x={290} y={waterTop + 95} s={0.85} frame={frame} night={night || dusk} />
@@ -792,7 +806,7 @@ const StiltHouse: SetFC = ({spec, frame, uid}) => {
   const waterY = 670;
   return (
     <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}sh`} />
+      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}sh`} noMoon={Boolean(spec.props?.includes("blood_moon"))} />
       <path d={`M -40 ${waterY} Q 340 570 760 610 T 1560 585 T 1960 610 V ${waterY + 20} H -40 Z`} fill={night ? "#0e1d1a" : "#2f533a"} />
       {/* dark canal water under the stilts */}
       <rect x={-40} y={waterY} width={2000} height={220} fill={night ? "#0d1b28" : dusk ? "#332938" : "#2c5a63"} />
@@ -857,10 +871,20 @@ const StiltInterior: SetFC = ({spec, frame, uid}) => {
         <Path d={`M -40 0 H 250 L ${270 + sway} 590 Q 140 540 80 610 L ${-55 + sway} 570 Z`} fill="#d8d4c8" opacity={0.42} sw={3} />
         <line x1={-40} y1={0} x2={250} y2={0} stroke="#523a28" strokeWidth={10} />
       </g>
-      {/* low wooden tea table & ceramic teapot */}
-      <Table x={1350} w={300} h={92} />
-      <circle cx={1460} cy={BASE - 114} r={22} fill="#8a6042" stroke={LINE} strokeWidth={3} />
-      <Box x={1515} y={BASE - 114} w={22} h={20} fill="#d9d1c0" r={4} />
+      {/* wooden ceiling beams + horizontal bamboo trim */}
+      <Box x={-40} y={0} w={2000} h={42} fill={night ? "#2b1e15" : "#4e3726"} />
+      {[320, 1600].map((bx) => <Box key={bx} x={bx - 16} y={40} w={32} h={BASE - 40} fill={night ? "#332419" : "#5a402c"} />)}
+      {/* low wooden tea table & detailed ceramic teapot + cups */}
+      <Table x={1350} w={320} h={94} />
+      <g transform={`translate(1465 ${BASE - 114})`}>
+        <ellipse cx={0} cy={4} rx={26} ry={20} fill="#7e4f34" stroke={LINE} strokeWidth={3} />
+        <path d="M 24 -2 Q 42 -12 40 -22" fill="none" stroke="#7e4f34" strokeWidth={7} strokeLinecap="round" />
+        <path d="M -24 -4 Q -42 -4 -40 8 Q -38 18 -22 12" fill="none" stroke={LINE} strokeWidth={5} />
+        <ellipse cx={0} cy={-16} rx={15} ry={6} fill="#966343" stroke={LINE} strokeWidth={3} />
+        <circle cx={0} cy={-24} r={5} fill="#966343" stroke={LINE} strokeWidth={2.5} />
+      </g>
+      <Box x={1532} y={BASE - 114} w={22} h={20} fill="#d9d1c0" r={4} />
+      <Box x={1566} y={BASE - 114} w={22} h={20} fill="#d9d1c0" r={4} />
       {/* warm oil lamp hanging from timber beam */}
       <HangLamp x={960} y={96} frame={frame} id={`${uid}si`} on={lampOn(spec)} />
     </g>
@@ -875,7 +899,7 @@ const KhmerPagoda: SetFC = ({spec, frame, uid}) => {
   const roof = night ? "#4a2420" : "#8f3829";
   return (
     <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}kp`} />
+      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}kp`} noMoon={Boolean(spec.props?.includes("blood_moon"))} />
       {/* tall sugar palms (cây thốt nốt) */}
       <Palm x={170} y={840} s={1.2} frame={frame} />
       <Palm x={1750} y={850} s={1.25} frame={frame} />
@@ -910,7 +934,7 @@ const SwampShrine: SetFC = ({spec, frame, uid}) => {
   const dusk = spec.time === "dusk";
   return (
     <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}ss`} />
+      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}ss`} noMoon={Boolean(spec.props?.includes("blood_moon"))} />
       {/* flooded marsh / reeds background */}
       <rect x={-40} y={620} width={2000} height={240} fill={night ? "#101e24" : dusk ? "#332c36" : "#3a5f5d"} />
       <NipaCluster x={150} y={760} s={1.05} frame={frame} night={night || dusk} />

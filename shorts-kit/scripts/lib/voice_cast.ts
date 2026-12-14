@@ -28,11 +28,11 @@ const POOL: Record<Region, Record<Gender, string[]>> = {
     f: ["Bích Ngọc", "Minh Thư", "Lan Anh", "Ngọc Linh", "Ngọc Hà", "Thanh Thảo", "Quỳnh Anh", "Trúc Ly", "Ngọc Huyền", "Đoan Trang", "Mai Anh"],
   },
   nam: {
-    m: ["Ông Tư Nam Bộ", "Tấn Phát", "Đức Trí", "Thái Sơn", "Hữu Nghĩa", "Quốc Bảo", "Hoàng Long", "Minh Khang", "Quang Sơn", "Thiền Tâm Đức", "Adam"],
+    m: ["Ông Tư Nam Bộ", "Tấn Phát", "Minh Khang", "Hoàng Long", "Đức Trí", "Hữu Nghĩa", "Quốc Bảo", "Quang Sơn", "Thiền Tâm Đức", "Adam"],
     f: ["Bích Ngọc", "Minh Thư", "Lan Anh", "Thục Đoan", "Út Tiền Giang", "Kim Thanh", "Mỹ Duyên", "Ngọc Hà", "Thanh Thảo", "Thùy Dung", "Mai Bé Phương"],
   },
   trung: {
-    m: ["Tấn Phát", "Cố Đô Huế", "Quang Sơn", "Thái Sơn", "Đức Trí", "Hữu Nghĩa"],
+    m: ["Tấn Phát", "Cố Đô Huế", "Quang Sơn", "Minh Khang", "Đức Trí", "Hữu Nghĩa"],
     f: ["Bích Ngọc", "Minh Thư", "Lan Anh", "Ngọc Trân", "Thục Đoan", "Mỹ Duyên"],
   },
 };
@@ -69,12 +69,12 @@ const ADULT_MID = words("má|mẹ|chú|bác|ba|bố|cha|tía|cô|dì|thím|mợ|
 const ROLE_POOLS_NAM: Record<Gender, Record<Age, string[]>> = {
   m: {
     elder: ["Ông Tư Nam Bộ", "Ông Ngoại Nam Bộ", "Thiền Tâm Đức", "Đức Trí", "Tấn Phát"],
-    adult: ["Tấn Phát", "Chú Nam Bộ", "Đức Trí", "Quang Sơn", "Thái Sơn", "Hữu Nghĩa"],
-    young: ["Thái Sơn", "Tấn Phát", "Minh Khang", "Hoàng Long", "Quốc Bảo", "Adam"],
-    child: ["Thái Sơn", "Adam", "Quốc Bảo"],
+    adult: ["Tấn Phát", "Chú Nam Bộ", "Đức Trí", "Quang Sơn", "Minh Khang", "Hữu Nghĩa"],
+    young: ["Minh Khang", "Hoàng Long", "Tấn Phát", "Quốc Bảo", "Adam"],
+    child: ["Minh Khang", "Quốc Bảo", "Adam"],
   },
   f: {
-    elder: ["Bà Ngoại Nam Bộ", "Kim Thanh", "Bích Ngọc", "Má Nam Bộ"],
+    elder: ["Bà Ngoại Trầm Ấm", "Cụ Bà Trầm Sâu", "Bà Ngoại Nam Bộ", "Kim Thanh", "Bích Ngọc", "Má Nam Bộ"],
     adult: ["Má Nam Bộ", "Bích Ngọc", "Lan Anh", "Thục Đoan", "Minh Thư"],
     young: ["Minh Thư", "Chị Nam Bộ", "Lan Anh", "Bích Ngọc", "Mỹ Duyên"],
     child: ["Mai Bé Phương", "Thùy Dung", "Minh Thư"],

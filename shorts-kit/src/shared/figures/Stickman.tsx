@@ -712,19 +712,16 @@ export const Stickman: React.FC<{
   const t = f * (pose === "run" || pose === "dribble_ball" ? 0.32 : isClimb ? 0.22 : pose === "walk" ? 0.22 : isDance ? 0.24 : 0.1);
   const kickSwing = isKick ? Math.sin(f * 0.24) : 0;
 
-  // Acted Idles & Speech Cadence:
-  // Multi-harmonic breathing, natural weight shifting, and phase-lagged follow-through so characters feel fluid & alive.
-  const talkCadence = talking
-    ? Math.sin(f * 0.23 + seed) * 2.1 + Math.sin(f * 0.37 + seed * 2) * 0.95
-    : 0;
+  // Smooth, grounded breathing & gentle speech cadence (low frequency, zero high-Hz jitter/vibration)
+  const talkCadence = talking ? Math.sin(f * 0.09 + seed) * 0.9 : 0;
   const breathe = talking
-    ? Math.sin(f * 0.11 + seed) * 2.1 + Math.sin(f * 0.22 + seed) * 0.45
-    : Math.sin(f * 0.065 + seed * 2) * 1.25 + Math.sin(f * 0.13 + seed) * 0.3;
+    ? Math.sin(f * 0.055 + seed) * 1.15
+    : Math.sin(f * 0.042 + seed * 2) * 0.8;
   const organicSway =
     !isSeated && !isKneel && !isLocomotion
-      ? Math.sin(f * 0.048 + seed * 1.7) * (talking ? 3.2 : 1.8) + Math.sin(f * 0.095 + seed) * (talking ? 1.1 : 0.45)
+      ? Math.sin(f * 0.032 + seed * 1.7) * (talking ? 1.5 : 0.9)
       : 0;
-  const neckFollowX = Math.sin(f * 0.048 + seed * 1.7 - 0.55) * (talking ? 2.4 : 1.2);
+  const neckFollowX = Math.sin(f * 0.032 + seed * 1.7 - 0.5) * (talking ? 1.1 : 0.6);
 
   // Walk/Run bob: 4-5% of height, lowest at foot contact (cos(2*t)), matching motion.md
   const walkPhase = ((f * (pose === "run" || pose === "dribble_ball" ? 0.048 : 0.036) + seed * 0.17) % 1 + 1) % 1;
@@ -852,16 +849,16 @@ export const Stickman: React.FC<{
       : pose === "laugh_belly"
         ? -12 + Math.sin(f * 0.35) * 4
         : talking
-          ? Math.sin(f * 0.22 + seed) * 3.8
+          ? Math.sin(f * 0.085 + seed) * 2.0
           : mood === "confused" || pose === "think"
-            ? -4.5 + Math.sin(f * 0.06 + seed) * 1.5
+            ? -4.0 + Math.sin(f * 0.04 + seed) * 1.0
             : mood === "shock"
-              ? eerie ? -7 + Math.sin(f * 0.5) * 0.8 : -3 // ghost stories: head jerks back with a slight tremble
+              ? eerie ? -5.5 + Math.sin(f * 0.08) * 0.6 : -3
               : eerie && mood === "sad"
-                ? 8 + Math.sin(f * 0.03 + seed) * 1.5 // head hung low
+                ? 7 + Math.sin(f * 0.03 + seed) * 1.0
                 : eerie && mood === "scheming"
-                  ? 5 + Math.sin(f * 0.04 + seed) * 2.5
-                  : Math.sin(f * 0.04 + seed * 3) * (eerie ? 2.6 : 1.2)); // never frozen: a slow, small sway
+                  ? 4.5 + Math.sin(f * 0.035 + seed) * 1.5
+                  : Math.sin(f * 0.032 + seed * 3) * (eerie ? 1.6 : 0.9));
 
   // Cycloid + 2-Bone Inverse Kinematics Leg Mechanics
   const strideW = pose === "run" || pose === "dribble_ball" ? 44 : 30;
@@ -961,13 +958,13 @@ export const Stickman: React.FC<{
   const lKneeY = lKneeRig ? lKneeRig[1] : isKneel ? -3 : isSeated ? -44 : isClimb ? hipY + 18 + lStep * 10 : pose === "crouch_inspect" ? -26 : isLocomotion ? lIK[1] : (hipY + lFootY) * 0.52;
   const rKneeY = rKneeRig ? rKneeRig[1] : isKneel ? -3 : isSeated ? -40 : isClimb ? hipY + 18 + rStep * 10 : pose === "crouch_inspect" ? -24 : isLocomotion ? rIK[1] : (hipY + rFootY) * 0.52;
 
-  // Arms & Hand Gestures (default 3/4 inward posture with gentle phase-lagged elbow/wrist follow-through)
-  const armSway = Math.sin(f * 0.075 + seed) * (talking ? 4.2 : 2.2);
-  const wristLag = Math.sin(f * 0.075 + seed - 0.55) * (talking ? 5.2 : 2.8);
-  let lElbow: [number, number] = [shX - 10 + armSway * 0.45, shY + 28 + Math.cos(f * 0.065 + seed) * 1.6];
-  let lHand: [number, number] = [shX + 14 + wristLag * 0.7, shY + 46 + Math.sin(f * 0.08 + seed) * 3.0];
-  let rElbow: [number, number] = [shX + 24 - armSway * 0.45, shY + 28 - Math.cos(f * 0.065 + seed) * 1.6];
-  let rHand: [number, number] = [shX + 36 - wristLag * 0.7, shY + 46 - Math.sin(f * 0.08 + seed) * 3.0];
+  // Arms & Hand Gestures (smooth, grounded slow motion — zero jitter)
+  const armSway = Math.sin(f * 0.045 + seed) * (talking ? 2.2 : 1.1);
+  const wristLag = Math.sin(f * 0.045 + seed - 0.5) * (talking ? 2.8 : 1.4);
+  let lElbow: [number, number] = [shX - 10 + armSway * 0.4, shY + 28 + Math.cos(f * 0.04 + seed) * 0.9];
+  let lHand: [number, number] = [shX + 14 + wristLag * 0.6, shY + 46 + Math.sin(f * 0.048 + seed) * 1.6];
+  let rElbow: [number, number] = [shX + 24 - armSway * 0.4, shY + 28 - Math.cos(f * 0.04 + seed) * 0.9];
+  let rHand: [number, number] = [shX + 36 - wristLag * 0.6, shY + 46 - Math.sin(f * 0.048 + seed) * 1.6];
   let lGesture: "open" | "point" | "chin" | "chest" | "grip" = "open";
   let rGesture: "open" | "point" | "chin" | "chest" | "grip" = "open";
   let lHandAngle = 18;
@@ -987,27 +984,27 @@ export const Stickman: React.FC<{
     rGesture = "grip";
     rHandAngle = -20;
   } else if (pose === "sit") {
-    // Seated at a table conversing: Speaker gestures naturally at chest/table level; Listener rests hands calmly or touches chin
-    lElbow = [shX - 16, shY + 28];
-    lHand = [shX + 16, shY + 36];
+    // Seated naturally: gentle conversational gesture when speaking, thoughtful chin/lap posture when listening
+    const gentleMove = Math.sin(f * 0.06 + seed) * 3.0;
+    lElbow = [shX - 14, shY + 28];
+    lHand = [shX + 18, shY + 38 + gentleMove * 0.35];
     lGesture = "open";
     lHandAngle = 10;
     if (talking) {
-      const talkG = Math.sin(f * 0.14) * 5;
       rElbow = [shX + 26, shY + 22];
-      rHand = [shX + 54 + talkG, shY + 14 - talkG * 0.5];
-      rGesture = prop !== "none" ? "grip" : "point";
+      rHand = [shX + 52 + gentleMove, shY + 14 - gentleMove * 0.45];
+      rGesture = prop !== "none" ? "grip" : "open";
       rHandAngle = -14;
-    } else if (mood === "shock" || mood === "confused" || mood === "scheming") {
-      rElbow = [shX + 30, shY + 24];
-      rHand = [headX + 16, headY + 34];
+    } else if (mood === "shock" || mood === "confused" || mood === "scheming" || mood === "sad") {
+      rElbow = [shX + 28, shY + 24];
+      rHand = [headX + 14, headY + 34 + gentleMove * 0.25];
       rGesture = "chin";
       rHandAngle = 0;
     } else {
-      rElbow = [shX + 20, shY + 28];
-      rHand = [shX + 34, shY + 36];
+      rElbow = [shX + 22, shY + 26];
+      rHand = [shX + 38 + gentleMove * 0.4, shY + 34 - gentleMove * 0.2];
       rGesture = "open";
-      rHandAngle = 5;
+      rHandAngle = 6;
     }
   } else if (pose === "sit_eat") {
     // Seated eating actual food (peach / seafood bowl): brings food right to mouth (headX + 20, headY + 22)
@@ -2065,17 +2062,19 @@ export const Stickman: React.FC<{
 
       {/* Character Body & Head (flipped horizontally when facing left) */}
       <g transform={`scale(${dir} 1)`} strokeLinecap="round" strokeLinejoin="round">
-        {/* 2D Cel-Shaded Comic Chair when seated at a table or desk */}
+        {/* Traditional wooden chair with backrest rails & crossbar stretcher when seated */}
         {(pose === "sit" || pose === "sit_eat" || pose === "sit_type") && (
           <g>
-            {/* Chair backrest */}
-            <rect x={-32} y={hipY - 56} width={10} height={62} rx={3} fill={look ? "#5A3720" : "#D97706"} stroke="#111827" strokeWidth={3.2} />
-            <rect x={-36} y={hipY - 62} width={28} height={18} rx={4} fill={look ? "#7A4A2A" : "#F59E0B"} stroke="#111827" strokeWidth={3.2} />
-            {/* Chair seat */}
-            <rect x={-32} y={hipY + 2} width={58} height={9} rx={3} fill={look ? "#7A4A2A" : "#F59E0B"} stroke="#111827" strokeWidth={3.2} />
-            {/* Chair legs */}
-            <rect x={-28} y={hipY + 11} width={8} height={Math.max(18, -hipY - 9)} fill={look ? "#5A3720" : "#B45309"} stroke="#111827" strokeWidth={2.8} />
-            <rect x={14} y={hipY + 11} width={8} height={Math.max(18, -hipY - 9)} fill={look ? "#5A3720" : "#B45309"} stroke="#111827" strokeWidth={2.8} />
+            {/* Back vertical post & contoured slats */}
+            <rect x={-34} y={hipY - 62} width={9} height={68} rx={3} fill={look ? "#5A3720" : "#B45309"} stroke="#111827" strokeWidth={2.8} />
+            <rect x={-36} y={hipY - 62} width={22} height={11} rx={3} fill={look ? "#7A4A2A" : "#D97706"} stroke="#111827" strokeWidth={2.6} />
+            <rect x={-34} y={hipY - 38} width={18} height={9} rx={2.5} fill={look ? "#7A4A2A" : "#D97706"} stroke="#111827" strokeWidth={2.4} />
+            {/* Seat cushion / wooden plank */}
+            <rect x={-34} y={hipY + 1} width={64} height={11} rx={4} fill={look ? "#7A4A2A" : "#F59E0B"} stroke="#111827" strokeWidth={2.8} />
+            {/* Chair legs + horizontal crossbar stretcher */}
+            <rect x={-29} y={hipY + 12} width={8} height={Math.max(18, -hipY - 10)} rx={2} fill={look ? "#4E2F1B" : "#92400E"} stroke="#111827" strokeWidth={2.6} />
+            <rect x={16} y={hipY + 12} width={8} height={Math.max(18, -hipY - 10)} rx={2} fill={look ? "#4E2F1B" : "#92400E"} stroke="#111827" strokeWidth={2.6} />
+            <rect x={-24} y={hipY + 26} width={44} height={6} rx={2} fill={look ? "#5A3720" : "#B45309"} stroke="#111827" strokeWidth={2.2} />
           </g>
         )}
 
@@ -2204,11 +2203,23 @@ export const Stickman: React.FC<{
                     {!look && <rect x={-34} y={hipY - 12} width={70} height={32} fill="#1E293B" stroke="#111827" strokeWidth={2.8} />}
                     {!look && <rect x={-34} y={hipY - 14} width={70} height={6} fill="#0F172A" />}
                     {!look && <rect x={2} y={hipY - 15} width={9} height={8} rx={1.5} fill="#FACC15" stroke="#111827" strokeWidth={1.8} />}
-                    {/* Button Placket & White Buttons */}
-                    <line x1={shX + 7} y1={shY + 8} x2={6} y2={hipY - 14} stroke="#E0F2FE" strokeWidth={5} />
-                    <circle cx={shX + 7} cy={shY + 19} r={2} fill="#FFFFFF" stroke="#111827" strokeWidth={1.4} />
-                    <circle cx={shX + 7} cy={shY + 31} r={2} fill="#FFFFFF" stroke="#111827" strokeWidth={1.4} />
-                    <circle cx={shX + 7} cy={shY + 43} r={2} fill="#FFFFFF" stroke="#111827" strokeWidth={1.4} />
+                    {/* Button Placket & White Buttons — aligned cleanly along the torso spine so it never drifts when leaning */}
+                    {(() => {
+                      const topX = shX + 6;
+                      const botX = 6;
+                      const topY = shY + 8;
+                      const botY = hipY - 12;
+                      const bx = (u: number) => topX + (botX - topX) * u;
+                      const by = (u: number) => topY + (botY - topY) * u;
+                      return (
+                        <>
+                          <line x1={topX} y1={topY} x2={botX} y2={botY} stroke="rgba(224,242,254,0.85)" strokeWidth={3.4} strokeLinecap="round" />
+                          {[0.22, 0.48, 0.74].map((u) => (
+                            <circle key={u} cx={bx(u)} cy={by(u)} r={1.9} fill="#FFFFFF" stroke="#111827" strokeWidth={1.3} />
+                          ))}
+                        </>
+                      );
+                    })()}
                     {/* Crisp White Folded Shirt Collar */}
                     <polygon
                       points={`${shX - 8},${shY - 2} ${shX + 1},${shY + 12} ${shX + 7},${shY + 5} ${shX + 13},${shY + 12} ${shX + 18},${shY - 2}`}
@@ -3123,11 +3134,10 @@ export const Stickman: React.FC<{
             <g>
               {outfit === "ao_dai" ? (
                 <>
-                  {/* one slim flowing panel to mid-calf; the side slit is a line, the white trousers show below the hem */}
-                  <path d={`M ${tx - 24} ${y0} L ${tx + 24} ${y0} Q 25 ${mid} ${25 + sw} ${hem} Q ${sw} ${hem + 5} ${-25 + sw} ${hem} Q -25 ${mid} ${tx - 24} ${y0} Z`} fill={fill} />
-                  <path d={`M ${tx - 24} ${y0} Q -25 ${mid} ${-25 + sw} ${hem} Q ${sw} ${hem + 5} ${25 + sw} ${hem} Q 25 ${mid} ${tx + 24} ${y0}`} fill="none" stroke={edge} strokeWidth={2.4} strokeLinejoin="round" />
-                  <path d={`M 18 ${hipY + 4} Q ${20 + sw * 0.5} ${mid + 8} ${21 + sw} ${hem}`} stroke="rgba(0,0,0,0.28)" strokeWidth={2} fill="none" />
-                  <path d={`M -6 ${hipY - 2} L ${-6 + sw * 0.6} ${hem + 2}`} stroke="rgba(255,255,255,0.18)" strokeWidth={3} />
+                  {/* Seamless flowing áo dài front panel aligned with tx (no waist cut-line seam or drifted stroke) */}
+                  <path d={`M ${tx - 22} ${y0} L ${tx + 22} ${y0} Q ${tx + 24} ${mid} ${tx + 24 + sw} ${hem} Q ${tx + sw} ${hem + 5} ${tx - 24 + sw} ${hem} Q ${tx - 24} ${mid} ${tx - 22} ${y0} Z`} fill={fill} />
+                  <path d={`M ${tx - 22} ${y0 + 16} Q ${tx - 24} ${mid} ${tx - 24 + sw} ${hem} Q ${tx + sw} ${hem + 5} ${tx + 24 + sw} ${hem} Q ${tx + 24} ${mid} ${tx + 22} ${y0 + 16}`} fill="none" stroke={edge} strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" />
+                  <path d={`M ${tx + 14} ${hipY + 6} Q ${tx + 16 + sw * 0.5} ${mid + 8} ${tx + 17 + sw} ${hem - 2}`} stroke="rgba(0,0,0,0.22)" strokeWidth={1.8} strokeLinecap="round" fill="none" />
                 </>
               ) : (
                 <>

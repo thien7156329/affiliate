@@ -224,12 +224,6 @@ export const VIENEU_VOICES: VoiceOption[] = [
     label: "⭐ Ngọc Trân — Nữ · Trung · Tự nhiên (VieNeu AI)",
   },
   {
-    id: "vieneu:Thái Sơn",
-    engine: "vieneu",
-    voice: "Thái Sơn",
-    label: "Thái Sơn — Nam · Nam · Kể chuyện (VieNeu AI)",
-  },
-  {
     id: "vieneu:Thục Đoan",
     engine: "vieneu",
     voice: "Thục Đoan",
@@ -265,6 +259,18 @@ export const VIENEU_VOICES: VoiceOption[] = [
     engine: "vieneu",
     voice: "Ông Tư Nam Bộ",
     label: "⭐ [Đã duyệt] Ông Tư Nam Bộ — Nam lớn tuổi · Trầm ấm Nam Bộ (Vai các ông)",
+  },
+  {
+    id: "vieneu:Bà Ngoại Trầm Ấm",
+    engine: "vieneu",
+    voice: "Bà Ngoại Trầm Ấm",
+    label: "⭐ [Train Mới] Bà Ngoại Trầm Ấm — Nữ lớn tuổi trầm ấm · Nhịp chậm (Vai bà ngoại/cụ bà)",
+  },
+  {
+    id: "vieneu:Cụ Bà Trầm Sâu",
+    engine: "vieneu",
+    voice: "Cụ Bà Trầm Sâu",
+    label: "⭐ [Train Mới] Cụ Bà Trầm Sâu — Nữ lớn tuổi trầm sâu · Ấm áp",
   },
   {
     id: "vieneu:Minh Khang",
