@@ -189,7 +189,7 @@ export const Cloud: React.FC<{x: number; y: number; s?: number; opacity?: number
 );
 
 /** Sky of the time of day with sun / moon, drifting clouds or stars. */
-export const Sky: React.FC<{time: string; frame: number; seed: number; id: string}> = ({time, frame, seed, id}) => {
+export const Sky: React.FC<{time: string; frame: number; seed: number; id: string; noMoon?: boolean}> = ({time, frame, seed, id, noMoon}) => {
   const [a, b] = time === "night" ? ["#0b1030", "#273a68"] : time === "dusk" ? ["#a8432f", "#f2ab63"] : ["#6fb8e6", "#d8f0f7"];
   return (
     <g>
@@ -203,8 +203,12 @@ export const Sky: React.FC<{time: string; frame: number; seed: number; id: strin
           {Array.from({length: 70}, (_, i) => (
             <circle key={i} cx={rnd(seed, `sx${i}`) * 1920} cy={rnd(seed, `sy${i}`) * 480} r={1 + rnd(seed, `sr${i}`) * 2} fill="#fff" opacity={0.35 + 0.35 * Math.sin(frame / 22 + i)} />
           ))}
-          <Glow id={`${id}m`} x={1520} y={170} r={190} color="#dfe6ff" opacity={0.35} />
-          <circle cx={1520} cy={170} r={52} fill="#f2eed9" />
+          {!noMoon && (
+            <>
+              <Glow id={`${id}m`} x={1520} y={170} r={190} color="#dfe6ff" opacity={0.35} />
+              <circle cx={1520} cy={170} r={52} fill="#f2eed9" />
+            </>
+          )}
         </g>
       ) : (
         <g>

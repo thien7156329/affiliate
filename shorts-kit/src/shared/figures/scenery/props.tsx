@@ -71,13 +71,11 @@ const Coffin: React.FC<{x: number; y: number}> = ({x, y}) => (
   </g>
 );
 
-/** A featureless person-shaped shadow: something standing there. */
+/** Subtle ethereal mist figure (replaces cartoonish black cutout with white dot eyes). */
 export const Shade: React.FC<{x: number; y: number; s?: number; frame: number; phase?: number}> = ({x, y, s = 1, frame, phase = 0}) => (
-  <g transform={`translate(${x} ${y + Math.sin(frame / 26 + phase) * 4}) scale(${s})`} fill="#11131c" opacity={0.52 + 0.12 * Math.sin(frame / 19 + phase)}>
-    <circle cx={0} cy={-262} r={52} />
-    <path d="M -44 -204 Q 0 -222 44 -204 L 66 -64 L 40 -58 L 30 -130 L 34 0 H 8 L 0 -80 L -8 0 H -34 L -30 -130 L -40 -58 L -66 -64 Z" />
-    <circle cx={-18} cy={-266} r={6} fill="#cfd8ee" />
-    <circle cx={18} cy={-266} r={6} fill="#cfd8ee" />
+  <g transform={`translate(${x} ${y + Math.sin(frame / 42 + phase) * 3}) scale(${s})`} opacity={0.26 + 0.06 * Math.sin(frame / 30 + phase)}>
+    <ellipse cx={0} cy={-150} rx={58} ry={145} fill="#0c111b" style={{filter: "blur(14px)"}} />
+    <ellipse cx={0} cy={-245} rx={34} ry={40} fill="#141c2b" style={{filter: "blur(6px)"}} />
   </g>
 );
 
@@ -298,20 +296,22 @@ export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, ui
     case "blood_moon":
       return (
         <g>
-          <Glow id={`${uid}bm`} x={1480} y={190} r={340} color="#d92b2b" opacity={0.55} />
-          <circle cx={1480} cy={190} r={78} fill="#b82424" stroke="#ff7a7a" strokeWidth={4} opacity={0.92} />
-          <circle cx={1460} cy={175} r={18} fill="#8a1818" opacity={0.45} />
-          <circle cx={1505} cy={210} r={12} fill="#8a1818" opacity={0.4} />
+          {/* Placed in the open upper-left sky so it never overlaps the right-side kapok tree canopy or default sky moon */}
+          <Glow id={`${uid}bm`} x={360} y={175} r={340} color="#d92b2b" opacity={0.58} />
+          <circle cx={360} cy={175} r={76} fill="#b82424" stroke="#ff7a7a" strokeWidth={4} opacity={0.94} />
+          <circle cx={340} cy={160} r={18} fill="#8a1818" opacity={0.45} />
+          <circle cx={386} cy={196} r={12} fill="#8a1818" opacity={0.4} />
           <rect x={-60} y={-60} width={2040} height={1200} fill="#7a1014" opacity={0.14} style={{mixBlendMode: "multiply"}} />
         </g>
       );
     case "hyacinths":
       return (
         <g>
+          {/* Keep floating water hyacinths strictly on the canal surface (y=615..730), never on top of the wooden pier */}
           {Array.from({length: 7}, (_, i) => {
             const span = 2160;
             const x = ((i * 310 - frame * (0.8 + (i % 2) * 0.25)) % span + span) % span - 120;
-            const y = 735 + (i % 3) * 28 + Math.sin(frame / 22 + i) * 4;
+            const y = 620 + (i % 3) * 42 + Math.sin(frame / 22 + i) * 4;
             return (
               <g key={i} transform={`translate(${x} ${y})`}>
                 <ellipse cx={0} cy={8} rx={48} ry={14} fill="#1f4d3a" stroke={LINE} strokeWidth={3} />
@@ -414,12 +414,13 @@ const INSERT_ART: Record<InsertKind, React.FC<P>> = {
     );
   },
   letter: ({spec}) => {
-    const lines = wrap(spec.label || "", 22, 5);
+    const fallbackText = "Thịt máu — Một mạng sống. Đứa con không tên sẽ trở lại tìm máu mình.";
+    const lines = wrap(spec.label?.trim() || fallbackText, 22, 6);
     return (
-      <g transform="rotate(-3 960 480)">
-        <Box x={660} y={110} w={600} h={740} fill="#f3ead2" r={8} />
-        {lines.map((l, i) => <text key={i} x={960} y={240 + i * 74} textAnchor="middle" fontSize={44} fontStyle="italic" fill="#2f3a66" fontFamily={FONT}>{l}</text>)}
-        <Scribble x={730} y={lines.length ? 250 + lines.length * 74 : 220} w={460} n={lines.length ? 7 - Math.min(5, lines.length) + 2 : 11} seed={spec.seed} />
+      <g transform="rotate(-2.5 960 480)">
+        <Box x={640} y={110} w={640} h={740} fill="#f3ead2" r={8} />
+        <line x1={700} y1={180} x2={1220} y2={180} stroke="#b8322c" strokeWidth={3} opacity={0.45} />
+        {lines.map((l, i) => <text key={i} x={960} y={260 + i * 74} textAnchor="middle" fontSize={40} fontStyle="italic" fontWeight={600} fill="#5c1b1b" fontFamily={FONT}>{l}</text>)}
       </g>
     );
   },
@@ -470,13 +471,16 @@ const INSERT_ART: Record<InsertKind, React.FC<P>> = {
       <IncenseBowl x={960} y={780} frame={frame} s={4.6} />
     </g>
   ),
-  oil_lamp: ({frame, uid}) => (
+  oil_lamp: ({spec, frame, uid}) => (
     <g>
       <Glow id={`${uid}ol`} x={960} y={360} r={620} opacity={0.6} />
-      <Path d="M 820 800 H 1100 L 1060 730 H 860 Z" fill="#8a6a2e" />
-      <Path d="M 850 730 Q 800 620 900 580 H 1020 Q 1120 620 1070 730 Z" fill="#b58c3c" />
-      <Path d="M 900 580 Q 840 450 930 300 H 990 Q 1080 450 1020 580 Z" fill="#dfeaf0" opacity={0.55} />
-      <Flame x={960} y={540} s={3} frame={frame} />
+      <Path d="M 820 790 H 1100 L 1060 720 H 860 Z" fill="#8a6a2e" />
+      <Path d="M 850 720 Q 800 610 900 570 H 1020 Q 1120 610 1070 720 Z" fill="#b58c3c" />
+      <Path d="M 900 570 Q 840 440 930 290 H 990 Q 1080 440 1020 570 Z" fill="#dfeaf0" opacity={0.55} />
+      <Flame x={960} y={530} s={3} frame={frame} />
+      <text x={960} y={870} textAnchor="middle" fontSize={44} fontStyle="italic" fontWeight={700} fill="#f5e7c8" fontFamily={FONT} opacity={0.9}>
+        {(spec.label || "Đèn dầu leo lét trong đêm").slice(0, 42)}
+      </text>
     </g>
   ),
   door: ({frame, uid}) => {

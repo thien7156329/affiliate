@@ -58,7 +58,7 @@ export const StickCrowd: React.FC<{
   eerie?: boolean;
 }> = ({kind = "village", count = 6, width, floorY, scale, frame, clear, eerie = true}) => {
   const cast = CASTS[kind] ?? CASTS.village;
-  const capped = Math.max(2, Math.min(6, count));
+  const capped = Math.max(2, Math.min(4, count));
 
   // Define safe walkable left & right flanking zones outside the main cast's clear band
   const clearL = clear ? Math.max(260, clear[0]) : width * 0.34;
@@ -97,14 +97,16 @@ export const StickCrowd: React.FC<{
       {slots.map((sl) => {
         const p = cast[sl.idx % cast.length];
         const j = hash(`${kind}-g-${sl.idx}`);
+        const crowdPoses = ["bow_respect", "think", "stand", "explain"] as const;
+        const crowdMoods = kind === "funeral" ? (["sad", "sad", "serious"] as const) : (["sad", "confused", "serious", "shock"] as const);
         return (
           <Stickman
             key={sl.idx}
             x={sl.x}
             y={sl.y}
             scale={sl.s}
-            pose="stand"
-            mood={kind === "funeral" ? "sad" : j < 0.7 ? "serious" : "sad"}
+            pose={crowdPoses[sl.idx % crowdPoses.length]}
+            mood={crowdMoods[sl.idx % crowdMoods.length]}
             storyLook
             eerie={eerie}
             moodFx={false}

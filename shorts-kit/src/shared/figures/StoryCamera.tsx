@@ -64,10 +64,9 @@ const NotePage: React.FC<{note: StoryNote; reveal: number; opacity: number; widt
   );
 };
 
-/** Shot sizes. Base wide overscan (1.06) gives clean headroom for cinematic pans without exposing black edges. */
-const SCALE = {wide: 1.06, medium: 1.46, closeup: 1.88} as const;
-// Smooth cinematic glide (~0.73 s at 30 fps) between shots instead of jarring 3-frame snaps.
-const EASE = 22;
+/** Constant tiny overscan (1.024) — NO zoom-in/closeup cropping, silky continuous global drift only. */
+const BASE_OVERSCAN = 1.024;
+const EASE = 24;
 
 /** Face position of each slot as a fraction of the frame (portrait / landscape stage layouts). */
 const TARGET = {
@@ -124,8 +123,7 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
   };
   const lineLen = Math.max(1, Math.round(((voice.lines[g]?.end ?? 0) - (voice.lines[g]?.start ?? 0)) * fps));
   const lineP = Math.min(1, Math.max(0, (f - lineStart) / lineLen));
-  const scaleOf = (c: Cam, p: number) =>
-    c === "wide" ? 1 : c === "push" ? 1 + 0.1 * p : c.startsWith("medium") ? SCALE.medium : SCALE.closeup;
+  const scaleOf = (_c: Cam, _p: number) => BASE_OVERSCAN;
   const actOf = (gi: number) => acts.find((a) => a.id === voice.lines[gi]?.scene);
   const originOf = (c: Cam, gi: number): readonly number[] => {
     if (c === "wide") return [0.5, 0.5];
@@ -149,36 +147,9 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
     if ([b?.left, b?.right, (b as any)?.third].some((p: any) => p && !p.hidden && (p.pose === "lie_bed" || p.pose === "sit_bed" || p.pose === "lie_ground"))) return "wide";
     return low && c.startsWith("medium") ? "wide" : c;
   };
-  const c0 = keepFeet(prev, camOf(prev));
-  const c1 = keepFeet(now, camOf(now));
-  // Smooth ease-in-out for shot transitions + per-line Ken Burns pan / dolly motion
   const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   const camE = easeInOut(k);
   const lpSmooth = easeInOut(lineP);
-
-  // Alternate cinematic camera moves across wide lines: pan L->R, dolly-in, pan R->L, dolly-out
-  const movePattern = g % 4;
-  const wideScale =
-    movePattern === 1
-      ? SCALE.wide + 0.075 * lpSmooth // smooth dolly-in
-      : movePattern === 3
-        ? SCALE.wide + 0.07 * (1 - lpSmooth) // smooth dolly-out
-        : SCALE.wide + 0.03 * lpSmooth; // gentle push during horizontal pan
-  const shotScale = (c: Cam, p: number) =>
-    c === "wide"
-      ? wideScale
-      : c === "push"
-        ? SCALE.wide + 0.12 * easeInOut(p)
-        : (c.startsWith("medium") ? SCALE.medium : SCALE.closeup) * (1 + 0.035 * easeInOut(p));
-
-  const s0 = c0 === "wide" ? SCALE.wide : c0 === "push" ? SCALE.wide + 0.1 : c0.startsWith("medium") ? SCALE.medium : SCALE.closeup;
-  const s1 = shotScale(c1, lineP);
-  const s = s0 + (s1 - s0) * camE;
-
-  const o0 = originOf(c0, g - 1);
-  const o1 = originOf(c1, g);
-  const ox = o0[0] + (o1[0] - o0[0]) * camE;
-  const oy = o0[1] + (o1[1] - o0[1]) * camE;
 
   // Grade follows tension, smoothed between lines.
   const ten0 = Math.max(0, Math.min(3, Number(prev?.tension) || 0));
@@ -186,39 +157,32 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
   const ten = (ten0 + (ten1 - ten0) * camE) / 3;
   const filter = ten > 0.01 ? `saturate(${1 - 0.45 * ten}) brightness(${1 - 0.3 * ten}) sepia(${0.35 * ten}) contrast(${1 + 0.08 * ten})` : undefined;
 
-  // Cinematic pan + Steadicam handheld float + Dutch tilt on high tension + stinger micro-shake
-  const panDir = movePattern === 0 ? 1 : movePattern === 2 ? -1 : 0;
-  const rawPanX =
-    c1 === "wide" && panDir !== 0
-      ? panDir * (lpSmooth - 0.5) * width * 0.038
-      : c1.endsWith("_left")
-        ? width * 0.012 * (lpSmooth - 0.5)
-        : c1.endsWith("_right")
-          ? -width * 0.012 * (lpSmooth - 0.5)
-          : 0;
-  const floatAmp = 3.2 + ten * 4.5;
-  const floatX = Math.sin(t * 0.72) * floatAmp + Math.sin(t * 1.65) * (floatAmp * 0.35);
-  const floatY = Math.cos(t * 0.58) * (floatAmp * 0.65) + Math.sin(t * 1.35) * (floatAmp * 0.25);
+  // Zoom & per-line pan jumps disabled: ONE silky continuous global drift so camera NEVER snaps or crops UI.
+  void prev;
+  void layout;
+  void camOf;
+  void scaleOf;
+  void originOf;
+  void keepFeet;
+  void e;
+  void lpSmooth;
+  const floatX = Math.sin(t * 0.14) * 14 + Math.sin(t * 0.31) * 3;
+  const floatY = Math.cos(t * 0.11) * 4;
 
-  // Brief impact camera shake on horror stingers / tension === 3 line starts
-  const isStinger = ten1 >= 3 || (now as any)?.sfx === "stinger";
+  // Gentle impact micro-shake only on explicit stingers
+  const isStinger = (now as any)?.sfx === "stinger";
   const fSinceStart = Math.max(0, f - lineStart);
-  const shakeEnv = isStinger && fSinceStart < 16 ? Math.pow(1 - fSinceStart / 16, 2) : 0;
-  const shakeX = shakeEnv * Math.sin(f * 2.7) * 11;
-  const shakeY = shakeEnv * Math.cos(f * 3.1) * 7;
+  const shakeEnv = isStinger && fSinceStart < 12 ? Math.pow(1 - fSinceStart / 12, 2) : 0;
+  const shakeX = shakeEnv * Math.sin(f * 2.4) * 6;
+  const shakeY = shakeEnv * Math.cos(f * 2.8) * 3.5;
 
-  // Subtle Dutch angle during eerie high-tension moments (needs small extra scale headroom so corners never clip)
-  const dutchDeg = ten > 0.55 ? Math.sin(t * 0.35 + g) * (ten - 0.55) * 2.2 : 0;
-  const tiltPad = Math.abs(dutchDeg) > 0.05 ? 1.028 : 1;
-  const finalScale = s * tiltPad;
-
-  // Clamp total translation strictly inside overscan margin so edges NEVER show black borders
-  const maxTx = Math.max(0, ((finalScale - 1) * width) * Math.min(ox, 1 - ox) - 6);
-  const maxTy = Math.max(0, ((finalScale - 1) * height) * Math.min(oy, 1 - oy) - 6);
+  const finalScale = BASE_OVERSCAN;
+  const maxTx = Math.max(0, ((finalScale - 1) * width) * 0.5 - 4);
+  const maxTy = Math.max(0, ((finalScale - 1) * height) * 0.5 - 4);
   const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
-  const tx = clamp(rawPanX + floatX + shakeX, maxTx);
+  const tx = clamp(floatX + shakeX, maxTx);
   const ty = clamp(floatY + shakeY, maxTy);
-  const camTransform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${finalScale.toFixed(4)}) rotate(${dutchDeg.toFixed(3)}deg)`;
+  const camTransform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${finalScale.toFixed(4)})`;
 
   const card = now?.card;
   const lineEnd = Math.round((voice.lines[g]?.end ?? 0) * fps);
@@ -229,30 +193,17 @@ export const StoryCamera: React.FC<{acts: StickmanSceneAct[]; voice: Voice; chil
 
   return (
     <AbsoluteFill style={{overflow: "hidden"}}>
-      <AbsoluteFill style={{transform: camTransform, transformOrigin: `${ox * 100}% ${oy * 100}%`, filter}}>{children}</AbsoluteFill>
+      <AbsoluteFill style={{transform: camTransform, transformOrigin: "50% 50%", filter}}>{children}</AbsoluteFill>
       {(() => {
         const where = (now as any)?.shadow as "left" | "right" | "back" | undefined;
         if (!where) return null;
         const was = (prev as any)?.shadow === where;
         const o = was ? 1 : interpolate(f, [lineStart, lineStart + 26], [0, 1], {extrapolateLeft: "clamp", extrapolateRight: "clamp"});
-        const h = height * (where === "back" ? 0.46 : 0.66);
-        const w = h * 0.42;
-        const cx = width * (where === "left" ? 0.13 : where === "right" ? 0.87 : 0.62);
-        const bottom = height * (where === "back" ? 0.8 : 0.92);
-        const sway = Math.sin(t * 0.9) * 6;
-        const eyes = 0.55 + 0.45 * Math.max(0, Math.sin(t * 1.7));
+        // Soft atmospheric shadow vignette only (removed goofy cartoon black silhouette + white dot eyes)
+        const cxPct = where === "left" ? 14 : where === "right" ? 86 : 58;
         return (
-          <AbsoluteFill style={{opacity: o, pointerEvents: "none"}}>
-            <AbsoluteFill style={{background: `radial-gradient(ellipse at ${(cx / width) * 100}% 60%, rgba(0,0,0,0.55) 0%, rgba(4,8,14,0.28) 38%, rgba(4,8,14,0.12) 100%)`}} />
-            <svg width={width} height={height} style={{position: "absolute", left: 0, top: 0}}>
-              <g transform={`translate(${cx + sway} ${bottom - h}) scale(${w / 100} ${h / 238})`} opacity={where === "back" ? 0.78 : 0.9}>
-                <path d="M 50 4 C 20 4 18 36 20 62 C 22 92 8 130 4 176 C 2 204 -2 226 6 236 L 26 226 L 40 238 L 52 224 L 66 238 L 78 226 L 96 236 C 102 220 96 198 94 176 C 90 130 78 92 80 62 C 82 36 80 4 50 4 Z" fill="#05070C" style={{filter: "blur(2px)"}} />
-                <ellipse cx={50} cy={44} rx={17} ry={22} fill="#0D121C" />
-                <path d="M 33 30 C 30 70 36 100 30 128 M 67 30 C 70 70 64 100 70 128 M 46 20 C 40 50 44 78 40 96" stroke="#05070C" strokeWidth={9} fill="none" strokeLinecap="round" />
-                <circle cx={44} cy={42} r={2.6} fill="#E8F4FF" opacity={eyes} style={{filter: "drop-shadow(0 0 5px #BFE3FF)"}} />
-                <circle cx={57} cy={42} r={2.6} fill="#E8F4FF" opacity={eyes} style={{filter: "drop-shadow(0 0 5px #BFE3FF)"}} />
-              </g>
-            </svg>
+          <AbsoluteFill style={{opacity: o * 0.55, pointerEvents: "none"}}>
+            <AbsoluteFill style={{background: `radial-gradient(ellipse at ${cxPct}% 58%, rgba(4,8,16,0.52) 0%, rgba(4,8,16,0.18) 38%, rgba(4,8,16,0) 72%)`}} />
           </AbsoluteFill>
         );
       })()}
