@@ -2200,15 +2200,6 @@ export function buildVeoScenePrompt(
             : "Render ONE continuous borderless high-fidelity cinematic 3D 9:16 vertical shot strictly following the Scene Prompt below:",
     );
   }
-  // Opening pace: Veo used to snap from the previous scene's framing (Image 1) into the
-  // storyboard framing with a fast zoom in the first second. Ask for a slow, eased opening.
-  // Written positively (VEO-LESSONS: Veo follows descriptions of what IS there).
-  const openingPace = hasPrevFrame
-    ? "Camera pace: open on a framing close to Image 1 and ease in slowly over the first 2-3 seconds; any push-in or zoom stays slow and gradual, a small framing change across the whole clip."
-    : "Camera pace: ease in slowly over the first 2-3 seconds; any push-in or zoom stays slow and gradual, a small framing change across the whole clip.";
-  sections[0] = sections[0].endsWith("Scene Prompt:")
-    ? sections[0].replace(/Scene Prompt:$/, `${openingPace} Scene Prompt:`)
-    : `${openingPace} ${sections[0]}`;
   const knownUploads = (hasPrevFrame ? 1 : 0) + (hasStoryboard ? 1 : 0);
   if ((uploadContext?.totalUploaded ?? 0) > knownUploads && knownUploads > 0) {
     sections.push(

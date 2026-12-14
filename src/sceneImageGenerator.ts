@@ -78,10 +78,7 @@ export async function downloadLocalCopy(
   if (fs.existsSync(imageUrl)) return imageUrl;
 
   try {
-    const urlHash = createHash("sha1")
-      .update(imageUrl)
-      .digest("hex")
-      .slice(0, 10);
+    const urlHash = createHash("sha1").update(imageUrl).digest("hex").slice(0, 10);
     for (const cachedExt of ["jpg", "png", "webp"]) {
       const cachedPath = path.join(tempDir, `orig_ref_${urlHash}.${cachedExt}`);
       if (fs.existsSync(cachedPath) && fs.statSync(cachedPath).size > 1000) {
@@ -1809,9 +1806,7 @@ async function selectSmartOriginalRefsForScene(
         `Return ONLY a JSON array: [{"file":"<exact basename>","type":"character"|"setting"|"prop","label":"<short 2-5 word label>","keywords":["<10-15 lowercase English AND Vietnamese keywords describing subject, species, outfit, place, objects>"]}]`;
       const userPrompt =
         `Inspect these ${fileList.length} image files in "${outputDir}" (use your file reading tool on each image):\n` +
-        fileList
-          .map((f, i) => `${i + 1}. ${path.join(outputDir, f)}`)
-          .join("\n");
+        fileList.map((f, i) => `${i + 1}. ${path.join(outputDir, f)}`).join("\n");
 
       const candidateModels = [
         GEMINI_NEON_MODEL,

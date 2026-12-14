@@ -2672,13 +2672,21 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                       boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
                     }}
                   >
-                    {studioVideoSrc(detailData) ? (
+                    {detailData.files?.uploadMp4 || detailData.files?.draftMp4 || detailData.remoteVideoUrl || detailData.dbVideo?.s3_url ? (
                       <video
                         ref={setDetailVideoEl}
                         controls
                         preload="metadata"
-                        src={studioVideoSrc(detailData)!}
-                        poster={studioCoverSrc(detailData)}
+                        src={
+                          detailData.files?.uploadMp4 || detailData.files?.draftMp4
+                            ? `/api/shorts-studio/file/${detailData.files.uploadMp4 || detailData.files.draftMp4}?v=${detailData._cacheKey || 1}`
+                            : (detailData.remoteVideoUrl || detailData.dbVideo?.s3_url)
+                        }
+                        poster={
+                          detailData.files?.coverJpg
+                            ? `/api/shorts-studio/file/${detailData.files.coverJpg}?v=${detailData._cacheKey || 1}`
+                            : (detailData.remoteCoverUrl || detailData.dbVideo?.thumbnail_url || undefined)
+                        }
                         style={{
                           width: '100%',
                           aspectRatio:

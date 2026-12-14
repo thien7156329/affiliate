@@ -145,13 +145,6 @@ Script writer + auditor prompts in `src/promptGenerator.ts` (`generatePromptsWit
   then throws). Writer = Claude → Neon → Carbon → Argon, then a clear error. `callAuditor` = Neon → Carbon → Argon,
   then throws `AuditorUnavailableError`; the debate skips review for the rest of the run ("Kiểm tra tự động") and
   only the code story gate applies. No Codex Terra / GLM-5 reviewer.
-  2026-12-16: last traces gone — `@aws-sdk/client-bedrock-runtime` uninstalled, `server.ts` no longer reads
-  `AWS_BEARER_TOKEN_BEDROCK` (the crawl caption rewrite / regen call `callGeminiText` with no key check).
-- **ChromeAuto window parking** (2026-12-17): `getRightSideBounds()` (veoAutomation.ts) now parks the window past the
-  right edge of the right-most monitor; every job tab (`ensureWindowOffscreen`) and the "🙈 Ẩn Chrome" button
-  (`/api/chrome/hide`) use it. macOS clamps it so a ~40px strip stays visible — it cannot go fully off-screen.
-  Never minimize it (breaks Gemini image loading). CDP `setWindowBounds` has no `right`/`bottom` (the old `right: 2100`
-  was silently ignored).
 - **AGY model list changed (2026-12-11)**: only "Gemini 4 Hydrogen (Low|Medium|High|XHigh)" is offered; Neon / Carbon /
   Argon / Claude ids fail with "invalid model selection". `callAgy` (`src/agyClient.ts`) remaps a refused Gemini id to
   the offered model of the same effort (cached per process) and labels show the real model (`resolvedAgyModel`).

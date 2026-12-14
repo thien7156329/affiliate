@@ -4934,9 +4934,9 @@ app.post("/api/prompts/consensus-stream", async (req: any, res: any) => {
           : "";
       const detailedDirective =
         `[CHẾ ĐỘ FLOW CHI TIẾT ĐIỆN ẢNH — ULTRA-DETAILED CINEMATIC MODE]\n` +
-        `1. MỖI CẢNH CHỈ 1 NHỊP HÀNH ĐỘNG (MICRO-BEAT): Không nhồi nhét nhiều diễn biến vào 1 cảnh 8–10 giây. Hãy dành đủ thời lượng cho từng cú máy: toàn cảnh trên cao (bird's-eye / aerial establishing shot), lia máy cận cảnh từng nhân vật (tracking / panning shot), đặc tả cận cảnh đạo cụ & lễ vật (close-up insert shot), và biểu cảm phản ứng (reaction shot).\n` +
+        `1. MỖI CẢNH CHỈ 1 NHỊP HÀNH ĐỘNG (MICRO-BEAT): Không nhồi nhét nhiều diễn biến vào 1 cảnh 8 giây. Hãy dành đủ thời lượng cho từng cú máy: toàn cảnh trên cao (bird's-eye / aerial establishing shot), lia máy cận cảnh từng nhân vật (tracking / panning shot), đặc tả cận cảnh đạo cụ & lễ vật (close-up insert shot), và biểu cảm phản ứng (reaction shot).\n` +
         `2. ĐẶC TẢ SÂU CHI TIẾT & ĐẠO CỤ NHẤT QUÁN: Mô tả cụ thể chất liệu, ánh sáng, tiền cảnh/trung cảnh/hậu cảnh, trang phục và MỌI đạo cụ đặc trưng của từng nhân vật trong mọi cảnh họ xuất hiện (không bỏ sót hay tự ý đổi đạo cụ).\n` +
-        `3. CHUYỂN CẢNH MƯỢT MÀ: Giữ mạch không gian, hướng di chuyển và vị trí nhân vật khớp 100% giữa cảnh trước và cảnh sau. Mọi cú đẩy máy / zoom đều chậm, từ từ, vào nhẹ trong 2-3 giây đầu và chỉ đổi khung vừa phải trong cả cảnh (kể cả cảnh 1); muốn từ toàn cảnh vào cận nhân vật thì tách sang cảnh sau.` +
+        `3. CHUYỂN CẢNH MƯỢT MÀ: Giữ mạch không gian, hướng di chuyển và vị trí nhân vật khớp 100% giữa cảnh trước và cảnh sau.` +
         breakdownBlock;
       effectiveUserFeedback = effectiveUserFeedback
         ? `${detailedDirective}\n\n[GÓP Ý THÊM CỦA NGƯỜI DÙNG]:\n${effectiveUserFeedback}`

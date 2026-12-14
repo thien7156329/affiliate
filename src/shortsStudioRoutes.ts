@@ -506,11 +506,18 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       const format = String(req.query.format || "short");
       const [dbList, jobs, voices] = await Promise.all([deps.loadMetadata(), listJobsSafe(), getVoices()]);
       const running = new Set(jobs.filter((j) => j.status === "running" || j.status === "review").map((j) => j.videoId));
-      const localIds = listStudioIds();
-      const videos = [
-        ...localIds.map((id) => buildEntry(id, dbList, running)),
-        ...remoteOnlyEntries(dbList, new Set(localIds)),
-      ]
+      const localIds = new Set(listStudioIds());
+      const localEntries = Array.from(localIds).map((id) => buildEntry(id, dbList, running));
+      const seenRemote = new Set<string>();
+      const remoteEntries: any[] = [];
+      for (const v of dbList) {
+        if (!isStudioVideo(v)) continue;
+        const sid = String(v.shorts_id || String(v.id || "").replace(/^(long_|shorts_)/, ""));
+        if (!sid || localIds.has(sid) || seenRemote.has(sid)) continue;
+        seenRemote.add(sid);
+        remoteEntries.push(buildRemoteEntry(v));
+      }
+      const videos = [...localEntries, ...remoteEntries]
         .filter((v) => (format === "long" ? v.aspectRatio === "16:9" : v.aspectRatio !== "16:9"))
         .sort((a, b) => b.updatedAt - a.updatedAt);
       res.json({ success: true, videos, jobs, voices });
@@ -684,13 +691,15 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       const id = req.params.id;
       const nar = readNarration(id);
       if (!nar) {
-        // made on another machine → its DB record + S3 links (no script/timeline on this machine)
-        const remote = remoteOnlyEntries(await deps.loadMetadata(), new Set()).find((e) => e.id === id);
-        if (!remote) return res.status(404).json({ success: false, error: "Không tìm thấy video" });
+        const dbList = await deps.loadMetadata();
+        const dbVideo = dbList.find((v) => v.shorts_id === id || v.id === `long_${id}` || v.id === `shorts_${id}`);
+        if (!dbVideo) return res.status(404).json({ success: false, error: "Không tìm thấy video" });
+        const signedVideo = await presignS3Key(dbVideo.s3_key);
+        const entry = buildRemoteEntry(dbVideo, signedVideo || dbVideo.s3_url || null);
         return res.json({
           success: true,
-          ...remote,
-          captionText: remote.caption,
+          ...entry,
+          captionText: entry.dbVideo?.caption || entry.caption,
           narration: { voice: undefined, sentences: [] },
           timeline: [],
           fixes: [],
