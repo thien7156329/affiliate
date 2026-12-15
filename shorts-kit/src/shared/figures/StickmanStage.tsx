@@ -198,6 +198,8 @@ export type StickmanLineBeat = {
   third?: StickmanCharBeat;
   /** Story mode: per-line background crowd override ("none" hides any act-level crowd on this line). */
   crowd?: CrowdKind | "none";
+  /** Story mode: optional per-line crowd size (e.g. 10 for 10 mourners in white). */
+  crowdCount?: number;
   /** Story mode: optional table/meal/altar prop for this line. */
   setPiece?: SetPieceKind;
   /** Sound effect for this line (see STORY_SFX in shared/audio/Sfx). */
@@ -3917,16 +3919,8 @@ export const StickmanStage: React.FC<{
       : rawActRightProp !== "none"
         ? rawActRightProp
         : autoContextualRightProp;
-  // per-line acting (lineBeats) belongs to the story style only; the classic stickman keeps its own choreography
-  const asClip = (b: StickmanLineBeat | undefined): StickmanLineBeat | undefined => {
-    if (!b) return b;
-    const out: any = {...b};
-    for (const k of ["left", "right"]) {
-      const c = out[k];
-      if (c && c.pose === "kneel_pray") out[k] = {...c, pose: "stand", motion: "kneel-bow", face: undefined};
-    }
-    return out;
-  };
+  // per-line acting (lineBeats) belongs to the story style only; keep native kneel_pray (no buggy kneel-bow mocap hijack!)
+  const asClip = (b: StickmanLineBeat | undefined): StickmanLineBeat | undefined => b;
   const lineBeat: StickmanLineBeat | undefined = minimalUi ? asClip(activeAct?.lineBeats?.[sceneLineIdx]) : undefined;
   // first line of a scene continues from the LAST beat of the previous scene (no pop-in / blink at scene changes)
   const prevActBeats = acts[activeSceneIdx - 1]?.lineBeats;
@@ -4156,9 +4150,9 @@ export const StickmanStage: React.FC<{
           : "Người Qua Đường");
   const thirdHat: StickHat =
     activeAct?.thirdHat ?? (isInspectionMoment ? "official" : activeSetting === "street_vendor" ? "cap" : "none");
-  // Extras hold still except on cue (ported from claude-animated-shorts motion.md):
-  // Only point/wave when an inspection alert or celebration cue is active; otherwise stand/check phone calmly.
-  const thirdPose: StickPose = (minimalUi && (lineBeat?.third?.pose === "walk" || lineBeat?.third?.pose === "run") ? "stand" : lineBeat?.third?.pose) ?? (minimalUi ? "stand" : isInspectionMoment
+  // Extras hold still except on cue; NEVER walk/travel in place without translation!
+  const rawThirdPose = lineBeat?.third?.pose;
+  const thirdPose: StickPose = (minimalUi && (rawThirdPose === "walk" || rawThirdPose === "run" || rawThirdPose === "travel") ? "stand" : rawThirdPose) ?? (minimalUi ? "stand" : isInspectionMoment
     ? "point"
     : activeAction === "relax_celebrate"
       ? "wave"
@@ -4291,7 +4285,8 @@ export const StickmanStage: React.FC<{
         return talking(now) || (talking(now - 1) && talking(now + 1));
       })(),
       travels: posesAt(now).includes("travel"),
-      prays: range.some((i) => posesAt(i).some((p) => p === "bow_respect" || p === "bow_back" || p === "kneel_pray")),
+      // Only treat the CURRENT line as praying (previously scanning `srcOf(i) === null` matched all 600+ lines of drawn scenes and broke facing for the entire video!)
+      prays: posesAt(now).some((p) => p === "bow_respect" || p === "bow_back" || p === "kneel_pray"),
     };
   })();
   // ── Facing ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -4315,16 +4310,24 @@ export const StickmanStage: React.FC<{
     // - If third (standing on the far left) is speaking, left & right turn LEFT toward third.
     // - If left & right are both present, left faces RIGHT toward right and right faces LEFT toward left!
     // - If only left & third are present, left turns LEFT to face third.
+    // Only apply altar-facing right-shift when praying toward an altar (NOT when right is praying over a body lying on the left!)
+    const prayingOverLeftBody =
+      minimalUi &&
+      lineBeat?.left?.pose === "lie_ground" &&
+      !lineBeat?.left?.hidden &&
+      (lineBeat?.right?.pose === "bow_respect" || lineBeat?.right?.pose === "kneel_pray");
     const storyDefaultFlip =
-      shot.travels || shot.prays
-        ? false
-        : thirdSpeaking
-          ? true
-          : lVisible && rVisible
-            ? isR
-            : !isR && tVisible && !rVisible
-              ? true
-              : isR;
+      prayingOverLeftBody
+        ? isR
+        : shot.travels || shot.prays
+          ? false
+          : thirdSpeaking
+            ? true
+            : lVisible && rVisible
+              ? isR
+              : !isR && tVisible && !rVisible
+                ? true
+                : isR;
     const deflt = minimalUi ? storyDefaultFlip : isR && !bothWalk;
     if (!minimalUi) return {flip: deflt, view: "side"};
     const b = bt?.[side];
@@ -4333,6 +4336,10 @@ export const StickmanStage: React.FC<{
     const dP = minimalUi ? 0 : beatDx(pb, isR);
     const moved = Math.abs(dN - dP) > 10;
     if (moved && (lf < walkFrames || !b?.face)) return {flip: dN < dP, view: "side"};
+    // When both left & right are on stage conversing (not praying/travelling), ALWAYS face each other!
+    if (lVisible && rVisible && !shot.travels && !shot.prays && (bt?.left?.speak || bt?.right?.speak || shot.talks)) {
+      return {flip: isR, view: "side"};
+    }
     if (b?.face === "left") return {flip: true, view: "side"};
     if (b?.face === "right") return {flip: false, view: "side"};
     if (b?.face === "front" || b?.face === "back") return {flip: deflt, view: b.face};
@@ -4412,7 +4419,7 @@ export const StickmanStage: React.FC<{
   const effLeftHat = (minimalUi && lineBeat?.left?.hat) || finalLeftHat;
   const effRightHat = (minimalUi && lineBeat?.right?.hat) || finalRightHat;
   const effThirdHat = (minimalUi && lineBeat?.third?.hat) || thirdHat;
-  const showRightInStory = !isSolo || Boolean(minimalUi && lineBeat?.right && !lineBeat.right.hidden && lineBeat.right.name);
+  const showRightInStory = !isSolo || Boolean(minimalUi && (rightVis > 0.01) && (lineBeat?.right?.name || prevLineBeat?.right?.name));
   const showThirdInStory = Boolean(minimalUi && (activeAct?.charThird || lineBeat?.third?.name) && thirdVis > 0.01);
   const thirdSpeak = Boolean(lineBeat?.third?.speak);
 
@@ -4434,9 +4441,11 @@ export const StickmanStage: React.FC<{
   if (lineBeat?.left?.mood) leftMood = lineBeat.left.mood;
   if (lineBeat?.right?.mood) rightMood = lineBeat.right.mood;
 
-  // Story mode: when a character is speaking and only set to "stand", upgrade to "explain" so speaker actively gestures while talking
-  const rawLeftBeatPose = minimalUi && (lineBeat?.left?.pose === "walk" || lineBeat?.left?.pose === "run") ? "stand" : lineBeat?.left?.pose;
-  const rawRightBeatPose = minimalUi && (lineBeat?.right?.pose === "walk" || lineBeat?.right?.pose === "run") ? "stand" : lineBeat?.right?.pose;
+  // Story mode: when a character is speaking and only set to "stand", upgrade to "explain" so speaker actively gestures while talking.
+  // Never allow stationary walk/run/travel in place unless travelDx or walking is genuinely translating them!
+  const stripStaticWalk = (p?: StickPose) => (minimalUi && (p === "walk" || p === "run") ? "stand" : p);
+  const rawLeftBeatPose = stripStaticWalk(lineBeat?.left?.pose);
+  const rawRightBeatPose = stripStaticWalk(lineBeat?.right?.pose);
   const finalLeftPose: StickPose = leftWalking
     ? "walk"
     : (minimalUi && leftSpeak && (!rawLeftBeatPose || rawLeftBeatPose === "stand") ? "explain" : rawLeftBeatPose) ?? (minimalUi ? "stand" : isAfterAllSpeech && dynamicLeftPose === "explain" ? "wave" : dynamicLeftPose);
@@ -4477,35 +4486,43 @@ export const StickmanStage: React.FC<{
     const clampX = (x: number) => (minimalUi ? Math.min(lw * 0.9, Math.max(lw * 0.1, x)) : x);
     const moveGain = minimalUi ? 3.2 : 1.4; // story mode: steps you can actually see across a 1920 px stage
     // Story mode: a lone character stands in the middle; two people who talk stand close together near the middle.
-    // "travel" lines: one steady walk ACROSS the picture over the whole run of lines, never back again
+    // "travel" lines: smooth realistic human walk speed (~145 px/s) across the picture, never walking in place or teleporting
     const travelDx = (() => {
       if (!minimalUi) return null;
       const beats = activeAct?.lineBeats ?? [];
-      const on = (i: number) => (beats[i] as any)?.left?.pose === "travel" || (beats[i] as any)?.right?.pose === "travel";
+      const on = (i: number) =>
+        (beats[i] as any)?.left?.pose === "travel" ||
+        (beats[i] as any)?.right?.pose === "travel";
       if (!on(sceneLineIdx)) return null;
       let a = sceneLineIdx;
       let b = sceneLineIdx;
       while (a > 0 && on(a - 1)) a--;
       while (b < sceneLines.length - 1 && on(b + 1)) b++;
       const t0 = sceneLines[a]?.start ?? 0;
-      const t1 = sceneLines[b + 1]?.start ?? (sceneLines[b]?.end ?? t0 + 1) + 1.2; // includes the pause after it
-      const p = Math.min(1, Math.max(0, (sec - t0) / Math.max(0.5, t1 - t0)));
-      // the whole group stays in the picture: last person starts near the left edge, first one ends near the right
-      const third = (beats[a] as any)?.third;
-      const hasThird = Boolean(activeAct?.charThird && third && !third.hidden);
-      const backX = isSolo ? 960 : hasThird ? 440 : 770;
-      const frontX = isSolo ? 960 : 1150;
-      const from = 230 - backX;
-      const to = 1700 - frontX;
+      const t1 = sceneLines[b + 1]?.start ?? (sceneLines[b]?.end ?? t0 + 1) + 1.2;
+      const dur = Math.max(0.5, t1 - t0);
+      const p = Math.min(1, Math.max(0, (sec - t0) / dur));
+      const maxSpan = Math.min(1100, dur * 155);
+      const from = -maxSpan * 0.5;
+      const to = maxSpan * 0.5;
       return from + (to - from) * p;
     })();
-    // at a shrine / altar the group stands to one side of it and all face it
-    const prayDx = shot.prays ? -330 : 0;
+    // at a shrine / altar on the right, shift cast slightly left unless praying over a left body or explicitly facing left toward a left grave/shrine
+    const prayingOverBody =
+      minimalUi &&
+      lineBeat?.left?.pose === "lie_ground" &&
+      !lineBeat?.left?.hidden &&
+      (lineBeat?.right?.pose === "bow_respect" || lineBeat?.right?.pose === "kneel_pray");
+    const prayingLeft =
+      minimalUi &&
+      ((lineBeat?.left?.face === "left" && (lineBeat?.left?.pose === "kneel_pray" || lineBeat?.left?.pose === "bow_respect")) ||
+        (lineBeat?.right?.face === "left" && (lineBeat?.right?.pose === "kneel_pray" || lineBeat?.right?.pose === "bow_respect")));
+    const prayDx = shot.prays && !prayingOverBody && !prayingLeft ? -210 : prayingLeft && isSolo && !showRightInStory ? -260 : 0;
     // travelDx is added outside clampX: a traveller is allowed to leave the picture
     const walkX = (base: number, other: number) => (travelDx === null ? other : base + travelDx);
     // the bed stays at ONE place (also when the next act has the sleeper on the other side); everyone else stands beside it
     const inBed = (c?: {pose?: string; hidden?: boolean}) => Boolean(c && !c.hidden && (c.pose === "lie_bed" || c.pose === "sit_bed"));
-    const BED_X = 860;
+    const BED_X = 940;
     const leftInBed = minimalUi && inBed(lineBeat?.left);
     const rightInBed = minimalUi && inBed(lineBeat?.right);
     const bedX = (self: boolean, other: boolean, base: number, beside: number) => (self ? BED_X : other ? beside : base);
@@ -4538,14 +4555,14 @@ export const StickmanStage: React.FC<{
                 isSolo && !showRightInStory ? 960 : 770,
                 clampX((minimalUi ? (isSolo && !showRightInStory ? 960 : 770) : isSolo ? 460 : 295) + leftBeatX * moveGain + (shot.prays ? prayDx + 40 : 0)),
               ),
-              280,
+              430,
             );
     const wideRightX =
       minimalUi && lineBeat?.right?.pose === "hanging"
         ? 1230
         : isCloseCombat
           ? 1095
-          : bedX(rightInBed, leftInBed, walkX(1150, clampX((minimalUi ? 1150 : 1625) + rightBeatX * moveGain + prayDx)), 1480);
+          : bedX(rightInBed, leftInBed, walkX(1150, clampX((minimalUi ? 1150 : 1625) + rightBeatX * moveGain + prayDx)), 1440);
     const wideThirdX =
       minimalUi && lineBeat?.third?.pose === "hanging"
         ? 1230
@@ -6308,19 +6325,36 @@ export const StickmanStage: React.FC<{
           {crowdKind && (
             <StickCrowd
               kind={crowdKind}
-              count={activeAct?.crowdCount ?? (minimalUi ? 6 : 12)}
+              count={(lineBeat as any)?.crowdCount ?? activeAct?.crowdCount ?? (minimalUi ? 6 : 12)}
               width={lw}
               floorY={floorY - 6}
               scale={minimalUi ? 1.75 : 1.4}
               frame={f}
+              altarRight={Boolean(shot.prays && !prayingOverBody && !prayingLeft && backdropHasAltar)}
               clear={[
-                Math.min(wideLeftX, showThirdInStory ? wideThirdX : wideLeftX) - 130,
-                Math.max(wideLeftX, showRightInStory ? wideRightX : wideLeftX) + 130,
+                Math.min(wideLeftX, showThirdInStory ? wideThirdX : wideLeftX) - (lineBeat?.left?.pose === "lie_ground" ? 260 : 130),
+                Math.max(wideLeftX, showRightInStory ? wideRightX : wideLeftX) + (lineBeat?.right?.pose === "lie_ground" ? 260 : 130),
               ]}
               eerie={minimalUi}
             />
           )}
-          {setPieceNow && <SetPiece kind={setPieceNow} x={(wideLeftX + wideRightX) / 2} y={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} />}
+          {(() => {
+            const autoTeaTable =
+              !setPieceNow &&
+              minimalUi &&
+              !leftInBed &&
+              !rightInBed &&
+              !lineBeat?.left?.hidden &&
+              showRightInStory &&
+              !lineBeat?.right?.hidden &&
+              activeLeftPose === "sit" &&
+              activeRightPose === "sit"
+                ? ("tea_table" as SetPieceKind)
+                : setPieceNow;
+            return autoTeaTable ? (
+              <SetPiece kind={autoTeaTable} x={(wideLeftX + wideRightX) / 2} y={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} />
+            ) : null;
+          })()}
           {/* Expressive Widescreen Main Cast on Left & Right Sides (Open Stage, Clean 2-Speaker Layout) */}
           <clipPath id="sink-left"><rect x={-400} y={-600} width={lw + 800} height={600 + (leftAct?.clipY ?? lh)} /></clipPath>
           <clipPath id="sink-right"><rect x={-400} y={-600} width={lw + 800} height={600 + (rightAct?.clipY ?? lh)} /></clipPath>
