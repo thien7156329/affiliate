@@ -1327,7 +1327,7 @@ const sanitizeLineBeats = (raw: unknown, smooth = true): StickmanSceneAct["lineB
     if (typeof c.motion === "string" && (c.motion === "sink" || MOTION_NAME_SET.has(c.motion))) o.motion = c.motion;
     return Object.keys(o).length ? o : undefined;
   };
-  const cleaned = raw.slice(0, 40).map((b: any) => ({
+  const cleaned = raw.slice(0, 400).map((b: any) => ({
     left: one(b?.left),
     right: one(b?.right),
     third: one(b?.third),

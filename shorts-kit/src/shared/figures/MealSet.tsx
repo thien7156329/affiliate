@@ -28,15 +28,38 @@ const Dishes: React.FC<{y: number; w: number}> = ({y, w}) => (
   </g>
 );
 
-export type SetPieceKind = "meal_floor" | "meal_table" | "tea_floor" | "altar";
-export const SET_PIECES: SetPieceKind[] = ["meal_floor", "meal_table", "tea_floor", "altar"];
+export type SetPieceKind = "meal_floor" | "meal_table" | "tea_floor" | "tea_table" | "altar";
+export const SET_PIECES: SetPieceKind[] = ["meal_floor", "meal_table", "tea_floor", "tea_table", "altar"];
 
 /** Ready-made props for common moments, placed between the cast on the floor line. */
 export const SetPiece: React.FC<{kind: SetPieceKind; x: number; y: number; scale: number; frame?: number}> = ({kind, x, y, scale, frame = 0}) => {
   if (kind === "meal_floor" || kind === "meal_table") return <MealSet kind={kind === "meal_floor" ? "floor" : "table"} x={x} y={y} scale={scale} />;
   return (
     <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale})`} strokeLinecap="round" strokeLinejoin="round">
-      {kind === "tea_floor" ? (
+      {kind === "tea_table" ? (
+        <>
+          {/* rustic wooden tea table between seated characters: warm clay teapot, two small ceramic cups, gentle steam */}
+          <ellipse cx={0} cy={4} rx={88} ry={10} fill="rgba(15, 23, 42, 0.25)" stroke="none" />
+          <rect x={-72} y={-62} width={11} height={62} rx={2} fill="#5A3720" stroke={OUT} strokeWidth={3} />
+          <rect x={61} y={-62} width={11} height={62} rx={2} fill="#5A3720" stroke={OUT} strokeWidth={3} />
+          <rect x={-64} y={-24} width={128} height={8} rx={2} fill="#4E2F1B" stroke={OUT} strokeWidth={2.4} />
+          <rect x={-82} y={-76} width={164} height={15} rx={5} fill="#8B5A2B" stroke={OUT} strokeWidth={3.2} />
+          <path d="M -70 -68 H 70" stroke="#6B4226" strokeWidth={2.2} />
+          {/* tray + teapot */}
+          <rect x={-48} y={-84} width={96} height={8} rx={3} fill="#6B341C" stroke={OUT} strokeWidth={2.4} />
+          <path d="M -22 -84 Q -26 -108 -6 -110 Q 14 -108 10 -84 Z" fill="#8C4A32" stroke={OUT} strokeWidth={2.8} />
+          <path d="M 10 -95 Q 22 -99 24 -106" fill="none" stroke={OUT} strokeWidth={2.8} />
+          <path d="M -22 -99 Q -33 -99 -31 -90" fill="none" stroke={OUT} strokeWidth={2.8} />
+          <ellipse cx={-6} cy={-110} rx={8} ry={3} fill="#8C4A32" stroke={OUT} strokeWidth={2.2} />
+          {/* two ceramic teacups */}
+          {[-38, 30].map((cx) => (
+            <path key={cx} d={`M ${cx - 6} -94 L ${cx - 4} -84 L ${cx + 4} -84 L ${cx + 6} -94 Z`} fill="#F3EFE6" stroke={OUT} strokeWidth={2.2} />
+          ))}
+          {[0, 1].map((k) => (
+            <path key={k} d={`M ${-10 + k * 8} -114 q ${3 + Math.sin(frame * 0.06 + k) * 2.5} -10 0 -18`} fill="none" stroke="rgba(230,230,230,0.48)" strokeWidth={2} />
+          ))}
+        </>
+      ) : kind === "tea_floor" ? (
         <>
           {/* mat + low tea tray: teapot and small cups */}
           <path d="M -130 6 L -104 -12 L 104 -12 L 130 6 Z" fill="#D9B77A" stroke={OUT} strokeWidth={3} />
