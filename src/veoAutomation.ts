@@ -31,6 +31,38 @@ import {
   sanitizeVeoDialogueForLipSync,
 } from "./promptValidator.js";
 
+
+/** New Gemini video UI (2026-12): pick vertical 9:16 and the clip length in the composer menus. */
+async function selectGeminiVideoOptions(page: any, seconds = 10): Promise<void> {
+  const pick = async (menuLabel: string, optionText: string) => {
+    try {
+      const opened = await page.evaluate((l: string, want: string) => {
+        const bt = Array.from(document.querySelectorAll("button")).find((b) =>
+          (b.getAttribute("aria-label") || "").startsWith(l),
+        ) as HTMLElement | undefined;
+        if (!bt) return "none";
+        if ((bt.getAttribute("aria-label") || "").includes(want)) return "already";
+        bt.click();
+        return "opened";
+      }, menuLabel, optionText);
+      if (opened !== "opened") return;
+      await new Promise((r) => setTimeout(r, 700));
+      await page.evaluate((t: string) => {
+        const it = Array.from(
+          document.querySelectorAll('[role="menuitemradio"], [role="menuitem"], [role="option"]'),
+        ).find((e) => (e.textContent || "").includes(t)) as HTMLElement | undefined;
+        it?.click();
+      }, optionText);
+      await new Promise((r) => setTimeout(r, 500));
+      await page.keyboard.press("Escape").catch(() => {});
+    } catch (e: any) {
+      console.warn(`⚠️  [VeoAuto] Could not set "${menuLabel}": ${e?.message}`);
+    }
+  };
+  await pick("Tỷ lệ khung hình", "9:16");
+  await pick("Thời lượng", `${seconds} giây`);
+}
+
 /**
  * Gets the name of the currently active macOS application process.
  */
@@ -66,10 +98,52 @@ export function restoreUserFocus(targetApp?: string | null): void {
   } catch {}
 }
 
+let cachedRightBounds: { left: number; top: number; width: number; height: number } | null = null;
+
+/**
+ * Bounds that park the ChromeAuto window just past the right edge of the right-most monitor
+ * (macOS screens read once via JXA and converted to top-left coordinates): fully off-screen,
+ * so it never pops up over the user's work, but still `normal` (not minimized). Rendering
+ * off-screen relies on the launch flags --disable-backgrounding-occluded-windows /
+ * --disable-renderer-backgrounding. The vertical position stays inside that monitor's
+ * range so macOS does not pull the window back on-screen.
+ */
+export function getRightSideBounds(): { left: number; top: number; width: number; height: number } {
+  if (cachedRightBounds) return cachedRightBounds;
+  let screens: number[][] = [];
+  if (process.platform === "darwin") {
+    try {
+      const out = execFileSync(
+        "osascript",
+        [
+          "-l",
+          "JavaScript",
+          "-e",
+          'ObjC.import("AppKit"); var s=$.NSScreen.screens; var o=[]; for (var i=0;i<s.count;i++){var f=s.objectAtIndex(i).frame; o.push([f.origin.x,f.origin.y,f.size.width,f.size.height].join(","))} o.join("|")',
+        ],
+        { encoding: "utf8", timeout: 2000 },
+      ).trim();
+      screens = out.split("|").map((r) => r.split(",").map(Number));
+    } catch {}
+  }
+  if (!screens.length || screens.some((s) => s.length !== 4 || s.some(isNaN))) {
+    cachedRightBounds = { left: 1000, top: 30, width: 900, height: 900 };
+    return cachedRightBounds;
+  }
+  const mainH = screens[0][3];
+  const [x, y, w, h] = screens.reduce((a, b) => (b[0] + b[2] > a[0] + a[2] ? b : a));
+  const top = mainH - (y + h); // Cocoa bottom-left origin -> top-left origin
+  const width = 900;
+  const height = Math.round(Math.min(1000, h - 60));
+  // 200px past the right edge of the right-most monitor: nothing of the window is visible.
+  cachedRightBounds = { left: Math.round(x + w + 200), top: Math.round(top + 30), width, height };
+  return cachedRightBounds;
+}
+
 /**
  * Keeps the ChromeAuto window in `normal` state (never `minimized`, because macOS pauses
  * the compositor for minimized windows and breaks Gemini image loading / element screenshots),
- * parked at the far bottom-right edge and behind the user's active workspace (`open -g` +
+ * parked just past the right edge of the right-most monitor (off-screen) and behind the user's active workspace (`open -g` +
  * `Target.createTarget({ background: true })` + `restoreUserFocus`).
  */
 export async function ensureWindowOffscreen(page: any): Promise<void> {
@@ -89,13 +163,7 @@ export async function ensureWindowOffscreen(page: any): Promise<void> {
       }
       await session.send("Browser.setWindowBounds", {
         windowId,
-        bounds: {
-          windowState: "normal",
-          right: 2100,
-          top: 30,
-          width: 900,
-          height: 900,
-        },
+        bounds: { windowState: "normal", ...getRightSideBounds() },
       });
     }
     await session.detach();
@@ -739,6 +807,7 @@ export async function generateVeoVideo(
     }
 
     // Set text in the contenteditable div via DOM injection to prevent typing/clear lag
+    await selectGeminiVideoOptions(page);
     console.log("✏️  [VeoAuto] Typing prompt via DOM...");
     const inputSelector =
       'rich-textarea [contenteditable="true"], textarea, [contenteditable="true"]';
@@ -747,7 +816,16 @@ export async function generateVeoVideo(
         const el = document.querySelector(sel) as HTMLElement;
         if (el) {
           el.focus();
-          el.innerText = text;
+          // New Gemini editor ignores innerText: insert as real typed text first
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const selObj = window.getSelection();
+          selObj?.removeAllRanges();
+          selObj?.addRange(range);
+          let ok = false;
+          try { ok = document.execCommand("insertText", false, text); } catch {}
+          const len = (el.innerText || (el as any).value || "").trim().length;
+          if (!ok || len < Math.min(20, text.length)) el.innerText = text;
           // Dispatch input and change events to trigger Angular bindings
           el.dispatchEvent(new Event("input", { bubbles: true }));
           el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -772,6 +850,11 @@ export async function generateVeoVideo(
       inputSelector,
       finalPrompt,
     );
+    try {
+      await page.focus(inputSelector);
+      await page.keyboard.press("End");
+      await page.keyboard.type(" ");
+    } catch {}
 
     await new Promise((r) => setTimeout(r, 1000));
 
@@ -2117,6 +2200,15 @@ export function buildVeoScenePrompt(
             : "Render ONE continuous borderless high-fidelity cinematic 3D 9:16 vertical shot strictly following the Scene Prompt below:",
     );
   }
+  // Opening pace: Veo used to snap from the previous scene's framing (Image 1) into the
+  // storyboard framing with a fast zoom in the first second. Ask for a slow, eased opening.
+  // Written positively (VEO-LESSONS: Veo follows descriptions of what IS there).
+  const openingPace = hasPrevFrame
+    ? "Camera pace: open on a framing close to Image 1 and ease in slowly over the first 2-3 seconds; any push-in or zoom stays slow and gradual, a small framing change across the whole clip."
+    : "Camera pace: ease in slowly over the first 2-3 seconds; any push-in or zoom stays slow and gradual, a small framing change across the whole clip.";
+  sections[0] = sections[0].endsWith("Scene Prompt:")
+    ? sections[0].replace(/Scene Prompt:$/, `${openingPace} Scene Prompt:`)
+    : `${openingPace} ${sections[0]}`;
   const knownUploads = (hasPrevFrame ? 1 : 0) + (hasStoryboard ? 1 : 0);
   if ((uploadContext?.totalUploaded ?? 0) > knownUploads && knownUploads > 0) {
     sections.push(
@@ -2876,7 +2968,16 @@ async function runSingleVeoAutomation(
         // Wait up to 10s for the file input to appear/be active if we had to open it
         await page.waitForSelector('input[type="file"]', { timeout: 10000 });
 
-        fileInputHandle = await page.evaluateHandle(() => {
+        fileInputHandle = await page.evaluateHandle((wantMultiple: boolean) => {
+          // Priority 0 (2026-12 Gemini DOM): the 3 hidden inputs are [accept="" multiple],
+          // [accept="image/*" single], [accept="" single]. Several files need the `multiple` one,
+          // or Puppeteer throws "Multiple file uploads only work with <input type=file multiple>".
+          if (wantMultiple) {
+            const multiInput = document.querySelector(
+              'input[type="file"][multiple]',
+            ) as HTMLInputElement;
+            if (multiInput) return multiInput;
+          }
           // Priority 1: image-specific file input
           const imageInput = document.querySelector(
             'input[type="file"][accept*="image"]',
@@ -2918,14 +3019,29 @@ async function runSingleVeoAutomation(
           });
           if (mediaInput) return mediaInput;
           return inputs[inputs.length - 1];
-        });
+        }, pathsToUpload.length > 1);
 
         if (fileInputHandle) {
           await page.evaluate((input: any) => {
             if (input) input.focus();
           }, fileInputHandle);
           const hostPaths = pathsToUpload.map(toHostPath);
-          await (fileInputHandle as any).uploadFile(...hostPaths);
+          const acceptsMany = await page.evaluate(
+            (input: any) => Boolean(input?.multiple),
+            fileInputHandle,
+          );
+          if (hostPaths.length > 1 && !acceptsMany) {
+            // No `multiple` input on the page: attach the files one at a time.
+            console.warn(
+              `⚠️  [VeoAuto-Tab ${index + 1}] No multi-file input found — attaching ${hostPaths.length} files one by one`,
+            );
+            for (const hp of hostPaths) {
+              await (fileInputHandle as any).uploadFile(hp);
+              await new Promise((r) => setTimeout(r, 2500));
+            }
+          } else {
+            await (fileInputHandle as any).uploadFile(...hostPaths);
+          }
           restoreUserFocus(prevApp);
 
           // Wait for upload processing (scaled based on number of images: min 5s, 1.8s per image)
@@ -2951,8 +3067,13 @@ async function runSingleVeoAutomation(
           await new Promise((r) => setTimeout(r, 400));
         }
       } catch (uploadErr: any) {
-        console.warn(
-          `⚠️  [VeoAuto-Tab ${index + 1}] File upload failed: ${uploadErr.message}`,
+        // Never send the prompt without its reference images: Gemini answers
+        // "Please upload the image(s)" and the Veo turn is wasted.
+        console.error(
+          `❌ [VeoAuto-Tab ${index + 1}] File upload failed: ${uploadErr.message} — not sending the prompt`,
+        );
+        throw new Error(
+          `Upload ảnh tham chiếu lên Gemini thất bại (${uploadErr.message}) — đã dừng, không gửi prompt thiếu ảnh`,
         );
       } finally {
         restoreUserFocus(prevApp);
@@ -2963,13 +3084,23 @@ async function runSingleVeoAutomation(
 
     // Set text in the contenteditable div via DOM injection to prevent typing and focus conflicts between tabs
     const prevAppTyping = getFrontmostApp();
+    await selectGeminiVideoOptions(page);
     console.log(`✏️  [VeoAuto-Tab ${index + 1}] Typing prompt via DOM...`);
     await page.evaluate(
       (sel: string, text: string) => {
         const el = document.querySelector(sel) as HTMLElement;
         if (el) {
           el.focus();
-          el.innerText = text;
+          // New Gemini editor ignores innerText: insert as real typed text first
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const selObj = window.getSelection();
+          selObj?.removeAllRanges();
+          selObj?.addRange(range);
+          let ok = false;
+          try { ok = document.execCommand("insertText", false, text); } catch {}
+          const len = (el.innerText || (el as any).value || "").trim().length;
+          if (!ok || len < Math.min(20, text.length)) el.innerText = text;
           // Dispatch input and change events to trigger Angular bindings
           el.dispatchEvent(new Event("input", { bubbles: true }));
           el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -2994,6 +3125,11 @@ async function runSingleVeoAutomation(
       inputSelector,
       prompt,
     );
+    try {
+      await page.focus(inputSelector);
+      await page.keyboard.press("End");
+      await page.keyboard.type(" ");
+    } catch {}
     restoreUserFocus(prevAppTyping);
 
     // Count existing videos and download buttons on page before submitting prompt

@@ -189,7 +189,7 @@ Mỗi cảnh (scene) chỉ dài 8–10 giây và CHỈ ĐƯỢC phép thể hi�
 QUY TẮC BẮT BUỘC CHO CHẾ ĐỘ SIÊU CHI TIẾT:
 1. Số lượng cảnh đề xuất (suggested_scenes) chọn từ: [8, 10, 12, 15, 18, 20, 24] — ƯU TIÊN tách sâu thành 15, 18, 20 hoặc 24 cảnh đối với truyện có nhiều tình tiết, nhiều nhân vật, nghi thức, đạo cụ hoặc 2 tuyến đối lập.
 2. TÁCH SÂU MICRO-BEAT THEO NGÔN NGỮ ĐIỆN ẢNH:
-   - Mở đầu có góc quay rộng / flycam từ trên cao (Aerial / Bird's-eye establishing shot) bao quát toàn bộ bối cảnh.
+   - Mở đầu có góc quay rộng / flycam từ trên cao (Aerial / Bird's-eye establishing shot) bao quát toàn bộ bối cảnh — máy bay chậm, giữ góc rộng; việc tiến lại gần nhân vật để sang cảnh sau (không zoom nhanh vào nhân vật ngay trong cảnh mở đầu).
    - Khi có đoàn người/đoàn vật di chuyển: tách thành các cú lia máy (tracking/panning shot) cận cảnh từng nhóm nhân vật, đạo cụ, nhạc cụ, cờ hoa...
    - Khi có nghi thức, trao đổi hoặc lễ vật: tách riêng cảnh đối thoại/vái lạy, cảnh đặc tả cận cảnh (Close-up insert shot) từng mâm lễ vật/đạo cụ quan trọng, và cảnh biểu cảm phản ứng (Reaction shot) của đối phương.
    - Khóa chặt mọi đạo cụ đặc trưng của nhân vật (ví dụ: tẩu thuốc, gậy chống, mâm lễ, kiệu hoa...) trong từng cảnh liên quan.

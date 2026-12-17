@@ -78,7 +78,10 @@ export async function downloadLocalCopy(
   if (fs.existsSync(imageUrl)) return imageUrl;
 
   try {
-    const urlHash = createHash("sha1").update(imageUrl).digest("hex").slice(0, 10);
+    const urlHash = createHash("sha1")
+      .update(imageUrl)
+      .digest("hex")
+      .slice(0, 10);
     for (const cachedExt of ["jpg", "png", "webp"]) {
       const cachedPath = path.join(tempDir, `orig_ref_${urlHash}.${cachedExt}`);
       if (fs.existsSync(cachedPath) && fs.statSync(cachedPath).size > 1000) {
@@ -115,8 +118,8 @@ export async function downloadLocalCopy(
     const ext = cleanExt === "jpeg" ? "jpg" : cleanExt;
     const rawBuffer = Buffer.from(response.data);
     const { buffer, ext: optimizedExt } = await optimizeImageBuffer(rawBuffer, {
-      maxWidth: 1920,
-      maxHeight: 1920,
+      maxWidth: 1024,
+      maxHeight: 1024,
       quality: 82,
     });
     const tempFilename = `orig_ref_${urlHash}.${optimizedExt || ext}`;
@@ -222,7 +225,7 @@ export function buildDetailedSceneImagePrompt(
 - Smooth 6-Step Motion Continuity (Panel 1 → Panel 6): The 6 panels in the 2x3 grid MUST depict 6 smooth, consecutive micro-moments of ONE continuous single-take camera shot in the SAME environment and SAME 180-degree camera axis (e.g. if Character A is on the left and Character B on the right in Panel 1, keep them on the exact same sides across Panels 2–6 so motion flows seamlessly without jump-cuts!).
 - Near-Identical Framing: all 6 panels use nearly the SAME camera position and lens, changing only slightly from panel to panel (no jump from an aerial view to a close-up, no new angle per panel); characters move only a little between panels and riders stay in their palanquin/hammock in every panel with their face clearly visible (curtains open, vehicle not hidden in the background); walking characters are shown mid-stride, never standing still.
 - Prop & Costume Permanence Across All 6 Panels: Every prop, container, or item held or used in the scene MUST remain 100% consistent in shape, material, and hand placement from Panel 1 through Panel 6 (never vanishing in middle panels). Avoid sharp metal blades/sickles/knives in hands (use bare hands or safe bamboo/wooden props).
-- Visual Fidelity & Adult Likeness: Ultra-realistic live-action photography shot on 8K ARRI Alexa cinema camera, authentic adult human skin pores (strictly adult actors, never minor/child-looking faces unless specified), natural hair strands, realistic fabric weave, and cohesive lighting matching the attached reference image(s).
+- Visual Fidelity & Adult Likeness: Crisp 1K live-action cinema photography, authentic adult human skin pores (strictly adult actors, never minor/child-looking faces unless specified), natural hair strands, realistic fabric weave, and cohesive lighting matching the attached reference image(s).
 - Face-to-Face 3/4 Blocking: Conversing characters MUST turn their bodies, shoulders, and heads toward each other at a clear 3/4 inward angle with locked eye contact across the panels (never staring sideways into empty space or straight into the lens).
 - Zero Text / Zero Numbers on Panels: Pure photographic frames only — ABSOLUTELY NO text, NO panel numbers ("1, 2, 3"), NO timestamps ("0-2s"), NO captions, NO speech bubbles, NO 3D CGI/cartoon, and NO watermarks.`;
   } else if (isStickman) {
@@ -437,25 +440,26 @@ async function compressAndSaveStepImage(
   sceneLabel: string,
 ): Promise<void> {
   const origKB = Math.round(inputBuffer.length / 1024);
+  const maxDim = Math.max(512, Number(process.env.STEP_IMAGE_MAX_DIM || 1024));
   try {
     const { default: sharp } = await import("sharp");
     await sharp(inputBuffer)
       .resize({
-        width: 1280,
-        height: 1280,
+        width: maxDim,
+        height: maxDim,
         fit: "inside",
         withoutEnlargement: true,
       })
       .png({
         palette: true,
-        quality: 85,
+        quality: 82,
         compressionLevel: 9,
         effort: 8,
       })
       .toFile(targetPath);
     const finalKB = Math.round(fs.statSync(targetPath).size / 1024);
     console.log(
-      `🗜️  [${sceneLabel}] Compressed step image: ${origKB} KB → ${finalKB} KB`,
+      `🗜️  [${sceneLabel}] Compressed step image (≤${maxDim}px / 1K): ${origKB} KB → ${finalKB} KB`,
     );
   } catch {
     fs.writeFileSync(targetPath, inputBuffer);
@@ -589,9 +593,15 @@ export async function generateSingleSceneImage(
         await new Promise((r) => setTimeout(r, 600));
 
         // Wait for file input (specifically image input that supports multiple files)
-        // Gemini mounts 3 hidden file inputs after (+): pick the IMAGE one (accept="image/*,video/*").
-        // A combined selector returns the first in DOM order = the documents input, which made uploads flaky.
+        // Gemini mounts 3 hidden file inputs after (+). Since 2026-12 they are [accept="" multiple],
+        // [accept="image/*" single], [accept="" single]: several files need the `multiple` one, or
+        // Puppeteer throws "Multiple file uploads only work with <input type=file multiple>".
         const fileInput =
+          (pathsToUpload.length > 1
+            ? await page
+                .waitForSelector('input[type="file"][multiple]', { timeout: 8000 })
+                .catch(() => null)
+            : null) ||
           (await page
             .waitForSelector('input[type="file"][accept*="image"]', {
               timeout: 8000,
@@ -679,18 +689,42 @@ export async function generateSingleSceneImage(
       `✏️  [SceneImgGen-Scene ${sceneIndex + 1}] Typing detailed scene prompt (Ref: ${referenceLabel || "Auto"}${redrawInstructions ? ` | Note: "${redrawInstructions.slice(0, 50)}..."` : ""})...`,
     );
 
-    await page.evaluate(
+    // Gemini's 2026-12 editor ignores text set through innerText (its own state stays empty, so the Send
+    // button never appears). Insert through the editing pipeline instead (execCommand insertText fires
+    // beforeinput/input that both the old Quill box and the new editor honour); fall back to innerText.
+    const typedLen: number = await page.evaluate(
       (sel: string, text: string) => {
         const el = document.querySelector(sel) as HTMLElement;
-        if (el) {
-          el.focus();
+        if (!el) return 0;
+        el.focus();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const selObj = window.getSelection();
+        selObj?.removeAllRanges();
+        selObj?.addRange(range);
+        let ok = false;
+        try {
+          ok = document.execCommand("insertText", false, text);
+        } catch {}
+        const len = (el.innerText || (el as any).value || "").trim().length;
+        if (!ok || len < Math.min(20, text.length)) {
           el.innerText = text;
           el.dispatchEvent(new Event("input", { bubbles: true }));
           el.dispatchEvent(new Event("change", { bubbles: true }));
         }
+        return (el.innerText || (el as any).value || "").trim().length;
       },
       inputSelector,
       fullPrompt,
+    );
+    // Nudge the editor with one real keystroke so it registers the content and shows Send.
+    try {
+      await page.focus(inputSelector);
+      await page.keyboard.press("End");
+      await page.keyboard.type(" ");
+    } catch {}
+    console.log(
+      `⌨️  [SceneImgGen-Scene ${sceneIndex + 1}] Prompt inserted (${typedLen} chars)`,
     );
     restoreUserFocus(prevAppTyping);
 
@@ -698,14 +732,14 @@ export async function generateSingleSceneImage(
     const initialImageSrcs: string[] = await page.evaluate(() => {
       const imgs = Array.from(
         document.querySelectorAll(
-          "button.image-button img, single-image img, generated-image img",
+          "button.image-button img, single-image img, generated-image img, button img",
         ),
       ) as HTMLImageElement[];
       return imgs
         .filter(
           (img) =>
             !img.closest(
-              "user-query, .user-query, rich-textarea, uploader-file, .file-preview",
+              "user-query, .user-query, rich-textarea, uploader-file, .file-preview, section[aria-label='Bạn'], section[aria-label='You'], [contenteditable='true']",
             ) &&
             img.naturalWidth > 200 &&
             Boolean(img.src),
@@ -716,6 +750,84 @@ export async function generateSingleSceneImage(
     console.log(
       `📊 [SceneImgGen-Scene ${sceneIndex + 1}] Existing model generated images before submit: ${initialGeneratedCount}`,
     );
+
+    // 3B. If Gemini Web shows an image resolution picker (e.g. 2K / 4K / 1K / 512px), prefer 1K (or lower) for faster generation & lighter files
+    try {
+      const pickedRes = await page.evaluate(() => {
+        const btns = Array.from(
+          document.querySelectorAll(
+            "button, [role='button'], [role='menuitemradio'], [role='option']",
+          ),
+        ) as HTMLElement[];
+        // First check if a resolution option (512px / 0.5K / 1K) is directly visible
+        const directLow = btns.find((el) => {
+          const t = (el.textContent || "").trim().toLowerCase();
+          return (
+            (t === "512px" ||
+              t === "0.5k" ||
+              t === "1k" ||
+              t === "1k (standard)" ||
+              t === "1k (tiêu chuẩn)") &&
+            el.offsetParent !== null
+          );
+        });
+        if (directLow) {
+          directLow.click();
+          return (directLow.textContent || "").trim();
+        }
+        // Otherwise check if a current resolution chip shows 2K or 4K and click to open its menu
+        const currentHigh = btns.find((el) => {
+          const t = (el.textContent || "").trim().toLowerCase();
+          return (
+            (t === "2k" ||
+              t === "4k" ||
+              t.includes("2k ") ||
+              t.includes("4k ")) &&
+            el.offsetParent !== null
+          );
+        });
+        if (currentHigh) {
+          currentHigh.click();
+          return "OPENED_MENU";
+        }
+        return null;
+      });
+      if (pickedRes === "OPENED_MENU") {
+        await new Promise((r) => setTimeout(r, 400));
+        const chosen = await page.evaluate(() => {
+          const items = Array.from(
+            document.querySelectorAll(
+              "button, [role='menuitem'], [role='menuitemradio'], [role='option'], li",
+            ),
+          ) as HTMLElement[];
+          const target =
+            items.find(
+              (el) =>
+                /^(512px|0\.5k)$/i.test((el.textContent || "").trim()) &&
+                el.offsetParent !== null,
+            ) ||
+            items.find(
+              (el) =>
+                /^1k(\b|\s)/i.test((el.textContent || "").trim()) &&
+                el.offsetParent !== null,
+            );
+          if (target) {
+            target.click();
+            return (target.textContent || "").trim();
+          }
+          return null;
+        });
+        if (chosen) {
+          console.log(
+            `📐 [SceneImgGen-Scene ${sceneIndex + 1}] Selected Gemini image resolution: ${chosen}`,
+          );
+        }
+      } else if (pickedRes) {
+        console.log(
+          `📐 [SceneImgGen-Scene ${sceneIndex + 1}] Selected Gemini image resolution: ${pickedRes}`,
+        );
+      }
+    } catch {}
 
     // 4. Click Send and VERIFY the prompt really left the input box.
     // While reference images are still uploading, Gemini ignores the click (button looks enabled) — the old code
@@ -731,7 +843,11 @@ export async function generateSingleSceneImage(
               (el as HTMLTextAreaElement | null)?.value ||
               "") as string
           ).trim().length,
-          userQueries: document.querySelectorAll("user-query").length,
+          userQueries:
+            document.querySelectorAll("user-query").length +
+            document.querySelectorAll(
+              "section[aria-label='Bạn'], section[aria-label='You']",
+            ).length,
         };
       });
     const before = await readSubmitState();
@@ -893,7 +1009,7 @@ export async function generateSingleSceneImage(
           // STRICTLY find generated images inside model responses
           const allCandidates = Array.from(
             document.querySelectorAll(
-              "button.image-button img, single-image img, generated-image img",
+              "button.image-button img, single-image img, generated-image img, button img",
             ),
           ) as HTMLImageElement[];
 
@@ -901,7 +1017,7 @@ export async function generateSingleSceneImage(
           const valid = allCandidates.filter((img) => {
             if (
               img.closest(
-                "user-query, .user-query, rich-textarea, uploader-file, .file-preview",
+                "user-query, .user-query, rich-textarea, uploader-file, .file-preview, section[aria-label='Bạn'], section[aria-label='You'], [contenteditable='true']",
               )
             ) {
               return false;
@@ -910,7 +1026,8 @@ export async function generateSingleSceneImage(
               img.src &&
               (img.src.startsWith("blob:") ||
                 img.src.includes("googleusercontent") ||
-                img.src.includes("aiusercontent"));
+                img.src.includes("aiusercontent") ||
+                img.src.includes("lh3.google.com"));
             const isLargeEnough =
               (img.naturalWidth > 250 || img.width > 250) &&
               (img.naturalHeight > 200 || img.height > 200);
@@ -1155,14 +1272,14 @@ export async function generateSingleSceneImage(
       const base64Data = await page.evaluate((targetSrc: string) => {
         const allCandidates = Array.from(
           document.querySelectorAll(
-            "button.image-button img, single-image img, generated-image img",
+            "button.image-button img, single-image img, generated-image img, button img",
           ),
         ) as HTMLImageElement[];
 
         const valid = allCandidates.filter((img) => {
           return (
             !img.closest(
-              "user-query, .user-query, rich-textarea, uploader-file, .file-preview",
+              "user-query, .user-query, rich-textarea, uploader-file, .file-preview, section[aria-label='Bạn'], section[aria-label='You'], [contenteditable='true']",
             ) &&
             (img.naturalWidth > 250 || img.width > 250)
           );
@@ -1203,11 +1320,39 @@ export async function generateSingleSceneImage(
       );
     }
 
+    // Method 1b: the new Gemini UI serves results from lh3.google.com (cross-origin, the canvas can be
+    // tainted): open the image URL in a helper tab with the signed-in cookies and keep the raw bytes.
+    if (!imageSaved && targetImageSrc && /^https?:/.test(targetImageSrc)) {
+      let helperTab: any = null;
+      try {
+        helperTab = await page.browser().newPage();
+        const resp = await helperTab.goto(targetImageSrc, { timeout: 30000 });
+        const buf = resp ? await resp.buffer() : null;
+        if (buf && buf.length > 5000) {
+          await compressAndSaveStepImage(
+            Buffer.from(buf),
+            targetPath,
+            `SceneImgGen-Scene ${sceneIndex + 1}`,
+          );
+          imageSaved = true;
+          console.log(
+            `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Downloaded image from its URL (${Math.round(fs.statSync(targetPath).size / 1024)} KB)`,
+          );
+        }
+      } catch (dlErr: any) {
+        console.warn(
+          `⚠️  [SceneImgGen-Scene ${sceneIndex + 1}] URL download failed: ${dlErr.message}`,
+        );
+      } finally {
+        if (helperTab) await helperTab.close().catch(() => {});
+      }
+    }
+
     // Method 2: Puppeteer Element Screenshot fallback directly from generated-image element (with 15s timeout)
     if (!imageSaved) {
       try {
         const imgHandles = await page.$$(
-          "generated-image img, single-image img, button.image-button img",
+          "generated-image img, single-image img, button.image-button img, button img",
         );
         if (imgHandles.length > 0) {
           const lastHandle = imgHandles[imgHandles.length - 1];
@@ -1664,7 +1809,9 @@ async function selectSmartOriginalRefsForScene(
         `Return ONLY a JSON array: [{"file":"<exact basename>","type":"character"|"setting"|"prop","label":"<short 2-5 word label>","keywords":["<10-15 lowercase English AND Vietnamese keywords describing subject, species, outfit, place, objects>"]}]`;
       const userPrompt =
         `Inspect these ${fileList.length} image files in "${outputDir}" (use your file reading tool on each image):\n` +
-        fileList.map((f, i) => `${i + 1}. ${path.join(outputDir, f)}`).join("\n");
+        fileList
+          .map((f, i) => `${i + 1}. ${path.join(outputDir, f)}`)
+          .join("\n");
 
       const candidateModels = [
         GEMINI_NEON_MODEL,

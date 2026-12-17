@@ -64,6 +64,7 @@ import {
   generateVeoVideo,
   ensureChromeRunning,
   toHostPath,
+  getRightSideBounds,
 } from "./veoAutomation.js";
 import puppeteer from "puppeteer";
 import http2 from "http2";
@@ -4146,10 +4147,8 @@ app.post("/api/crawl/product", async (req: any, res: any) => {
     // ── Gemini AI rewrite (Structured JSON Mode to extract caption + dynamic hashtags) ──
     let aiDescription = "";
     let hashtags: string[] = [];
-    const GEMINI_API_KEY =
-      process.env.AWS_BEARER_TOKEN_BEDROCK || process.env.GEMINI_API_KEY || "";
 
-    if (GEMINI_API_KEY && raw.name) {
+    if (raw.name) {
       try {
         const systemPrompt = `You are a professional Vietnamese affiliate marketing copywriter and editor.
 Your task is to take the scraped product description and rewrite it into a highly professional, well-formatted, and persuasive presentation.
@@ -4231,7 +4230,7 @@ Write a comprehensive Vietnamese affiliate caption and generate dynamic hashtags
           }
         } catch (jsonErr) {
           console.warn(
-            "⚠️ Failed to parse structured JSON from Bedrock, fallback to text:",
+            "⚠️ Failed to parse structured JSON from Gemini, fallback to text:",
             text,
           );
           aiDescription = text;
@@ -4348,15 +4347,6 @@ app.post("/api/crawl/regenerate-description", async (req: any, res: any) => {
       return res
         .status(400)
         .json({ success: false, error: "Missing product name" });
-    }
-
-    const GEMINI_API_KEY =
-      process.env.AWS_BEARER_TOKEN_BEDROCK || process.env.GEMINI_API_KEY || "";
-    if (!GEMINI_API_KEY) {
-      return res.status(500).json({
-        success: false,
-        error: "GEMINI_API_KEY/AWS_BEARER_TOKEN_BEDROCK not configured",
-      });
     }
 
     console.log(`🤖 [CrawlRegen] Regenerating AI description for: "${name}"`);
@@ -4937,9 +4927,9 @@ app.post("/api/prompts/consensus-stream", async (req: any, res: any) => {
           : "";
       const detailedDirective =
         `[CHẾ ĐỘ FLOW CHI TIẾT ĐIỆN ẢNH — ULTRA-DETAILED CINEMATIC MODE]\n` +
-        `1. MỖI CẢNH CHỈ 1 NHỊP HÀNH ĐỘNG (MICRO-BEAT): Không nhồi nhét nhiều diễn biến vào 1 cảnh 8 giây. Hãy dành đủ thời lượng cho từng cú máy: toàn cảnh trên cao (bird's-eye / aerial establishing shot), lia máy cận cảnh từng nhân vật (tracking / panning shot), đặc tả cận cảnh đạo cụ & lễ vật (close-up insert shot), và biểu cảm phản ứng (reaction shot).\n` +
+        `1. MỖI CẢNH CHỈ 1 NHỊP HÀNH ĐỘNG (MICRO-BEAT): Không nhồi nhét nhiều diễn biến vào 1 cảnh 8–10 giây. Hãy dành đủ thời lượng cho từng cú máy: toàn cảnh trên cao (bird's-eye / aerial establishing shot), lia máy cận cảnh từng nhân vật (tracking / panning shot), đặc tả cận cảnh đạo cụ & lễ vật (close-up insert shot), và biểu cảm phản ứng (reaction shot).\n` +
         `2. ĐẶC TẢ SÂU CHI TIẾT & ĐẠO CỤ NHẤT QUÁN: Mô tả cụ thể chất liệu, ánh sáng, tiền cảnh/trung cảnh/hậu cảnh, trang phục và MỌI đạo cụ đặc trưng của từng nhân vật trong mọi cảnh họ xuất hiện (không bỏ sót hay tự ý đổi đạo cụ).\n` +
-        `3. CHUYỂN CẢNH MƯỢT MÀ: Giữ mạch không gian, hướng di chuyển và vị trí nhân vật khớp 100% giữa cảnh trước và cảnh sau.` +
+        `3. CHUYỂN CẢNH MƯỢT MÀ: Giữ mạch không gian, hướng di chuyển và vị trí nhân vật khớp 100% giữa cảnh trước và cảnh sau. Mọi cú đẩy máy / zoom đều chậm, từ từ, vào nhẹ trong 2-3 giây đầu và chỉ đổi khung vừa phải trong cả cảnh (kể cả cảnh 1); muốn từ toàn cảnh vào cận nhân vật thì tách sang cảnh sau.` +
         breakdownBlock;
       effectiveUserFeedback = effectiveUserFeedback
         ? `${detailedDirective}\n\n[GÓP Ý THÊM CỦA NGƯỜI DÙNG]:\n${effectiveUserFeedback}`
@@ -6760,13 +6750,8 @@ app.post("/api/chrome/hide", async (_req: any, res: any) => {
       if (windowId) {
         await session.send("Browser.setWindowBounds", {
           windowId,
-          bounds: {
-            windowState: "normal",
-            left: 1300,
-            top: 890,
-            width: 480,
-            height: 400,
-          },
+          // Same off-screen spot (past the right edge) that Veo/Gemini jobs use.
+          bounds: { windowState: "normal", ...getRightSideBounds() },
         });
       }
       await session.detach();

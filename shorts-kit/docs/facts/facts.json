@@ -2463,5 +2463,51 @@
         ]
       }
     ]
+  },
+  {
+    "id": "f-studio-ai-sao-nhang-vi",
+    "claim": "AI sao nhãng việc tấn công mạng do mải chơi game. Công ty an ninh mạng Tracebit đặt các 'bẫy game' trong thử nghiệm, khiến tác nhân AI mải c",
+    "value": "ai-sao-nhang-viec-tan-cong-mang",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-15",
+    "usedIn": [
+      {
+        "video": "ai-sao-nhang-viec-tan-cong-mang",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-chatgpt-phat-hi",
+    "claim": "ChatGPT phát hiện dấu hiệu đột quỵ của người đàn ông qua vài dòng tin nhắn. (Dân trí) - Một người đàn ông khoảng 60 tuổi tại Jerusalem (Isra",
+    "value": "chatgpt-phat-hien-dau-hieu-dot-quy",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-15",
+    "usedIn": [
+      {
+        "video": "chatgpt-phat-hien-dau-hieu-dot-quy",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
   }
 ]

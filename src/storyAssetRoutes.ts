@@ -47,8 +47,8 @@ const drawImage = async (prompt: string, refs: string[], out: string, label: str
       try {
         const { default: sharp } = await import("sharp");
         await sharp(res.imagePath)
-          .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
-          .jpeg({ quality: 84, mozjpeg: true })
+          .resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 82, mozjpeg: true })
           .toFile(out);
       } catch {
         fs.copyFileSync(res.imagePath, out);
