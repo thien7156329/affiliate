@@ -17,7 +17,7 @@ import fsp from "fs/promises";
 import path from "path";
 import os from "os";
 import { pipeline } from "stream/promises";
-import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, GetObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 
 const PREFIX = (process.env.MEDIA_SYNC_PREFIX || "job-media/").replace(/\/?$/, "/");
 const MANIFEST = "_manifest.json";
@@ -43,6 +43,8 @@ let _timer: NodeJS.Timeout | null = null;
 let _lastRunAt: string | null = null;
 let _lastError: string | null = null;
 let _lastUploaded = 0;
+let _lastPullAt: string | null = null;
+let _lastDownloaded = 0;
 const _manifestCache = new Map<string, { at: number; m: Manifest }>();
 const _hydrating = new Set<string>();
 
@@ -227,7 +229,12 @@ export async function readRemoteActiveVersions(job: string): Promise<Record<stri
 
 /** Download, in the background, the remote files this machine lacks (or has an older copy of). */
 export function hydrateJob(job: string, files: RemoteFile[]): void {
-  if (!enabled() || _hydrating.has(job)) return;
+  hydrateJobNow(job, files).catch((err) => console.warn(`⚠️  [MediaSync] hydrate ${job}: ${err?.message || err}`));
+}
+
+/** Download the remote files this machine lacks (or has an older copy of); resolves with the count. */
+export async function hydrateJobNow(job: string, files: RemoteFile[]): Promise<number> {
+  if (!enabled() || _hydrating.has(job)) return 0;
   const dir = path.join(_downloadsDir, job);
   const todo = files.filter((f) => {
     try {
@@ -237,9 +244,9 @@ export function hydrateJob(job: string, files: RemoteFile[]): void {
       return true;
     }
   });
-  if (!todo.length) return;
+  if (!todo.length) return 0;
   _hydrating.add(job);
-  (async () => {
+  return (async () => {
     for (const f of todo) {
       const dest = path.join(dir, f.rel);
       const tmp = `${dest}.sync_tmp_${Date.now()}`;
@@ -256,8 +263,50 @@ export function hydrateJob(job: string, files: RemoteFile[]): void {
       }
     }
     console.log(`☁️  [MediaSync] ${job}: downloaded ${todo.length} file(s) from S3`);
+    return todo.length;
   })().finally(() => _hydrating.delete(job));
 }
+
+let _pulling = false;
+/** Download every job's media pushed by other machines (Pull DB brings the images/videos too). */
+export async function pullAllJobMedia(reason = "manual"): Promise<{ downloaded: number; jobs: number }> {
+  if (!enabled() || _pulling) return { downloaded: 0, jobs: 0 };
+  _pulling = true;
+  let downloaded = 0;
+  let jobs = 0;
+  try {
+    const names: string[] = [];
+    let token: string | undefined;
+    do {
+      const r = await _s3!.send(
+        new ListObjectsV2Command({ Bucket: _bucket, Prefix: PREFIX, Delimiter: "/", ContinuationToken: token }),
+      );
+      for (const p of r.CommonPrefixes || []) {
+        const job = (p.Prefix || "").slice(PREFIX.length).replace(/\/$/, "");
+        if (job) names.push(job);
+      }
+      token = r.NextContinuationToken;
+    } while (token);
+    for (const job of names) {
+      try {
+        const n = await hydrateJobNow(job, await getRemoteJobFiles(job));
+        if (n) jobs++;
+        downloaded += n;
+      } catch (err: any) {
+        _lastError = `${job}: ${err?.message || err}`;
+        console.warn(`⚠️  [MediaSync] pull ${_lastError}`);
+      }
+    }
+    _lastPullAt = new Date().toISOString();
+    _lastDownloaded = downloaded;
+    console.log(`☁️  [MediaSync] ${reason}: pulled ${downloaded} file(s) in ${jobs} job(s) from s3://${_bucket}/${PREFIX}`);
+  } finally {
+    _pulling = false;
+  }
+  return { downloaded, jobs };
+}
+
+export const mediaSyncBusy = () => ({ pushing: _running, pulling: _pulling });
 
 export function registerMediaSync(
   app: any,
@@ -277,8 +326,17 @@ export function registerMediaSync(
       running: _running,
       lastRunAt: _lastRunAt,
       lastUploaded: _lastUploaded,
+      pulling: _pulling,
+      lastPullAt: _lastPullAt,
+      lastDownloaded: _lastDownloaded,
       lastError: _lastError,
     });
+  });
+
+  app.post("/api/media-sync/pull", async (_req: any, res: any) => {
+    if (!enabled()) return res.status(400).json({ success: false, error: "Media sync chưa bật (thiếu cấu hình S3)" });
+    const r = await pullAllJobMedia("manual");
+    res.json({ success: true, ...r });
   });
 
   app.post("/api/media-sync/push", async (_req: any, res: any) => {

@@ -27,6 +27,7 @@ import {
   GetObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getDb, closeDb, setOnDbMutation } from "./database.js";
+import { pushAllJobMedia, pullAllJobMedia } from "./mediaSyncService.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, "../data");
@@ -422,16 +423,23 @@ export function registerDbSyncRoutes(
     }
   });
 
+  // Push / Pull DB also move the job images & videos (mediaSyncService). That can take minutes,
+  // so it runs in the background after the DB step; progress: GET /api/media-sync/status.
+  const mediaInBackground = (fn: () => Promise<unknown>) =>
+    fn().catch((err: any) => console.warn(`⚠️  [MediaSync] ${err?.message || err}`));
+
   app.post("/api/db-sync/push", async (_req: any, res: any) => {
     const result = await pushDbToS3("manual");
+    mediaInBackground(() => pushAllJobMedia("db-push"));
     const status = await getDbSyncStatus(false);
-    res.status(result.success ? 200 : 500).json({ ...result, status });
+    res.status(result.success ? 200 : 500).json({ ...result, status, media: "pushing in background" });
   });
 
   app.post("/api/db-sync/pull", async (_req: any, res: any) => {
     const result = await pullDbFromS3("manual");
+    mediaInBackground(() => pullAllJobMedia("db-pull"));
     const status = await getDbSyncStatus(false);
-    res.status(result.success ? 200 : 500).json({ ...result, status });
+    res.status(result.success ? 200 : 500).json({ ...result, status, media: "pulling in background" });
   });
 
   // Non-blocking startup sync 2.5s after boot
@@ -451,6 +459,7 @@ export function registerDbSyncRoutes(
             `☁️  [DbSync] Phát hiện bản DB mới hơn từ máy "${remote.machine}" (${remote.updatedAt}) → tự động kéo về...`,
           );
           await pullDbFromS3("startup-auto");
+          mediaInBackground(() => pullAllJobMedia("startup-auto"));
         } else {
           console.log(
             `☁️  [DbSync] Sẵn sàng (S3 latest: ${remote.updatedAt} từ "${remote.machine}").`,
