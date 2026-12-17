@@ -113,6 +113,7 @@ import {
 } from "./shortsStudioRoutes.js";
 import { registerStoryAssetRoutes } from "./storyAssetRoutes.js";
 import { registerDbSyncRoutes, scheduleDbPush } from "./dbSyncService.js";
+import { registerMediaSync, getRemoteJobFiles, readRemoteActiveVersions, hydrateJob } from "./mediaSyncService.js";
 
 // ─── Process Error Handlers (Prevents nodemon crashes on network ECONNRESET) ──
 process.on("uncaughtException", (err: any) => {
@@ -1189,6 +1190,12 @@ registerShortsStudioRoutes(app, {
 
 // ── Online DB Auto-Sync (S3) between machines ─────────────────────────────────
 registerDbSyncRoutes(app, { s3Client, s3Bucket: S3_BUCKET });
+registerMediaSync(app, {
+  s3Client,
+  s3Bucket: S3_BUCKET,
+  region: process.env.AWS_REGION || "ap-southeast-1",
+  downloadsDir: path.resolve(__dirname, "../data/downloads"),
+});
 
 // Serve Web Dashboard: React app (client/dist) or legacy /public folder
 const CLIENT_DIST_DIR = path.resolve(__dirname, "../client/dist");
@@ -6030,65 +6037,80 @@ app.get("/api/pipeline/job-parts-status", async (req: any, res: any) => {
     }
 
     const totalParts = maxPart > 0 ? maxPart : 8;
-    const activeMap = await readActiveVersionsMap(downloadsDir);
+    // Local files of this job + the copy other machines pushed to S3 (mediaSyncService).
+    // Same file on both sides → S3 URL (works on every machine); otherwise the newer copy wins.
+    type Cand = { name: string; mtimeMs: number; url: string; path: string | null };
+    const remoteFiles = await getRemoteJobFiles(activeJobFolder);
+    const remoteByRel = new Map(remoteFiles.map((f) => [f.rel, f]));
+    const cand = new Map<string, Cand>(); // key = rel path ("x.mp4" or "scenes/scene_1.png")
+    const addLocal = (rel: string) => {
+      const abs = path.join(downloadsDir, rel);
+      const st = statSync(abs);
+      const r = remoteByRel.get(rel);
+      const synced = !!r && r.size === st.size;
+      if (r && !synced && r.mtimeMs > st.mtimeMs) return; // remote is newer — keep the remote entry
+      cand.set(rel, {
+        name: path.basename(rel),
+        mtimeMs: synced ? Math.max(st.mtimeMs, r!.mtimeMs) : st.mtimeMs,
+        url: synced ? r!.url : `/downloads/${activeJobFolder}/${rel}`,
+        path: abs,
+      });
+    };
+    for (const r of remoteFiles) cand.set(r.rel, { name: path.basename(r.rel), mtimeMs: r.mtimeMs, url: r.url, path: null });
+    if (existsSync(downloadsDir)) {
+      for (const f of await fs.readdir(downloadsDir)) {
+        if (f.endsWith(".mp4")) try { addLocal(f); } catch {}
+      }
+    }
+    if (existsSync(scenesDir)) {
+      for (const f of await fs.readdir(scenesDir)) {
+        if (/^scene_\d+\./i.test(f)) try { addLocal(`scenes/${f}`); } catch {}
+      }
+    }
+    // Background download of what this machine lacks: merge/trim/dub need local files.
+    if (remoteFiles.some((r) => !cand.get(r.rel)?.path)) hydrateJob(activeJobFolder, remoteFiles);
+    const topMp4 = [...cand.entries()].filter(([rel]) => !rel.includes("/") && rel.endsWith(".mp4")).map(([, c]) => c);
+
+    let activeMap = await readActiveVersionsMap(downloadsDir);
+    if (!Object.keys(activeMap).length && remoteFiles.length) activeMap = await readRemoteActiveVersions(activeJobFolder);
     const parts: any[] = [];
     for (let i = 1; i <= totalParts; i++) {
-      // Check scene image
-      const imgPath = path.join(scenesDir, `scene_${i}.png`);
-      const hasImg = existsSync(imgPath);
-      const imgUrl = hasImg
-        ? `/downloads/${activeJobFolder}/scenes/scene_${i}.png`
-        : null;
+      const img = cand.get(`scenes/scene_${i}.png`);
 
-      // Check part video (Original Gemini & Companion Voiced)
       let videoFile: string | null = null;
       let videoPath: string | null = null;
       let videoUrl: string | null = null;
-      let videoMtime: number = 0;
-
+      let videoMtime = 0;
       let voicedVideoFile: string | null = null;
       let voicedVideoPath: string | null = null;
       let voicedVideoUrl: string | null = null;
-      let voicedVideoMtime: number = 0;
+      let voicedVideoMtime = 0;
 
       const pinnedFile = activeMap[String(i)] || activeMap[`part${i}`] || null;
-      if (pinnedFile && existsSync(path.join(downloadsDir, pinnedFile))) {
+      const pinned = pinnedFile ? cand.get(pinnedFile) : undefined;
+      if (pinned) {
         videoFile = pinnedFile;
-        videoPath = path.join(downloadsDir, pinnedFile);
-        videoUrl = `/downloads/${activeJobFolder}/${pinnedFile}`;
+        videoPath = pinned.path;
+        videoUrl = pinned.url;
         videoMtime = Number.MAX_SAFE_INTEGER;
       }
 
-      if (existsSync(downloadsDir)) {
-        const files = await fs.readdir(downloadsDir);
-        for (const f of files) {
-          if (
-            !f.endsWith(".mp4") ||
-            f.includes("_merged") ||
-            f.includes(".orig") ||
-            f.includes(".bak")
-          )
-            continue;
-          const match = f.match(new RegExp(`_part${i}_`, "i"));
-          if (match) {
-            const fullP = path.join(downloadsDir, f);
-            const st = statSync(fullP);
-            if (f.includes("_voiced")) {
-              if (st.mtimeMs > voicedVideoMtime) {
-                voicedVideoMtime = st.mtimeMs;
-                voicedVideoFile = f;
-                voicedVideoPath = fullP;
-                voicedVideoUrl = `/downloads/${activeJobFolder}/${f}`;
-              }
-            } else {
-              if (st.mtimeMs > videoMtime) {
-                videoMtime = st.mtimeMs;
-                videoFile = f;
-                videoPath = fullP;
-                videoUrl = `/downloads/${activeJobFolder}/${f}`;
-              }
-            }
+      const partRe = new RegExp(`_part${i}_`, "i");
+      for (const c of topMp4) {
+        const f = c.name;
+        if (f.includes("_merged") || f.includes(".orig") || f.includes(".bak") || !partRe.test(f)) continue;
+        if (f.includes("_voiced")) {
+          if (c.mtimeMs > voicedVideoMtime) {
+            voicedVideoMtime = c.mtimeMs;
+            voicedVideoFile = f;
+            voicedVideoPath = c.path;
+            voicedVideoUrl = c.url;
           }
+        } else if (c.mtimeMs > videoMtime) {
+          videoMtime = c.mtimeMs;
+          videoFile = f;
+          videoPath = c.path;
+          videoUrl = c.url;
         }
       }
 
@@ -6096,18 +6118,18 @@ app.get("/api/pipeline/job-parts-status", async (req: any, res: any) => {
         part_index: i - 1,
         part_number: i,
         image: {
-          exists: hasImg,
-          url: imgUrl,
-          path: hasImg ? imgPath : null,
+          exists: !!img,
+          url: img ? img.url : null,
+          path: img?.path ?? null,
         },
         video: {
-          exists: !!videoPath,
+          exists: !!videoUrl,
           url: videoUrl,
           path: videoPath,
           filename: videoFile,
         },
         voiced_video: {
-          exists: !!voicedVideoPath,
+          exists: !!voicedVideoUrl,
           url: voicedVideoUrl,
           path: voicedVideoPath,
           filename: voicedVideoFile,
@@ -6115,35 +6137,23 @@ app.get("/api/pipeline/job-parts-status", async (req: any, res: any) => {
       });
     }
 
-    const mergedPath = path.join(downloadsDir, `${productSlug}_merged.mp4`);
-    const hasMerged = existsSync(mergedPath);
-    const mergedUrl = hasMerged
-      ? `/downloads/${activeJobFolder}/${productSlug}_merged.mp4`
-      : null;
+    const mergedC = cand.get(`${productSlug}_merged.mp4`);
+    const hasMerged = !!mergedC;
+    const mergedPath = mergedC?.path ?? null;
+    const mergedUrl = mergedC ? mergedC.url : null;
 
     let voicedFile: string | null = null;
     let voicedPath: string | null = null;
     let voicedUrl: string | null = null;
     let latestVoicedMtime = 0;
-
-    if (existsSync(downloadsDir)) {
-      const files = await fs.readdir(downloadsDir);
-      for (const f of files) {
-        if (!f.endsWith(".mp4") || f.includes(".orig") || f.includes(".bak"))
-          continue;
-        if (
-          f.startsWith(productSlug) &&
-          (f.includes("_longtieng_") || f.includes("_voiced"))
-        ) {
-          const fullP = path.join(downloadsDir, f);
-          const st = statSync(fullP);
-          if (st.mtimeMs > latestVoicedMtime) {
-            latestVoicedMtime = st.mtimeMs;
-            voicedFile = f;
-            voicedPath = fullP;
-            voicedUrl = `/downloads/${activeJobFolder}/${f}`;
-          }
-        }
+    for (const c of topMp4) {
+      const f = c.name;
+      if (f.includes(".orig") || f.includes(".bak")) continue;
+      if (f.startsWith(productSlug) && (f.includes("_longtieng_") || f.includes("_voiced")) && c.mtimeMs > latestVoicedMtime) {
+        latestVoicedMtime = c.mtimeMs;
+        voicedFile = f;
+        voicedPath = c.path;
+        voicedUrl = c.url;
       }
     }
 
@@ -6157,7 +6167,7 @@ app.get("/api/pipeline/job-parts-status", async (req: any, res: any) => {
         path: hasMerged ? mergedPath : null,
       },
       voiced_video: {
-        exists: !!voicedPath,
+        exists: !!voicedUrl,
         url: voicedUrl,
         path: voicedPath,
         filename: voicedFile,

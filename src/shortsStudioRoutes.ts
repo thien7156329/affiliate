@@ -249,7 +249,54 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       narrationSummary: sentences.slice(0, 3).join(" "),
       dbVideo,
       s3Synced: Boolean(dbVideo?.s3_key),
+      remote: remoteOf(dbVideo, f.abs.upload || f.abs.draft),
+      remoteOnly: false,
     };
+  };
+
+  /** S3 copies from the DB. Preferred while they match the local render (s3_mtime ≥ local mtime). */
+  const isHttp = (u: any) => typeof u === "string" && /^https?:\/\//.test(u);
+  function remoteOf(db: any, localMp4: string | null) {
+    const fresh = !localMp4 || (db?.s3_mtime || 0) >= mtime(localMp4);
+    return {
+      videoUrl: fresh && isHttp(db?.s3_url) ? (db.s3_url as string) : null,
+      coverUrl: fresh && isHttp(db?.thumbnail_url) ? (db.thumbnail_url as string) : null,
+    };
+  }
+
+  /** A video made on another machine: only its DB record (pushed via db-sync) and its S3 files exist here. */
+  const buildRemoteEntry = (v: any) => {
+    const id: string = v.shorts_id;
+    const aspect = v.aspect_ratio === "16:9" || v.video_format === "long" ? "16:9" : "9:16";
+    const { title, tags } = parseCaption(v.caption || "");
+    const ready = isHttp(v.s3_url);
+    return {
+      id,
+      flow: "H",
+      style: "other",
+      aspectRatio: aspect,
+      state: ready ? "ready" : "attention",
+      progress: { done: ready ? 4 : 0, total: 4, nextStep: null },
+      updatedAt: Date.parse(v.updated_at || v.created_at || "") || 0,
+      files: { uploadMp4: null, draftMp4: null, coverJpg: null, voiceWav: null },
+      title: v.title || title || id,
+      caption: v.caption || "",
+      description: v.caption || "",
+      pinnedComment: "",
+      tags: v.tags?.length ? v.tags : tags,
+      narrationSummary: "",
+      dbVideo: v,
+      s3Synced: Boolean(v.s3_key),
+      remote: remoteOf(v, null),
+      remoteOnly: true,
+    };
+  };
+  const remoteOnlyEntries = (dbList: any[], localIds: Set<string>) => {
+    const seen = new Set<string>();
+    return dbList
+      .filter((v) => v.source === "shorts-studio" && v.shorts_id && ID_RE.test(v.shorts_id) && !localIds.has(v.shorts_id))
+      .filter((v) => (seen.has(v.shorts_id) ? false : (seen.add(v.shorts_id), true)))
+      .map(buildRemoteEntry);
   };
 
   const listJobsSafe = async (): Promise<any[]> => {
@@ -395,8 +442,11 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       const format = String(req.query.format || "short");
       const [dbList, jobs, voices] = await Promise.all([deps.loadMetadata(), listJobsSafe(), getVoices()]);
       const running = new Set(jobs.filter((j) => j.status === "running" || j.status === "review").map((j) => j.videoId));
-      const videos = listStudioIds()
-        .map((id) => buildEntry(id, dbList, running))
+      const localIds = listStudioIds();
+      const videos = [
+        ...localIds.map((id) => buildEntry(id, dbList, running)),
+        ...remoteOnlyEntries(dbList, new Set(localIds)),
+      ]
         .filter((v) => (format === "long" ? v.aspectRatio === "16:9" : v.aspectRatio !== "16:9"))
         .sort((a, b) => b.updatedAt - a.updatedAt);
       res.json({ success: true, videos, jobs, voices });
@@ -565,7 +615,19 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
     try {
       const id = req.params.id;
       const nar = readNarration(id);
-      if (!nar) return res.status(404).json({ success: false, error: "Không tìm thấy video" });
+      if (!nar) {
+        // made on another machine → its DB record + S3 links (no script/timeline on this machine)
+        const remote = remoteOnlyEntries(await deps.loadMetadata(), new Set()).find((e) => e.id === id);
+        if (!remote) return res.status(404).json({ success: false, error: "Không tìm thấy video" });
+        return res.json({
+          success: true,
+          ...remote,
+          captionText: remote.caption,
+          narration: { voice: undefined, sentences: [] },
+          timeline: [],
+          fixes: [],
+        });
+      }
       const entry = buildEntry(id, await deps.loadMetadata(), new Set());
       const sentences = (nar.scenes || []).flatMap((s: any) =>
         (s.lines || []).map((l: any, i: number) => ({ id: `${s.id}#${i + 1}`, scene: s.id, text: l.text })),

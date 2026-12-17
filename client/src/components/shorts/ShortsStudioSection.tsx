@@ -53,6 +53,21 @@ interface ShortsVideoEntry {
   narrationSummary: string;
   dbVideo: VideoItem | null;
   s3Synced: boolean;
+  /** S3 copies (from the synced DB); null when missing or older than the local render. */
+  remote?: { videoUrl: string | null; coverUrl: string | null };
+  /** Made on another machine: no project files here, only the DB record + S3 files. */
+  remoteOnly?: boolean;
+}
+
+/** Prefer the S3 copy; fall back to the local render served by the studio bridge. */
+function studioVideoSrc(v: any): string | null {
+  if (v?.remote?.videoUrl) return v.remote.videoUrl;
+  const f = v?.files?.uploadMp4 || v?.files?.draftMp4;
+  return f ? `/api/shorts-studio/file/${f}?v=${v._cacheKey || 1}` : null;
+}
+function studioCoverSrc(v: any): string | undefined {
+  if (v?.remote?.coverUrl) return v.remote.coverUrl;
+  return v?.files?.coverJpg ? `/api/shorts-studio/file/${v.files.coverJpg}?v=${v._cacheKey || 1}` : undefined;
 }
 
 interface ShortsStudioSectionProps {
@@ -1982,7 +1997,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {filteredVideos.map((v, idx) => {
               const pct = Math.round(((v.progress?.done || 0) / Math.max(1, v.progress?.total || 13)) * 100);
-              const hasRenderedFile = Boolean(v.files?.uploadMp4 || v.files?.draftMp4);
+              const hasRenderedFile = Boolean(v.files?.uploadMp4 || v.files?.draftMp4 || v.remote?.videoUrl);
               const isSyncingThis = syncingId === v.id;
               const pub = getVideoPublishFlags(v.dbVideo);
               const isTogglingThis = togglingPublishId === v.id;
@@ -2628,17 +2643,13 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                       justifyContent: 'center',
                     }}
                   >
-                    {detailData.files?.uploadMp4 || detailData.files?.draftMp4 ? (
+                    {studioVideoSrc(detailData) ? (
                       <video
                         ref={setDetailVideoEl}
                         controls
                         preload="metadata"
-                        src={`/api/shorts-studio/file/${detailData.files.uploadMp4 || detailData.files.draftMp4}?v=${detailData._cacheKey || 1}`}
-                        poster={
-                          detailData.files?.coverJpg
-                            ? `/api/shorts-studio/file/${detailData.files.coverJpg}?v=${detailData._cacheKey || 1}`
-                            : undefined
-                        }
+                        src={studioVideoSrc(detailData)!}
+                        poster={studioCoverSrc(detailData)}
                         style={{
                           width: '100%',
                           aspectRatio:
