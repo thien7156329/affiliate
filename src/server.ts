@@ -5374,6 +5374,62 @@ app.post(
   },
 );
 
+/**
+ * Character anchors for a part's Veo render: for every character of the story's character_bible named in
+ * this part's prompt/dialogue, the nearest earlier part whose rendered video shows them — preferring a part
+ * where they speak (their face is on screen). The renderer uploads a mid-clip frame of that part so a
+ * recurring character keeps the same look instead of turning into someone else.
+ */
+async function findCharacterAnchors(
+  productName: string,
+  partNum: number,
+  prompt: string,
+  dialogue: string,
+  jobDir: string,
+): Promise<{ name: string; part: number }[]> {
+  try {
+    const products = await loadProducts();
+    const prod: any = products.find(
+      (p: any) => p.name && p.name.trim().toLowerCase() === String(productName).trim().toLowerCase(),
+    );
+    const po = prod?.promptsObj || {};
+    const bible = String(po.character_bible || "");
+    const names = Array.from(
+      new Set(
+        bible
+          .split(/\r?\n/)
+          .map((l) => (l.match(/^\s*([^:\n]{2,40}):/) || [])[1]?.trim())
+          .filter((n): n is string => !!n && !/^look for/i.test(n)),
+      ),
+    );
+    const here = `${prompt} ${dialogue}`.toLowerCase();
+    const files = existsSync(jobDir) ? readdirSync(jobDir) : [];
+    const hasVideo = (p: number) =>
+      files.some((f) => f.endsWith(".mp4") && f.includes(`_part${p}_`) && !/_merged|_voiced|_longtieng|\.orig|\.bak/.test(f));
+    const anchors: { name: string; part: number }[] = [];
+    for (const name of names) {
+      const key = name.toLowerCase();
+      if (!here.includes(key)) continue;
+      let speaking = 0;
+      let seen = 0;
+      for (let p = partNum - 1; p >= 1; p--) {
+        if (!hasVideo(p)) continue;
+        const d = String(po[`dialogue${p}`] || "").toLowerCase();
+        const pr = String(po[`prompt${p}`] || "").toLowerCase();
+        if (!speaking && d.trim().startsWith(key)) speaking = p;
+        if (!seen && pr.includes(key)) seen = p;
+        if (speaking) break;
+      }
+      const part = speaking || seen;
+      if (part) anchors.push({ name, part });
+    }
+    return anchors;
+  } catch (e: any) {
+    console.warn(`⚠️ [CharacterAnchors] ${e.message}`);
+    return [];
+  }
+}
+
 // ── REST: Tạo 1 video phân cảnh đơn lẻ qua Veo (Single Scene Veo Generation) ─
 app.post(
   "/api/pipeline/generate-single-scene-video",
@@ -5394,6 +5450,12 @@ app.post(
         aspect_ratio = "9:16",
         duration_seconds = 10,
         auto_review = false,
+        images,
+        include_prev_frame,
+        prev_frame_parts,
+        ref_images_mode,
+        visual_style,
+        character_anchors = true,
       } = req.body || {};
       if (auto_review) {
         // Review + up to VIDEO_REVIEW_MAX_RETRIES re-renders can take a while
@@ -5431,6 +5493,23 @@ app.post(
         `\n🌐 [API /generate-single-scene-video] Render Video Part ${scene_index + 1} bằng Trình duyệt Chrome...`,
       );
       const { generateSingleVeoSegment } = await import("./veoAutomation.js");
+      // Everything the UI picked ("Frame step trước", "Hình gốc tham chiếu", original images) + automatic
+      // character anchors from earlier parts, so recurring characters and props stay consistent.
+      const anchors =
+        character_anchors === false
+          ? []
+          : await findCharacterAnchors(product_name, scene_index + 1, String(prompt || ""), String(dialogue || ""), outputDir);
+      if (anchors.length) {
+        console.log(`🧷 [CharacterAnchors] Part ${scene_index + 1}: ${anchors.map((a) => `${a.name} ← Part ${a.part}`).join(", ")}`);
+      }
+      const veoRefImages = Array.isArray(images) ? images.filter((s: any) => typeof s === "string" && s) : undefined;
+      const veoOptions = {
+        includePrevFrame: include_prev_frame,
+        prevFrameParts: Array.isArray(prev_frame_parts) ? prev_frame_parts.map(Number) : undefined,
+        refImagesMode: ref_images_mode,
+        visualStyle: visual_style,
+        characterAnchors: anchors,
+      };
       let result = await generateSingleVeoSegment(
         prompt,
         scene_index,
@@ -5439,6 +5518,8 @@ app.post(
         outputDir,
         scene_image_path,
         dialogue,
+        veoRefImages,
+        veoOptions,
       );
 
       // Optional (user ticks "AI tự kiểm tra video"): AI compares the render with the prompt; on clear errors it
@@ -5479,6 +5560,8 @@ app.post(
             outputDir,
             scene_image_path,
             dialogue,
+            veoRefImages,
+            veoOptions,
           );
           if (!next.success || !next.localPath) {
             attempts.push({ render: attempt + 2, passed: false, skipped: true, reviewer: "none", issues: [], note: `Render lại lỗi: ${next.error || "không tạo được video"} — giữ video trước` });

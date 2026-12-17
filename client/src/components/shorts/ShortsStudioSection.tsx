@@ -59,15 +59,17 @@ interface ShortsVideoEntry {
   remoteOnly?: boolean;
 }
 
-/** Prefer the S3 copy; fall back to the local render served by the studio bridge. */
+/** S3 copy first (when it matches the local render), then the local render, then the remote-only link. */
 function studioVideoSrc(v: any): string | null {
   if (v?.remote?.videoUrl) return v.remote.videoUrl;
   const f = v?.files?.uploadMp4 || v?.files?.draftMp4;
-  return f ? `/api/shorts-studio/file/${f}?v=${v._cacheKey || 1}` : null;
+  if (f) return `/api/shorts-studio/file/${f}?v=${v._cacheKey || 1}`;
+  return v?.remoteVideoUrl || v?.dbVideo?.s3_url || null;
 }
 function studioCoverSrc(v: any): string | undefined {
   if (v?.remote?.coverUrl) return v.remote.coverUrl;
-  return v?.files?.coverJpg ? `/api/shorts-studio/file/${v.files.coverJpg}?v=${v._cacheKey || 1}` : undefined;
+  if (v?.files?.coverJpg) return `/api/shorts-studio/file/${v.files.coverJpg}?v=${v._cacheKey || 1}`;
+  return v?.remoteCoverUrl || v?.dbVideo?.thumbnail_url || undefined;
 }
 
 interface ShortsStudioSectionProps {
@@ -1997,7 +1999,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {filteredVideos.map((v, idx) => {
               const pct = Math.round(((v.progress?.done || 0) / Math.max(1, v.progress?.total || 13)) * 100);
-              const hasRenderedFile = Boolean(v.files?.uploadMp4 || v.files?.draftMp4 || v.remote?.videoUrl);
+              const hasRenderedFile = Boolean(v.files?.uploadMp4 || v.files?.draftMp4 || v.remote?.videoUrl || (v as any).remoteVideoUrl);
               const isSyncingThis = syncingId === v.id;
               const pub = getVideoPublishFlags(v.dbVideo);
               const isTogglingThis = togglingPublishId === v.id;
@@ -2672,21 +2674,13 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                       boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
                     }}
                   >
-                    {detailData.files?.uploadMp4 || detailData.files?.draftMp4 || detailData.remoteVideoUrl || detailData.dbVideo?.s3_url ? (
+                    {studioVideoSrc(detailData) ? (
                       <video
                         ref={setDetailVideoEl}
                         controls
                         preload="metadata"
-                        src={
-                          detailData.files?.uploadMp4 || detailData.files?.draftMp4
-                            ? `/api/shorts-studio/file/${detailData.files.uploadMp4 || detailData.files.draftMp4}?v=${detailData._cacheKey || 1}`
-                            : (detailData.remoteVideoUrl || detailData.dbVideo?.s3_url)
-                        }
-                        poster={
-                          detailData.files?.coverJpg
-                            ? `/api/shorts-studio/file/${detailData.files.coverJpg}?v=${detailData._cacheKey || 1}`
-                            : (detailData.remoteCoverUrl || detailData.dbVideo?.thumbnail_url || undefined)
-                        }
+                        src={studioVideoSrc(detailData)!}
+                        poster={studioCoverSrc(detailData)}
                         style={{
                           width: '100%',
                           aspectRatio:

@@ -18,6 +18,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { execSync, execFileSync, execFile, spawn } from "child_process";
+import { createRequire } from "module";
 import os from "os";
 import axios from "axios";
 import { randomUUID } from "crypto";
@@ -1568,7 +1569,7 @@ export async function generateVeoVideo(
       try {
         const ffmpegCmd = fs.existsSync("/opt/homebrew/bin/ffmpeg")
           ? "/opt/homebrew/bin/ffmpeg"
-          : "ffmpeg";
+          : resolveBundledFfmpeg();
         const { execSync } = await import("child_process");
         execSync(
           `"${ffmpegCmd}" -y -i "${downloadedFile}" -ss 00:00:01 -vframes 1 -vf "scale='min(960,iw)':-2" -q:v 4 "${localThumbPath}"`,
@@ -2021,6 +2022,16 @@ function getChromePath(): string {
   return "";
 }
 
+/** ffmpeg on PATH is missing on Windows machines: fall back to the ffmpeg-static binary the project ships. */
+function resolveBundledFfmpeg(): string {
+  try {
+    const p = createRequire(import.meta.url)("ffmpeg-static");
+    if (typeof p === "string" && fs.existsSync(p)) return p;
+  } catch {}
+  if (fs.existsSync("/usr/local/bin/ffmpeg")) return "/usr/local/bin/ffmpeg";
+  return "ffmpeg";
+}
+
 export async function extractThreeKeyframes(
   videoFilePath: string,
   outputDir: string,
@@ -2054,20 +2065,30 @@ export async function extractThreeKeyframes(
 
   const ffmpegCmd = fs.existsSync("/opt/homebrew/bin/ffmpeg")
     ? "/opt/homebrew/bin/ffmpeg"
-    : "ffmpeg";
+    : resolveBundledFfmpeg();
   const ffprobeCmd = ffmpegCmd.replace(/ffmpeg(["']?)$/, "ffprobe$1");
   const { execSync } = await import("child_process");
 
-  // Get duration in seconds via ffprobe
+  // Get duration in seconds via ffprobe (or, where only the bundled ffmpeg exists, from `ffmpeg -i`)
   let duration = 10.0;
   try {
     const out = execSync(
       `"${ffprobeCmd}" -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${videoFilePath}"`,
-      { encoding: "utf-8" },
+      { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] },
     );
     const parsed = parseFloat(out.trim());
     if (!isNaN(parsed) && parsed > 1) duration = parsed;
-  } catch {}
+  } catch {
+    try {
+      execSync(`"${ffmpegCmd}" -hide_banner -i "${videoFilePath}"`, { encoding: "utf-8", stdio: "pipe" });
+    } catch (e: any) {
+      const m = String(e?.stderr || "").match(/Duration:\s*(\d+):(\d+):([\d.]+)/);
+      if (m) {
+        const d = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+        if (d > 1) duration = d;
+      }
+    }
+  }
 
   const t1 = 0.5;
   const t2 = (duration / 2).toFixed(2);
@@ -2117,6 +2138,8 @@ export interface VeoUploadContext {
   hasSceneKeyframe?: boolean;
   hasPrevVideoFrame?: boolean;
   totalUploaded?: number;
+  /** 1-based upload position + character name of each character anchor frame (see generateSingleVeoSegment). */
+  characterAnchors?: { image: number; name: string; part: number }[];
 }
 
 export function buildVeoScenePrompt(
@@ -2200,7 +2223,22 @@ export function buildVeoScenePrompt(
             : "Render ONE continuous borderless high-fidelity cinematic 3D 9:16 vertical shot strictly following the Scene Prompt below:",
     );
   }
-  const knownUploads = (hasPrevFrame ? 1 : 0) + (hasStoryboard ? 1 : 0);
+  const anchors = uploadContext?.characterAnchors || [];
+  if (anchors.length) {
+    sections.push(
+      "Character identity references: " +
+        anchors
+          .map((a) => `Image ${a.image} shows ${a.name} exactly as earlier in this film (Part ${a.part})`)
+          .join("; ") +
+        ". Each of these characters must keep exactly that face, fur colour, outfit, props and body size relative to the other characters for the whole clip — never a different animal, never bigger, never closer to the camera than the scene prompt says.",
+    );
+  }
+  if (hasPrevFrame) {
+    sections.push(
+      "Continuity: this clip continues straight on from Image 1. Its first frame shows exactly what Image 1 shows — the same objects in the same places and the same count of dishes, trays and props — and nothing already present ever vanishes, multiplies, swaps or changes shape during the clip.",
+    );
+  }
+  const knownUploads = (hasPrevFrame ? 1 : 0) + (hasStoryboard ? 1 : 0) + anchors.length;
   if ((uploadContext?.totalUploaded ?? 0) > knownUploads && knownUploads > 0) {
     sections.push(
       "Reference priority: the frame from the previous video is the main reference for every recurring character's face, body proportions and outfit; any further attached images are original character/setting references, used only for details the earlier images do not show.",
@@ -3949,6 +3987,8 @@ export async function generateSingleVeoSegment(
     refImagesMode?: string;
     prevFrameParts?: number[];
     visualStyle?: string;
+    /** Recurring characters of this part + the earlier part whose video shows them best (mid-frame is uploaded). */
+    characterAnchors?: { name: string; part: number }[];
   },
 ): Promise<VeoResult> {
   const startTime = Date.now();
@@ -3968,6 +4008,7 @@ export async function generateSingleVeoSegment(
   // Helper to extract end frame from a specific 1-based Part video in outputDir
   const resolveEndFrameFromPartVideo = async (
     targetPartNum: number,
+    which: "end" | "mid" = "end",
   ): Promise<string | null> => {
     try {
       const files = fs.readdirSync(outputDir);
@@ -4015,6 +4056,16 @@ export async function generateSingleVeoSegment(
         );
         const kfs = await extractThreeKeyframes(videoFullPath, outputDir);
         if (kfs.length > 0) {
+          if (which === "mid" && kfs.length >= 2) {
+            // keep the mid frame: copy it out so the next extraction of the same video does not delete it
+            const keep = path.join(outputDir, `anchor_part${targetPartNum}_${Date.now()}.jpg`);
+            try {
+              fs.copyFileSync(kfs[1], keep);
+              return keep;
+            } catch {
+              return kfs[1];
+            }
+          }
           return kfs[kfs.length - 1];
         }
       }
@@ -4056,6 +4107,7 @@ export async function generateSingleVeoSegment(
 
   // 2. Resolve frame(s) from previous video step(s)
   const prevVideoFrames: string[] = [];
+  const prevFrameParts = new Set<number>();
   if (includePrev) {
     const targetPartsToExtract: number[] = [];
     if (
@@ -4096,8 +4148,25 @@ export async function generateSingleVeoSegment(
         !prevVideoFrames.includes(framePath)
       ) {
         prevVideoFrames.push(framePath);
+        prevFrameParts.add(pNum);
       }
     }
+  }
+
+  // 2b. Character anchors: a mid-clip frame of the earlier part that shows each recurring character best.
+  //     A part already used for its end frame is skipped (that frame already shows the cast, and
+  //     re-extracting the same video would delete the frame picked above).
+  const anchorFrames: { file: string; name: string; part: number }[] = [];
+  for (const a of options?.characterAnchors || []) {
+    if (anchorFrames.length >= 2) break;
+    if (!Number.isFinite(a.part) || a.part < 1 || a.part > sceneIndex || prevFrameParts.has(a.part)) continue;
+    const existing = anchorFrames.find((x) => x.part === a.part);
+    if (existing) {
+      existing.name = `${existing.name} and ${a.name}`;
+      continue;
+    }
+    const f = await resolveEndFrameFromPartVideo(a.part, "mid");
+    if (f && fs.existsSync(f)) anchorFrames.push({ file: f, name: a.name, part: a.part });
   }
 
   // 3. Resolve reference images theo refMode
@@ -4177,6 +4246,16 @@ export async function generateSingleVeoSegment(
     hasSceneKeyframe = true;
     console.log(
       `📸 [VeoAuto-Single] Part ${sceneIndex + 1}: Ảnh #${pathsToUpload.length} (Storyboard 2x3 6 nhịp thời gian) = ${path.basename(currentSceneImage)}.`,
+    );
+  }
+
+  const anchorUploads: { image: number; name: string; part: number }[] = [];
+  for (const a of anchorFrames) {
+    if (pathsToUpload.includes(a.file)) continue;
+    pathsToUpload.push(a.file);
+    anchorUploads.push({ image: pathsToUpload.length, name: a.name, part: a.part });
+    console.log(
+      `🧷 [VeoAuto-Single] Part ${sceneIndex + 1}: Ảnh #${pathsToUpload.length} (Neo nhân vật ${a.name} từ Part ${a.part}) = ${path.basename(a.file)}.`,
     );
   }
 
@@ -4301,6 +4380,7 @@ export async function generateSingleVeoSegment(
         hasSceneKeyframe,
         hasPrevVideoFrame,
         totalUploaded: pathsToUpload.length,
+        characterAnchors: anchorUploads,
       },
     );
     console.log(
