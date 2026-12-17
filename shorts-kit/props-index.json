@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-03T13:22:54.304Z",
+ "updatedAt": "2026-12-10T04:58:04.521Z",
  "bucket": "s3-affiliate",
  "prefix": "dao-cu-tao-video/",
  "items": {
@@ -8647,7 +8647,8 @@
    "sha1": "5d2b5d191ed28dd9f8f850844e66c1bc27dc8a95",
    "bytes": 1030632,
    "source": "shorts-kit\\public\\img\\bg-library\\t-a34a613a2826.png",
-   "addedAt": "2026-11-30T17:03:39.317Z"
+   "addedAt": "2026-11-30T17:03:39.317Z",
+   "floor": 0.82
   },
   "057a53ce12cec61a68d8050c7f471fa95a41f818": {
    "key": "dao-cu-tao-video/bg-library/057a53ce12-t-a5a65ac42237.png",
@@ -10951,6 +10952,552 @@
     "sunny"
    ],
    "prompt": "Eye-level view of a Vietnamese primary school gate on a sunny morning on the first day of school, red welcome banner and balloons above the gate, flower pots and flags along the fence, bright hopeful mood, empty paved schoolyard across the bottom third",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "d9a95a894ef9dd31107aa2db8d2ec8f538e04d74": {
+   "key": "dao-cu-tao-video/bg-library/d9a95a894e-t-b6266af18a8e.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d9a95a894e-t-b6266af18a8e.png",
+   "category": "bg-library",
+   "sha1": "d9a95a894ef9dd31107aa2db8d2ec8f538e04d74",
+   "bytes": 1195106,
+   "floor": 0.75,
+   "source": "shorts-kit/public/img/bg-library/t-b6266af18a8e.png",
+   "addedAt": "2026-12-04T05:04:55.327Z",
+   "tags": [
+    "meeting room",
+    "office",
+    "daytime",
+    "wall clock",
+    "sleepy",
+    "blinds"
+   ],
+   "prompt": "Eye-level modern meeting room in daytime, long conference table pushed against the back wall, whiteboard and a big wall clock, sleepy yellow light through blinds, empty open floor in front, drowsy mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "218ad38ab2bd49b24abf0c763773245106d997e3": {
+   "key": "dao-cu-tao-video/bg-library/218ad38ab2-t-a38018ebe74c.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/218ad38ab2-t-a38018ebe74c.png",
+   "category": "bg-library",
+   "sha1": "218ad38ab2bd49b24abf0c763773245106d997e3",
+   "bytes": 1219937,
+   "floor": 0.75,
+   "source": "shorts-kit/public/img/bg-library/t-a38018ebe74c.png",
+   "addedAt": "2026-12-04T05:05:18.306Z",
+   "tags": [
+    "giant clock",
+    "brain glow",
+    "abstract room",
+    "tilted clock",
+    "mysterious",
+    "blue light"
+   ],
+   "prompt": "Eye-level dark abstract room with a giant glowing wall clock tilted off-axis on the back wall, faint brain-shaped light glow beside it, soft blue and amber light, empty smooth floor, mysterious mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "fdbdaaf61ce3716b8bbcb8d8b5e641686a872749": {
+   "key": "dao-cu-tao-video/bg-library/fdbdaaf61c-t-b3da51e0af79.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/fdbdaaf61c-t-b3da51e0af79.png",
+   "category": "bg-library",
+   "sha1": "fdbdaaf61ce3716b8bbcb8d8b5e641686a872749",
+   "bytes": 1117369,
+   "floor": 0.76,
+   "source": "shorts-kit/public/img/bg-library/t-b3da51e0af79.png",
+   "addedAt": "2026-12-04T05:05:40.734Z",
+   "tags": [
+    "bedroom",
+    "night",
+    "wall clock",
+    "coffee cups",
+    "lamp",
+    "restless"
+   ],
+   "prompt": "Eye-level quiet bedroom at 11pm without any bed, wall clock showing eleven, three empty coffee cups on a shelf, dim lamp, window with city lights, empty wooden floor, restless awake mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "e0f2a31d43ef98ab39e302f60c3cc89dbb5b2cf0": {
+   "key": "dao-cu-tao-video/bg-library/e0f2a31d43-t-bdbdf5b975af.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/e0f2a31d43-t-bdbdf5b975af.png",
+   "category": "bg-library",
+   "sha1": "e0f2a31d43ef98ab39e302f60c3cc89dbb5b2cf0",
+   "bytes": 1142981,
+   "floor": 0.78,
+   "source": "shorts-kit/public/img/bg-library/t-bdbdf5b975af.png",
+   "addedAt": "2026-12-04T05:06:02.075Z",
+   "tags": [
+    "apartment",
+    "living room",
+    "weekend",
+    "morning",
+    "calendar",
+    "tired"
+   ],
+   "prompt": "Eye-level small apartment living room on a Saturday morning, sunlight through curtains, calendar on the wall with weekend circled, sofa against the back wall, empty tiled floor, tired repetitive mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "5ad031ef7f7093ffe78de55193d2f9dc81e662de": {
+   "key": "dao-cu-tao-video/bg-library/5ad031ef7f-t-2c86b133e913.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5ad031ef7f-t-2c86b133e913.png",
+   "category": "bg-library",
+   "sha1": "5ad031ef7f7093ffe78de55193d2f9dc81e662de",
+   "bytes": 1393943,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-2c86b133e913.png",
+   "addedAt": "2026-12-04T05:06:23.912Z",
+   "tags": [
+    "biological clock",
+    "sun and moon",
+    "surreal",
+    "glowing orb",
+    "day night",
+    "dreamy"
+   ],
+   "prompt": "Eye-level surreal room with a large glowing clock-like orb on the back wall, half sun half moon, daylight on one side and night sky on the other, empty floor, dreamy educational mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "06f401f104ab911702e06e22e68032d4ace2d0ec": {
+   "key": "dao-cu-tao-video/bg-library/06f401f104-t-38130c852d32.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/06f401f104-t-38130c852d32.png",
+   "category": "bg-library",
+   "sha1": "06f401f104ab911702e06e22e68032d4ace2d0ec",
+   "bytes": 1563401,
+   "floor": 0.78,
+   "source": "shorts-kit/public/img/bg-library/t-38130c852d32.png",
+   "addedAt": "2026-12-04T05:06:45.409Z",
+   "tags": [
+    "bedroom",
+    "phone glow",
+    "blue light",
+    "night",
+    "shelf",
+    "late night"
+   ],
+   "prompt": "Eye-level dim bedroom without any bed, a smartphone glowing bright on a wall shelf, an office night shift lamp, scattered messy clock marks on the wall, blue light glow, empty floor, late night mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "9b0ac88a9f11e7552fd9fb9fe89bc2aea99f6982": {
+   "key": "dao-cu-tao-video/bg-library/9b0ac88a9f-t-8b1ca5dbff3d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9b0ac88a9f-t-8b1ca5dbff3d.png",
+   "category": "bg-library",
+   "sha1": "9b0ac88a9f11e7552fd9fb9fe89bc2aea99f6982",
+   "bytes": 1454536,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-8b1ca5dbff3d.png",
+   "addedAt": "2026-12-04T05:07:08.335Z",
+   "tags": [
+    "gears",
+    "two systems",
+    "out of sync",
+    "abstract room",
+    "blue amber",
+    "explainer"
+   ],
+   "prompt": "Eye-level abstract room with two large interlocking gears on the back wall, one glowing blue and one amber, slightly out of sync with a gap between them, soft light, empty floor, explanatory mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "ccaeddf6e53b39ce87637ba9224fec5ec6c2e813": {
+   "key": "dao-cu-tao-video/bg-library/ccaeddf6e5-t-1667e2a227c9.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ccaeddf6e5-t-1667e2a227c9.png",
+   "category": "bg-library",
+   "sha1": "ccaeddf6e53b39ce87637ba9224fec5ec6c2e813",
+   "bytes": 1209357,
+   "floor": 0.78,
+   "source": "shorts-kit/public/img/bg-library/t-1667e2a227c9.png",
+   "addedAt": "2026-12-04T05:07:28.170Z",
+   "tags": [
+    "split room",
+    "day night",
+    "weak lamp",
+    "strong lamp",
+    "contrast",
+    "drowsy"
+   ],
+   "prompt": "Eye-level split-tone room, left half pale grey daylight with a dim weak lamp and a drooping plant, right half bright night with a glowing strong lamp on the wall, empty floor, contrast mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "0b2495b1b187742c7ab3f6455d755072e2349082": {
+   "key": "dao-cu-tao-video/bg-library/0b2495b1b1-t-84f9689f958c.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/0b2495b1b1-t-84f9689f958c.png",
+   "category": "bg-library",
+   "sha1": "0b2495b1b187742c7ab3f6455d755072e2349082",
+   "bytes": 1146468,
+   "floor": 0.78,
+   "source": "shorts-kit/public/img/bg-library/t-84f9689f958c.png",
+   "addedAt": "2026-12-04T05:07:51.245Z",
+   "tags": [
+    "office",
+    "break area",
+    "coffee machine",
+    "afternoon",
+    "cushion",
+    "wall clock"
+   ],
+   "prompt": "Eye-level office break area in afternoon, coffee machine and steaming cup on a counter against the back wall, a rolled sleeping cushion by the wall, wall clock showing early afternoon, empty floor, tangled mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "308b7936c5abc5258afca2882e9b1c461a026b3a": {
+   "key": "dao-cu-tao-video/bg-library/308b7936c5-t-32c3e4968295.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/308b7936c5-t-32c3e4968295.png",
+   "category": "bg-library",
+   "sha1": "308b7936c5abc5258afca2882e9b1c461a026b3a",
+   "bytes": 1290869,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-32c3e4968295.png",
+   "addedAt": "2026-12-04T05:08:12.241Z",
+   "tags": [
+    "clock",
+    "warm light",
+    "reassuring",
+    "wrench",
+    "calm room",
+    "hopeful"
+   ],
+   "prompt": "Eye-level calm room with a wall clock whose hands are shifted, a soft spotlight of warm light on the floor-back area, a small wrench leaning on the wall, hopeful reassuring mood, empty floor",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "c74beff140718c690a9750dc4a2ce229db998eee": {
+   "key": "dao-cu-tao-video/bg-library/c74beff140-t-251eaf0f44d3.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c74beff140-t-251eaf0f44d3.png",
+   "category": "bg-library",
+   "sha1": "c74beff140718c690a9750dc4a2ce229db998eee",
+   "bytes": 1472616,
+   "floor": 0.82,
+   "source": "shorts-kit/public/img/bg-library/t-251eaf0f44d3.png",
+   "addedAt": "2026-12-04T05:08:34.060Z",
+   "tags": [
+    "garden",
+    "morning sun",
+    "sunrise",
+    "path",
+    "fresh",
+    "hopeful"
+   ],
+   "prompt": "Eye-level sunny garden path in early morning, low golden sun rising behind trees, dewy grass at the sides, bright sky, empty packed-earth ground across the front, fresh hopeful mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "4535a4567b22f6077a5ac4152d2267a154f7d784": {
+   "key": "dao-cu-tao-video/bg-library/4535a4567b-t-c17831d045ff.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4535a4567b-t-c17831d045ff.png",
+   "category": "bg-library",
+   "sha1": "4535a4567b22f6077a5ac4152d2267a154f7d784",
+   "bytes": 1222585,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-c17831d045ff.png",
+   "addedAt": "2026-12-04T05:08:57.221Z"
+  },
+  "a316b5b93059712960ad2c0f7e98b1991ace4927": {
+   "key": "dao-cu-tao-video/bg-library/a316b5b930-t-ace39c48b9d1.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a316b5b930-t-ace39c48b9d1.png",
+   "category": "bg-library",
+   "sha1": "a316b5b93059712960ad2c0f7e98b1991ace4927",
+   "bytes": 1190572,
+   "floor": 0.76,
+   "source": "shorts-kit/public/img/bg-library/t-ace39c48b9d1.png",
+   "addedAt": "2026-12-04T05:09:21.143Z"
+  },
+  "a37028bab4277a40f0f769af873eaa8e15dd18b3": {
+   "key": "dao-cu-tao-video/bg-library/a37028bab4-t-77f9ad6440a2.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a37028bab4-t-77f9ad6440a2.png",
+   "category": "bg-library",
+   "sha1": "a37028bab4277a40f0f769af873eaa8e15dd18b3",
+   "bytes": 1318173,
+   "floor": 0.75,
+   "source": "shorts-kit/public/img/bg-library/t-77f9ad6440a2.png",
+   "addedAt": "2026-12-04T05:09:49.461Z",
+   "tags": [
+    "living room",
+    "evening",
+    "warm lamp",
+    "dusk",
+    "cozy",
+    "friendly"
+   ],
+   "prompt": "Eye-level cozy evening living room, warm lamp glow, phone charger and small plant on a side shelf at back wall, window with purple dusk sky, empty wooden floor, friendly mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "4b51c78549989c63457337c7c9a5b8ebea995726": {
+   "key": "dao-cu-tao-video/bg-library/4b51c78549-t-4c4589c34506.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4b51c78549-t-4c4589c34506.png",
+   "category": "bg-library",
+   "sha1": "4b51c78549989c63457337c7c9a5b8ebea995726",
+   "bytes": 1594235,
+   "floor": 0.86,
+   "source": "shorts-kit/public/img/bg-library/t-4c4589c34506.png",
+   "addedAt": "2026-12-05T02:55:00.610Z",
+   "tags": [
+    "fruit market",
+    "stalls",
+    "morning",
+    "oranges",
+    "bananas",
+    "busy",
+    "warm"
+   ],
+   "prompt": "Eye-level view of a busy Vietnamese morning market lane, fruit stalls with crates of oranges, bananas and watermelons set against the back, soft morning light, empty packed-concrete walkway across the foreground, lively warm mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "de84a59f29f86e69488b46461daf043936b25958": {
+   "key": "dao-cu-tao-video/bg-library/de84a59f29-t-c10fcacfefb4.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/de84a59f29-t-c10fcacfefb4.png",
+   "category": "bg-library",
+   "sha1": "de84a59f29f86e69488b46461daf043936b25958",
+   "bytes": 1197172,
+   "floor": 0.82,
+   "source": "shorts-kit/public/img/bg-library/t-c10fcacfefb4.png",
+   "addedAt": "2026-12-05T02:55:24.214Z",
+   "tags": [
+    "home kitchen",
+    "empty fruit bowl",
+    "heart shadow",
+    "dim light",
+    "uneasy",
+    "tiled floor"
+   ],
+   "prompt": "Eye-level view of a plain Vietnamese home kitchen, an almost empty wooden shelf and a bare fruit bowl on the back wall, a faint dim red heart-shaped shadow on the wall, pale grey light, empty tiled floor, uneasy mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "167ad0490f860cc49995c1ee5991330167761efc": {
+   "key": "dao-cu-tao-video/bg-library/167ad0490f-t-93c414209ec0.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/167ad0490f-t-93c414209ec0.png",
+   "category": "bg-library",
+   "sha1": "167ad0490f860cc49995c1ee5991330167761efc",
+   "bytes": 1627507,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-93c414209ec0.png",
+   "addedAt": "2026-12-05T02:55:51.970Z",
+   "tags": [
+    "fruit stand",
+    "glowing fruit",
+    "heart",
+    "sunlight",
+    "hopeful",
+    "street"
+   ],
+   "prompt": "Eye-level view of a sunlit fruit stand against a back wall, glowing fruits arranged on shelves with soft golden sparkles and a faint glowing red heart outline above them, empty clean street floor in front, hopeful mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "fb204c2f182d7b2907d625fc721c72cbaec6db79": {
+   "key": "dao-cu-tao-video/bg-library/fb204c2f18-t-190ed34d26b1.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/fb204c2f18-t-190ed34d26b1.png",
+   "category": "bg-library",
+   "sha1": "fb204c2f182d7b2907d625fc721c72cbaec6db79",
+   "bytes": 825817,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-190ed34d26b1.png",
+   "addedAt": "2026-12-10T04:52:11.983Z",
+   "tags": [
+    "hospital",
+    "exam room",
+    "lab results",
+    "liver scan",
+    "daytime",
+    "tense"
+   ],
+   "prompt": "Eye-level view of a bright hospital examination room, wall lightbox glowing with liver and kidney scan images and red-marked lab charts on the back wall, empty tiled floor across the bottom third, cold fluorescent daylight, tense mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "c0fb15caac35819150a49e2d35ba0ef9c8acabf3": {
+   "key": "dao-cu-tao-video/bg-library/c0fb15caac-t-87c50dd81b16.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c0fb15caac-t-87c50dd81b16.png",
+   "category": "bg-library",
+   "sha1": "c0fb15caac35819150a49e2d35ba0ef9c8acabf3",
+   "bytes": 1185887,
+   "floor": 0.86,
+   "source": "shorts-kit/public/img/bg-library/t-87c50dd81b16.png",
+   "addedAt": "2026-12-10T04:52:44.208Z",
+   "tags": [
+    "city street",
+    "billboards",
+    "social media",
+    "dusk",
+    "neon",
+    "uneasy"
+   ],
+   "prompt": "Eye-level city street at dusk, huge glowing digital billboards on buildings showing health trend icons, pills, protein shakes, likes and hearts flooding the screens, empty paved sidewalk across the bottom third, neon glow, uneasy mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "4383c8c843706dbd7de2e3e2f5a0ae3ef2efc61d": {
+   "key": "dao-cu-tao-video/bg-library/4383c8c843-t-047f54985c29.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4383c8c843-t-047f54985c29.png",
+   "category": "bg-library",
+   "sha1": "4383c8c843706dbd7de2e3e2f5a0ae3ef2efc61d",
+   "bytes": 1136817,
+   "floor": 0.82,
+   "source": "shorts-kit/public/img/bg-library/t-047f54985c29.png",
+   "addedAt": "2026-12-10T04:53:26.209Z",
+   "tags": [
+    "apartment",
+    "stairwell",
+    "injection pen",
+    "scale",
+    "afternoon",
+    "tired"
+   ],
+   "prompt": "Eye-level apartment stairwell with long steep concrete stairs rising in the middle distance, a weight-loss injection pen and a bathroom scale on a landing ledge, empty tiled floor across the bottom third, dim afternoon light, exhausted mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "8a44b54148c9b9566a494fd01240819507fbe31e": {
+   "key": "dao-cu-tao-video/bg-library/8a44b54148-t-5ee90dab8482.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/8a44b54148-t-5ee90dab8482.png",
+   "category": "bg-library",
+   "sha1": "8a44b54148c9b9566a494fd01240819507fbe31e",
+   "bytes": 928379,
+   "floor": 0.82,
+   "source": "shorts-kit/public/img/bg-library/t-5ee90dab8482.png",
+   "addedAt": "2026-12-10T04:54:03.349Z",
+   "tags": [
+    "kitchen",
+    "chicken breast",
+    "whey protein",
+    "shaker",
+    "morning",
+    "excess"
+   ],
+   "prompt": "Eye-level modern kitchen, back counter piled with stacked boxes of grilled chicken breast, two big whey protein tubs and shaker bottles, nutrition chart taped on the wall, empty tiled floor across the bottom third, bright morning light, excessive mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "0dfe0adb1c76fb2487bac81e72ae9eb43bedb248": {
+   "key": "dao-cu-tao-video/bg-library/0dfe0adb1c-t-8b4c5bfb951c.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/0dfe0adb1c-t-8b4c5bfb951c.png",
+   "category": "bg-library",
+   "sha1": "0dfe0adb1c76fb2487bac81e72ae9eb43bedb248",
+   "bytes": 706075,
+   "floor": 0.85,
+   "source": "shorts-kit/public/img/bg-library/t-8b4c5bfb951c.png",
+   "addedAt": "2026-12-10T04:54:35.915Z",
+   "tags": [
+    "kitchen",
+    "kidney poster",
+    "empty glass",
+    "night",
+    "dim light",
+    "worry"
+   ],
+   "prompt": "Eye-level kitchen corner at night, a nearly empty water glass on the back counter, kidney diagram poster on the fridge with a downward red arrow, protein tubs behind, empty tiled floor across the bottom third, dim yellow lamp, worrying mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "b0fc9de48d8a6e2b2ae8dece75b2cf0322352d3a": {
+   "key": "dao-cu-tao-video/bg-library/b0fc9de48d-t-f33bfc4942ff.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b0fc9de48d-t-f33bfc4942ff.png",
+   "category": "bg-library",
+   "sha1": "b0fc9de48d8a6e2b2ae8dece75b2cf0322352d3a",
+   "bytes": 1136674,
+   "floor": 0.82,
+   "source": "shorts-kit/public/img/bg-library/t-f33bfc4942ff.png",
+   "addedAt": "2026-12-10T04:55:09.687Z",
+   "tags": [
+    "living room",
+    "herbal pills",
+    "detox",
+    "delivery boxes",
+    "overcast",
+    "uneasy"
+   ],
+   "prompt": "Eye-level living room, back wall shelf crowded with five kinds of herbal detox pill bottles and delivery boxes, handfuls of capsules spilled on a side table against the wall, liver chart, empty wooden floor across the bottom third, overcast light, uneasy",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "8616a13e52573e56dc97c8d70b5a529bb900d5e9": {
+   "key": "dao-cu-tao-video/bg-library/8616a13e52-t-5399b21da14d.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/8616a13e52-t-5399b21da14d.png",
+   "category": "bg-library",
+   "sha1": "8616a13e52573e56dc97c8d70b5a529bb900d5e9",
+   "bytes": 946546,
+   "floor": 0.82,
+   "source": "shorts-kit/public/img/bg-library/t-5399b21da14d.png",
+   "addedAt": "2026-12-10T04:55:49.509Z",
+   "tags": [
+    "bathroom",
+    "fiber supplement",
+    "jars",
+    "bloating",
+    "white light",
+    "discomfort"
+   ],
+   "prompt": "Eye-level small bathroom, back shelf lined with fiber supplement jars, psyllium powder packets and an overflowing glass of fiber drink, swollen-belly warning sign on the mirror, empty tiled floor across the bottom third, harsh white light, uncomfortable mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "ef8558b2f88d29c4f0bc1749006f3011014d0998": {
+   "key": "dao-cu-tao-video/bg-library/ef8558b2f8-t-56a2c67b27c8.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ef8558b2f8-t-56a2c67b27c8.png",
+   "category": "bg-library",
+   "sha1": "ef8558b2f88d29c4f0bc1749006f3011014d0998",
+   "bytes": 886438,
+   "floor": 0.78,
+   "source": "shorts-kit/public/img/bg-library/t-56a2c67b27c8.png",
+   "addedAt": "2026-12-10T04:56:33.515Z",
+   "tags": [
+    "bedroom",
+    "mouth tape",
+    "nightstand",
+    "night",
+    "moonlight",
+    "eerie"
+   ],
+   "prompt": "Eye-level dark bedroom at night with no bed, nightstand against the back wall holding a roll of mouth tape and a ticking clock, moonlight through curtained window, faint jagged snore lines drawn in the air, empty wooden floor across the bottom third, eerie",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "67ff646ce8f439e2d020bf1e4a00c55eada097b5": {
+   "key": "dao-cu-tao-video/bg-library/67ff646ce8-t-28bd9478a118.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/67ff646ce8-t-28bd9478a118.png",
+   "category": "bg-library",
+   "sha1": "67ff646ce8f439e2d020bf1e4a00c55eada097b5",
+   "bytes": 597615,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-28bd9478a118.png",
+   "addedAt": "2026-12-10T04:57:20.485Z",
+   "tags": [
+    "doctor office",
+    "health posters",
+    "dumbbell",
+    "water",
+    "daytime",
+    "reassuring"
+   ],
+   "prompt": "Eye-level doctor's consultation office, desk against the back wall, wall posters showing a dumbbell, a balanced protein plate, a water glass and a fiber vegetable bowl, empty tiled floor across the bottom third, warm daylight from window, calm reassuring mood",
+   "aspect": "9:16",
+   "tone": "default"
+  },
+  "5c2911a4c8c63e7270ddd991284ed5c80f8d244e": {
+   "key": "dao-cu-tao-video/bg-library/5c2911a4c8-t-5cc31dc55877.png",
+   "url": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5c2911a4c8-t-5cc31dc55877.png",
+   "category": "bg-library",
+   "sha1": "5c2911a4c8c63e7270ddd991284ed5c80f8d244e",
+   "bytes": 1220933,
+   "floor": 0.8,
+   "source": "shorts-kit/public/img/bg-library/t-5cc31dc55877.png",
+   "addedAt": "2026-12-10T04:58:00.803Z",
+   "tags": [
+    "park",
+    "bench",
+    "water bottle",
+    "morning",
+    "sunny",
+    "hopeful"
+   ],
+   "prompt": "Eye-level sunny park morning, tree-lined path with a bench and a water bottle in the middle distance, soft glowing outlines of a healthy liver and kidneys in the clear sky, empty packed-earth path across the bottom third, fresh hopeful mood",
    "aspect": "9:16",
    "tone": "default"
   }

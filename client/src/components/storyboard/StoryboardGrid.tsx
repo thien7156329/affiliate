@@ -33,6 +33,8 @@ interface StoryboardGridProps {
   onChangeVideoRenderMode?: (mode: any) => void;
   includePrevFrame?: boolean | string;
   onChangeIncludePrevFrame?: (val: boolean | string) => void;
+  autoReviewVideo?: boolean;
+  onChangeAutoReviewVideo?: (val: boolean) => void;
   refImagesMode?: string;
   onChangeRefImagesMode?: (mode: string) => void;
   visualStyle?: 'real' | '3d' | 'stickman';
@@ -68,6 +70,8 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
   onChangeVideoRenderMode,
   includePrevFrame = true,
   onChangeIncludePrevFrame,
+  autoReviewVideo = false,
+  onChangeAutoReviewVideo,
   refImagesMode = 'all',
   onChangeRefImagesMode,
   visualStyle = 'real',
@@ -314,6 +318,21 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
                 </optgroup>
               </select>
             </div>
+
+            {/* Mode: AI tự kiểm tra video sau render */}
+            <label
+              style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: '#34d399', fontWeight: 700, fontSize: '11px' }}
+              title="Bật: sau khi render mỗi Part, AI xem các khung hình của video, so với prompt. Nếu có lỗi rõ (đi lùi, quay lưng, sai áo, sai tỷ lệ, méo hình...) thì AI sửa prompt và render lại (tối đa 2 lần). Tắt: không kiểm tra."
+            >
+              <input
+                id="checkboxAutoReviewVideo"
+                type="checkbox"
+                checked={!!autoReviewVideo}
+                onChange={(e) => onChangeAutoReviewVideo?.(e.target.checked)}
+                style={{ cursor: 'pointer' }}
+              />
+              🔍 AI tự kiểm tra video sau render (lỗi thì sửa prompt & render lại)
+            </label>
 
             {/* Mode 2: Hình gốc tham chiếu */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

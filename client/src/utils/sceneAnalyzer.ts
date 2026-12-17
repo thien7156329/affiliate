@@ -5,7 +5,7 @@ export interface SceneOption {
   fullLabel: string;
 }
 
-export const ALLOWED_SCENE_COUNTS = [3, 4, 5, 6, 8, 10, 12, 15, 18] as const;
+export const ALLOWED_SCENE_COUNTS = [3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 24] as const;
 export type AllowedSceneCount = (typeof ALLOWED_SCENE_COUNTS)[number];
 
 export const SCENE_OPTIONS: SceneOption[] = [
@@ -18,6 +18,8 @@ export const SCENE_OPTIONS: SceneOption[] = [
   { count: 12, label: '📖 12 Cảnh (~2 Phút)', sublabel: 'Cổ Tích Đầy Đủ', fullLabel: '📖 12 Cảnh (~2 Phút) - Cổ Tích Đầy Đủ' },
   { count: 15, label: '🔥 15 Cảnh (~2.5 Phút)', sublabel: 'Đua Tài / Cao Trào', fullLabel: '🔥 15 Cảnh (~2.5 Phút) - Đua Tài / Cao Trào' },
   { count: 18, label: '🎬 18 Cảnh (~3 Phút)', sublabel: 'Kịch Bản Dài', fullLabel: '🎬 18 Cảnh (~3 Phút) - Kịch Bản Dài' },
+  { count: 20, label: '🎥 20 Cảnh (~3.3 Phút)', sublabel: 'Chi Tiết Điện Ảnh', fullLabel: '🎥 20 Cảnh (~3.3 Phút) - Chi Tiết Điện Ảnh' },
+  { count: 24, label: '🎞️ 24 Cảnh (~4 Phút)', sublabel: 'Siêu Chi Tiết / 2 Phần', fullLabel: '🎞️ 24 Cảnh (~4 Phút) - Siêu Chi Tiết / 2 Phần' },
 ];
 
 export interface SceneSuggestion {
@@ -150,8 +152,9 @@ export function analyzeStorySceneCount(text: string): SceneSuggestion | null {
   let finalCount: AllowedSceneCount = wordBasedCount;
   let reason = '';
 
-  if (dialogueCount >= 2 && estimatedBeats >= 3 && estimatedBeats <= 8) {
-    const beatSnapped = snapToAllowedSceneCount(estimatedBeats);
+  // Dialogue turns only size short dialogue jokes; never drop a long story below its word-based count.
+  const beatSnapped = snapToAllowedSceneCount(estimatedBeats);
+  if (dialogueCount >= 2 && estimatedBeats >= 3 && estimatedBeats <= 8 && beatSnapped >= wordBasedCount) {
     finalCount = beatSnapped;
     reason = `Cốt truyện ngắn gồm ${hasIntro ? '1 đoạn dẫn + ' : ''}${dialogueCount} lượt thoại (${wordCount} từ) → Vừa vặn ${finalCount} Cảnh.`;
   } else if (wordCount < 110) {

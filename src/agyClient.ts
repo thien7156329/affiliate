@@ -35,8 +35,57 @@ export function resolveAgyExecutable(): string {
   return binName;
 }
 
-/** Run one isolated, non-interactive AGY turn. Resolves immediately when JSON completes or rejects immediately on error. */
+/**
+ * AGY's model list changes (2026-12-11 it dropped Neon / Carbon / Argon / Claude and only offered
+ * "Gemini 4 Hydrogen (Low|Medium|High|XHigh)"). When a Gemini id is refused, pick the offered model
+ * with the same effort, remember it, and retry — instead of every call failing. Claude ids are not
+ * remapped: a Claude request must never silently run on Gemini.
+ */
+const agyModelAlias = new Map<string, string>();
+
+function pickOfferedModel(requested: string, errorText: string): string | null {
+  if (/claude|opus|sonnet|haiku/i.test(requested)) return null;
+  const listPart = errorText.split(/Available models:/i)[1];
+  if (!listPart) return null;
+  const offered = listPart.split(/\n/).map(l => l.trim()).filter(l => /\(.+\)$/.test(l));
+  if (!offered.length) return null;
+  const effort = (requested.match(/-(low|medium|high|xhigh)$/i)?.[1] || "low").toLowerCase();
+  const byEffort = offered.find(l => l.toLowerCase().endsWith(`(${effort})`));
+  const chosen = byEffort || offered.find(l => /\(low\)$/i.test(l)) || offered[0];
+  // "Gemini 4 Hydrogen (Low)" → "gemini-4-hydrogen-low" (AGY accepts both forms)
+  return chosen.toLowerCase().replace(/[()]/g, "").trim().replace(/\s+/g, "-");
+}
+
+/** Model AGY really ran for `model` (after any alias), for honest labels. */
+export function resolvedAgyModel(model: string): string {
+  return agyModelAlias.get(model) || model;
+}
+
+/** Run one isolated, non-interactive AGY turn (with automatic remap of refused Gemini ids). */
 export async function callAgy(
+  systemPrompt: string,
+  userPrompt: string,
+  jsonMode: boolean = false,
+  model: string = AGY_DEFAULT_MODEL,
+  timeoutMsOverride?: number,
+  addDirs?: string[]
+): Promise<string> {
+  const target = agyModelAlias.get(model) || model;
+  try {
+    return await callAgyOnce(systemPrompt, userPrompt, jsonMode, target, timeoutMsOverride, addDirs);
+  } catch (err: any) {
+    const msg = String(err?.message || err);
+    if (!/invalid model selection|not recognized as a known model/i.test(msg)) throw err;
+    const alt = pickOfferedModel(model, msg);
+    if (!alt || alt === target) throw err;
+    console.warn(`🔁 [AGY] ${model} is no longer offered by AGY → using ${alt} from now on`);
+    agyModelAlias.set(model, alt);
+    return await callAgyOnce(systemPrompt, userPrompt, jsonMode, alt, timeoutMsOverride, addDirs);
+  }
+}
+
+/** Run one isolated, non-interactive AGY turn. Resolves immediately when JSON completes or rejects immediately on error. */
+async function callAgyOnce(
   systemPrompt: string,
   userPrompt: string,
   jsonMode: boolean = false,

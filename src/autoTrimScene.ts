@@ -27,7 +27,8 @@ export interface AutoTrimResult {
   reason: string;
 }
 
-const MIN_SCENE_SEC = Number(process.env.AUTO_TRIM_MIN_SEC || 3);
+// The user wants every scene to last at least 7s (shorter clips cannot show the setting).
+const MIN_SCENE_SEC = Number(process.env.AUTO_TRIM_MIN_SEC || 7);
 const TAIL_PAD_SEC = Number(process.env.AUTO_TRIM_PAD_SEC || 0.7);
 const MIN_SAVING_SEC = Number(process.env.AUTO_TRIM_MIN_SAVING_SEC || 0.8);
 

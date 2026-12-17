@@ -23,6 +23,10 @@ export function formatModelDisplayName(modelId?: string): string {
   if (lower.includes("claude-opus-5-5") || lower.includes("opus-5.5") || lower.includes("opus-5-5")) return "Claude Opus 5.5";
   if (lower.includes("claude-sonnet-5-5-high") || lower.includes("sonnet-5-5-high")) return "Claude Sonnet 5.5 High";
   if (lower.includes("claude-sonnet-5-5")) return "Claude Sonnet 5.5";
+  if (lower.includes("hydrogen")) {
+    const eff = lower.match(/(xhigh|high|medium|low)/)?.[1];
+    return `Gemini 4 Hydrogen${eff ? " " + (eff === "medium" ? "Med" : eff === "xhigh" ? "XHigh" : eff[0].toUpperCase() + eff.slice(1)) : ""}`;
+  }
   if (lower.includes("gemini-4-neon-xhigh") || lower.includes("neon-4-xhigh")) return "Gemini 4 Neon XHigh";
   if (lower.includes("gemini-4-neon-high") || lower.includes("neon-4-high") || lower.includes("neon-4.0-high")) return "Gemini 4 Neon High";
   if (lower.includes("gemini-4-neon-medium") || lower.includes("gemini-4-neon-med") || lower.includes("neon-4-med")) return "Gemini 4 Neon Med";

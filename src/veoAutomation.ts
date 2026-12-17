@@ -31,6 +31,38 @@ import {
   sanitizeVeoDialogueForLipSync,
 } from "./promptValidator.js";
 
+
+/** New Gemini video UI (2026-12): pick vertical 9:16 and the clip length in the composer menus. */
+async function selectGeminiVideoOptions(page: any, seconds = 10): Promise<void> {
+  const pick = async (menuLabel: string, optionText: string) => {
+    try {
+      const opened = await page.evaluate((l: string, want: string) => {
+        const bt = Array.from(document.querySelectorAll("button")).find((b) =>
+          (b.getAttribute("aria-label") || "").startsWith(l),
+        ) as HTMLElement | undefined;
+        if (!bt) return "none";
+        if ((bt.getAttribute("aria-label") || "").includes(want)) return "already";
+        bt.click();
+        return "opened";
+      }, menuLabel, optionText);
+      if (opened !== "opened") return;
+      await new Promise((r) => setTimeout(r, 700));
+      await page.evaluate((t: string) => {
+        const it = Array.from(
+          document.querySelectorAll('[role="menuitemradio"], [role="menuitem"], [role="option"]'),
+        ).find((e) => (e.textContent || "").includes(t)) as HTMLElement | undefined;
+        it?.click();
+      }, optionText);
+      await new Promise((r) => setTimeout(r, 500));
+      await page.keyboard.press("Escape").catch(() => {});
+    } catch (e: any) {
+      console.warn(`⚠️  [VeoAuto] Could not set "${menuLabel}": ${e?.message}`);
+    }
+  };
+  await pick("Tỷ lệ khung hình", "9:16");
+  await pick("Thời lượng", `${seconds} giây`);
+}
+
 /**
  * Gets the name of the currently active macOS application process.
  */
@@ -66,10 +98,52 @@ export function restoreUserFocus(targetApp?: string | null): void {
   } catch {}
 }
 
+let cachedRightBounds: { left: number; top: number; width: number; height: number } | null = null;
+
+/**
+ * Bounds that park the ChromeAuto window just past the right edge of the right-most monitor
+ * (macOS screens read once via JXA and converted to top-left coordinates): fully off-screen,
+ * so it never pops up over the user's work, but still `normal` (not minimized). Rendering
+ * off-screen relies on the launch flags --disable-backgrounding-occluded-windows /
+ * --disable-renderer-backgrounding. The vertical position stays inside that monitor's
+ * range so macOS does not pull the window back on-screen.
+ */
+export function getRightSideBounds(): { left: number; top: number; width: number; height: number } {
+  if (cachedRightBounds) return cachedRightBounds;
+  let screens: number[][] = [];
+  if (process.platform === "darwin") {
+    try {
+      const out = execFileSync(
+        "osascript",
+        [
+          "-l",
+          "JavaScript",
+          "-e",
+          'ObjC.import("AppKit"); var s=$.NSScreen.screens; var o=[]; for (var i=0;i<s.count;i++){var f=s.objectAtIndex(i).frame; o.push([f.origin.x,f.origin.y,f.size.width,f.size.height].join(","))} o.join("|")',
+        ],
+        { encoding: "utf8", timeout: 2000 },
+      ).trim();
+      screens = out.split("|").map((r) => r.split(",").map(Number));
+    } catch {}
+  }
+  if (!screens.length || screens.some((s) => s.length !== 4 || s.some(isNaN))) {
+    cachedRightBounds = { left: 1000, top: 30, width: 900, height: 900 };
+    return cachedRightBounds;
+  }
+  const mainH = screens[0][3];
+  const [x, y, w, h] = screens.reduce((a, b) => (b[0] + b[2] > a[0] + a[2] ? b : a));
+  const top = mainH - (y + h); // Cocoa bottom-left origin -> top-left origin
+  const width = 900;
+  const height = Math.round(Math.min(1000, h - 60));
+  // 200px past the right edge of the right-most monitor: nothing of the window is visible.
+  cachedRightBounds = { left: Math.round(x + w + 200), top: Math.round(top + 30), width, height };
+  return cachedRightBounds;
+}
+
 /**
  * Keeps the ChromeAuto window in `normal` state (never `minimized`, because macOS pauses
  * the compositor for minimized windows and breaks Gemini image loading / element screenshots),
- * parked at the far bottom-right edge and behind the user's active workspace (`open -g` +
+ * parked just past the right edge of the right-most monitor (off-screen) and behind the user's active workspace (`open -g` +
  * `Target.createTarget({ background: true })` + `restoreUserFocus`).
  */
 export async function ensureWindowOffscreen(page: any): Promise<void> {
@@ -89,13 +163,7 @@ export async function ensureWindowOffscreen(page: any): Promise<void> {
       }
       await session.send("Browser.setWindowBounds", {
         windowId,
-        bounds: {
-          windowState: "normal",
-          right: 2100,
-          top: 30,
-          width: 900,
-          height: 900,
-        },
+        bounds: { windowState: "normal", ...getRightSideBounds() },
       });
     }
     await session.detach();
@@ -739,6 +807,7 @@ export async function generateVeoVideo(
     }
 
     // Set text in the contenteditable div via DOM injection to prevent typing/clear lag
+    await selectGeminiVideoOptions(page);
     console.log("✏️  [VeoAuto] Typing prompt via DOM...");
     const inputSelector =
       'rich-textarea [contenteditable="true"], textarea, [contenteditable="true"]';
@@ -747,7 +816,16 @@ export async function generateVeoVideo(
         const el = document.querySelector(sel) as HTMLElement;
         if (el) {
           el.focus();
-          el.innerText = text;
+          // New Gemini editor ignores innerText: insert as real typed text first
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const selObj = window.getSelection();
+          selObj?.removeAllRanges();
+          selObj?.addRange(range);
+          let ok = false;
+          try { ok = document.execCommand("insertText", false, text); } catch {}
+          const len = (el.innerText || (el as any).value || "").trim().length;
+          if (!ok || len < Math.min(20, text.length)) el.innerText = text;
           // Dispatch input and change events to trigger Angular bindings
           el.dispatchEvent(new Event("input", { bubbles: true }));
           el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -772,6 +850,11 @@ export async function generateVeoVideo(
       inputSelector,
       finalPrompt,
     );
+    try {
+      await page.focus(inputSelector);
+      await page.keyboard.press("End");
+      await page.keyboard.type(" ");
+    } catch {}
 
     await new Promise((r) => setTimeout(r, 1000));
 
@@ -2089,9 +2172,9 @@ export function buildVeoScenePrompt(
   if (isReal) {
     sections.push(
       hasStoryboard && hasPrevFrame
-        ? "Using Image 1 (previous scene's 9:16 frame) for recurring character facial likeness & 9:16 vertical framing, follow Image 2 (the 2x3 sequential storyboard sheet: top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below for THIS scene's exact cast, outfits, props, setting, and chronological action beats to render ONE continuous borderless LIVE-ACTION 9:16 vertical cinema shot (no grid lines or split panels in the output video):"
+        ? "Using Image 1 (previous scene's 9:16 frame) for recurring character facial likeness & 9:16 vertical framing, follow Image 2 (the 2x3 sequential storyboard sheet: top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below for THIS scene's exact cast, outfits, props, setting, and chronological action beats to render ONE continuous borderless LIVE-ACTION 9:16 vertical cinema shot (no grid lines or split panels in the output video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
         : hasStoryboard
-          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below to render ONE continuous borderless LIVE-ACTION 9:16 vertical cinema shot (no grid lines or split panels in the output video):"
+          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below to render ONE continuous borderless LIVE-ACTION 9:16 vertical cinema shot (no grid lines or split panels in the output video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
           : hasAnyUpload
             ? "Using the attached reference image for recurring character likeness & visual style while strictly obeying the Scene Prompt below for THIS scene's cast, outfits, props, and actions, render ONE continuous photorealistic LIVE-ACTION 9:16 vertical cinema shot:"
             : "Render ONE continuous borderless photorealistic LIVE-ACTION 9:16 vertical cinema shot strictly following the Scene Prompt below:",
@@ -2099,9 +2182,9 @@ export function buildVeoScenePrompt(
   } else if (isStickman) {
     sections.push(
       hasStoryboard && hasPrevFrame
-        ? "Using Image 1 for recurring character continuity and following Image 2 (the 2x3 sequential storyboard sheet: Panel 1 → Panel 6) plus the Scene Prompt below for THIS scene's cast, outfits, props, setting, and timeline action, render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video (no grid lines in video):"
+        ? "Using Image 1 for recurring character continuity and following Image 2 (the 2x3 sequential storyboard sheet: Panel 1 → Panel 6) plus the Scene Prompt below for THIS scene's cast, outfits, props, setting, and timeline action, render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video (no grid lines in video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
         : hasStoryboard
-          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (Panel 1 → Panel 6) and the Scene Prompt below to render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video (no grid lines or split panels in the output video):"
+          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (Panel 1 → Panel 6) and the Scene Prompt below to render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video (no grid lines or split panels in the output video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
           : hasAnyUpload
             ? "Using the attached reference frame for style continuity while strictly following the Scene Prompt below for THIS scene's cast, outfits, props, and actions, render ONE continuous 2D Chibi Comic Marshmallow Stickman 9:16 vertical video:"
             : "Render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video strictly following the Scene Prompt below:",
@@ -2109,12 +2192,18 @@ export function buildVeoScenePrompt(
   } else {
     sections.push(
       hasStoryboard && hasPrevFrame
-        ? "Using Image 1 (previous scene's 9:16 frame) for recurring character likeness & 9:16 vertical framing, follow Image 2 (the 2x3 sequential storyboard sheet: top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below for THIS scene's exact cast, outfits, props, setting, and chronological action beats to render ONE continuous borderless cinematic 3D 9:16 vertical shot (no grid lines or split panels in the video):"
+        ? "Using Image 1 (previous scene's 9:16 frame) for recurring character likeness & 9:16 vertical framing, follow Image 2 (the 2x3 sequential storyboard sheet: top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below for THIS scene's exact cast, outfits, props, setting, and chronological action beats to render ONE continuous borderless cinematic 3D 9:16 vertical shot (no grid lines or split panels in the video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
         : hasStoryboard
-          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below to render ONE continuous borderless cinematic 3D 9:16 vertical shot (no grid lines or split panels in the video):"
+          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below to render ONE continuous borderless cinematic 3D 9:16 vertical shot (no grid lines or split panels in the video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
           : hasAnyUpload
             ? "Using the attached reference image for recurring character likeness & visual style while strictly obeying the Scene Prompt below for THIS scene's cast, outfits, props, and actions, render ONE continuous high-fidelity cinematic 3D 9:16 vertical shot:"
             : "Render ONE continuous borderless high-fidelity cinematic 3D 9:16 vertical shot strictly following the Scene Prompt below:",
+    );
+  }
+  const knownUploads = (hasPrevFrame ? 1 : 0) + (hasStoryboard ? 1 : 0);
+  if ((uploadContext?.totalUploaded ?? 0) > knownUploads && knownUploads > 0) {
+    sections.push(
+      "Reference priority: the frame from the previous video is the main reference for every recurring character's face, body proportions and outfit; any further attached images are original character/setting references, used only for details the earlier images do not show.",
     );
   }
   sections.push(cleanPrompt);
@@ -2870,7 +2959,16 @@ async function runSingleVeoAutomation(
         // Wait up to 10s for the file input to appear/be active if we had to open it
         await page.waitForSelector('input[type="file"]', { timeout: 10000 });
 
-        fileInputHandle = await page.evaluateHandle(() => {
+        fileInputHandle = await page.evaluateHandle((wantMultiple: boolean) => {
+          // Priority 0 (2026-12 Gemini DOM): the 3 hidden inputs are [accept="" multiple],
+          // [accept="image/*" single], [accept="" single]. Several files need the `multiple` one,
+          // or Puppeteer throws "Multiple file uploads only work with <input type=file multiple>".
+          if (wantMultiple) {
+            const multiInput = document.querySelector(
+              'input[type="file"][multiple]',
+            ) as HTMLInputElement;
+            if (multiInput) return multiInput;
+          }
           // Priority 1: image-specific file input
           const imageInput = document.querySelector(
             'input[type="file"][accept*="image"]',
@@ -2912,14 +3010,29 @@ async function runSingleVeoAutomation(
           });
           if (mediaInput) return mediaInput;
           return inputs[inputs.length - 1];
-        });
+        }, pathsToUpload.length > 1);
 
         if (fileInputHandle) {
           await page.evaluate((input: any) => {
             if (input) input.focus();
           }, fileInputHandle);
           const hostPaths = pathsToUpload.map(toHostPath);
-          await (fileInputHandle as any).uploadFile(...hostPaths);
+          const acceptsMany = await page.evaluate(
+            (input: any) => Boolean(input?.multiple),
+            fileInputHandle,
+          );
+          if (hostPaths.length > 1 && !acceptsMany) {
+            // No `multiple` input on the page: attach the files one at a time.
+            console.warn(
+              `⚠️  [VeoAuto-Tab ${index + 1}] No multi-file input found — attaching ${hostPaths.length} files one by one`,
+            );
+            for (const hp of hostPaths) {
+              await (fileInputHandle as any).uploadFile(hp);
+              await new Promise((r) => setTimeout(r, 2500));
+            }
+          } else {
+            await (fileInputHandle as any).uploadFile(...hostPaths);
+          }
           restoreUserFocus(prevApp);
 
           // Wait for upload processing (scaled based on number of images: min 5s, 1.8s per image)
@@ -2945,8 +3058,13 @@ async function runSingleVeoAutomation(
           await new Promise((r) => setTimeout(r, 400));
         }
       } catch (uploadErr: any) {
-        console.warn(
-          `⚠️  [VeoAuto-Tab ${index + 1}] File upload failed: ${uploadErr.message}`,
+        // Never send the prompt without its reference images: Gemini answers
+        // "Please upload the image(s)" and the Veo turn is wasted.
+        console.error(
+          `❌ [VeoAuto-Tab ${index + 1}] File upload failed: ${uploadErr.message} — not sending the prompt`,
+        );
+        throw new Error(
+          `Upload ảnh tham chiếu lên Gemini thất bại (${uploadErr.message}) — đã dừng, không gửi prompt thiếu ảnh`,
         );
       } finally {
         restoreUserFocus(prevApp);
@@ -2957,13 +3075,23 @@ async function runSingleVeoAutomation(
 
     // Set text in the contenteditable div via DOM injection to prevent typing and focus conflicts between tabs
     const prevAppTyping = getFrontmostApp();
+    await selectGeminiVideoOptions(page);
     console.log(`✏️  [VeoAuto-Tab ${index + 1}] Typing prompt via DOM...`);
     await page.evaluate(
       (sel: string, text: string) => {
         const el = document.querySelector(sel) as HTMLElement;
         if (el) {
           el.focus();
-          el.innerText = text;
+          // New Gemini editor ignores innerText: insert as real typed text first
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const selObj = window.getSelection();
+          selObj?.removeAllRanges();
+          selObj?.addRange(range);
+          let ok = false;
+          try { ok = document.execCommand("insertText", false, text); } catch {}
+          const len = (el.innerText || (el as any).value || "").trim().length;
+          if (!ok || len < Math.min(20, text.length)) el.innerText = text;
           // Dispatch input and change events to trigger Angular bindings
           el.dispatchEvent(new Event("input", { bubbles: true }));
           el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -2988,6 +3116,11 @@ async function runSingleVeoAutomation(
       inputSelector,
       prompt,
     );
+    try {
+      await page.focus(inputSelector);
+      await page.keyboard.press("End");
+      await page.keyboard.type(" ");
+    } catch {}
     restoreUserFocus(prevAppTyping);
 
     // Count existing videos and download buttons on page before submitting prompt
@@ -3945,7 +4078,14 @@ export async function generateSingleVeoSegment(
         targetPartsToExtract.push(p);
       }
     } else if (sceneIndex > 0) {
-      targetPartsToExtract.push(sceneIndex);
+      // Default: the NEAREST earlier part that really has a rendered video (prev-video frames come first).
+      for (let p = sceneIndex; p >= 1; p--) {
+        const fp = await resolveEndFrameFromPartVideo(p);
+        if (fp && fs.existsSync(fp)) {
+          targetPartsToExtract.push(p);
+          break;
+        }
+      }
     }
 
     for (const pNum of targetPartsToExtract) {
@@ -4053,15 +4193,39 @@ export async function generateSingleVeoSegment(
         );
       }
     }
-    if (!currentSceneImage) {
-      for (const refImg of downloadedRefImages) {
-        if (
-          refImg &&
-          fs.existsSync(refImg) &&
-          !pathsToUpload.includes(refImg)
-        ) {
-          pathsToUpload.push(refImg);
-        }
+    // Original reference images come LAST (after previous-video frames and the storyboard):
+    // only the ones whose tagged keywords match this scene, and never more than 5 images in total.
+    const MAX_TOTAL_UPLOADS = 5;
+    let origCandidates: string[] = downloadedRefImages;
+    const origIndexPath = path.join(outputDir, "scenes", "orig_refs_index.json");
+    if (currentSceneImage && fs.existsSync(origIndexPath)) {
+      try {
+        const idx = JSON.parse(fs.readFileSync(origIndexPath, "utf-8")) as Record<
+          string,
+          { file: string; keywords?: string[] }
+        >;
+        const text = `${prompt || ""} ${dialogue || ""}`.toLowerCase();
+        origCandidates = Object.values(idx)
+          .map((e) => ({
+            file: path.join(outputDir, "scenes", e.file),
+            score: (e.keywords || []).filter(
+              (k) => k && k.length > 2 && text.includes(k.toLowerCase()),
+            ).length,
+          }))
+          .filter((e) => e.score > 0 && fs.existsSync(e.file))
+          .sort((a, b) => b.score - a.score)
+          .map((e) => e.file);
+      } catch {}
+    } else if (currentSceneImage) {
+      origCandidates = [];
+    }
+    for (const refImg of origCandidates) {
+      if (pathsToUpload.length >= MAX_TOTAL_UPLOADS) break;
+      if (refImg && fs.existsSync(refImg) && !pathsToUpload.includes(refImg)) {
+        pathsToUpload.push(refImg);
+        console.log(
+          `🖼️ [VeoAuto-Single] Part ${sceneIndex + 1}: Ảnh #${pathsToUpload.length} (Ảnh gốc tham chiếu, ưu tiên thấp) = ${path.basename(refImg)}.`,
+        );
       }
     }
   }

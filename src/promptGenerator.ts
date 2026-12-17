@@ -1,6 +1,6 @@
 /**
- * Prompt Generator — Uses AGY Gemini 3.8 as the primary generator and
- * GLM-5 as the independent quality auditor, with Bedrock fallbacks.
+ * Prompt Generator — scriptwriter is Claude (Claude Code CLI) or Gemini via AGY;
+ * auditor and every other text call is Gemini via AGY (Neon → Carbon → Argon).
  */
 
 
@@ -28,8 +28,8 @@ Category-specific styles:
 
 import axios from "axios";
 import "dotenv/config";
-import { AGY_DEFAULT_MODEL, callAgy, isAgyEnabled } from "./agyClient.js";
-import { CODEX_TERRA_MODEL, callCodexTerra, isCodexEnabled } from "./codexClient.js";
+import { AGY_DEFAULT_MODEL, callAgy, isAgyEnabled, resolvedAgyModel } from "./agyClient.js";
+import { callClaudeCode, isClaudeCodeEnabled, isClaudeModelId } from "./claudeCodeClient.js";
 import { buildWorldStyleDirective, normalizeVisualStyle } from "./worldStyles.js";
 import {
   formatModelDisplayName,
@@ -60,7 +60,10 @@ export function markModelQuotaBlocked(model: string, reason: string, durationMs:
   modelQuotaBlockedUntil.set(model, { blockedUntil: Date.now() + durationMs, reason });
 }
 
-/** Write/revise screenplay drafts with primary scriptwriter model (Opus 5.5) first, then Gemini 4 Carbon -> Gemini 4 Argon fallback on error. */
+/**
+ * Write/revise screenplay drafts: Claude (via the local Claude Code CLI) first, then Gemini through AGY.
+ * AGY no longer offers Claude (2026-12-11), so a Claude scriptwriter model goes to Claude Code.
+ */
 export async function callScriptwriter(
   systemPrompt: string,
   userPrompt: string,
@@ -72,10 +75,24 @@ export async function callScriptwriter(
     ? `${userPrompt}\n\nREFERENCE IMAGE URL (inspect it when accessible): ${imageUrl}`
     : userPrompt;
   const primaryModel = getScriptwriterModel();
+  let claudeErr = "";
+
+  if (isClaudeModelId(primaryModel) && isClaudeCodeEnabled()) {
+    try {
+      onModelChange?.(primaryModel);
+      console.log(`✍️ [PromptGen] AI 1 writing with ${formatModelDisplayName(primaryModel)} via Claude Code...`);
+      const text = await callClaudeCode(systemPrompt, prompt, primaryModel, jsonMode);
+      return { text, model: primaryModel };
+    } catch (err: any) {
+      claudeErr = String(err?.message || err);
+      console.warn(`⚠️ [PromptGen] Claude Code failed (${claudeErr}) → trying Gemini via AGY...`);
+    }
+  }
 
   if (isAgyEnabled()) {
     const candidateModels = [
-      primaryModel,
+      // Claude is no longer offered by AGY: only send it there when Claude Code is unavailable
+      isClaudeModelId(primaryModel) && isClaudeCodeEnabled() ? "" : primaryModel,
       GEMINI_NEON_MODEL,
       GEMINI_CARBON_MODEL,
       GEMINI_ARGON_MODEL,
@@ -88,7 +105,7 @@ export async function callScriptwriter(
       if (quotaCheck.blocked) {
         const nextCandidate = candidateModels[i + 1];
         console.warn(
-          `⚡ [PromptGen] ${formatModelDisplayName(candidate)} đang hết Quota (${quotaCheck.reason}) → Bỏ qua chuyển ngay sang ${nextCandidate ? formatModelDisplayName(nextCandidate) : "Bedrock"}!`
+          `⚡ [PromptGen] ${formatModelDisplayName(candidate)} đang hết Quota (${quotaCheck.reason}) → Bỏ qua chuyển ngay sang ${nextCandidate ? formatModelDisplayName(nextCandidate) : "(hết model)"}!`
         );
         continue;
       }
@@ -96,7 +113,7 @@ export async function callScriptwriter(
       try {
         onModelChange?.(candidate);
         const text = await callAgy(systemPrompt, prompt, jsonMode, candidate);
-        return { text, model: candidate };
+        return { text, model: resolvedAgyModel(candidate) };
       } catch (err: any) {
         const errMsg = String(err?.message || err);
         const isQuotaError =
@@ -106,20 +123,18 @@ export async function callScriptwriter(
         const nextCandidate = candidateModels[i + 1];
         if (isQuotaError) {
           console.warn(
-            `⛔ [PromptGen] ${formatModelDisplayName(candidate)} gặp lỗi Quota/Rate-limit → Ghi nhớ 30p và chuyển ngay sang ${nextCandidate ? formatModelDisplayName(nextCandidate) : "Bedrock"}!`
+            `⛔ [PromptGen] ${formatModelDisplayName(candidate)} gặp lỗi Quota/Rate-limit → Ghi nhớ 30p và chuyển ngay sang ${nextCandidate ? formatModelDisplayName(nextCandidate) : "(hết model)"}!`
           );
           markModelQuotaBlocked(candidate, "Quota reached / 429", 30 * 60 * 1000);
         } else {
           console.warn(
-            `⚠️ [PromptGen] ${formatModelDisplayName(candidate)} lỗi (${errMsg}) → Fallback sang ${nextCandidate ? formatModelDisplayName(nextCandidate) : "Bedrock"}...`
+            `⚠️ [PromptGen] ${formatModelDisplayName(candidate)} lỗi (${errMsg}) → Fallback sang ${nextCandidate ? formatModelDisplayName(nextCandidate) : "(hết model)"}...`
           );
         }
       }
     }
   }
-  onModelChange?.("bedrock");
-  const text = await callBedrock(systemPrompt, prompt, imageUrl, jsonMode, undefined, true);
-  return { text, model: "bedrock" };
+  throw new Error(`Claude (Claude Code) và Gemini (AGY) đều lỗi — không viết được kịch bản.${claudeErr ? ` Claude: ${claudeErr.slice(0, 160)}` : ""}`);
 }
 
 /**
@@ -177,7 +192,7 @@ export async function callAuditor(
       try {
         console.log(`🧐 [Auditor] AI 2 (${formatModelDisplayName(model)}) reviewing script (timeout: ${Math.round(modelTimeout / 1000)}s)...`);
         const text = await callAgy(systemPrompt, prompt, jsonMode, model, modelTimeout);
-        return { text, model };
+        return { text, model: resolvedAgyModel(model) };
       } catch (err: any) {
         const errMsg = String(err?.message || err);
         const isQuotaError =
@@ -194,7 +209,7 @@ export async function callAuditor(
             console.log(`🔄 [Auditor] Retrying AI 2 (${formatModelDisplayName(model)}) once more after transient failure...`);
             await new Promise(r => setTimeout(r, 2000));
             const retryText = await callAgy(systemPrompt, prompt, jsonMode, model, modelTimeout);
-            return { text: retryText, model };
+            return { text: retryText, model: resolvedAgyModel(model) };
           } catch (retryErr: any) {
             console.warn(`⚠️ [Auditor] Retry ${formatModelDisplayName(model)} also failed: ${retryErr?.message || retryErr}`);
           }
@@ -209,34 +224,22 @@ export async function callAuditor(
             errMsg
           );
         } else {
-          console.warn(`⚠️ [Auditor] All AGY Gemini (Carbon/Argon) models failed (${errMsg}). Falling back to Codex/GLM-5...`);
+          console.warn(`⚠️ [Auditor] Gemini Neon/Carbon/Argon all failed (${errMsg}). Skipping review.`);
         }
       }
     }
   }
 
-  if (isCodexEnabled()) {
-    try {
-      console.log(`🧐 [Auditor] Falling back to Codex Terra (${formatModelDisplayName(CODEX_TERRA_MODEL)})...`);
-      onFallback?.(
-        formatModelDisplayName(primaryAuditor),
-        formatModelDisplayName(CODEX_TERRA_MODEL),
-        "AGY unavailable or rate-limited"
-      );
-      const text = await callCodexTerra(systemPrompt, prompt, jsonMode);
-      return { text, model: CODEX_TERRA_MODEL };
-    } catch (codexErr: any) {
-      console.warn(`⚠️ [Auditor] Codex Terra failed (${codexErr?.message || codexErr}). Falling back to Bedrock GLM-5...`);
-    }
-  }
+  // User decision (2026-12-11): reviewers are Gemini Neon → Carbon → Argon only. When none answers, the
+  // review is skipped and only the code checks (scene count, every story line) guard the script.
+  throw new AuditorUnavailableError("Không có model kiểm định khả dụng (Gemini Neon/Carbon/Argon đều lỗi)");
+}
 
-  onFallback?.(
-    formatModelDisplayName(primaryAuditor),
-    "Zhipu AI GLM-5",
-    "Falling back to Bedrock"
-  );
-  const text = await callBedrock(systemPrompt, userPrompt, imageUrl, jsonMode, "zai.glm-5");
-  return { text, model: "zai.glm-5" };
+export class AuditorUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AuditorUnavailableError";
+  }
 }
 
 /**
@@ -247,12 +250,13 @@ export async function callAuditor(
 function dubbingTimelineRules(sceneCount: number): string {
   return `
 DUB_TIMELINE (end of every prompt1..prompt${sceneCount}):
-- One line, scene-relative, 3-10s, starting with a 0.3s visual entry settle ("0.0-0.3s, no dialogue; ...") and ending with a 0.4s visual exit settle so cuts between scenes transition smoothly without abrupt jumps.
+- One line, scene-relative, ending between 7.0s and 10.0s — Veo sometimes returns only 8 seconds, so ALL speech must end by 7.6s and anything after 8.0s is silent action only; if a scene's lines do not fit before 7.6s, move the extra lines to the next scene (preferably a quiet or weak one). When the dialogue fills most of the first 8 seconds (speech ending after about 6s), make the scene 10.0s and use 7.6–10.0s for silent action and a camera move that shows the setting (EVERY scene lasts at least 7 seconds so the setting and characters can be shown fully; fill the time with the scene's action and camera move), starting with a 0.3s visual entry settle ("0.0-0.3s, no dialogue; ...") and ending with a 0.4s visual exit settle so cuts between scenes transition smoothly without abrupt jumps.
+- A scene where nobody speaks in the story has an EMPTY dialogue and ONE silent interval: "0.0-8.0s, no dialogue; no voice-over or narration, only ambient sound and music; all mouths closed; <the scene's action>."
 - Pacing should fit the natural context of each scene: keep dialogue transitions lively and engaging (typically ~0.2-0.4s gap for snappy conversation, or a natural 0.5-1.0s beat when a physical action happens first).
 - SOLO vs MULTI-CHARACTER BLOCKING:
   * When 2+ characters are on screen: Speaker and Listener(s) turn their bodies, shoulders, and heads toward each other at a 3/4 inward angle with locked eye contact ("X.X-Y.Ys, Name turns toward Listener at a 3/4 inward angle with direct eye contact and speaks line N in Vietnamese (\\"exact Vietnamese dialogue line\\") with expressive acting and precise lip-sync; only Name's mouth moves while Listener faces Name attentively with mouth closed.").
   * When ONLY 1 character is on screen (solo scene): NEVER mention "listener" or "all listeners"! Write: "X.X-Y.Ys, Name (solo in frame, angled 3/4 to camera) speaks line N in Vietnamese (\\"exact Vietnamese dialogue line\\") with expressive acting and precise lip-sync."
-- Each dialogue line maps to one interval in order, same speaker, no overlaps, only the speaker's mouth moves.
+- Each dialogue line maps to one interval in order, same speaker, no overlaps, only the speaker's mouth moves. Listeners and everyone else on screen keep facing the speaker for the whole line — nobody turns away.
 `;
 }
 
@@ -282,8 +286,13 @@ export function validateDubbingTimelineStructure(
       continue;
     }
     const lastEnd = intervals[intervals.length - 1].end;
-    if (Math.abs(intervals[0].start) > 0.05 || lastEnd < 3 - 0.05 || lastEnd > 10 + 0.05) {
-      issues.push(`prompt${scene}: timeline must start at 0.0s and end between 3.0s and 10.0s`);
+    if (Math.abs(intervals[0].start) > 0.05 || lastEnd < MIN_SCENE_TIMELINE_SEC - 0.05 || lastEnd > 10 + 0.05) {
+      issues.push(`prompt${scene}: timeline must start at 0.0s and end between ${MIN_SCENE_TIMELINE_SEC.toFixed(1)}s and 10.0s`);
+    }
+    for (const iv of intervals) {
+      if (/speaks line/i.test(iv.desc) && iv.end > 7.65) {
+        issues.push(`prompt${scene}: speech at ${iv.start}-${iv.end}s runs past 7.6s — Veo sometimes returns only 8 seconds, so move this line to the next scene`);
+      }
     }
     for (let i = 0; i < intervals.length; i++) {
       const current = intervals[i];
@@ -309,11 +318,71 @@ export function validateDubbingTimelineStructure(
   return issues;
 }
 
+/** Shortest scene the user accepts (shorter clips cannot show the setting and cast). */
+const MIN_SCENE_TIMELINE_SEC = 7;
+
+/**
+ * Some writers (GLM-5) put the spoken lines only inside DUB_TIMELINE and emit no [dialogueN]
+ * block. Rebuild 'Name: "line"' dialogue from the spoken intervals so the lines are not lost.
+ */
+export function extractDialogueFromTimeline(prompt: string): string {
+  const tl = String(prompt || "").match(/DUB_TIMELINE\**\s*:\**([\s\S]*)$/i)?.[1] || "";
+  const out: string[] = [];
+  const re = /\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?s,\s*([^,;(]+?)\s+(?:\([^)]*\)\s+)?(?:turns\b[^;]*?\s)?(?:and\s+)?speaks line \d+ in Vietnamese\s*\(\s*["“']([\s\S]+?)["”']\s*\)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(tl)) !== null) {
+    const name = m[1].trim();
+    const line = m[2].trim();
+    if (name && line) out.push(`${name}: "${line}"`);
+  }
+  return out.join("\n");
+}
+
+/**
+ * Writers mark a silent scene as `""`, `''`, `—`, `none`, `(không có)`… A line with no letters is no
+ * dialogue at all — it used to become a phantom "Character speaks ('')" interval in 12 of 20 scenes.
+ */
+export function normalizeDialogue(dialogue: string): string {
+  return String(dialogue || "")
+    .split("\n")
+    .map(l => l.trim())
+    .filter(l => {
+      const spoken = l.replace(/^[^:"“'‘]{1,40}:\s*/, "");
+      const letters = spoken.replace(/["“”'‘’`\s\-–—.…()\[\]]/g, "");
+      return letters.length > 0 && !/^(none|n\/a|null|empty|không có|không|trống|im lặng|no dialogue)$/i.test(letters);
+    })
+    .join("\n");
+}
+
+/** Strip markdown and stray foreign script (GLM sometimes leaks Chinese / Russian words) from Veo text. */
+export function sanitizeVeoText(text: string): string {
+  return String(text || "")
+    .replace(/\*\*/g, "")
+    .replace(/^#+\s*/gm, "")
+    .replace(/[぀-ヿ㐀-䶿一-鿿Ѐ-ӿ]+/g, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+/** Quoted lines of the user's story ("…" / “…”) that the script never uses. */
+export function findMissingStoryLines(story: string, script: string): string[] {
+  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const scriptNorm = norm(script);
+  const lines = [...String(story || "").matchAll(/["“]([^"”]{8,})["”]/g)].map(m => m[1].trim());
+  return lines.filter(line => {
+    const key = norm(line).slice(0, 28);
+    return key.length >= 8 && !scriptNorm.includes(key);
+  });
+}
+
 /**
  * Repairs/synthesizes a content-driven DUB_TIMELINE. The scene ends shortly
- * after its final line instead of being padded to 10 seconds.
+ * after its final line, but never before MIN_SCENE_TIMELINE_SEC.
  */
 export function autoRepairDubbingTimeline(prompt: string, dialogue: string, characterBible?: string): string {
+  // Never wipe lines that only live inside the existing timeline; ignore placeholder "lines" like `""`
+  dialogue = normalizeDialogue(dialogue);
+  if (!dialogue) dialogue = normalizeDialogue(extractDialogueFromTimeline(prompt));
   const dialogueLines = (dialogue || "").split("\n").map(l => l.trim()).filter(Boolean);
   const speakers: string[] = [];
   for (const line of dialogueLines) {
@@ -338,7 +407,7 @@ export function autoRepairDubbingTimeline(prompt: string, dialogue: string, char
 
   let timelineBlock = "";
   if (speakers.length === 0) {
-    timelineBlock = "DUB_TIMELINE: 0.0-3.0s, no dialogue; all mouths closed; complete the scripted action and end scene.";
+    timelineBlock = "DUB_TIMELINE: 0.0-8.0s, no dialogue; no voice-over or narration, only ambient sound and music; all mouths closed; complete the scripted action and end scene.";
   } else {
     const spokenTexts = dialogueLines.map(line => {
       const quoted = line.match(/["“]([\s\S]*?)["”]\s*$/);
@@ -352,7 +421,7 @@ export function autoRepairDubbingTimeline(prompt: string, dialogue: string, char
     const gap = 0.2;
     const tail = 0.4;
     const fixed = initial + gap * Math.max(0, speakers.length - 1) + tail;
-    const available = 10 - fixed;
+    const available = 8 - fixed; // speech must end by ~7.6s: Veo sometimes returns only 8 seconds
     const idealTotal = idealDurations.reduce((sum, value) => sum + value, 0);
     const scale = idealTotal > available ? available / idealTotal : 1;
 
@@ -383,8 +452,14 @@ export function autoRepairDubbingTimeline(prompt: string, dialogue: string, char
         cur += gap;
       }
     }
-    const sceneEnd = Math.min(10, Math.max(3, cur + tail));
-    parts.push(`${cur.toFixed(1)}-${sceneEnd.toFixed(1)}s, no dialogue; ${isSoloScene ? "mouth closed" : "all mouths closed"}; scene settles smoothly.`);
+    // Dialogue that fills most of the clip leaves no time to show the setting → run the scene to 10s
+    // with a silent tail (if Veo only returns 8s, just that tail is lost, never a line).
+    const sceneEnd = cur > 6.0 ? 10 : Math.min(8, Math.max(MIN_SCENE_TIMELINE_SEC, cur + tail));
+    parts.push(
+      sceneEnd >= 10
+        ? `${cur.toFixed(1)}-${sceneEnd.toFixed(1)}s, no dialogue; ${isSoloScene ? "mouth closed" : "all mouths closed"}; the characters finish their action and the camera move continues, showing the setting.`
+        : `${cur.toFixed(1)}-${sceneEnd.toFixed(1)}s, no dialogue; ${isSoloScene ? "mouth closed" : "all mouths closed"}; scene settles smoothly.`,
+    );
     timelineBlock = `DUB_TIMELINE: ${parts.join(" ")}`;
   }
 
@@ -398,7 +473,7 @@ export function autoRepairDubbingTimeline(prompt: string, dialogue: string, char
 
 /**
  * Injects ultra-compact character outfit/trait anchors from character_bible into individual scene prompts
- * ONLY when an on-screen character is named without their core visual look, while strictly respecting the ~235-word budget
+ * ONLY when an on-screen character is named without their core visual look, while strictly respecting the ~190-word balanced budget
  * so isolated Veo 3 tabs never lose character costumes or props!
  */
 export function stripCastLockTag(prompt: string): string {
@@ -422,7 +497,7 @@ export function attachCharacterBibleToScenes(
   // Parse "Name: compact trait summary" entries from character_bible
   const entries: Array<{ name: string; compactTrait: string }> = [];
   for (const rawLine of bible.split("\n")) {
-    const cleaned = rawLine.replace(/^[-*•\d.)\s]+/, "").trim();
+    const cleaned = rawLine.replace(/\*\*/g, "").replace(/^[-*•\d.)\s]+/, "").trim();
     if (!cleaned || /^\[?CHARACTER_BIBLE\]?$/i.test(cleaned)) continue;
     const m = cleaned.match(/^([^:—–-]+)\s*[:—–-]\s*(.+)$/);
     if (!m) continue;
@@ -445,11 +520,12 @@ export function attachCharacterBibleToScenes(
     const rawPrompt = stripCastLockTag(originalRaw);
     anchored[key] = rawPrompt;
 
-    const wordCount = rawPrompt.trim().split(/\s+/).length;
-    if (wordCount >= 235) continue; // Already detailed enough; don't push near the 260-word validator cap
-
     const [bodyPart, dubPart] = rawPrompt.split(/\bDUB_TIMELINE\s*:/i);
-    const bodyLower = bodyPart.toLowerCase();
+    // Budget counts the visual part only (the DUB_TIMELINE carries the dialogue): keep it balanced (~140-190 words)
+    const wordCount = bodyPart.trim().split(/\s+/).length;
+    if (wordCount >= 190) continue;
+    // A name in the "Continuity Lock:" note (e.g. "Mèo Mập's residence") does not put the character on screen
+    const bodyLower = bodyPart.replace(/\**Continuity Lock:?\**[^\n]*/gi, "").toLowerCase();
 
     const missingAnchors: string[] = [];
     for (const entry of entries) {
@@ -565,8 +641,13 @@ export function sendSessionFeedback(sessionId: string, feedback: string): boolea
 
 /**
  * Intelligent sanitizer for product description to prevent massive JSON payloads
- * from choking Bedrock context while retaining critical character and world rules.
+ * from choking the model context while retaining critical character and world rules.
  */
+// The story used to be cut at 4000 characters: a 7,500-character story lost its whole second half
+// (second procession, the attack, 5 of 9 quoted lines) before any AI read it — and the story check
+// compared against the cut text, so it passed. Keep the whole story.
+const STORY_MAX_CHARS = Number(process.env.STORY_MAX_CHARS || 40000);
+
 export function cleanProductDescription(raw?: string): string {
   if (!raw) return "";
   const text = raw.trim();
@@ -584,12 +665,13 @@ export function cleanProductDescription(raw?: string): string {
           else if (parsed[`prompt${i}`]) dlgLines.push(`Scene ${i}: ${String(parsed[`prompt${i}`]).slice(0, 220)}`);
         }
         if (dlgLines.length > 0) parts.push(dlgLines.join("\n"));
-        if (parts.length > 0) return parts.join("\n\n").slice(0, 4000).trim();
+        if (parts.length > 0) return parts.join("\n\n").slice(0, STORY_MAX_CHARS).trim();
       }
     } catch {}
   }
-  if (text.length > 4000) {
-    return text.slice(0, 4000) + "...";
+  if (text.length > STORY_MAX_CHARS) {
+    console.warn(`⚠️ [PromptGen] Story is ${text.length} chars; only the first ${STORY_MAX_CHARS} are used`);
+    return text.slice(0, STORY_MAX_CHARS) + "...";
   }
   return text;
 }
@@ -603,204 +685,41 @@ export interface AiConsensusResult {
   summary: string;
 }
 
-export async function callBedrock(
+/**
+ * Text calls go to Gemini only: Neon → Carbon → Argon (AWS Bedrock was removed on the user's
+ * request, 2026-12-11). When all three fail the call fails; nothing else is tried.
+ */
+export async function callGeminiText(
   systemPrompt: string,
   userPrompt: string,
   imageUrl?: string,
-  jsonMode: boolean = false,
-  preferredModel?: string,
-  skipAgy: boolean = false
+  jsonMode: boolean = false
 ): Promise<string> {
-  const isGlmAudit = preferredModel?.toLowerCase().includes("glm");
-
-  // AGY Gemini is the primary text intelligence provider (Carbon -> Argon fallback).
-  // GLM-5 remains deliberately separate when requested as the independent prompt auditor.
-  if (!isGlmAudit && !skipAgy && isAgyEnabled()) {
-    const agyUserPrompt = imageUrl
-      ? `${userPrompt}\n\nREFERENCE IMAGE URL (inspect it when accessible): ${imageUrl}`
-      : userPrompt;
-    const agyCandidates = [
-      AGY_DEFAULT_MODEL,
-      GEMINI_NEON_MODEL,
-      GEMINI_CARBON_MODEL,
-      GEMINI_ARGON_MODEL,
-    ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
-
-    for (const candidate of agyCandidates) {
-      if (isModelQuotaBlocked(candidate).blocked) continue;
-      try {
-        console.log(`✨ [AGY] Trying model ${formatModelDisplayName(candidate)} (${candidate})...`);
-        const result = await callAgy(systemPrompt, agyUserPrompt, jsonMode, candidate);
-        console.log(`✅ [AGY] Model ${formatModelDisplayName(candidate)} responded successfully!`);
-        return result;
-      } catch (err: any) {
-        const errMsg = String(err?.message || err);
-        if (errMsg.includes("429") || errMsg.toLowerCase().includes("quota") || errMsg.includes("RESOURCE_EXHAUSTED")) {
-          markModelQuotaBlocked(candidate, "Quota reached / 429", 30 * 60 * 1000);
-        }
-        console.warn(`⚠️ [AGY] Model ${candidate} failed (${errMsg}). Trying next fallback...`);
-      }
-    }
+  if (!isAgyEnabled()) {
+    throw new Error("AGY (Gemini) đang tắt (AGY_ENABLED) — không còn model văn bản nào khác.");
   }
-
-  const token = process.env.AWS_BEARER_TOKEN_BEDROCK;
-  if (!token) {
-    throw new Error("AWS_BEARER_TOKEN_BEDROCK is not set in environmental variables.");
-  }
-  const region = process.env.AWS_REGION || "us-east-1";
-
-  const isPreferredGlm = isGlmAudit;
-  const isGeminiModel = preferredModel?.toLowerCase().includes("gemini");
-  const bedrockPreferredModel = isGeminiModel ? undefined : preferredModel;
-  const fallbackModels = bedrockPreferredModel
-    ? [
-        bedrockPreferredModel,
-        ...(isPreferredGlm
-          ? ["zai.glm-5", "deepseek.v3.2", "xai.grok-4.3"]
-          : ["zai.glm-5", "deepseek.v3.2"])
-      ]
-    : ["zai.glm-5", "deepseek.v3.2"];
-
-  let imagePart: any = null;
-  if (imageUrl) {
+  const agyUserPrompt = imageUrl
+    ? `${userPrompt}\n\nREFERENCE IMAGE URL (inspect it when accessible): ${imageUrl}`
+    : userPrompt;
+  const candidates = [GEMINI_NEON_MODEL, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL]
+    .filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
+  let lastErr = "";
+  for (const candidate of candidates) {
+    if (isModelQuotaBlocked(candidate).blocked) continue;
     try {
-      if (imageUrl.startsWith("data:")) {
-        imagePart = {
-          type: "image_url",
-          image_url: {
-            url: imageUrl
-          }
-        };
-      } else {
-        let fetchUrl = imageUrl;
-        if (imageUrl.includes(".amazonaws.com/")) {
-          const parts = imageUrl.split(".amazonaws.com/");
-          if (parts.length > 1) {
-            const key = parts[1];
-            const port = process.env.PORT || "3400";
-            fetchUrl = `http://127.0.0.1:${port}/api/products/image-proxy?key=${encodeURIComponent(key)}`;
-          }
-        } else if (imageUrl.startsWith("/")) {
-          const port = process.env.PORT || "3400";
-          fetchUrl = `http://127.0.0.1:${port}${imageUrl}`;
-        }
-
-        const response = await axios.get(fetchUrl, { responseType: "arraybuffer", timeout: 15000 });
-        const contentType = String(response.headers["content-type"] ?? "image/jpeg");
-        const base64Data = Buffer.from(response.data).toString("base64");
-        imagePart = {
-          type: "image_url",
-          image_url: {
-            url: `data:${contentType};base64,${base64Data}`
-          }
-        };
-      }
+      console.log(`✨ [AGY] Trying model ${formatModelDisplayName(candidate)} (${candidate})...`);
+      const result = await callAgy(systemPrompt, agyUserPrompt, jsonMode, candidate);
+      console.log(`✅ [AGY] Model ${formatModelDisplayName(candidate)} responded successfully!`);
+      return result;
     } catch (err: any) {
-      console.warn(`⚠️  [Bedrock] Failed to download image for multimodal input: ${err.message}`);
+      lastErr = String(err?.message || err);
+      if (lastErr.includes("429") || lastErr.toLowerCase().includes("quota") || lastErr.includes("RESOURCE_EXHAUSTED")) {
+        markModelQuotaBlocked(candidate, "Quota reached / 429", 30 * 60 * 1000);
+      }
+      console.warn(`⚠️ [AGY] Model ${candidate} failed (${lastErr}). Trying next Gemini model...`);
     }
   }
-
-  let lastError: Error | null = null;
-  for (const modelName of fallbackModels) {
-    const isResponsesRoute = modelName.toLowerCase().includes("grok") || modelName.toLowerCase().includes("gpt-oss");
-    const isTextOnlyModel = modelName.toLowerCase().includes("deepseek") || isResponsesRoute;
-    let currentImagePart = isTextOnlyModel ? null : imagePart;
-
-    if (isResponsesRoute) {
-      try {
-        console.log(`🤖 [Bedrock Responses API] Trying model ${modelName} on /v1/responses...`);
-        const res = await axios.post(
-          `https://bedrock-mantle.${region}.api.aws/v1/responses`,
-          {
-            model: modelName,
-            instructions: systemPrompt,
-            input: userPrompt
-          },
-          {
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": `Bearer ${token}`
-            },
-            timeout: 60000
-          }
-        );
-        const resText = res.data?.output_text || (res.data?.output?.[0]?.content?.[0]?.text ?? "");
-        if (resText) {
-          console.log(`✅ [Bedrock Responses API] Model ${modelName} responded successfully!`);
-          return resText.trim();
-        }
-        throw new Error(`Empty response from Bedrock model ${modelName}`);
-      } catch (err: any) {
-        const errMsg = err.response?.data ? JSON.stringify(err.response.data) : err.message;
-        console.warn(`⚠️  [Bedrock Responses API] Model ${modelName} failed (${errMsg}). Falling back to next model...`);
-        lastError = new Error(errMsg);
-        continue;
-      }
-    }
-
-    const endpoint = `https://bedrock-mantle.${region}.api.aws/v1/chat/completions`;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        console.log(`🤖 [Bedrock Chat Completions] Trying model ${modelName}${currentImagePart ? " (multimodal)" : " (text-only)"}...`);
-        
-        const modelMessages: any[] = [{ role: "system", content: systemPrompt }];
-        if (currentImagePart) {
-          modelMessages.push({
-            role: "user",
-            content: [
-              { type: "text", text: userPrompt },
-              currentImagePart
-            ]
-          });
-        } else {
-          modelMessages.push({ role: "user", content: userPrompt });
-        }
-
-        const payload: any = {
-          model: modelName,
-          messages: modelMessages,
-          max_tokens: 4096
-        };
-        if (jsonMode) {
-          payload.response_format = { type: "json_object" };
-        }
-
-        const axiosResponse = await axios.post(
-          endpoint,
-          payload,
-          {
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": `Bearer ${token}`
-            },
-            timeout: 180000,
-          }
-        );
-
-        const resText = axiosResponse.data?.choices?.[0]?.message?.content || "";
-        if (resText) {
-          console.log(`✅ [Bedrock] Model ${modelName} responded successfully!`);
-          return resText.trim();
-        }
-        throw new Error(`Empty response from Bedrock model ${modelName}`);
-      } catch (err: any) {
-        const errMsg = err.response?.data ? JSON.stringify(err.response.data) : err.message;
-
-        // If error is due to image modality not supported, automatically retry with text-only
-        if (currentImagePart && (errMsg.includes("image modality") || errMsg.includes("validation_error"))) {
-          console.warn(`⚠️  [Bedrock] Model ${modelName} does not support image modality. Retrying with text-only...`);
-          currentImagePart = null;
-          continue;
-        }
-
-        console.error(`❌ [Bedrock] Failed with model ${modelName}: ${errMsg}`);
-        lastError = new Error(errMsg);
-        break; // try next fallback model
-      }
-    }
-  }
-
-  throw lastError || new Error("All Bedrock models failed");
+  throw new Error(`Gemini Neon, Carbon và Argon đều lỗi${lastErr ? ` (${lastErr})` : ""}.`);
 }
 
 export async function generateVideoPrompt(
@@ -844,7 +763,7 @@ ${draft}`;
       return draft;
     }
   } catch (err: any) {
-    console.error(`❌ [PromptGen] Bedrock API error: ${err.message}`);
+    console.error(`❌ [PromptGen] Text API error: ${err.message}`);
     return buildFallbackPrompt(productName, category);
   }
 }
@@ -899,7 +818,7 @@ Category: ${category}`;
 
     userMessage += `\n\nCRITICAL: The product name and all attributes are in Vietnamese. You MUST translate them into high-quality descriptive English. Under no circumstances should the prompts contain untranslated Vietnamese words (like "ban chai", "ao thun", "dien thoai") or Vietnamese characters. Translate "Bàn Chải đánh Răng điện" to "electric toothbrush", "Kẹo Milo" to "Milo candy", etc. Output ONLY valid JSON format.`;
 
-    const resJson = await callBedrock(threePromptsSystemPrompt, userMessage, imageUrl, true);
+    const resJson = await callGeminiText(threePromptsSystemPrompt, userMessage, imageUrl, true);
     const parsed = JSON.parse(resJson);
     if (parsed.prompt1 && parsed.prompt2 && parsed.prompt3) {
       console.log("✅ [PromptGen] Generated 3 consistent prompts successfully!");
@@ -1211,6 +1130,19 @@ export async function generatePromptsWithAiConsensus(
 
   const cleanedDesc = cleanProductDescription(productDescription);
 
+  // Rules checked by code, not by the auditor's goodwill: exact scene count + every quoted story line used.
+  const draftCoverageIssues = (text: string, writtenMax: number): string[] => {
+    const issues: string[] = [];
+    if (writtenMax && writtenMax !== sceneCount) {
+      issues.push(`The draft has ${writtenMax} scenes but must have exactly ${sceneCount}.`);
+    }
+    const missing = findMissingStoryLines(cleanedDesc, text);
+    if (missing.length) {
+      issues.push(`${missing.length} quoted story line(s) are missing, so the story events where they are spoken are not on screen: ${missing.map(l => `"${l}"`).join(" / ")}`);
+    }
+    return issues;
+  };
+
   const styleLine = isRealMode
     ? "ultra-photorealistic live-action cinema, real-life human actors and real-life animals, natural skin pores, authentic hair/fur textures, 8K ARRI Alexa cinematography, vertical 9:16 (STRICTLY NO 3D CGI, NO cartoon, NO animation, NO chibi)"
     : isStickmanMode
@@ -1245,19 +1177,43 @@ ${isRealMode ? "- VISUAL MODE: 100% REAL-LIFE PHOTOREALISTIC LIVE-ACTION (Ngư�
   * Smartphones, laptops, notebooks, documents, kitchenware, medical items, etc. ARE 100% ALLOWED whenever the user's content or dialogue involves them! Only avoid aimless filler actions ("đứng múa vô tri") that have nothing to do with what is being said.
 - COMPLETE STORY ARC & SEAMLESS SCENE-TO-SCENE FLOW (CÓ ĐẦU CÓ ĐUÔI, CHUYỂN CẢNH MƯỢT):
   * Structure the ${sceneCount} scenes as ONE cohesive mini-film with clear cause-and-effect progression matching the user's content from Scene 1 through Scene ${sceneCount}.
-  * SINGLE-TAKE SHOT PER SCENE: Each scene is ONE unbroken continuous camera take (e.g., gentle dolly-in, smooth tracking pan, or steady waist-up medium two-shot) with no multi-shot montages inside a single scene.
+  * FULL STORY COVERAGE (NEVER DROP AN EVENT): before writing, list every event of the user's story in order (each paragraph usually holds 1-3). Every event MUST appear on screen, in the story's order. An event that REPEATS with a twist (e.g. a second wedding procession, a second visit) is a separate event and gets its OWN scene(s) showing it again — never merge it into the first one or skip straight to its consequence. If ${sceneCount} scenes feel tight, give each event fewer scenes; never cut one.
+  * TRUE SIZE & SCALE: keep the size relations of the story's characters visible in every shot where they share the frame. Animals keep their real-life size ratio even when they wear clothes and act like people (a cat or a lord-like boss animal towers 5-10 times taller and bulkier than mice; mice stay tiny beside it, reaching only up to its knees or feet). State the size relation explicitly in each such prompt (e.g. "the huge cat, about ten times the height of the mice, looms over them"). ALWAYS measure sizes against the smallest characters on screen (e.g. "ten times the height of the mice", "servant cats five times the mice's height, reaching the master's hip"), NEVER against real-world animals ("8 times larger than real cats", "tiger-sized") — that breaks the ratio. Copy the exact ratios given in the story.
+  * SCENE PLAN FIRST: before [CHARACTER_BIBLE], write [SCENE_PLAN] with one short line per scene, written as "#1 — …" to "#${sceneCount} — …" (never "Scene N:" there), mapping the story's events, in order, across ALL ${sceneCount} scenes. Spread them over the whole story: the opening paragraphs must not eat most of the scenes, and Scene ${sceneCount} shows the story's FINAL event. Write exactly ${sceneCount} scenes — no more, no fewer.
+  * SINGLE-TAKE SHOT PER SCENE: Each scene is ONE unbroken continuous camera take with no multi-shot montages inside a single scene.
+  * CAMERA THAT FITS THE BEAT — MOVE WHEN IT HELPS, HOLD WHEN IT MATTERS: every scene has a "Camera:" sentence with start and end framing. Move the camera when the beat is about the place or a group (opening, new location, procession, arrival, chaos, ending reveal). HOLD a steady, focused shot (locked-off or a barely-moving slow push-in on the speaker / the key action) when the beat is about a character: dialogue, an emotional reaction, an important gesture or reveal of an object. Do not move the camera in every scene. Pick what fits:
+    - Opening / new location: aerial drone or crane shot rising high above the place (bird's-eye establishing), showing the whole layout (roads, fields, houses, landmark trees) before settling on the characters.
+    - Procession / group / journey: lateral tracking shot gliding alongside the group, or slow pan sweeping along its full length from the first to the last member, then crane up to show the whole line in the landscape.
+    - Arrival at a building / meeting a character: slow push-in from a wide shot of the whole courtyard and building down to the characters.
+    - Dialogue / ceremony / emotion: a steady, focused medium or two-shot that keeps the speaker and listener (and their size relation) clearly in frame; at most a barely-noticeable slow push-in. Show the wide room in the scene before or after, not by moving during the lines.
+    - Chaos / action: handheld-feel tracking through the action, then a crane pull-back rising high to show the whole aftermath.
+    - Ending / emotional beat: slow pull-back or rising crane revealing the full landscape with the characters small in it.
+  * CHANGE THE ANGLE EVERY SCENE: alternate camera height and angle between consecutive scenes — high angle / overhead looking down, eye level, low angle looking up, side view, three-quarter front — so two scenes in a row never share the same viewpoint (e.g. a mouse-height dolly is followed by a high-angle view of the whole procession).
+  * ANIMAL-CAST LOCK: in a story whose cast is animals, name the species in EVERY role ("a flag-bearer mouse", "four bearer mice", not "a drummer" / "flag bearers") and add "Cast lock: no humans anywhere, only <species>." — a bare role word makes Veo draw a human. Anything carried (palanquin, hammock, litter) is always on named bearers' shoulders, never floating: say "carried on the shoulders of four bearer mice, clearly visible".
+  * ROLE LOCK FOR LEADS: a lead character never takes an extra's job. Say who carries the palanquin / poles / flags / trays (named extras) and add a lock line for the lead, e.g. "Uncle lock: the uncle only leads and holds his cane; he never carries the palanquin, a pole, a flag or a tray."
+  * Mix moving and steady shots across the story (do not repeat the same move twice in a row) and keep every move slow and smooth enough to finish within the scene's 7-10 seconds.
   * 180-DEGREE SPATIAL AXIS: Keep recurring characters on consistent screen sides across adjacent scenes when in the same location so cuts feel natural.
 - INLINE CHARACTER ANCHOR & PROP PERMANENCE:
   * Because each Veo scene renders in an isolated tab, briefly state each on-screen character's adult age (respect the user's requested adult age, e.g., 20yo young adult, 30yo adult, or 70yo elderly senior — only avoid "<18 child/kid/little boy/girl" keywords unless explicitly required by a family story), hairstyle, and outfit colors inline in EVERY scene they appear.
+  * UNIQUE LEAD LOOK (no duplicate leads): give each main character an outfit colour no extra wears (e.g. only the groom wears red; the crowd wears indigo / brown) and say "exactly one <role>". Name who carries each prop (flags, parasols, instruments are carried by extras) and say the lead's hands are empty when he holds nothing — otherwise Veo copies the lead onto extras or hands him their props.
+  * RIDER LOCK: a character who rides (palanquin, hammock, cart, boat, horse) must be NAMED in EVERY scene where that vehicle is on screen, with a lock line such as "Bride lock: the bride sits inside the palanquin all clip; she never steps out or walks." — otherwise Veo leaves the vehicle empty and makes the rider walk.
+  * CALM PACE: every camera move is slow and unhurried, like a normal film shot — never rushed or whip-fast. One scene shows at most 2–3 points of interest; if there is more to show, spread it over the next scenes instead of racing the camera through it.
+  * SMOOTH SINGLE TAKE: one moderate camera move per 8s scene (pan, track, slow push or slow crane). Never ask for a huge jump such as a high aerial to a ground close-up in one scene — split it into two scenes; big moves make Veo cut and teleport characters.
+  * LIVELY CROWDS & VISIBLE RIDERS: in procession / crowd scenes (not dialogue scenes) the camera moves past the members (lateral tracking past each group in turn, or a dolly walking alongside), and every member is in motion (striding, swinging flags, playing, bouncing the palanquin) — never a static frame of mice standing still. When a rider matters (bride in a palanquin), frame the vehicle large in the foreground or midground with curtains tied wide open and the rider's face clearly visible; never leave it small in the background.
+  * OPENING TOUR: the first 2–3 scenes of a story introduce the world. Use rich, flowing camera moves (sweeping crane over the setting, lateral glides past each group, dollies alongside the leads) that show concrete setting details (e.g. village roofs, pond, well, banyan, paddies) and every main character and group in turn — still ONE unbroken move per scene, never a static frame, at a calm pace (show the rest over the next scenes rather than cramming).
   * Whenever a character holds or uses a prop in a scene, state which hand holds it and keep it consistent throughout that shot. Avoid sharp metal blades/knives in real-human hands (use safe alternatives).
+- FACING RULE (everyone faces the action): in a dialogue, presentation or offering scene, EVERY character on screen — speaker, listener, bystanders, the waiting crowd — faces the speaker or the person receiving the offering. Nobody turns their back to the speaker, nobody faces away, nobody stares into empty space or at the camera. Write it as one short "Facing:" sentence (e.g. "Facing: everyone faces Ông Chuột Già; nobody turns their back."). For a big height difference, stage it from the side: the small one looks UP into the big one's face, the big one looks DOWN.
+- FORWARD MOVEMENT RULE (no walking backward): whenever characters walk, march, run or chase, state their direction of travel on screen (e.g. "toward frame-right") and write one short "Movement:" sentence: they walk forward naturally, head, chest and feet pointing the way they travel, never walking backward or sliding. Keep that direction the same across consecutive scenes on the same road.
 - DIALOGUE-DRIVEN VISUAL ACTION & FACE-TO-FACE 3/4 BLOCKING:
   * Every scene's visual prompt MUST dramatize its exact dialogue! Stage all conversing characters together in "Midground:" turned toward each other at a three-quarter (3/4) angle to the camera with locked eye contact (use "Foreground:" only for subtle environmental framing props, or omit if unneeded). Never hallucinate animals or objects that are only mentioned figuratively in dialogue.
 - VEO 3 SAFETY & ANTI-BLOCK MANDATE:
-  * Avoid English safety-block words like "crying", "wailing", "sobbing", "tears", "punish", "execute", "behead", "poison", "kill", "dead", "blood", "sickle", "blade", or "knife". For sad moments, describe "a sad, sorrowful facial expression with furrowed brows and downcast eyes (without tears)".
-- Each prompt (English, concise ~175-215 words): 1 single-take camera + style sentence, Foreground / Midground / Background, a brief "Continuity Lock:" sentence, then the DUB_TIMELINE line. Only describe characters physically present in that scene. Don't mention Pixar/Disney.
-- Dialogue (Vietnamese, natural and engaging): format 'Name: "line"', 1-3 short lines per scene, following the user's content and character roles.
+  * Avoid English safety-block words like "crying", "wailing", "sobbing", "tears", "punish", "execute", "behead", "poison", "kill", "dead", "blood", "sickle", "blade", or "knife". For sad moments, describe "a sad, sorrowful facial expression with furrowed brows and downcast eyes (dry-eyed)".
+- Each prompt (English, BALANCED ~140-190 words before the DUB_TIMELINE, never over 210 — long prompts make Veo/Gemini drop details): 1 "Camera:" sentence (the move with its start and end framing) + style, Foreground / Midground / Background, a brief "Continuity Lock:" sentence, then the DUB_TIMELINE line. Only describe characters physically present in that scene. Don't mention Pixar/Disney.
+- Each prompt fully describes its scene: the place (era, buildings, ground, light, weather), every character present and what each one is doing — a viewer must understand the scene from the picture alone. Keep it balanced: a character's look is a SHORT anchor (species, age, 2-3 outfit/colour words, held prop, size), not a paragraph; one short style line; no repeated sentences; spend the words on action, facing and staging.
+- Dialogue (Vietnamese): put it on a "dialogueN:" line after each prompt, format 'Name: "line"', 0-3 lines per scene. Every line the story puts in quotes is used WORD FOR WORD, by the right speaker, in the scene where the story says it. ONLY write lines a character actually speaks (or clearly would speak) at that moment of the story. A scene with no speech in the story gets an EMPTY dialogue ("") — NEVER add a narrator, voice-over, summary lines or invented chatter to fill silence. Spoken lines are composed, clear and well-formed: complete sentences, measured and dignified, wording that fits the era and the speaker's rank (no slang, no teen talk, no filler words).
 ${dubbingTimelineRules(sceneCount)}
-OUTPUT: [CHARACTER_BIBLE], then Scene 1..${sceneCount} with prompt1..prompt${sceneCount} and dialogue1..dialogue${sceneCount}.`;
+- Write prompts in English only and the dialogue / bible in Vietnamese only: no Chinese, Russian or other scripts, no markdown bold.
+OUTPUT: [SCENE_PLAN], [CHARACTER_BIBLE], then Scene 1..${sceneCount}, each as "Scene N:" followed by a "promptN:" line and a "dialogueN:" line (empty when nobody speaks).`;
 
   const promptStyleHint = isRealMode
     ? "photorealistic live-action cinema prompt in English"
@@ -1275,10 +1231,18 @@ REVIEW CRITERIA:
 1. Supreme Director Feedback & User Content Fidelity (HIGHEST PRIORITY):
    - Did AI 1 obey 100% of the human director's feedback/revisions (including any changes to characters, ages, roles, outfits, props, settings, or plot)? If the director asked to change a character or context and AI 1 kept the old character/context, you MUST set consensus_reached = false and human_director_compliance_score < 70, and instruct AI 1 to fix it!
    - Does the character lineup ([CHARACTER_BIBLE] and scenes) come authentically from the user's input content ("${productName}" & STORY) without forcing unrelated stock characters or artificial cosplay tropes?
-2. Single-Take Composition, Continuity & Prop Permanence (~175 - 215 words per scene):
+2. Single-Take Composition, Continuity & Prop Permanence (~140 - 190 words per scene before the DUB_TIMELINE, never over 210):
+   - Does each scene have a "Camera:" sentence with start and end framing that FITS the beat: moving shots (crane / tracking / pan / pull-back) for places, groups, arrivals and action; steady, focused shots (locked-off or a very slow push-in) for dialogue, emotion and key gestures? Is the pace calm, and are shots varied between consecutive scenes?
+   - Do walking / running characters move forward toward a stated screen direction (no walking backward)?
+   - Does everyone on screen face the speaker / the person receiving an offering (nobody turned away or staring into space)?
    - Is each scene ONE continuous camera shot with clear staging (Midground characters at 3/4 angles when conversing, inline character outfit/age anchors, held props kept consistent, no sharp metal blades)?
 3. Dialogue & DUB_TIMELINE:
    - Is Vietnamese dialogue natural, faithful to the user's topic/story, with a matching DUB_TIMELINE?
+   - Scenes where nobody speaks in the story MUST have an empty dialogue (no narrator / voice-over / invented lines). Spoken lines must be composed, clear, era-appropriate.
+   - Every scene's DUB_TIMELINE ends at 7.0s or later.
+4. Full Story Coverage & Scale:
+   - Walk through the user's story event by event: is EVERY event on screen in order (including repeated events such as a second procession/visit)? A missing event = consensus_reached false; name the missing event.
+   - Are size relations between characters (e.g. a huge cat vs tiny mice) stated and kept in every shared shot?
 
 CONSENSUS DIRECTIVE (PRAGMATIC & USER-FIRST):
 - NEVER force hardcoded props, bans on phones/notebooks, or artificial costume changes that contradict the user's story!
@@ -1304,6 +1268,7 @@ OUTPUT FORMAT (STRICT JSON ONLY):
 
   let currentRound = startRound;
   let consensusReached = false;
+  let auditorUnavailable = false;
   let latestAi1Proposal = previousProposal || "";
   let lastCritique = "";
   let finalPromptsObj: Record<string, string> = {};
@@ -1395,6 +1360,80 @@ ${lastCritique}`;
         latestAi1Proposal = draft.text;
         ai1ModelUsed = draft.model;
         ai1AgentName = `AI 1 (${formatModelDisplayName(draft.model)})`;
+
+        // Long scripts can stop mid-scene (output token limit): an 18-scene request once came back
+        // with 9 scenes, the 9th cut off, and was approved. Ask AI 1 to continue until every scene exists.
+        const { parseTextPromptToObj: parseDraft } = await import("./scheduler.js");
+        const countScenes = (text: string) => {
+          const o = parseDraft(text) || {};
+          let contiguous = 0;
+          while (String(o[`prompt${contiguous + 1}`] || "").trim()) contiguous++;
+          const maxIdx = Object.keys(o).reduce((mx, k) => {
+            const mm = k.match(/^prompt(\d+)$/);
+            return mm && String(o[k] || "").trim() ? Math.max(mx, Number(mm[1])) : mx;
+          }, 0);
+          return { contiguous, maxIdx };
+        };
+        const ensureAllScenes = async () => {
+          for (let attempt = 0; attempt < 4; attempt++) {
+            const { contiguous: written } = countScenes(latestAi1Proposal);
+            if (written >= sceneCount || written === 0) return;
+            // The last scene written is probably cut off: redo it, then the rest.
+            const resumeAt = Math.max(1, written);
+            const headerRe = new RegExp(`(^|\\n)[^\\n]*\\bScene\\s*${resumeAt}\\s*[:.\\-]`, "gi");
+            let cutIdx = -1;
+            let hm: RegExpExecArray | null;
+            while ((hm = headerRe.exec(latestAi1Proposal)) !== null) cutIdx = hm.index;
+            const kept = cutIdx > 0 ? latestAi1Proposal.slice(0, cutIdx) : latestAi1Proposal;
+            console.warn(`✂️ [2-AI Debate] AI 1 stopped at scene ${written}/${sceneCount} → continuing from scene ${resumeAt} (attempt ${attempt + 1})`);
+            onProgress?.({
+              type: "heartbeat",
+              agent: ai1AgentName,
+              title: `AI 1 viết tiếp cảnh ${resumeAt}–${sceneCount} (bản trước bị cắt ở cảnh ${written})`,
+              elapsedSec: Math.floor((Date.now() - startTime) / 1000),
+              currentRound,
+              stage: "ai1"
+            } as any);
+            const continuation = await callScriptwriter(
+              ai1BaseSystemPrompt,
+              `${ai1UserPrompt}\n\n[CONTINUATION REQUEST]\nYour previous answer stopped early: scenes ${resumeAt}-${sceneCount} are missing or cut off. Everything written so far:\n<<<\n${kept.trim()}\n>>>\nContinue the SAME screenplay. Write ONLY Scene ${resumeAt} through Scene ${sceneCount}, in exactly the same format ("Scene N:" then "promptN:" and "dialogueN:"), same characters, looks, sizes and continuity, covering the remaining story events in order up to the story's end. Do NOT repeat the character bible or earlier scenes.`,
+              imageUrl
+            );
+            if (isAiTaskAborted(startTime, sessionId)) {
+              throw new Error("Đã hủy thảo luận 2 AI theo yêu cầu");
+            }
+            if (!continuation.text.trim()) return;
+            latestAi1Proposal = `${kept.trimEnd()}\n\n${continuation.text.trim()}`;
+          }
+        };
+        await ensureAllScenes();
+
+        // Code-level story check (the auditor once approved a script that stopped halfway through the
+        // story): exactly sceneCount scenes, and every quoted line of the story must be in the script.
+        for (let rewrite = 0; rewrite < 2; rewrite++) {
+          const issues = draftCoverageIssues(latestAi1Proposal, countScenes(latestAi1Proposal).maxIdx);
+          if (!issues.length) break;
+          console.warn(`📋 [2-AI Debate] AI 1 draft fails the story check → full rewrite ${rewrite + 1}: ${issues.join(" | ")}`);
+          onProgress?.({
+            type: "heartbeat",
+            agent: ai1AgentName,
+            title: `AI 1 viết lại cho đủ truyện: ${issues.join("; ").slice(0, 220)}`,
+            elapsedSec: Math.floor((Date.now() - startTime) / 1000),
+            currentRound,
+            stage: "ai1"
+          } as any);
+          const redo = await callScriptwriter(
+            ai1BaseSystemPrompt,
+            `${ai1UserPrompt}\n\n[REWRITE REQUEST — YOUR DRAFT FAILED THE STORY CHECK]\n${issues.map(x => `- ${x}`).join("\n")}\n\nYour previous draft (reuse its good descriptions, but RE-PACE it):\n<<<\n${latestAi1Proposal.trim()}\n>>>\n\nRewrite the WHOLE screenplay with EXACTLY ${sceneCount} scenes. First write a short [SCENE_PLAN] (one line per scene, as "#1 — …", never "Scene N:") that spreads the story's events over all ${sceneCount} scenes in order: the opening part of the story must not take more than its share, and Scene ${sceneCount} shows the story's FINAL event. Every quoted story line appears word for word in the "dialogueN:" line of the scene where it is spoken. Then write [CHARACTER_BIBLE] and Scene 1..${sceneCount} in the usual format.`,
+            imageUrl
+          );
+          if (isAiTaskAborted(startTime, sessionId)) {
+            throw new Error("Đã hủy thảo luận 2 AI theo yêu cầu");
+          }
+          if (!redo.text.trim()) break;
+          latestAi1Proposal = redo.text;
+          await ensureAllScenes();
+        }
       } catch (draftErr: any) {
         console.error(`❌ [2-AI Debate] Scriptwriter and Gemini fallback failed: ${draftErr?.message || draftErr}`);
         throw draftErr;
@@ -1411,14 +1450,26 @@ ${lastCritique}`;
         } catch {}
       }
 
-      // Auto-persist draft to database so user never loses prompt even if closed/aborted
-      if (extractedCandidate && Object.keys(extractedCandidate).length > 0) {
+      // Auto-persist the draft so a closed tab never loses it — but ONLY a complete draft (every scene,
+      // every story line). An incomplete draft used to replace the user's saved, complete script.
+      const draftMax = extractedCandidate
+        ? Object.keys(extractedCandidate).reduce((mx, k) => {
+            const mm = k.match(/^prompt(\d+)$/);
+            return mm && String(extractedCandidate[k] || "").trim() ? Math.max(mx, Number(mm[1])) : mx;
+          }, 0)
+        : 0;
+      const draftComplete = draftMax > 0 && draftCoverageIssues(latestAi1Proposal, draftMax).length === 0;
+      if (extractedCandidate && draftComplete) {
         try {
           const { loadAllProducts, updateProduct } = await import("./database.js");
           const prods = loadAllProducts();
           const matched = prods.find((p: any) => p.name && p.name.trim().toLowerCase() === productName.trim().toLowerCase());
           if (matched) {
-            updateProduct(matched.id, { promptsObj: extractedCandidate });
+            // Keep the product's own settings (_sceneCount, _visualStyle …); replace only the script
+            const keepSettings = Object.fromEntries(
+              Object.entries((matched as any).promptsObj || {}).filter(([k]) => k.startsWith("_"))
+            );
+            updateProduct(matched.id, { promptsObj: { ...keepSettings, ...extractedCandidate } });
             console.log(`💾 [2-AI Debate] Auto-persisted AI 1 draft prompts to product "${matched.name}" (${matched.id})`);
           }
         } catch (dbErr) {
@@ -1511,8 +1562,18 @@ Output STRICT JSON matching schema.`;
       let ai2AuditRaw = "";
       let ai2ModelUsed = currentAuditorModel;
       let ai2AgentName = `AI 2 (${ai2ModelPrompt})`;
+      const skippedReviewJson = () => JSON.stringify({
+        consensus_percentage: 100,
+        consensus_reached: true,
+        consensus_note: "Không có model kiểm định khả dụng → bỏ qua bước duyệt. Kịch bản chỉ được kiểm tra tự động (đủ số cảnh, đủ mọi câu thoại của truyện).",
+      });
 
-      try {
+      if (auditorUnavailable) {
+        clearInterval(hb2);
+        ai2AuditRaw = skippedReviewJson();
+        ai2ModelUsed = "auto-check";
+        ai2AgentName = "Kiểm tra tự động (không có AI 2)";
+      } else try {
         const auditRes = await callAuditor(
           ai2BaseSystemPrompt,
           ai2AuditUserPrompt,
@@ -1536,6 +1597,20 @@ Output STRICT JSON matching schema.`;
         ai2AuditRaw = auditRes.text;
         ai2ModelUsed = auditRes.model;
         ai2AgentName = `AI 2 (${formatModelDisplayName(auditRes.model)})`;
+      } catch (auditErr: any) {
+        if (!(auditErr instanceof AuditorUnavailableError)) throw auditErr;
+        console.warn(`⏭️ [2-AI Debate] ${auditErr.message} → skipping review for the rest of this debate`);
+        auditorUnavailable = true;
+        ai2AuditRaw = skippedReviewJson();
+        ai2ModelUsed = "auto-check";
+        ai2AgentName = "Kiểm tra tự động (không có AI 2)";
+        onProgress?.({
+          type: "ai2_fallback",
+          stage: "ai2",
+          ai2_name: ai2AgentName,
+          round: currentRound,
+          message: `⏭️ Không có model kiểm định nào chạy được → bỏ qua bước duyệt, chỉ kiểm tra tự động (đủ cảnh, đủ thoại).`,
+        } as any);
       } finally {
         clearInterval(hb2);
       }
@@ -1595,12 +1670,31 @@ Output STRICT JSON matching schema.`;
         dubbingTimelineIssues = validateDubbingTimelineStructure(auditCandidate, sceneCount);
       }
 
+      // Story check by code: the auditor may not approve a script that skips part of the story.
+      let storyGateIssues: string[] = [];
+      try {
+        const { parseTextPromptToObj: parseForGate } = await import("./scheduler.js");
+        const gateObj = parseForGate(latestAi1Proposal) || {};
+        const gateMax = Object.keys(gateObj).reduce((mx, k) => {
+          const mm = k.match(/^prompt(\d+)$/);
+          return mm && String(gateObj[k] || "").trim() ? Math.max(mx, Number(mm[1])) : mx;
+        }, 0);
+        storyGateIssues = draftCoverageIssues(latestAi1Proposal, gateMax);
+      } catch {}
+      if (storyGateIssues.length && currentRound < startRound + 2) {
+        parsedAudit.consensus_reached = false;
+        percentage = Math.min(percentage, 70);
+        parsedAudit.critique_and_required_fixes =
+          `[KIỂM TRA TỰ ĐỘNG] Kịch bản chưa đủ truyện:\n${storyGateIssues.map(x => `- ${x}`).join("\n")}\n\n${parsedAudit.critique_and_required_fixes || ""}`.trim();
+      }
+
       // Pragmatic Consensus Gate:
       // Respect user feedback strictly: if the user gave feedback and AI 2 flagged low director compliance (< 90),
       // force another revision round before Round 3 so AI 1 actually fixes the user's requested character/context changes!
       const directorScore = Number(parsedAudit.human_director_compliance_score ?? 100);
       const directorSatisfied = allUserFeedbacks.length === 0 || directorScore >= 90;
-      if ((parsedAudit.consensus_reached && directorSatisfied) || (percentage >= 80 && directorSatisfied) || currentRound >= ( startRound + 2 )) {
+      const storyOk = storyGateIssues.length === 0;
+      if ((parsedAudit.consensus_reached && directorSatisfied && storyOk) || (percentage >= 80 && directorSatisfied && storyOk) || currentRound >= ( startRound + 2 )) {
         percentage = 100;
         parsedAudit.consensus_reached = true;
         parsedAudit.consensus_percentage = 100;
@@ -1610,6 +1704,9 @@ Output STRICT JSON matching schema.`;
         parsedAudit.critique_and_required_fixes || 
         "Tiếp tục hoàn thiện 100% độ khớp nhân vật theo đúng góp ý của người dùng, 3 lớp không gian và tính mạch lạc.";
       finalSummary = parsedAudit.consensus_note || `Đồng thuận 100% đạt được tại Round ${currentRound}.`;
+      if (storyGateIssues.length) {
+        finalSummary = `⚠️ CẢNH BÁO: hết số round mà kịch bản vẫn chưa đủ truyện — nên chạy lại hoặc góp ý thêm:\n${storyGateIssues.map(x => `- ${x}`).join("\n")}\n\n${finalSummary}`;
+      }
 
       if (reached) {
         consensusReached = true;
@@ -1619,8 +1716,10 @@ Output STRICT JSON matching schema.`;
           agent: ai2AgentName,
           model: ai2ModelUsed,
           role: "Đạo Diễn & Giám Đốc Kiểm Định (Quality Auditor)",
-          title: `✅ ĐỒNG THUẬN 100% HOÀN HẢO ĐẠT ĐƯỢC TẠI ROUND ${currentRound}!`,
-          content: `🎯 ĐÁNH GIÁ CHẤT LƯỢNG: 100% HOÀN HẢO\n${allUserFeedbacks.length > 0 ? `- Tiếp thu góp ý Đạo diễn: ${parsedAudit.human_director_compliance_score || 100}% (Hoàn thành 100%)\n` : ""}- Độ khớp nhân vật mô tả: ${parsedAudit.character_fidelity_score || 100}%\n- Bố cục phân cảnh chặt chẽ: ${parsedAudit.composition_tightness_score || 100}%\n- Tính mạch lạc nội dung & cốt truyện: ${parsedAudit.narrative_continuity_score || 100}%\n- Ngôn ngữ tiếng Anh chuẩn Veo: ${parsedAudit.language_compliance_score || 100}%\n- Thoại Tiếng Việt tự nhiên: ${parsedAudit.dialogue_quality_score || 100}%\n\n📝 Nhận xét kiểm định:\n${finalSummary}`,
+          title: ai2ModelUsed === "auto-check"
+            ? `⏭️ BỎ QUA DUYỆT (không có model kiểm định) — kịch bản đã qua kiểm tra tự động tại Round ${currentRound}`
+            : `✅ ĐỒNG THUẬN 100% HOÀN HẢO ĐẠT ĐƯỢC TẠI ROUND ${currentRound}!`,
+          content: ai2ModelUsed === "auto-check" ? `📝 ${finalSummary}` : `🎯 ĐÁNH GIÁ CHẤT LƯỢNG: 100% HOÀN HẢO\n${allUserFeedbacks.length > 0 ? `- Tiếp thu góp ý Đạo diễn: ${parsedAudit.human_director_compliance_score || 100}% (Hoàn thành 100%)\n` : ""}- Độ khớp nhân vật mô tả: ${parsedAudit.character_fidelity_score || 100}%\n- Bố cục phân cảnh chặt chẽ: ${parsedAudit.composition_tightness_score || 100}%\n- Tính mạch lạc nội dung & cốt truyện: ${parsedAudit.narrative_continuity_score || 100}%\n- Ngôn ngữ tiếng Anh chuẩn Veo: ${parsedAudit.language_compliance_score || 100}%\n- Thoại Tiếng Việt tự nhiên: ${parsedAudit.dialogue_quality_score || 100}%\n\n📝 Nhận xét kiểm định:\n${finalSummary}`,
           timestamp: new Date().toLocaleTimeString("vi-VN"),
           round: currentRound
         };
@@ -1633,14 +1732,16 @@ Output STRICT JSON matching schema.`;
           message: ai2SuccessMsg
         });
 
-        const charBibleToAttach = String(extractedFromAi1?.character_bible || parsedAudit.character_bible || "").trim();
+        const charBibleToAttach = sanitizeVeoText(String(extractedFromAi1?.character_bible || parsedAudit.character_bible || ""));
         for (let i = 1; i <= sceneCount; i++) {
           const p = extractedFromAi1?.[`prompt${i}`] || auditCandidate[`prompt${i}`] || parsedAudit[`prompt${i}`] || "";
           const d = extractedFromAi1?.[`dialogue${i}`] !== undefined && String(extractedFromAi1[`dialogue${i}`]).trim() !== ""
             ? extractedFromAi1[`dialogue${i}`]
             : (auditCandidate[`dialogue${i}`] !== undefined ? auditCandidate[`dialogue${i}`] : (parsedAudit[`dialogue${i}`] || ""));
-          if (p) finalPromptsObj[`prompt${i}`] = autoRepairDubbingTimeline(stripCastLockTag(String(p)), String(d || ""), charBibleToAttach);
-          if (d) finalPromptsObj[`dialogue${i}`] = String(d);
+          const cleanP = sanitizeVeoText(stripCastLockTag(String(p || "")));
+          const dFinal = normalizeDialogue(String(d || "")) || normalizeDialogue(extractDialogueFromTimeline(cleanP));
+          if (cleanP) finalPromptsObj[`prompt${i}`] = autoRepairDubbingTimeline(cleanP, dFinal, charBibleToAttach);
+          if (dFinal) finalPromptsObj[`dialogue${i}`] = dFinal;
         }
 
         if (charBibleToAttach) {
@@ -1931,7 +2032,7 @@ YOUR TASK:
 5. All 6 dialogues must be colloquial, authentic Vietnamese — real human speech, NOT advertising copy.
 6. Output ONLY valid JSON. Include story_title and story_theme fields.`;
 
-    const resJson = await callBedrock(sixPromptsSystemPrompt, userMessage, imageUrl, true);
+    const resJson = await callGeminiText(sixPromptsSystemPrompt, userMessage, imageUrl, true);
     console.log("🤖 [PromptGen] Raw Bedrock Response:\n", resJson);
     const parsed = JSON.parse(resJson);
 
@@ -2094,7 +2195,7 @@ Rules:
 
   try {
     const userMessage = `Product name: "${productName}"\nCategory: ${category}\n\nGenerate structured Vietnamese caption:`;
-    const desc = await callBedrock(systemPromptVi, userMessage, imageUrl, false);
+    const desc = await callGeminiText(systemPromptVi, userMessage, imageUrl, false);
     return desc;
   } catch (err: any) {
     console.error(`❌ [PromptGen] Failed to generate Vietnamese caption: ${err.message}`);
@@ -2344,8 +2445,11 @@ STRICT GUIDELINES:
    - Render mode: ${isRealMode ? "100% Photorealistic Live-Action Real Humans & Real Animals, NO 3D/cartoon" : isStickmanMode ? "2D Chibi Comic Marshmallow Stickman with glossy white round head, bold black outlines, and story-fitting outfits/props" : "Cinematic 3D Animation"}.
    - Keep unmentioned traits of recurring characters consistent across scenes, while 100% applying every character/outfit/context change requested by the director!
 2. For each revised scene in [${targetPartNames}]:
-   - Write a vivid, SINGLE-TAKE ${isRealMode ? "photorealistic live-action cinema prompt (real-life humans/animals, natural skin/fur, 8K camera)" : isStickmanMode ? "2D Chibi Comic Marshmallow Stickman animation prompt (glossy white round head, bold black ink outlines)" : "cinematic 3D prompt"} (~175-215 words, ONE continuous camera shot with no internal jump-cuts or split grids) detailing camera motion and 3 layers: Foreground, Midground (characters with inline age & outfit anchor + held prop consistency), Background.
+   - Write a vivid, SINGLE-TAKE ${isRealMode ? "photorealistic live-action cinema prompt (real-life humans/animals, natural skin/fur, 8K camera)" : isStickmanMode ? "2D Chibi Comic Marshmallow Stickman animation prompt (glossy white round head, bold black ink outlines)" : "cinematic 3D prompt"} (BALANCED ~140-190 words before the DUB_TIMELINE, never over 210; ONE continuous camera shot with no internal jump-cuts or split grids) detailing camera motion and 3 layers: Foreground, Midground (characters with inline age & outfit anchor + held prop consistency), Background.
    - STORY-AUTHENTIC CHARACTERS & PROPS (NO HARDCODED BANS): Dress characters and let them use whatever props genuinely fit the user's story and director's revision (smartphones, laptops, notebooks, medical tools, casual home clothes, suits, traditional wear, etc. are ALL 100% allowed whenever relevant!). Do NOT force unrelated cosplay outfits!
+   - CAMERA THAT FITS THE BEAT: keep (or add) a "Camera:" sentence with start and end framing — a calm moving shot for places, groups, arrivals and action; a steady, focused shot (locked-off or a very slow push-in) for dialogue, emotion and key gestures.
+   - FORWARD MOVEMENT RULE: characters who walk, march, run or chase move FORWARD toward a stated screen direction (head, chest and feet pointing the way they travel), never backward or sliding; add one short "Movement:" sentence and keep the direction consistent with neighbouring scenes.
+   - FACING RULE: every character on screen (speaker, listeners, bystanders, crowd) faces the speaker or the person receiving an offering; nobody turns their back or stares into empty space; add one short "Facing:" sentence. Big height difference: side view, the small one looks UP into the big one's face.
    - DIALOGUE-DRIVEN VISUAL ACTION & FACE-TO-FACE 3/4 BLOCKING: Midground acting MUST match the scene's dialogue turn-by-turn. Stage conversing characters together in Midground turned toward each other at a 3/4 angle to the camera with locked eye contact. For solo scenes (1 character on screen), keep DUB_TIMELINE solo without mentioning "listeners".
    - VEO 3 SAFETY & ANTI-BLOCK MANDATE: Avoid English block words like "crying", "wailing", "sobbing", "tears", "pregnant", "punish", "execute", "poison", "kill", "blood", "sickle", "blade", or "knife". Describe sad expressions without tears.
    - Natural Vietnamese dialogue matching the characters and user content.

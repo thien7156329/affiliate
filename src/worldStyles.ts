@@ -4,6 +4,17 @@ export const WORLD_STYLES = {
     description: "arrange environment, architecture, props, and atmosphere flexibly and organically based purely on the story narrative, with zero rigid constraints",
     forbidden: "",
   },
+  vn_folk: {
+    label: "Vietnamese Ancient Folk (18th-19th Century Dong Ho Era)",
+    description:
+      "authentic 18th-19th century Northern Vietnamese countryside (red dirt village road winding around an ancient banyan tree, golden ripe rice paddies, bamboo hedges, mossy terracotta-tiled traditional wooden houses and ancestral halls); " +
+      "full-length knee-to-ankle traditional Vietnamese áo ngũ thân / áo the silk robes with high mandarin collar, side cloth-knot buttons, silk waist sash, loose silk trousers, black pleated khăn đóng turban, bamboo nón lá, embroidered crimson brocade áo gấm robes; " +
+      "authentic ancient folk props ONLY: wooden conical kèn bầu folk oboe/suona with flared weathered brass bell and red silk tassel, long cylindrical wooden trống cơm drum slung horizontally by a red cloth strap, scalloped-edge Vietnamese festival banners (cờ hội ngũ sắc / cờ đuôi nheo), red-and-gold lacquered wooden palanquin (kiệu bát cống), antique dark-wood tobacco pipe (tẩu thuốc cổ), carved wooden walking cane (gậy gỗ chạm), lacquered offering trays; " +
+      "AGED LOOK: everything looks old and lived-in, never new — faded sun-bleached colours, weathered grey-brown wood, moss and lichen on roof tiles, cracked lime walls, dusty earth, worn frayed cloth, soft warm muted film tones; " +
+      "CROWD & CAMERA MANDATE: high-angle / bird's-eye / aerial shots of weddings or processions MUST show a dense, lively crowd of 15-30+ characters stretching along the winding village road (never just 2-3 isolated figures), and ground-level shots MUST use smooth cinematic panning/tracking camera movements gliding past the characters to showcase both the Vietnamese countryside and traditional attire details",
+    forbidden:
+      "modern Western 3-valve brass trumpets, modern marching snare drums, T-shirts, crop tops, bare bellies, modern Western clothing, asphalt roads, concrete, electricity, neon, plastic, contemporary objects, brand-new glossy or freshly painted surfaces, saturated modern colour grading",
+  },
   medieval: {
     label: "Medieval",
     description: "stone castles and villages, timber interiors, torch and candle lighting, handcrafted tools, period fabrics, leather and aged metal",
@@ -86,7 +97,8 @@ export function buildWorldStyleDirective(value?: string): string {
     return "Setting: Adaptively arranged based purely on the user's story narrative and director instructions without rigid constraints.";
   }
   const style = WORLD_STYLES[id];
-  return `Setting Guideline: ${style.label} (${style.description}) — explicit character, outfit, prop, and plot details in the prompt always take priority.`;
+  const forbidPart = style.forbidden ? ` STRICTLY FORBIDDEN: ${style.forbidden}.` : "";
+  return `Setting Guideline: ${style.label} (${style.description}).${forbidPart} Explicit character, outfit, prop, and plot details in the prompt always take priority.`;
 }
 
 export function withWorldStyle(prompt: string, value?: string): string {

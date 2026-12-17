@@ -56,7 +56,7 @@ import { z } from "zod";
 import {
   generateVideoPrompt,
   generateVideoDescriptionVi,
-  callBedrock,
+  callGeminiText,
   generatePromptsWithAiConsensus,
   sendSessionFeedback,
 } from "./promptGenerator.js";
@@ -64,6 +64,7 @@ import {
   generateVeoVideo,
   ensureChromeRunning,
   toHostPath,
+  getRightSideBounds,
 } from "./veoAutomation.js";
 import puppeteer from "puppeteer";
 import http2 from "http2";
@@ -1515,6 +1516,103 @@ app.post("/api/youtube/disconnect", (_req: any, res: any) => {
   }
 });
 
+async function resolveOrDownloadVideoForUpload(opts: {
+  local_path?: string;
+  video_url?: string;
+  video_id?: string;
+  platform: string;
+}): Promise<string | null> {
+  const { local_path, video_url, video_id, platform } = opts;
+  const downloadsDir = path.resolve(__dirname, "../data/downloads");
+  const outputsDir = path.resolve(__dirname, "../outputs");
+  const shortsKitDir = path.resolve(__dirname, "../shorts-kit");
+  const cleanUrl = typeof video_url === "string" ? video_url.split("?")[0].trim() : "";
+
+  // 1. Explicit local_path
+  if (local_path && existsSync(local_path)) return local_path;
+
+  // 2. Direct local URL paths (/downloads/, /outputs/, /api/shorts-studio/file/)
+  if (cleanUrl.startsWith("/downloads/")) {
+    const p = path.join(downloadsDir, cleanUrl.replace(/^\/downloads\//, ""));
+    if (existsSync(p)) return p;
+  } else if (cleanUrl.startsWith("/outputs/")) {
+    const p = path.join(outputsDir, cleanUrl.replace(/^\/outputs\//, ""));
+    if (existsSync(p)) return p;
+  } else if (cleanUrl.startsWith("/api/shorts-studio/file/")) {
+    const p = path.join(shortsKitDir, cleanUrl.replace(/^\/api\/shorts-studio\/file\//, ""));
+    if (existsSync(p)) return p;
+  }
+
+  // 3. Metadata lookup (supports local_path, source_url, and S3 streaming fallback for cross-machine videos)
+  const meta = await loadMetadata();
+  const shortIdFromUrl = cleanUrl.match(/\/(?:out-long|out)\/([^/]+)\//)?.[1] || "";
+  const found = meta.find((m: any) => {
+    if (video_id && (m.id === video_id || m.shorts_id === video_id || m.id === `long_${video_id}` || m.id === `shorts_${video_id}`)) {
+      return true;
+    }
+    if (shortIdFromUrl && (m.shorts_id === shortIdFromUrl || m.id === `long_${shortIdFromUrl}` || m.id === `shorts_${shortIdFromUrl}`)) {
+      return true;
+    }
+    if (cleanUrl && (m.stream_url === cleanUrl || m.s3_url === cleanUrl)) {
+      return true;
+    }
+    return false;
+  });
+
+  if (found) {
+    if (found.local_path && existsSync(found.local_path)) return found.local_path;
+    if (found.source_url && found.source_url.startsWith("/downloads/")) {
+      const p = path.join(downloadsDir, found.source_url.replace(/^\/downloads\//, "").split("?")[0]);
+      if (existsSync(p)) return p;
+    }
+    if (found.s3_key && S3_BUCKET) {
+      const cacheDir = path.join(downloadsDir, "_s3_cache");
+      await fs.mkdir(cacheDir, { recursive: true });
+      const safeName = path.basename(found.s3_key).replace(/[^a-zA-Z0-9._-]/g, "_");
+      const cachePath = path.join(cacheDir, safeName);
+      if (existsSync(cachePath)) {
+        const st = statSync(cachePath);
+        if (st.size > 10_000 && (!found.size_bytes || st.size === found.size_bytes)) {
+          console.log(`♻️  [${platform}] Using cached S3 video: ${cachePath} (${Math.round(st.size / 1e6)} MB)`);
+          return cachePath;
+        }
+      }
+      console.log(`☁️  [${platform}] Streaming video from S3 (${found.s3_key}) to local cache...`);
+      const s3Resp = await s3Client.send(
+        new GetObjectCommand({ Bucket: found.s3_bucket || S3_BUCKET, Key: found.s3_key }),
+      );
+      if (s3Resp.Body) {
+        const tmpPath = `${cachePath}.dl_${Date.now()}`;
+        const { pipeline } = await import("stream/promises");
+        await pipeline(s3Resp.Body as any, createWriteStream(tmpPath));
+        await fs.rename(tmpPath, cachePath);
+        console.log(`✅ [${platform}] Downloaded S3 video to cache: ${cachePath} (${Math.round(statSync(cachePath).size / 1e6)} MB)`);
+        return cachePath;
+      }
+    }
+  }
+
+  // 4. Generic HTTP(S) video_url fallback (stream to disk)
+  if (video_url && (video_url.startsWith("http://") || video_url.startsWith("https://"))) {
+    const cacheDir = path.join(downloadsDir, "_s3_cache");
+    await fs.mkdir(cacheDir, { recursive: true });
+    const tempPath = path.join(cacheDir, `temp_${platform.toLowerCase()}_${Date.now()}.mp4`);
+    const fetchRes = await fetch(video_url);
+    if (!fetchRes.ok) throw new Error(`Không tải được video từ URL: ${fetchRes.status}`);
+    if (fetchRes.body) {
+      const { pipeline } = await import("stream/promises");
+      const { Readable } = await import("stream");
+      await pipeline(Readable.fromWeb(fetchRes.body as any), createWriteStream(tempPath));
+    } else {
+      const buffer = Buffer.from(await fetchRes.arrayBuffer());
+      await fs.writeFile(tempPath, buffer);
+    }
+    return tempPath;
+  }
+
+  return null;
+}
+
 app.post("/api/youtube/upload", async (req: any, res: any) => {
   if (req.setTimeout) req.setTimeout(600000); // 10 minutes upload timeout
   if (res.setTimeout) res.setTimeout(600000);
@@ -1533,48 +1631,13 @@ app.post("/api/youtube/upload", async (req: any, res: any) => {
       category_id = "1",
     } = req.body || {};
 
-    let targetFilePath: string | null = null;
     const downloadsDir = path.resolve(__dirname, "../data/downloads");
-
-    // 1. Resolve local file path
-    if (local_path && existsSync(local_path)) {
-      targetFilePath = local_path;
-    } else if (video_id) {
-      const meta = await loadMetadata();
-      const found = meta.find((m: any) => m.id === video_id);
-      if (found?.local_path && existsSync(found.local_path)) {
-        targetFilePath = found.local_path;
-      } else if (
-        found?.source_url &&
-        found.source_url.startsWith("/downloads/")
-      ) {
-        const p = path.join(
-          downloadsDir,
-          found.source_url.replace(/^\/downloads\//, ""),
-        );
-        if (existsSync(p)) targetFilePath = p;
-      }
-    }
-
-    if (!targetFilePath && video_url && typeof video_url === "string") {
-      if (video_url.startsWith("/downloads/")) {
-        const cleanRel = video_url.replace(/^\/downloads\//, "").split("?")[0];
-        const p = path.join(downloadsDir, cleanRel);
-        if (existsSync(p)) targetFilePath = p;
-      } else if (
-        video_url.startsWith("http://") ||
-        video_url.startsWith("https://")
-      ) {
-        const tempFilename = `temp_yt_${Date.now()}.mp4`;
-        const tempPath = path.join(downloadsDir, tempFilename);
-        const fetchRes = await fetch(video_url);
-        if (!fetchRes.ok)
-          throw new Error(`Không tải được video từ URL: ${fetchRes.status}`);
-        const buffer = Buffer.from(await fetchRes.arrayBuffer());
-        await fs.writeFile(tempPath, buffer);
-        targetFilePath = tempPath;
-      }
-    }
+    const targetFilePath = await resolveOrDownloadVideoForUpload({
+      local_path,
+      video_url,
+      video_id,
+      platform: "YouTube",
+    });
 
     if (!targetFilePath || !existsSync(targetFilePath)) {
       return res.status(404).json({
@@ -1834,86 +1897,203 @@ app.post("/api/facebook/config", async (req: any, res: any) => {
   }
 });
 
+async function resolveOrGenerateFacebookCoverBuffer(opts: {
+  matchedMeta?: any;
+  explicitThumbnailUrl?: string;
+  title: string;
+  description: string;
+  isLongVideo: boolean;
+}): Promise<Buffer | undefined> {
+  const { matchedMeta, explicitThumbnailUrl, title, description, isLongVideo } = opts;
+
+  // 1. Explicit data:image base64 from UI file picker
+  if (explicitThumbnailUrl && explicitThumbnailUrl.startsWith("data:image/")) {
+    try {
+      const base64Part = explicitThumbnailUrl.split(",")[1];
+      if (base64Part) {
+        const buf = Buffer.from(base64Part, "base64");
+        if (buf.length > 1000) return buf;
+      }
+    } catch {}
+  }
+
+  // 2. Prefer explicit URL or existing Remotion cover / thumbnail_url (already has bold Title & visual hook)
+  const thumbUrl: string =
+    (explicitThumbnailUrl && !explicitThumbnailUrl.startsWith("data:") ? explicitThumbnailUrl : "") ||
+    matchedMeta?.thumbnail_url ||
+    matchedMeta?.images?.[0] ||
+    "";
+  if (thumbUrl) {
+    try {
+      if (thumbUrl.includes(".amazonaws.com/") && S3_BUCKET) {
+        const key = decodeURIComponent(thumbUrl.split(".amazonaws.com/")[1].split("?")[0]);
+        const s3Obj = await s3Client.send(
+          new GetObjectCommand({ Bucket: matchedMeta?.s3_bucket || S3_BUCKET, Key: key }),
+        );
+        if (s3Obj.Body) {
+          const chunks: Buffer[] = [];
+          for await (const ch of s3Obj.Body as any) chunks.push(Buffer.from(ch));
+          const buf = Buffer.concat(chunks);
+          if (buf.length > 1000) return buf;
+        }
+      } else if (thumbUrl.startsWith("http://") || thumbUrl.startsWith("https://")) {
+        const r = await fetch(thumbUrl);
+        if (r.ok) {
+          const buf = Buffer.from(await r.arrayBuffer());
+          if (buf.length > 1000) return buf;
+        }
+      }
+    } catch (e: any) {
+      console.warn(`⚠️ [Facebook Cover] Could not fetch existing cover (${thumbUrl}): ${e.message}`);
+    }
+  }
+
+  // 2. Fallback: generate an eye-catching Title + Hook cover image via sharp + SVG
+  try {
+    const { default: sharp } = await import("sharp");
+    const W = isLongVideo ? 1280 : 720;
+    const H = isLongVideo ? 720 : 1280;
+    const esc = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const wrapLines = (text: string, maxChars: number, maxLines: number): string[] => {
+      const words = text.replace(/\s+/g, " ").trim().split(" ");
+      const lines: string[] = [];
+      let cur = "";
+      for (const w of words) {
+        if ((cur + " " + w).trim().length <= maxChars) {
+          cur = (cur + " " + w).trim();
+        } else {
+          if (cur) lines.push(cur);
+          cur = w;
+          if (lines.length >= maxLines) break;
+        }
+      }
+      if (cur && lines.length < maxLines) lines.push(cur);
+      return lines;
+    };
+
+    const cleanTitle = (title || "Video mới").trim();
+    const cleanDesc = (description || "")
+      .replace(/#\S+/g, "")
+      .replace(cleanTitle, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const titleLines = wrapLines(cleanTitle.toUpperCase(), isLongVideo ? 24 : 16, 3);
+    const descLines = wrapLines(cleanDesc, isLongVideo ? 52 : 32, 3);
+
+    const titleY0 = isLongVideo ? 225 : 420;
+    const titleGap = isLongVideo ? 76 : 64;
+    const descY0 = titleY0 + titleLines.length * titleGap + 36;
+    const svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#0f172a"/>
+          <stop offset="50%" stop-color="#1e1b4b"/>
+          <stop offset="100%" stop-color="#090d16"/>
+        </linearGradient>
+        <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#f59e0b"/>
+          <stop offset="100%" stop-color="#ef4444"/>
+        </linearGradient>
+      </defs>
+      <rect width="${W}" height="${H}" fill="url(#bg)"/>
+      <rect x="${W * 0.06}" y="${titleY0 - 95}" width="260" height="44" rx="22" fill="url(#accent)"/>
+      <text x="${W * 0.06 + 130}" y="${titleY0 - 66}" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="800">VIDEO ĐẶC SẮC</text>
+      ${titleLines.map((l, i) => `<text x="${W * 0.06}" y="${titleY0 + i * titleGap}" fill="#facc15" font-family="Arial, Helvetica, sans-serif" font-size="${isLongVideo ? 60 : 48}" font-weight="900">${esc(l)}</text>`).join("")}
+      ${descLines.map((l, i) => `<text x="${W * 0.06}" y="${descY0 + i * 38}" fill="#e2e8f0" font-family="Arial, Helvetica, sans-serif" font-size="${isLongVideo ? 28 : 24}" font-weight="500">${esc(l)}</text>`).join("")}
+    </svg>`;
+    return await sharp(Buffer.from(svg)).jpeg({ quality: 88 }).toBuffer();
+  } catch (e: any) {
+    console.warn(`⚠️ [Facebook Cover] Fallback cover generation failed: ${e.message}`);
+    return undefined;
+  }
+}
+
 app.post("/api/facebook/upload", async (req: any, res: any) => {
   if (req.setTimeout) req.setTimeout(600000); // 10 minutes upload timeout
   if (res.setTimeout) res.setTimeout(600000);
+  const keepAlive = startJsonKeepAlive(res);
+  const finishJson = (_status: number, body: any) => keepAlive.send(body);
   try {
     const {
       video_url,
       local_path,
       video_id,
       page_id,
+      thumbnail_url,
       title = "Video mới",
       description = "",
       video_type = "reel", // 'reel' (Facebook Reels/Shorts) hoặc 'feed' (Video thông thường)
     } = req.body || {};
 
+    // Check metadata for S3 key so long/remote videos can be pulled directly by Facebook via file_url (no 500MB local round-trip!)
+    const cleanUrl = typeof video_url === "string" ? video_url.split("?")[0].trim() : "";
+    const shortIdFromUrl = cleanUrl.match(/\/(?:out-long|out)\/([^/]+)\//)?.[1] || "";
+    const metaList = await loadMetadata();
+    const matchedMeta: any = metaList.find((m: any) => {
+      if (video_id && (m.id === video_id || m.shorts_id === video_id || m.id === `long_${video_id}` || m.id === `shorts_${video_id}`)) return true;
+      if (shortIdFromUrl && (m.shorts_id === shortIdFromUrl || m.id === `long_${shortIdFromUrl}` || m.id === `shorts_${shortIdFromUrl}`)) return true;
+      if (cleanUrl && (m.stream_url === cleanUrl || m.s3_url === cleanUrl)) return true;
+      return false;
+    });
+
+    const isLongVideo = Boolean(
+      video_type === "feed" ||
+      matchedMeta?.video_format === "long" ||
+      matchedMeta?.aspect_ratio === "16:9" ||
+      (matchedMeta?.duration_seconds && Number(matchedMeta.duration_seconds) > 90) ||
+      String(matchedMeta?.id || "").startsWith("long_"),
+    );
+
+    let remoteS3Url: string | undefined;
+    if (matchedMeta?.s3_key && S3_BUCKET) {
+      try {
+        remoteS3Url = await generatePresignedUrl(matchedMeta.s3_key, 7200);
+      } catch (e: any) {
+        console.warn(`⚠️ [Facebook] Presign S3 URL failed: ${e.message}`);
+      }
+    }
+
+    // For long/feed videos that already exist on S3, let Facebook pull directly via file_url without downloading 500MB+ locally
     let targetFilePath: string | null = null;
-    const downloadsDir = path.resolve(__dirname, "../data/downloads");
-
-    // 1. Resolve local file path
-    if (local_path && existsSync(local_path)) {
-      targetFilePath = local_path;
-    } else if (video_id) {
-      const meta = await loadMetadata();
-      const found = meta.find((m: any) => m.id === video_id);
-      if (found?.local_path && existsSync(found.local_path)) {
-        targetFilePath = found.local_path;
-      } else if (
-        found?.source_url &&
-        found.source_url.startsWith("/downloads/")
-      ) {
-        const p = path.join(
-          downloadsDir,
-          found.source_url.replace(/^\/downloads\//, ""),
-        );
-        if (existsSync(p)) targetFilePath = p;
-      }
+    if (!(isLongVideo && remoteS3Url)) {
+      targetFilePath = await resolveOrDownloadVideoForUpload({
+        local_path,
+        video_url,
+        video_id,
+        platform: "Facebook",
+      });
     }
 
-    if (!targetFilePath && video_url && typeof video_url === "string") {
-      if (video_url.startsWith("/downloads/")) {
-        const cleanRel = video_url.replace(/^\/downloads\//, "").split("?")[0];
-        const p = path.join(downloadsDir, cleanRel);
-        if (existsSync(p)) targetFilePath = p;
-      } else if (video_url.startsWith("/outputs/")) {
-        const outputsDir = path.resolve(__dirname, "../outputs");
-        const cleanRel = video_url.replace(/^\/outputs\//, "").split("?")[0];
-        const p = path.join(outputsDir, cleanRel);
-        if (existsSync(p)) targetFilePath = p;
-      } else if (
-        video_url.startsWith("http://") ||
-        video_url.startsWith("https://")
-      ) {
-        const tempFilename = `temp_fb_${Date.now()}.mp4`;
-        const tempPath = path.join(downloadsDir, tempFilename);
-        const fetchRes = await fetch(video_url);
-        if (!fetchRes.ok)
-          throw new Error(`Không tải được video từ URL: ${fetchRes.status}`);
-        const buffer = Buffer.from(await fetchRes.arrayBuffer());
-        await fs.writeFile(tempPath, buffer);
-        targetFilePath = tempPath;
-      }
-    }
-
-    if (!targetFilePath || !existsSync(targetFilePath)) {
-      return res.status(404).json({
+    if (!remoteS3Url && (!targetFilePath || !existsSync(targetFilePath))) {
+      return finishJson(404, {
         success: false,
         error: `Không tìm thấy file video để upload lên Facebook (đường dẫn: ${targetFilePath || video_url})`,
       });
     }
 
-    // 2. Upload to Facebook
+    // 2. Prepare cover thumbnail (existing cover image with Title/Hook, or auto-generated Title+Summary cover)
+    const thumbnailBuffer = await resolveOrGenerateFacebookCoverBuffer({
+      matchedMeta,
+      explicitThumbnailUrl: typeof thumbnail_url === "string" ? thumbnail_url.trim() : undefined,
+      title: title.trim(),
+      description: description.trim(),
+      isLongVideo,
+    });
+
+    // 3. Upload to Facebook
     const result = await uploadVideoToFacebook({
-      filePath: targetFilePath,
+      filePath: targetFilePath || undefined,
+      remoteVideoUrl: remoteS3Url,
+      thumbnailBuffer,
       title: title.trim(),
       description: description.trim(),
       pageId: page_id,
-      videoType: video_type,
+      videoType: isLongVideo ? "feed" : video_type,
     });
 
     if (!result.success) {
-      return res.status(400).json(result);
+      return finishJson(400, result);
     }
 
     // 3. Update metadata if matching record found
@@ -1921,11 +2101,11 @@ app.post("/api/facebook/upload", async (req: any, res: any) => {
       const meta = await loadMetadata();
       let updatedAny = false;
       const updatedMeta = meta.map((item: any) => {
-        if (
-          (video_id && item.id === video_id) ||
-          (item.local_path &&
-            path.resolve(item.local_path) === path.resolve(targetFilePath!))
-        ) {
+        const isMatch =
+          (matchedMeta && item.id === matchedMeta.id) ||
+          (video_id && (item.id === video_id || item.shorts_id === video_id || item.id === `long_${video_id}` || item.id === `shorts_${video_id}`)) ||
+          (targetFilePath && item.local_path && path.resolve(item.local_path) === path.resolve(targetFilePath));
+        if (isMatch) {
           updatedAny = true;
           return {
             ...item,
@@ -1948,10 +2128,10 @@ app.post("/api/facebook/upload", async (req: any, res: any) => {
       );
     }
 
-    res.json(result);
+    return finishJson(200, result);
   } catch (err: any) {
     console.error(`❌ [Facebook Upload API Error]: ${err.message}`);
-    res.status(500).json({ success: false, error: err.message });
+    finishJson(500, { success: false, error: err.message });
   }
 });
 
@@ -3974,10 +4154,8 @@ app.post("/api/crawl/product", async (req: any, res: any) => {
     // ── Gemini AI rewrite (Structured JSON Mode to extract caption + dynamic hashtags) ──
     let aiDescription = "";
     let hashtags: string[] = [];
-    const GEMINI_API_KEY =
-      process.env.AWS_BEARER_TOKEN_BEDROCK || process.env.GEMINI_API_KEY || "";
 
-    if (GEMINI_API_KEY && raw.name) {
+    if (raw.name) {
       try {
         const systemPrompt = `You are a professional Vietnamese affiliate marketing copywriter and editor.
 Your task is to take the scraped product description and rewrite it into a highly professional, well-formatted, and persuasive presentation.
@@ -4019,7 +4197,7 @@ ${raw.description.slice(0, 2500)}
 
 Write a comprehensive Vietnamese affiliate caption and generate dynamic hashtags:`;
 
-        const resText = await callBedrock(
+        const resText = await callGeminiText(
           systemPrompt,
           userMsg,
           undefined,
@@ -4059,7 +4237,7 @@ Write a comprehensive Vietnamese affiliate caption and generate dynamic hashtags
           }
         } catch (jsonErr) {
           console.warn(
-            "⚠️ Failed to parse structured JSON from Bedrock, fallback to text:",
+            "⚠️ Failed to parse structured JSON from Gemini, fallback to text:",
             text,
           );
           aiDescription = text;
@@ -4178,15 +4356,6 @@ app.post("/api/crawl/regenerate-description", async (req: any, res: any) => {
         .json({ success: false, error: "Missing product name" });
     }
 
-    const GEMINI_API_KEY =
-      process.env.AWS_BEARER_TOKEN_BEDROCK || process.env.GEMINI_API_KEY || "";
-    if (!GEMINI_API_KEY) {
-      return res.status(500).json({
-        success: false,
-        error: "GEMINI_API_KEY/AWS_BEARER_TOKEN_BEDROCK not configured",
-      });
-    }
-
     console.log(`🤖 [CrawlRegen] Regenerating AI description for: "${name}"`);
 
     const systemPrompt = `You are a professional Vietnamese affiliate marketing copywriter and editor.
@@ -4228,7 +4397,7 @@ ${(rawDescription || "").slice(0, 2500)}
 
 Write a comprehensive Vietnamese affiliate caption and generate dynamic hashtags:`;
 
-    const resText = await callBedrock(systemPrompt, userMsg, undefined, true);
+    const resText = await callGeminiText(systemPrompt, userMsg, undefined, true);
     let text = resText.trim();
     if (text.startsWith("```")) {
       text = text
@@ -4486,6 +4655,7 @@ app.post("/api/prompts/suggest-scenes", async (req: any, res: any) => {
       description = "",
       product_name = "",
       use_ai = false,
+      detail_mode = "standard",
     } = req.body || {};
     if (!description || !String(description).trim()) {
       return res.status(400).json({
@@ -4500,6 +4670,7 @@ app.post("/api/prompts/suggest-scenes", async (req: any, res: any) => {
       result = await suggestScenesWithAi(
         String(description),
         String(product_name),
+        detail_mode === "detailed" ? "detailed" : "standard",
       );
     } else {
       result = analyzeStorySceneCountHeuristic(String(description));
@@ -4719,6 +4890,10 @@ app.post("/api/prompts/consensus-stream", async (req: any, res: any) => {
       session_id,
       previous_proposal,
       start_round = 1,
+      world_style = "auto",
+      visual_style = "real",
+      detail_mode = "standard",
+      scene_breakdown,
     } = req.body;
 
     if (!product_name) {
@@ -4751,6 +4926,32 @@ app.post("/api/prompts/consensus-stream", async (req: any, res: any) => {
       } catch {}
     }
 
+    let effectiveUserFeedback = user_feedback ? String(user_feedback).trim() : "";
+    if (detail_mode === "detailed") {
+      const breakdownBlock =
+        Array.isArray(scene_breakdown) && scene_breakdown.length > 0
+          ? `\nDANH SÁCH PHÂN CẢNH CHI TIẾT BẮT BUỘC BÁM SÁT TỪNG CẢNH:\n${scene_breakdown.map((line: any, i: number) => `${i + 1}. ${String(line)}`).join("\n")}\n`
+          : "";
+      const detailedDirective =
+        `[CHẾ ĐỘ FLOW CHI TIẾT ĐIỆN ẢNH — ULTRA-DETAILED CINEMATIC MODE]\n` +
+        `1. MỖI CẢNH CHỈ 1 NHỊP HÀNH ĐỘNG (MICRO-BEAT): Không nhồi nhét nhiều diễn biến vào 1 cảnh 8 giây. Hãy dành đủ thời lượng cho từng cú máy: toàn cảnh trên cao (bird's-eye / aerial establishing shot), lia máy cận cảnh từng nhân vật (tracking / panning shot), đặc tả cận cảnh đạo cụ & lễ vật (close-up insert shot), và biểu cảm phản ứng (reaction shot).\n` +
+        `2. ĐẶC TẢ SÂU CHI TIẾT & ĐẠO CỤ NHẤT QUÁN: Mô tả cụ thể chất liệu, ánh sáng, tiền cảnh/trung cảnh/hậu cảnh, trang phục và MỌI đạo cụ đặc trưng của từng nhân vật trong mọi cảnh họ xuất hiện (không bỏ sót hay tự ý đổi đạo cụ).\n` +
+        `3. CHUYỂN CẢNH MƯỢT MÀ: Giữ mạch không gian, hướng di chuyển và vị trí nhân vật khớp 100% giữa cảnh trước và cảnh sau.` +
+        breakdownBlock;
+      effectiveUserFeedback = effectiveUserFeedback
+        ? `${detailedDirective}\n\n[GÓP Ý THÊM CỦA NGƯỜI DÙNG]:\n${effectiveUserFeedback}`
+        : detailedDirective;
+    } else if (Array.isArray(scene_breakdown) && scene_breakdown.length > 0) {
+      // "AI tự quyết" mode: the scene-count AI's event list guides the writer. It can misread the
+      // story, so the story text and the user's own notes win wherever they disagree.
+      const guide =
+        `[DANH SÁCH TÌNH TIẾT THEO CẢNH (AI phân tích, dùng làm khung; nếu lệch với cốt truyện gốc hoặc góp ý của người dùng thì theo cốt truyện / góp ý)]\n` +
+        scene_breakdown.map((line: any, i: number) => `${i + 1}. ${String(line)}`).join("\n");
+      effectiveUserFeedback = effectiveUserFeedback
+        ? `${effectiveUserFeedback}\n\n${guide}`
+        : guide;
+    }
+
     const parsedCount = parseInt(scene_count, 10);
     const count =
       Number.isInteger(parsedCount) && parsedCount >= 1 && parsedCount <= 25
@@ -4766,10 +4967,12 @@ app.post("/api/prompts/consensus-stream", async (req: any, res: any) => {
       (evt) => {
         sendEvent(evt);
       },
-      user_feedback,
+      effectiveUserFeedback || undefined,
       actualSessionId,
       previous_proposal,
       Number(start_round) || 1,
+      String(world_style || "auto"),
+      String(visual_style || "real"),
     );
 
     sendEvent({ type: "complete", result });
@@ -5023,6 +5226,8 @@ app.post(
       const {
         product_name = "scene",
         image_url,
+        images,
+        product_images,
         scene_index = 0,
         prompt,
         dialogue,
@@ -5112,9 +5317,23 @@ app.post(
       res.on?.("close", () => {
         if (!res.writableEnded) clientDisconnected = true;
       });
+      const rawOrigList: string[] = [];
+      if (typeof image_url === "string" && image_url.trim()) rawOrigList.push(image_url.trim());
+      for (const arr of [images, product_images]) {
+        if (Array.isArray(arr)) {
+          for (const u of arr) {
+            if (typeof u === "string" && u.trim() && !rawOrigList.includes(u.trim())) {
+              rawOrigList.push(u.trim());
+            }
+          }
+        }
+      }
+      const effectiveOriginalImages: string | string[] =
+        rawOrigList.length > 1 ? rawOrigList : rawOrigList[0] || "";
+
       const result = await generateSingleSceneImageStandalone(
         prompt,
-        image_url,
+        effectiveOriginalImages,
         scene_index,
         productSlug,
         scenesDir,
@@ -5174,7 +5393,13 @@ app.post(
         render_mode = "browser",
         aspect_ratio = "9:16",
         duration_seconds = 10,
+        auto_review = false,
       } = req.body || {};
+      if (auto_review) {
+        // Review + up to VIDEO_REVIEW_MAX_RETRIES re-renders can take a while
+        if (req.setTimeout) req.setTimeout(45 * 60 * 1000);
+        if (res.setTimeout) res.setTimeout(45 * 60 * 1000);
+      }
 
       if (!prompt) {
         return res
@@ -5206,7 +5431,7 @@ app.post(
         `\n🌐 [API /generate-single-scene-video] Render Video Part ${scene_index + 1} bằng Trình duyệt Chrome...`,
       );
       const { generateSingleVeoSegment } = await import("./veoAutomation.js");
-      const result = await generateSingleVeoSegment(
+      let result = await generateSingleVeoSegment(
         prompt,
         scene_index,
         image_url,
@@ -5215,6 +5440,64 @@ app.post(
         scene_image_path,
         dialogue,
       );
+
+      // Optional (user ticks "AI tự kiểm tra video"): AI compares the render with the prompt; on clear errors it
+      // rewrites the prompt and the part is rendered again, up to VIDEO_REVIEW_MAX_RETRIES times.
+      let review: any = null;
+      if (auto_review && result.success && result.localPath) {
+        const { reviewRenderedVideo, moveRejectedRender } = await import("./videoReviewAgent.js");
+        const maxRetries = Math.max(0, Number(process.env.VIDEO_REVIEW_MAX_RETRIES ?? 2));
+        const partNum = scene_index + 1;
+        let curPrompt: string = prompt;
+        const attempts: any[] = [];
+        for (let attempt = 0; ; attempt++) {
+          console.log(`🔍 [VideoReview] Part ${partNum}: AI kiểm tra lần render ${attempt + 1}...`);
+          const r = await reviewRenderedVideo({
+            videoPath: result.localPath!,
+            prompt: curPrompt,
+            dialogue,
+            partNum,
+            workDir: outputDir,
+          });
+          attempts.push({
+            render: attempt + 1,
+            passed: r.passed,
+            skipped: !!r.skipped,
+            reviewer: r.reviewer,
+            issues: r.issues,
+            note: r.note,
+          });
+          console.log(`🔍 [VideoReview] Part ${partNum} lần ${attempt + 1}: ${r.skipped ? "bỏ qua" : r.passed ? "ĐẠT" : "LỖI"} (${r.reviewer})${r.issues.length ? " — " + r.issues.join("; ") : ""}`);
+          if (r.passed || r.skipped || attempt >= maxRetries) break;
+          const nextPrompt = r.revised_prompt || curPrompt;
+          console.log(`🔁 [VideoReview] Part ${partNum}: render lại với prompt đã sửa (lần ${attempt + 2}/${maxRetries + 1})...`);
+          const next = await generateSingleVeoSegment(
+            nextPrompt,
+            scene_index,
+            image_url,
+            productSlug,
+            outputDir,
+            scene_image_path,
+            dialogue,
+          );
+          if (!next.success || !next.localPath) {
+            attempts.push({ render: attempt + 2, passed: false, skipped: true, reviewer: "none", issues: [], note: `Render lại lỗi: ${next.error || "không tạo được video"} — giữ video trước` });
+            break;
+          }
+          // Keep only the newest render in the folder; the rejected one goes to rejected/
+          moveRejectedRender(result.localPath!, [result.voicedPath]);
+          result = next;
+          curPrompt = nextPrompt;
+        }
+        const last = attempts[attempts.length - 1];
+        review = {
+          passed: !!last?.passed && !last?.skipped,
+          skipped: attempts.every((a) => a.skipped),
+          note: last?.note,
+          attempts,
+          final_prompt: curPrompt !== prompt ? curPrompt : null,
+        };
+      }
 
       if (!result.success || !result.localPath) {
         const failPayload = {
@@ -5246,6 +5529,7 @@ app.post(
         voiced_path: result.voicedPath || null, // Bản lồng tiếng đi kèm
         voiced_url: voicedWebUrl,
         duration_ms: result.durationMs,
+        review,
       };
       if (keepAlive) keepAlive.send(okPayload);
       else res.json(okPayload);
@@ -6476,13 +6760,8 @@ app.post("/api/chrome/hide", async (_req: any, res: any) => {
       if (windowId) {
         await session.send("Browser.setWindowBounds", {
           windowId,
-          bounds: {
-            windowState: "normal",
-            left: 1300,
-            top: 890,
-            width: 480,
-            height: 400,
-          },
+          // Same off-screen spot (past the right edge) that Veo/Gemini jobs use.
+          bounds: { windowState: "normal", ...getRightSideBounds() },
         });
       }
       await session.detach();
@@ -6992,27 +7271,14 @@ app.post("/api/tiktok/publish-bot", async (req: any, res: any) => {
       }
     }
 
-    // 4. S3/HTTP download fallback
+    // 4. S3/HTTP streaming download fallback (supports remote-only videos synced from another machine)
     if (!targetFilePath) {
-      const remoteUrl =
-        video_url &&
-        (video_url.startsWith("http://") || video_url.startsWith("https://"))
-          ? video_url
-          : undefined;
-      if (remoteUrl) {
-        const tempPath = path.join(
-          require("os").tmpdir(),
-          `tiktok_bot_${Date.now()}.mp4`,
-        );
-        const fetchRes = await fetch(remoteUrl, {
-          signal: AbortSignal.timeout(60000),
-        });
-        if (fetchRes.ok) {
-          const buffer = Buffer.from(await fetchRes.arrayBuffer());
-          await fs.writeFile(tempPath, buffer);
-          targetFilePath = tempPath;
-        }
-      }
+      targetFilePath = await resolveOrDownloadVideoForUpload({
+        local_path: video_path,
+        video_url,
+        video_id,
+        platform: "TikTok",
+      });
     }
 
     if (!targetFilePath || !existsSync(targetFilePath)) {
