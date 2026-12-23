@@ -295,6 +295,7 @@ export const YouTubePublishModal: React.FC<YouTubePublishModalProps> = memo(({
           { label: '⚖️ [Video Dài] Luật & Quyền Lợi', title: '⚖️ [Video Dài] Luật Pháp & Quyền Lợi Sát Sườn' },
           { label: '🧠 [Video Dài] Tâm Lý & Sức Khỏe', title: '🧠 [Video Dài] Tâm Lý Học & Sức Khỏe Đời Sống' },
           { label: '🎭 [Video Dài] Truyện Kể & Đời Sống', title: '🎭 [Video Dài] Truyện Kể & Góc Khuất Đời Sống' },
+          { label: '🕯️ [Video Dài] Tâm Linh & Huyền Bí', title: '🕯️ [Video Dài] Giải Mã Tâm Linh' },
         ]
       : [
           { label: '🍿 [Shorts] Hóng Hớt & Giải Mã', title: '🍿 [Shorts] Hóng Hớt & Giải Mã Sự Thật' },

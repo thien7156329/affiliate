@@ -33,35 +33,242 @@ import {
 } from "./promptValidator.js";
 
 
-/** New Gemini video UI (2026-12): pick vertical 9:16 and the clip length in the composer menus. */
+/**
+ * Ensures Gemini Web (including 2026-12 Gemini Neon English & Vietnamese UI) is explicitly
+ * locked into Video Creation mode ("Create video" / "Tạo video", verified by the active
+ * "Videos" chip / "Describe your video" placeholder / Duration-Aspect controls) and NOT
+ * plain Chat or Image mode. Never relies on URL `/video` alone because Gemini Neon renders
+ * plain Chat at `/app/videos`.
+ */
+async function isGeminiVideoModeActive(page: any): Promise<{ active: boolean; isImageMode: boolean; reason: string }> {
+  return page
+    .evaluate(() => {
+      const hasCloseImage = Boolean(
+        document.querySelector(
+          'button[aria-label="close Images"], button[aria-label*="close Image" i], button[aria-label*="Đóng Hình ảnh" i], button[aria-label*="Đóng Ảnh" i]',
+        ),
+      );
+      const hasCloseVideo = Boolean(
+        document.querySelector(
+          'button[aria-label="close Videos"], button[aria-label*="close Video" i], button[aria-label*="Đóng Video" i]',
+        ),
+      );
+      const hasVideoControls = Array.from(document.querySelectorAll("button")).some((b) => {
+        const a = (b.getAttribute("aria-label") || "").toLowerCase();
+        return (
+          a.startsWith("duration") ||
+          a.startsWith("thời lượng") ||
+          (a.startsWith("aspect ratio") && !hasCloseImage) ||
+          (a.startsWith("tỷ lệ khung hình") && !hasCloseImage)
+        );
+      });
+      const placeholders = Array.from(
+        document.querySelectorAll('[contenteditable="true"], textarea, rich-textarea'),
+      )
+        .map((e) => (e.getAttribute("data-placeholder") || e.getAttribute("aria-label") || e.getAttribute("placeholder") || "").toLowerCase())
+        .join(" ");
+      const hasVideoPlaceholder =
+        placeholders.includes("describe your video") ||
+        placeholders.includes("mô tả video") ||
+        placeholders.includes("create a video");
+      const active = !hasCloseImage && (hasCloseVideo || hasVideoPlaceholder || hasVideoControls);
+      const reason = hasCloseImage
+        ? "image_chip_active"
+        : hasCloseVideo
+          ? "close_videos_chip"
+          : hasVideoPlaceholder
+            ? "video_placeholder"
+            : hasVideoControls
+              ? "video_controls"
+              : "chat_mode";
+      return { active, isImageMode: hasCloseImage, reason };
+    })
+    .catch(() => ({ active: false, isImageMode: false, reason: "eval_error" }));
+}
+
+async function ensureGeminiVideoMode(page: any, logPrefix = "[VeoAuto]"): Promise<boolean> {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const state = await isGeminiVideoModeActive(page);
+    if (state.isImageMode) {
+      console.log(`🔄 ${logPrefix} Detected Images mode chip active — closing Images mode first...`);
+      await page
+        .evaluate(() => {
+          const closeImg = document.querySelector(
+            'button[aria-label="close Images"], button[aria-label*="close Image" i], button[aria-label*="Đóng Hình ảnh" i], button[aria-label*="Đóng Ảnh" i]',
+          ) as HTMLElement | null;
+          closeImg?.click();
+        })
+        .catch(() => {});
+      await new Promise((r) => setTimeout(r, 700));
+    } else if (state.active) {
+      console.log(`✅ ${logPrefix} Gemini Video mode verified (${state.reason})`);
+      return true;
+    }
+
+    console.log(
+      `🎥 ${logPrefix} Activating 'Create video' tool (attempt ${attempt}/2, current state: ${state.reason})...`,
+    );
+
+    // 1. Open composer "Upload & tools" (+) menu — never click the top mode picker ("Gemini Neon")
+    const openedTools = await page
+      .evaluate(() => {
+        const direct =
+          (document.querySelector('button[aria-label="Upload & tools"]') as HTMLElement | null) ||
+          (document.querySelector('button[aria-label*="Upload & tools" i]') as HTMLElement | null) ||
+          (document.querySelector('button[aria-label*="công cụ" i]') as HTMLElement | null) ||
+          (document.querySelector('button[aria-label*="Nội dung tải lên" i]') as HTMLElement | null) ||
+          (document.querySelector(".add-content-button button") as HTMLElement | null);
+        if (direct) {
+          direct.click();
+          return direct.getAttribute("aria-label") || "direct";
+        }
+        const composer = document.querySelector("input-area-v2, chat-input, .input-area, fieldset");
+        if (composer) {
+          const plusBtn = Array.from(composer.querySelectorAll("button")).find((b) => {
+            const a = (b.getAttribute("aria-label") || "").toLowerCase();
+            return a.includes("upload") || a.includes("tool") || a.includes("add") || b.innerHTML.includes("add");
+          }) as HTMLElement | undefined;
+          if (plusBtn) {
+            plusBtn.click();
+            return plusBtn.getAttribute("aria-label") || "composer_plus";
+          }
+        }
+        return null;
+      })
+      .catch(() => null);
+
+    if (!openedTools) {
+      console.warn(`⚠️  ${logPrefix} Could not find 'Upload & tools' button`);
+      await new Promise((r) => setTimeout(r, 1000));
+      continue;
+    }
+    await new Promise((r) => setTimeout(r, 900));
+
+    // Helper: click "Create video" / "Tạo video" inside the overlay menu
+    const clickCreateVideo = () =>
+      page
+        .evaluate(() => {
+          const ov = document.querySelector(".cdk-overlay-container") || document.body;
+          const items = Array.from(
+            ov.querySelectorAll('gem-menu-item, [role="menuitemcheckbox"], [role="menuitem"], [role="option"], button'),
+          );
+          const videoItem = items.find((el) => {
+            const text = (el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+            const aria = (el.getAttribute("aria-label") || "").toLowerCase();
+            if (text.includes("image") || text.includes("hình ảnh") || text.includes("music") || text.includes("nhạc")) {
+              return false;
+            }
+            return (
+              text === "create video" ||
+              text === "tạo video" ||
+              text === "generate video" ||
+              text === "videos" ||
+              text.startsWith("create video") ||
+              text.startsWith("tạo video") ||
+              aria.includes("create video") ||
+              aria.includes("tạo video")
+            );
+          }) as HTMLElement | undefined;
+          if (videoItem) {
+            videoItem.click();
+            return (videoItem.textContent || "").replace(/\s+/g, " ").trim();
+          }
+          return null;
+        })
+        .catch(() => null);
+
+    let picked = await clickCreateVideo();
+
+    // 2. On Gemini Neon, "Create video" lives inside the "More tools" / "Công cụ khác" submenu!
+    if (!picked) {
+      const openedMore = await page
+        .evaluate(() => {
+          const ov = document.querySelector(".cdk-overlay-container") || document.body;
+          const items = Array.from(ov.querySelectorAll('gem-menu-item, [role="menuitem"], button'));
+          const more = items.find((el) =>
+            /more tools|công cụ khác|thêm công cụ|tools/i.test((el.textContent || "").replace(/\s+/g, " ").trim()),
+          ) as HTMLElement | undefined;
+          if (more) {
+            more.click();
+            return (more.textContent || "").replace(/\s+/g, " ").trim();
+          }
+          return null;
+        })
+        .catch(() => null);
+      if (openedMore) {
+        await new Promise((r) => setTimeout(r, 900));
+        picked = await clickCreateVideo();
+      }
+    }
+
+    if (picked) {
+      await new Promise((r) => setTimeout(r, 1200));
+      const verified = await isGeminiVideoModeActive(page);
+      if (verified.active) {
+        console.log(`✅ ${logPrefix} Selected '${picked}' — Video mode verified (${verified.reason})`);
+        return true;
+      }
+    }
+
+    await page.keyboard.press("Escape").catch(() => {});
+    await new Promise((r) => setTimeout(r, 600));
+  }
+
+  console.warn(`⚠️  ${logPrefix} Could not verify Gemini Video mode after 2 attempts`);
+  return false;
+}
+
+/** New Gemini video UI (2026-12): pick vertical 9:16 and the clip length in the composer menus (EN + VI). */
 async function selectGeminiVideoOptions(page: any, seconds = 10): Promise<void> {
-  const pick = async (menuLabel: string, optionText: string) => {
+  const pick = async (menuPrefixes: string[], wantOptions: string[], label: string) => {
     try {
-      const opened = await page.evaluate((l: string, want: string) => {
-        const bt = Array.from(document.querySelectorAll("button")).find((b) =>
-          (b.getAttribute("aria-label") || "").startsWith(l),
-        ) as HTMLElement | undefined;
-        if (!bt) return "none";
-        if ((bt.getAttribute("aria-label") || "").includes(want)) return "already";
-        bt.click();
-        return "opened";
-      }, menuLabel, optionText);
+      const opened = await page.evaluate(
+        (prefixes: string[], wants: string[]) => {
+          const bt = Array.from(document.querySelectorAll("button")).find((b) => {
+            const a = (b.getAttribute("aria-label") || "").toLowerCase();
+            return prefixes.some((p) => a.startsWith(p.toLowerCase()));
+          }) as HTMLElement | undefined;
+          if (!bt) return "none";
+          const cur = (bt.getAttribute("aria-label") || "").toLowerCase();
+          if (wants.some((w) => cur.includes(w.toLowerCase()))) return `already:${cur}`;
+          bt.click();
+          return "opened";
+        },
+        menuPrefixes,
+        wantOptions,
+      );
+      if (typeof opened === "string" && opened.startsWith("already:")) {
+        console.log(`⚙️  [VeoAuto] ${label} already set (${opened.slice(8)})`);
+        return;
+      }
       if (opened !== "opened") return;
       await new Promise((r) => setTimeout(r, 700));
-      await page.evaluate((t: string) => {
-        const it = Array.from(
-          document.querySelectorAll('[role="menuitemradio"], [role="menuitem"], [role="option"]'),
-        ).find((e) => (e.textContent || "").includes(t)) as HTMLElement | undefined;
-        it?.click();
-      }, optionText);
+      const pickedText = await page.evaluate((wants: string[]) => {
+        const ov = document.querySelector(".cdk-overlay-container") || document.body;
+        const items = Array.from(
+          ov.querySelectorAll('gem-menu-item, [role="menuitemradio"], [role="menuitem"], [role="option"], button'),
+        );
+        const it = items.find((e) => {
+          const t = ((e.textContent || "") + " " + (e.getAttribute("aria-label") || "")).toLowerCase();
+          return wants.some((w) => t.includes(w.toLowerCase()));
+        }) as HTMLElement | undefined;
+        if (it) {
+          it.click();
+          return (it.textContent || "").replace(/\s+/g, " ").trim();
+        }
+        return null;
+      }, wantOptions);
+      if (pickedText) {
+        console.log(`⚙️  [VeoAuto] Selected ${label}: ${pickedText}`);
+      }
       await new Promise((r) => setTimeout(r, 500));
       await page.keyboard.press("Escape").catch(() => {});
     } catch (e: any) {
-      console.warn(`⚠️  [VeoAuto] Could not set "${menuLabel}": ${e?.message}`);
+      console.warn(`⚠️  [VeoAuto] Could not set "${label}": ${e?.message}`);
     }
   };
-  await pick("Tỷ lệ khung hình", "9:16");
-  await pick("Thời lượng", `${seconds} giây`);
+  await pick(["Aspect ratio", "Tỷ lệ khung hình"], ["9:16", "Portrait", "Dọc"], "Aspect ratio");
+  await pick(["Duration", "Thời lượng"], [`${seconds} seconds`, `${seconds} giây`, `${seconds}s`], "Duration");
 }
 
 /**
@@ -518,131 +725,13 @@ export async function generateVeoVideo(
       console.warn("⚠️  [VeoAuto] Gemini page may not be logged in");
     }
 
-    // ── Navigate to Gemini Video section ─────────────────────────────────────
-    // Direct URL navigation is more reliable than clicking sidebar links
-    console.log("🎥 [VeoAuto] Navigating directly to Gemini Video page...");
+    // ── Activate Gemini Video mode explicitly (Upload & tools -> More tools -> Create video) ──
+    console.log("🎥 [VeoAuto] Ensuring Gemini Video mode is active...");
     try {
-      // Strategy 1: Direct URL navigation to Video page
-      const currentUrl = await page.url();
-      if (!currentUrl.includes("/video")) {
-        await page.goto("https://gemini.google.com/app/video", {
-          waitUntil: "networkidle2",
-          timeout: 30_000,
-        });
-        await new Promise((r) => setTimeout(r, 3000));
-      }
-
-      // Verify we're on the Video page
-      const videoPageCheck = await page.evaluate(() => {
-        const url = window.location.href;
-        const bodyText = document.body?.innerText || "";
-        const hasVideoHeading =
-          bodyText.includes("Tạo video") || bodyText.includes("Create video");
-        const hasVideoUrl = url.includes("/video");
-        return { url, hasVideoHeading, hasVideoUrl };
-      });
-      console.log(
-        `🎥 [VeoAuto] Video page check — URL: ${videoPageCheck.hasVideoUrl}, Heading: ${videoPageCheck.hasVideoHeading}`,
-      );
-
-      // Strategy 2: If URL navigation failed, try sidebar click
-      if (!videoPageCheck.hasVideoUrl && !videoPageCheck.hasVideoHeading) {
-        console.log(
-          "⚠️  [VeoAuto] Direct URL nav failed, trying sidebar click...",
-        );
-        const sidebarClicked = await page.evaluate(() => {
-          // Try sidebar link
-          const link =
-            (document.querySelector(
-              '[data-test-id="videos-side-nav-entry-button"] a',
-            ) as HTMLAnchorElement) ||
-            (document.querySelector(
-              'a[href="/videos"]',
-            ) as HTMLAnchorElement) ||
-            (document.querySelector('a[href*="video"]') as HTMLAnchorElement) ||
-            (Array.from(document.querySelectorAll("a")).find((a) => {
-              const text = (a.textContent || "").toLowerCase();
-              return text === "video" || text === "videos";
-            }) as HTMLAnchorElement);
-          if (link) {
-            link.click();
-            return true;
-          }
-          return false;
-        });
-        if (sidebarClicked) {
-          await new Promise((r) => setTimeout(r, 3000));
-          console.log("✅ [VeoAuto] Sidebar Video link clicked");
-        }
-      }
-
-      // Strategy 3: If still not on Video page, force-select "Tạo video" from tools dropdown
-      const stillNotVideo = await page.evaluate(() => {
-        const url = window.location.href;
-        const bodyText = document.body?.innerText || "";
-        return (
-          !url.includes("/video") &&
-          !bodyText.includes("Tạo video") &&
-          !bodyText.includes("Create video")
-        );
-      });
-
-      if (stillNotVideo) {
-        console.log(
-          "⚠️  [VeoAuto] Still not on Video page, trying to select 'Tạo video' from tools menu...",
-        );
-        // Click the tools/attachment button to open menu
-        await page.evaluate(() => {
-          const toolsBtn =
-            (document.querySelector(
-              'button[aria-label*="công cụ"]',
-            ) as HTMLButtonElement) ||
-            (document.querySelector(
-              'button[aria-label*="tools"]',
-            ) as HTMLButtonElement) ||
-            (document.querySelector(
-              ".add-content-button button",
-            ) as HTMLButtonElement) ||
-            (Array.from(document.querySelectorAll("button")).find(
-              (b) =>
-                b.innerHTML.includes("add") ||
-                b.getAttribute("aria-label")?.includes("+"),
-            ) as HTMLButtonElement);
-          if (toolsBtn) toolsBtn.click();
-        });
-        await new Promise((r) => setTimeout(r, 1000));
-
-        // Select "Tạo video" option
-        const videoModeSelected = await page.evaluate(() => {
-          const items = Array.from(
-            document.querySelectorAll('button, [role="menuitem"], span, div'),
-          );
-          const videoItem = items.find((el) => {
-            const text = (el.textContent || "").trim();
-            return (
-              text === "Tạo video" ||
-              text === "Create video" ||
-              text === "Generate video"
-            );
-          }) as HTMLElement;
-          if (videoItem) {
-            videoItem.click();
-            return true;
-          }
-          return false;
-        });
-        if (videoModeSelected) {
-          console.log("✅ [VeoAuto] 'Tạo video' mode selected from tools menu");
-          await new Promise((r) => setTimeout(r, 2000));
-        } else {
-          console.warn(
-            "⚠️  [VeoAuto] Could not find 'Tạo video' option — video may generate via chat fallback",
-          );
-        }
-      }
+      await ensureGeminiVideoMode(page, "[VeoAuto]");
     } catch (err: any) {
       console.warn(
-        `⚠️  [VeoAuto] Video navigation failed: ${err.message} — using chat fallback`,
+        `⚠️  [VeoAuto] Video mode activation warning: ${err.message}`,
       );
     }
 
@@ -807,7 +896,8 @@ export async function generateVeoVideo(
       }
     }
 
-    // Set text in the contenteditable div via DOM injection to prevent typing/clear lag
+    // Ensure Video mode stayed active after file upload & set 9:16 + 10s options
+    await ensureGeminiVideoMode(page, "[VeoAuto]");
     await selectGeminiVideoOptions(page);
     console.log("✏️  [VeoAuto] Typing prompt via DOM...");
     const inputSelector =
@@ -1199,21 +1289,39 @@ export async function generateVeoVideo(
               bodyText.includes("video đã được tạo") ||
               bodyText.includes("video đã xong"));
 
-          // Find genuine download video button (exclude upload buttons like 'Nội dung tải lên' / 'Upload')
+          // Find genuine download video button inside model response (NEVER top-bar "Get app" or upload buttons!)
           const allBtns = Array.from(
             document.querySelectorAll("button, a[download]"),
           );
           const downloadBtn = allBtns.find((b) => {
+            if (
+              b.closest(
+                'header, [role="banner"], side-navigation-v2, bard-sidenav-container, nav, aside, input-area-v2, .input-area, .top-bar',
+              )
+            )
+              return false;
             const aria = (b.getAttribute("aria-label") || "").toLowerCase();
             const text = (b.textContent || "").toLowerCase();
-            // Exclude upload buttons
+            const href = (b.getAttribute("href") || "").toLowerCase();
             if (
               aria.includes("tải lên") ||
               aria.includes("upload") ||
               text.includes("tải lên") ||
-              text.includes("upload")
+              text.includes("upload") ||
+              text.includes("get app") ||
+              text.includes("tải ứng dụng") ||
+              aria.includes("get app") ||
+              aria.includes("tải ứng dụng") ||
+              href.includes("/app/download")
             )
               return false;
+            const inResponse = Boolean(
+              b.closest(
+                'message-content, model-response, .model-response, .response-container, [data-test-id*="video"], video-player',
+              ),
+            );
+            const explicitVideoDl = aria.includes("download video") || aria.includes("tải video") || text.includes("tải video");
+            if (!inResponse && !explicitVideoDl && !b.hasAttribute("download")) return false;
             return (
               aria.includes("tải xuống") ||
               aria.includes("tải video") ||
@@ -2751,143 +2859,25 @@ async function runSingleVeoAutomation(
       }
     });
 
-    // ── Navigate to Gemini Video section ─────────────────────────────────────
+    // ── Navigate to Gemini Web and explicitly lock into Video mode (Upload & tools -> More tools -> Create video) ──
     console.log(
-      `🎥 [VeoAuto-Tab ${index + 1}] Navigating to Gemini Video page...`,
+      `🎥 [VeoAuto-Tab ${index + 1}] Opening Gemini and activating Video mode...`,
     );
     try {
-      // Strategy 1: Direct URL navigation to Video page (/app/videos or /app/video)
       const currentUrl = await page.url();
-      if (!currentUrl.includes("/video")) {
+      if (!currentUrl.startsWith("https://gemini.google.com/app")) {
         await page
-          .goto("https://gemini.google.com/app/videos", {
+          .goto("https://gemini.google.com/app", {
             waitUntil: "networkidle2",
             timeout: 30_000,
           })
           .catch(() => {});
         await new Promise((r) => setTimeout(r, 2500));
       }
-
-      // Verify we're on the Video page
-      const videoPageCheck = await page.evaluate(() => {
-        const url = window.location.href;
-        const bodyText = document.body?.innerText || "";
-        const hasVideoHeading =
-          bodyText.includes("Tạo video") || bodyText.includes("Create video");
-        const hasVideoUrl = url.includes("/video");
-        return { url, hasVideoHeading, hasVideoUrl };
-      });
-      console.log(
-        `🎥 [VeoAuto-Tab ${index + 1}] Video page check — URL: ${videoPageCheck.hasVideoUrl}, Heading: ${videoPageCheck.hasVideoHeading}`,
-      );
-
-      // Strategy 2: If URL navigation failed, try sidebar button / link click
-      if (!videoPageCheck.hasVideoUrl && !videoPageCheck.hasVideoHeading) {
-        console.log(
-          `⚠️  [VeoAuto-Tab ${index + 1}] Direct URL nav failed, trying sidebar Video button...`,
-        );
-        const sidebarClicked = await page.evaluate(() => {
-          const allEls = Array.from(
-            document.querySelectorAll(
-              'a, button, [role="button"], [role="menuitem"], side-nav-item, .side-nav-button, div, span',
-            ),
-          );
-          const videoBtn = allEls.find((el) => {
-            const inNav = el.closest(
-              'side-navigation-v2, bard-sidenav-container, bard-sidenav-content, [role="navigation"], aside, nav, .sidebar',
-            );
-            const text = (el.textContent || "").trim().toLowerCase();
-            const aria = (el.getAttribute("aria-label") || "").toLowerCase();
-            const testId = (
-              el.getAttribute("data-test-id") || ""
-            ).toLowerCase();
-            const isVideoLabel =
-              text === "video" || text === "videos" || text === "tạo video";
-            const hasVideoAttr =
-              aria.includes("video") || testId.includes("video");
-            return isVideoLabel || (inNav && hasVideoAttr);
-          }) as HTMLElement | undefined;
-          if (videoBtn) {
-            videoBtn.click();
-            return true;
-          }
-          return false;
-        });
-        if (sidebarClicked) {
-          await new Promise((r) => setTimeout(r, 3000));
-          console.log(
-            `✅ [VeoAuto-Tab ${index + 1}] Sidebar Video link clicked`,
-          );
-        }
-      }
-
-      // Strategy 3: If still not on Video page, force-select "Tạo video" from tools dropdown
-      const stillNotVideo = await page.evaluate(() => {
-        const url = window.location.href;
-        const bodyText = document.body?.innerText || "";
-        return (
-          !url.includes("/video") &&
-          !bodyText.includes("Tạo video") &&
-          !bodyText.includes("Create video")
-        );
-      });
-
-      if (stillNotVideo) {
-        console.log(
-          `⚠️  [VeoAuto-Tab ${index + 1}] Still not on Video page, trying to select 'Tạo video' from tools menu...`,
-        );
-        await page.evaluate(() => {
-          const toolsBtn =
-            (document.querySelector(
-              'button[aria-label*="công cụ"]',
-            ) as HTMLButtonElement) ||
-            (document.querySelector(
-              'button[aria-label*="tools"]',
-            ) as HTMLButtonElement) ||
-            (document.querySelector(
-              ".add-content-button button",
-            ) as HTMLButtonElement) ||
-            (Array.from(document.querySelectorAll("button")).find(
-              (b) =>
-                b.innerHTML.includes("add") ||
-                b.getAttribute("aria-label")?.includes("+"),
-            ) as HTMLButtonElement);
-          if (toolsBtn) toolsBtn.click();
-        });
-        await new Promise((r) => setTimeout(r, 1000));
-
-        const videoModeSelected = await page.evaluate(() => {
-          const items = Array.from(
-            document.querySelectorAll('button, [role="menuitem"], span, div'),
-          );
-          const videoItem = items.find((el) => {
-            const text = (el.textContent || "").trim();
-            return (
-              text === "Tạo video" ||
-              text === "Create video" ||
-              text === "Generate video"
-            );
-          }) as HTMLElement;
-          if (videoItem) {
-            videoItem.click();
-            return true;
-          }
-          return false;
-        });
-        if (videoModeSelected) {
-          console.log(
-            `✅ [VeoAuto-Tab ${index + 1}] 'Tạo video' mode selected from tools menu`,
-          );
-          await new Promise((r) => setTimeout(r, 2000));
-        } else {
-          console.warn(
-            `⚠️  [VeoAuto-Tab ${index + 1}] Could not find 'Tạo video' option — video may generate via chat fallback`,
-          );
-        }
-      }
+      await ensureGeminiVideoMode(page, `[VeoAuto-Tab ${index + 1}]`);
     } catch (err: any) {
       console.warn(
-        `⚠️  [VeoAuto-Tab ${index + 1}] Video navigation failed: ${err.message} — using chat fallback`,
+        `⚠️  [VeoAuto-Tab ${index + 1}] Video mode activation warning: ${err.message}`,
       );
     }
 
@@ -3111,8 +3101,9 @@ async function runSingleVeoAutomation(
       }
     }
 
-    // Set text in the contenteditable div via DOM injection to prevent typing and focus conflicts between tabs
+    // Re-verify Video mode stayed active after uploading reference images (prevents Images tool hijacking!)
     const prevAppTyping = getFrontmostApp();
+    await ensureGeminiVideoMode(page, `[VeoAuto-Tab ${index + 1}]`);
     await selectGeminiVideoOptions(page);
     console.log(`✏️  [VeoAuto-Tab ${index + 1}] Typing prompt via DOM...`);
     await page.evaluate(
@@ -3168,9 +3159,17 @@ async function runSingleVeoAutomation(
     const initialDownloadCount = await page
       .evaluate(
         () =>
-          document.querySelectorAll(
-            'button[aria-label*="Download" i], button[aria-label*="download" i], button[aria-label*="Tải" i], button[aria-label*="tải" i], a[download]',
-          ).length,
+          Array.from(
+            document.querySelectorAll(
+              'message-content button, message-content a, model-response button, model-response a, .model-response button, .response-container button, a[download]',
+            ),
+          ).filter((el) => {
+            const aria = (el.getAttribute("aria-label") || "").toLowerCase();
+            const text = (el.textContent || "").toLowerCase();
+            const href = (el.getAttribute("href") || "").toLowerCase();
+            if (text.includes("get app") || aria.includes("get app") || href.includes("/app/download") || aria.includes("upload") || aria.includes("tải lên")) return false;
+            return aria.includes("download") || aria.includes("tải xuống") || aria.includes("tải video") || el.hasAttribute("download");
+          }).length,
       )
       .catch(() => 0);
     // ── Enable "Add sound" toggle if available ─────────────────────────────
@@ -3611,15 +3610,38 @@ async function runSingleVeoAutomation(
             ),
           );
           const downloadBtns = allButtons.filter((el) => {
+            // STRICTLY EXCLUDE header/top-bar/sidebar/composer ("Get app" button has a download icon!)
+            if (
+              el.closest(
+                'header, [role="banner"], side-navigation-v2, bard-sidenav-container, nav, aside, input-area-v2, .input-area, .top-bar',
+              )
+            )
+              return false;
             const aria = (el.getAttribute("aria-label") || "").toLowerCase();
             const title = (el.getAttribute("title") || "").toLowerCase();
             const text = (el.textContent || "").toLowerCase();
-            // STRICTLY EXCLUDE "Tải lên" (Upload) buttons
+            const href = (el.getAttribute("href") || "").toLowerCase();
             if (
               aria.includes("tải lên") ||
               aria.includes("upload") ||
-              text.includes("tải lên")
+              text.includes("tải lên") ||
+              text.includes("get app") ||
+              aria.includes("get app") ||
+              text.includes("tải ứng dụng") ||
+              aria.includes("tải ứng dụng") ||
+              href.includes("/app/download")
             )
+              return false;
+            const inResponse = Boolean(
+              el.closest(
+                'message-content, model-response, .model-response, .response-container, [data-test-id*="video"], video-player',
+              ),
+            );
+            const explicitVideoDl =
+              aria.includes("download video") ||
+              aria.includes("tải video") ||
+              text.includes("tải video");
+            if (!inResponse && !explicitVideoDl && !el.hasAttribute("download"))
               return false;
             return (
               aria.includes("tải video") ||
@@ -3700,17 +3722,40 @@ async function runSingleVeoAutomation(
                 ),
               );
               const buttons = allButtons.filter((el) => {
+                // STRICTLY EXCLUDE header/top-bar/sidebar/composer ("Get app" button!)
+                if (
+                  el.closest(
+                    'header, [role="banner"], side-navigation-v2, bard-sidenav-container, nav, aside, input-area-v2, .input-area, .top-bar',
+                  )
+                )
+                  return false;
                 const aria = (
                   el.getAttribute("aria-label") || ""
                 ).toLowerCase();
                 const title = (el.getAttribute("title") || "").toLowerCase();
                 const text = (el.textContent || "").toLowerCase();
-                // STRICTLY EXCLUDE "Tải lên" / "Upload" buttons
+                const href = (el.getAttribute("href") || "").toLowerCase();
                 if (
                   aria.includes("tải lên") ||
                   aria.includes("upload") ||
-                  text.includes("tải lên")
+                  text.includes("tải lên") ||
+                  text.includes("get app") ||
+                  aria.includes("get app") ||
+                  text.includes("tải ứng dụng") ||
+                  aria.includes("tải ứng dụng") ||
+                  href.includes("/app/download")
                 )
+                  return false;
+                const inResponse = Boolean(
+                  el.closest(
+                    'message-content, model-response, .model-response, .response-container, [data-test-id*="video"], video-player',
+                  ),
+                );
+                const explicitVideoDl =
+                  aria.includes("download video") ||
+                  aria.includes("tải video") ||
+                  text.includes("tải video");
+                if (!inResponse && !explicitVideoDl && !el.hasAttribute("download"))
                   return false;
                 return (
                   aria.includes("tải video") ||

@@ -95,7 +95,7 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
             {b.scene ? (
               // slow push-in anchored on the feet line, so the cast never leaves the ground
               <AbsoluteFill style={{transform: `scale(${drawnScale})`, transformOrigin: "50% 86%"}}>
-                <DrawnScene spec={b.scene} />
+                <DrawnScene spec={b.scene} start={b.from} />
               </AbsoluteFill>
             ) : (
             // 112 % box anchored top-left crops the bottom-right corner (Gemini watermark)

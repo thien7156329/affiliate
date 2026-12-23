@@ -117,6 +117,13 @@ import { registerDbSyncRoutes, scheduleDbPush } from "./dbSyncService.js";
 import { registerMediaSync, getRemoteJobFiles, readRemoteActiveVersions, hydrateJob } from "./mediaSyncService.js";
 
 // ─── Process Error Handlers (Prevents nodemon crashes on network ECONNRESET) ──
+// When the terminal is closed, every console write fails. Without these listeners the error reaches
+// the uncaughtException handler below, which logs it, fails again, and loops at 100% CPU while
+// still holding the port. Exit instead (no logging here: there is nowhere left to write).
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on("error", () => process.exit(1));
+}
+
 process.on("uncaughtException", (err: any) => {
   if (
     err?.code === "ECONNRESET" ||

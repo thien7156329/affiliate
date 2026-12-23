@@ -10689,5 +10689,1740 @@
   "checked": true,
   "rejected": false,
   "floor": 0.82
+ },
+ {
+  "id": "6fa52975dbf6",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-271a3d9bde3f.png",
+  "prompt": "Eye-level view of a modest Vietnamese living room at evening, warm lamp light, a smartphone glowing with a news headline on a low cabinet against the back wall, a new first-grade backpack and Vietnamese reading primer beside it, worried quiet mood, empty tiled floor across the bottom third",
+  "tags": [
+   "living room",
+   "vietnamese home",
+   "evening",
+   "smartphone",
+   "school backpack",
+   "worried"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:17:38.963Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/6fa52975db-t-271a3d9bde3f.png",
+  "floor": 0.78
+ },
+ {
+  "id": "0b61df71866e",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-c2757175406e.png",
+  "prompt": "Eye-level view of a Vietnamese primary school gate in late afternoon, parked motorbikes along the fence, across the street colorful English tutoring center signboards and banners stacked on shophouses, hazy golden light, tense busy mood, empty paved road in the bottom third",
+  "tags": [
+   "school gate",
+   "street",
+   "tutoring center",
+   "signboards",
+   "afternoon",
+   "tense"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:18:46.853Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/0b61df7186-t-c2757175406e.png",
+  "floor": 0.77
+ },
+ {
+  "id": "c48898762c7a",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-dd79ae730de6.png",
+  "prompt": "Straight-on view of a poor rural classroom in a remote mountain village, cracked plaster walls, worn blank chalkboard with no English lesson, wooden window open to misty green mountains, dim natural light, lonely mood, empty packed-earth floor in the lower third",
+  "tags": [
+   "rural school",
+   "classroom",
+   "mountains",
+   "fog",
+   "blank chalkboard",
+   "lonely"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:19:06.201Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c48898762c-t-dd79ae730de6.png",
+  "floor": 0.78
+ },
+ {
+  "id": "3ac2c4f48c82",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-d923ac49327d.png",
+  "prompt": "Eye-level wide view of a long road splitting into two directions: left side leads to a glowing modern city skyline, right side to a distant misty mountain village, a widening crack in the ground between them, dusk light, contrasting mood, empty road across the bottom third",
+  "tags": [
+   "road",
+   "city skyline",
+   "mountain village",
+   "dusk",
+   "divide",
+   "contrast"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:19:26.564Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/3ac2c4f48c-t-d923ac49327d.png",
+  "floor": 0.8
+ },
+ {
+  "id": "d7b238e419ac",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-7ed4a55a3f48.png",
+  "prompt": "Straight-on view of a cheerful primary classroom in morning sunlight, back wall covered with colorful English number and animal song posters, a small guitar, toy blocks and flashcards on low shelves against the wall, musical notes doodled on the board, playful mood, open tiled floor in the lower third",
+  "tags": [
+   "classroom",
+   "english songs",
+   "flashcards",
+   "toys",
+   "morning",
+   "playful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:19:46.201Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d7b238e419-t-7ed4a55a3f48.png",
+  "floor": 0.78
+ },
+ {
+  "id": "1de0e51d8715",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-ad061a57f934.png",
+  "prompt": "Straight-on view of an empty primary classroom on a grey overcast afternoon, the teacher's desk against the back wall left vacant with an empty chair, chalkboard showing a large chalk number 70 with a question mark, dim cold light, doubtful mood, empty tiled floor in the lower third, absolutely no people, no faces, no human figures anywhere",
+  "tags": [
+   "classroom",
+   "empty teacher desk",
+   "chalkboard",
+   "overcast",
+   "afternoon",
+   "doubtful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:21:17.563Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/1de0e51d87-t-ad061a57f934.png",
+  "floor": 0.72
+ },
+ {
+  "id": "9a2d672d602c",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-b1f8546a15fa.png",
+  "prompt": "Eye-level view of a secondary school language room in bright daylight, a large world map on the back wall, a globe on a shelf, greetings Hello, Bonjour, 你好, こんにちは written on the board, small national flags strung above, open hopeful mood, empty floor across the bottom third",
+  "tags": [
+   "language classroom",
+   "world map",
+   "globe",
+   "flags",
+   "daylight",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:21:36.266Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9a2d672d60-t-b1f8546a15fa.png",
+  "floor": 0.78
+ },
+ {
+  "id": "30bd898aa632",
+  "file": "img/bg-library/shorts-kit\\public\\img\\bg-library\\t-32229d0dd3f5.png",
+  "prompt": "Eye-level view of a Vietnamese primary school gate on a sunny morning on the first day of school, red welcome banner and balloons above the gate, flower pots and flags along the fence, bright hopeful mood, empty paved schoolyard across the bottom third",
+  "tags": [
+   "school gate",
+   "first day of school",
+   "banner",
+   "balloons",
+   "morning",
+   "sunny"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-03T13:22:53.476Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/30bd898aa6-t-32229d0dd3f5.png",
+  "floor": 0.82
+ },
+ {
+  "id": "d9a95a894ef9",
+  "file": "img/bg-library/t-b6266af18a8e.png",
+  "prompt": "Eye-level modern meeting room in daytime, long conference table pushed against the back wall, whiteboard and a big wall clock, sleepy yellow light through blinds, empty open floor in front, drowsy mood",
+  "tags": [
+   "meeting room",
+   "office",
+   "daytime",
+   "wall clock",
+   "sleepy",
+   "blinds"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-04T05:04:55.327Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/d9a95a894e-t-b6266af18a8e.png",
+  "floor": 0.75
+ },
+ {
+  "id": "218ad38ab2bd",
+  "file": "img/bg-library/t-a38018ebe74c.png",
+  "prompt": "Eye-level dark abstract room with a giant glowing wall clock tilted off-axis on the back wall, faint brain-shaped light glow beside it, soft blue and amber light, empty smooth floor, mysterious mood",
+  "tags": [
+   "giant clock",
+   "brain glow",
+   "abstract room",
+   "tilted clock",
+   "mysterious",
+   "blue light"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-04T05:05:18.306Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/218ad38ab2-t-a38018ebe74c.png",
+  "floor": 0.75
+ },
+ {
+  "id": "fdbdaaf61ce3",
+  "file": "img/bg-library/t-b3da51e0af79.png",
+  "prompt": "Eye-level quiet bedroom at 11pm without any bed, wall clock showing eleven, three empty coffee cups on a shelf, dim lamp, window with city lights, empty wooden floor, restless awake mood",
+  "tags": [
+   "bedroom",
+   "night",
+   "wall clock",
+   "coffee cups",
+   "lamp",
+   "restless"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-04T05:05:40.734Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/fdbdaaf61c-t-b3da51e0af79.png",
+  "floor": 0.76
+ },
+ {
+  "id": "e0f2a31d43ef",
+  "file": "img/bg-library/t-bdbdf5b975af.png",
+  "prompt": "Eye-level small apartment living room on a Saturday morning, sunlight through curtains, calendar on the wall with weekend circled, sofa against the back wall, empty tiled floor, tired repetitive mood",
+  "tags": [
+   "apartment",
+   "living room",
+   "weekend",
+   "morning",
+   "calendar",
+   "tired"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-04T05:06:02.075Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/e0f2a31d43-t-bdbdf5b975af.png",
+  "floor": 0.78
+ },
+ {
+  "id": "5ad031ef7f70",
+  "file": "img/bg-library/t-2c86b133e913.png",
+  "prompt": "Eye-level surreal room with a large glowing clock-like orb on the back wall, half sun half moon, daylight on one side and night sky on the other, empty floor, dreamy educational mood",
+  "tags": [
+   "biological clock",
+   "sun and moon",
+   "surreal",
+   "glowing orb",
+   "day night",
+   "dreamy"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-04T05:06:23.912Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5ad031ef7f-t-2c86b133e913.png",
+  "floor": 0.8
+ },
+ {
+  "id": "06f401f104ab",
+  "file": "img/bg-library/t-38130c852d32.png",
+  "prompt": "Eye-level dim bedroom without any bed, a smartphone glowing bright on a wall shelf, an office night shift lamp, scattered messy clock marks on the wall, blue light glow, empty floor, late night mood",
+  "tags": [
+   "bedroom",
+   "phone glow",
+   "blue light",
+   "night",
+   "shelf",
+   "late night"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-04T05:06:45.409Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/06f401f104-t-38130c852d32.png",
+  "floor": 0.78
+ },
+ {
+  "id": "9b0ac88a9f11",
+  "file": "img/bg-library/t-8b1ca5dbff3d.png",
+  "prompt": "Eye-level abstract room with two large interlocking gears on the back wall, one glowing blue and one amber, slightly out of sync with a gap between them, soft light, empty floor, explanatory mood",
+  "tags": [
+   "gears",
+   "two systems",
+   "out of sync",
+   "abstract room",
+   "blue amber",
+   "explainer"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-04T05:07:08.335Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/9b0ac88a9f-t-8b1ca5dbff3d.png",
+  "floor": 0.8
+ },
+ {
+  "id": "ccaeddf6e53b",
+  "file": "img/bg-library/t-1667e2a227c9.png",
+  "prompt": "Eye-level split-tone room, left half pale grey daylight with a dim weak lamp and a drooping plant, right half bright night with a glowing strong lamp on the wall, empty floor, contrast mood",
+  "tags": [
+   "split room",
+   "day night",
+   "weak lamp",
+   "strong lamp",
+   "contrast",
+   "drowsy"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-04T05:07:28.170Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ccaeddf6e5-t-1667e2a227c9.png",
+  "floor": 0.78
+ },
+ {
+  "id": "0b2495b1b187",
+  "file": "img/bg-library/t-84f9689f958c.png",
+  "prompt": "Eye-level office break area in afternoon, coffee machine and steaming cup on a counter against the back wall, a rolled sleeping cushion by the wall, wall clock showing early afternoon, empty floor, tangled mood",
+  "tags": [
+   "office",
+   "break area",
+   "coffee machine",
+   "afternoon",
+   "cushion",
+   "wall clock"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-04T05:07:51.245Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/0b2495b1b1-t-84f9689f958c.png",
+  "floor": 0.78
+ },
+ {
+  "id": "308b7936c5ab",
+  "file": "img/bg-library/t-32c3e4968295.png",
+  "prompt": "Eye-level calm room with a wall clock whose hands are shifted, a soft spotlight of warm light on the floor-back area, a small wrench leaning on the wall, hopeful reassuring mood, empty floor",
+  "tags": [
+   "clock",
+   "warm light",
+   "reassuring",
+   "wrench",
+   "calm room",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-04T05:08:12.241Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/308b7936c5-t-32c3e4968295.png",
+  "floor": 0.8
+ },
+ {
+  "id": "c74beff14071",
+  "file": "img/bg-library/t-251eaf0f44d3.png",
+  "prompt": "Eye-level sunny garden path in early morning, low golden sun rising behind trees, dewy grass at the sides, bright sky, empty packed-earth ground across the front, fresh hopeful mood",
+  "tags": [
+   "garden",
+   "morning sun",
+   "sunrise",
+   "path",
+   "fresh",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-04T05:08:34.060Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c74beff140-t-251eaf0f44d3.png",
+  "floor": 0.82
+ },
+ {
+  "id": "a37028bab427",
+  "file": "img/bg-library/t-77f9ad6440a2.png",
+  "prompt": "Eye-level cozy evening living room, warm lamp glow, phone charger and small plant on a side shelf at back wall, window with purple dusk sky, empty wooden floor, friendly mood",
+  "tags": [
+   "living room",
+   "evening",
+   "warm lamp",
+   "dusk",
+   "cozy",
+   "friendly"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-04T05:09:49.461Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/a37028bab4-t-77f9ad6440a2.png",
+  "floor": 0.75
+ },
+ {
+  "id": "4b51c7854998",
+  "file": "img/bg-library/t-4c4589c34506.png",
+  "prompt": "Eye-level view of a busy Vietnamese morning market lane, fruit stalls with crates of oranges, bananas and watermelons set against the back, soft morning light, empty packed-concrete walkway across the foreground, lively warm mood",
+  "tags": [
+   "fruit market",
+   "stalls",
+   "morning",
+   "oranges",
+   "bananas",
+   "busy",
+   "warm"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-05T02:55:00.610Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4b51c78549-t-4c4589c34506.png",
+  "floor": 0.86
+ },
+ {
+  "id": "de84a59f29f8",
+  "file": "img/bg-library/t-c10fcacfefb4.png",
+  "prompt": "Eye-level view of a plain Vietnamese home kitchen, an almost empty wooden shelf and a bare fruit bowl on the back wall, a faint dim red heart-shaped shadow on the wall, pale grey light, empty tiled floor, uneasy mood",
+  "tags": [
+   "home kitchen",
+   "empty fruit bowl",
+   "heart shadow",
+   "dim light",
+   "uneasy",
+   "tiled floor"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-05T02:55:24.214Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/de84a59f29-t-c10fcacfefb4.png",
+  "floor": 0.82
+ },
+ {
+  "id": "167ad0490f86",
+  "file": "img/bg-library/t-93c414209ec0.png",
+  "prompt": "Eye-level view of a sunlit fruit stand against a back wall, glowing fruits arranged on shelves with soft golden sparkles and a faint glowing red heart outline above them, empty clean street floor in front, hopeful mood",
+  "tags": [
+   "fruit stand",
+   "glowing fruit",
+   "heart",
+   "sunlight",
+   "hopeful",
+   "street"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-05T02:55:51.970Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/167ad0490f-t-93c414209ec0.png",
+  "floor": 0.8
+ },
+ {
+  "id": "fb204c2f182d",
+  "file": "img/bg-library/t-190ed34d26b1.png",
+  "prompt": "Eye-level view of a bright hospital examination room, wall lightbox glowing with liver and kidney scan images and red-marked lab charts on the back wall, empty tiled floor across the bottom third, cold fluorescent daylight, tense mood",
+  "tags": [
+   "hospital",
+   "exam room",
+   "lab results",
+   "liver scan",
+   "daytime",
+   "tense"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-10T04:52:11.983Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/fb204c2f18-t-190ed34d26b1.png",
+  "floor": 0.8
+ },
+ {
+  "id": "c0fb15caac35",
+  "file": "img/bg-library/t-87c50dd81b16.png",
+  "prompt": "Eye-level city street at dusk, huge glowing digital billboards on buildings showing health trend icons, pills, protein shakes, likes and hearts flooding the screens, empty paved sidewalk across the bottom third, neon glow, uneasy mood",
+  "tags": [
+   "city street",
+   "billboards",
+   "social media",
+   "dusk",
+   "neon",
+   "uneasy"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-10T04:52:44.208Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/c0fb15caac-t-87c50dd81b16.png",
+  "floor": 0.86
+ },
+ {
+  "id": "4383c8c84370",
+  "file": "img/bg-library/t-047f54985c29.png",
+  "prompt": "Eye-level apartment stairwell with long steep concrete stairs rising in the middle distance, a weight-loss injection pen and a bathroom scale on a landing ledge, empty tiled floor across the bottom third, dim afternoon light, exhausted mood",
+  "tags": [
+   "apartment",
+   "stairwell",
+   "injection pen",
+   "scale",
+   "afternoon",
+   "tired"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-10T04:53:26.209Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/4383c8c843-t-047f54985c29.png",
+  "floor": 0.82
+ },
+ {
+  "id": "8a44b54148c9",
+  "file": "img/bg-library/t-5ee90dab8482.png",
+  "prompt": "Eye-level modern kitchen, back counter piled with stacked boxes of grilled chicken breast, two big whey protein tubs and shaker bottles, nutrition chart taped on the wall, empty tiled floor across the bottom third, bright morning light, excessive mood",
+  "tags": [
+   "kitchen",
+   "chicken breast",
+   "whey protein",
+   "shaker",
+   "morning",
+   "excess"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-10T04:54:03.349Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/8a44b54148-t-5ee90dab8482.png",
+  "floor": 0.82
+ },
+ {
+  "id": "0dfe0adb1c76",
+  "file": "img/bg-library/t-8b4c5bfb951c.png",
+  "prompt": "Eye-level kitchen corner at night, a nearly empty water glass on the back counter, kidney diagram poster on the fridge with a downward red arrow, protein tubs behind, empty tiled floor across the bottom third, dim yellow lamp, worrying mood",
+  "tags": [
+   "kitchen",
+   "kidney poster",
+   "empty glass",
+   "night",
+   "dim light",
+   "worry"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-10T04:54:35.915Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/0dfe0adb1c-t-8b4c5bfb951c.png",
+  "floor": 0.85
+ },
+ {
+  "id": "b0fc9de48d8a",
+  "file": "img/bg-library/t-f33bfc4942ff.png",
+  "prompt": "Eye-level living room, back wall shelf crowded with five kinds of herbal detox pill bottles and delivery boxes, handfuls of capsules spilled on a side table against the wall, liver chart, empty wooden floor across the bottom third, overcast light, uneasy",
+  "tags": [
+   "living room",
+   "herbal pills",
+   "detox",
+   "delivery boxes",
+   "overcast",
+   "uneasy"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-10T04:55:09.687Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/b0fc9de48d-t-f33bfc4942ff.png",
+  "floor": 0.82
+ },
+ {
+  "id": "8616a13e5257",
+  "file": "img/bg-library/t-5399b21da14d.png",
+  "prompt": "Eye-level small bathroom, back shelf lined with fiber supplement jars, psyllium powder packets and an overflowing glass of fiber drink, swollen-belly warning sign on the mirror, empty tiled floor across the bottom third, harsh white light, uncomfortable mood",
+  "tags": [
+   "bathroom",
+   "fiber supplement",
+   "jars",
+   "bloating",
+   "white light",
+   "discomfort"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-10T04:55:49.509Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/8616a13e52-t-5399b21da14d.png",
+  "floor": 0.82
+ },
+ {
+  "id": "ef8558b2f88d",
+  "file": "img/bg-library/t-56a2c67b27c8.png",
+  "prompt": "Eye-level dark bedroom at night with no bed, nightstand against the back wall holding a roll of mouth tape and a ticking clock, moonlight through curtained window, faint jagged snore lines drawn in the air, empty wooden floor across the bottom third, eerie",
+  "tags": [
+   "bedroom",
+   "mouth tape",
+   "nightstand",
+   "night",
+   "moonlight",
+   "eerie"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-10T04:56:33.515Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/ef8558b2f8-t-56a2c67b27c8.png",
+  "floor": 0.78
+ },
+ {
+  "id": "67ff646ce8f4",
+  "file": "img/bg-library/t-28bd9478a118.png",
+  "prompt": "Eye-level doctor's consultation office, desk against the back wall, wall posters showing a dumbbell, a balanced protein plate, a water glass and a fiber vegetable bowl, empty tiled floor across the bottom third, warm daylight from window, calm reassuring mood",
+  "tags": [
+   "doctor office",
+   "health posters",
+   "dumbbell",
+   "water",
+   "daytime",
+   "reassuring"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-10T04:57:20.485Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/67ff646ce8-t-28bd9478a118.png",
+  "floor": 0.8
+ },
+ {
+  "id": "5c2911a4c8c6",
+  "file": "img/bg-library/t-5cc31dc55877.png",
+  "prompt": "Eye-level sunny park morning, tree-lined path with a bench and a water bottle in the middle distance, soft glowing outlines of a healthy liver and kidneys in the clear sky, empty packed-earth path across the bottom third, fresh hopeful mood",
+  "tags": [
+   "park",
+   "bench",
+   "water bottle",
+   "morning",
+   "sunny",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-10T04:58:00.803Z",
+  "v": 2,
+  "remote": "https://s3-affiliate.s3.us-east-1.amazonaws.com/dao-cu-tao-video/bg-library/5c2911a4c8-t-5cc31dc55877.png",
+  "floor": 0.8,
+  "checked": true,
+  "rejected": false
+ },
+ {
+  "id": "9b35311ccf8a",
+  "file": "img/bg-library/t-9b35311ccf8a.jpg",
+  "prompt": "Eye-level straight-on empty Vietnamese classroom at late afternoon, open tile floor in bottom third. On the far wall, a green math chalkboard hangs beside a tall KPI checklist covered in red minus marks, warm dusty sunbeams, clear day, frustrated mood",
+  "tags": [
+   "classroom",
+   "chalkboard",
+   "kpi checklist",
+   "afternoon",
+   "sunny",
+   "frustrated"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-14T17:26:06.744Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "4e4654ce405f",
+  "file": "img/bg-library/t-4e4654ce405f.jpg",
+  "prompt": "Eye-level straight-on empty Vietnamese living room on an overcast Sunday afternoon, open terrazzo floor in lower third. Against the far wall, a shelf holds a blinking scanner, red-bordered merit certificates, printed chat screenshots, and weekend calendar, gray daylight, weary mood",
+  "tags": [
+   "living room",
+   "scanner",
+   "merit certificates",
+   "afternoon",
+   "overcast",
+   "weary"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-14T17:26:33.572Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.82
+ },
+ {
+  "id": "5e914f800d6d",
+  "file": "img/bg-library/t-5e914f800d6d.jpg",
+  "prompt": "Eye-level straight-on empty corporate hall on an overcast morning, open polished gray floor in lower third. On the far wall, a giant glowing KPI scorecard looms above a dusty ballot box on a rear cabinet, sterile fluorescent light, cold mood",
+  "tags": [
+   "corporate hall",
+   "kpi scorecard",
+   "ballot box",
+   "morning",
+   "overcast",
+   "cold"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-14T17:27:01.699Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "8db3f3026119",
+  "file": "img/bg-library/t-8db3f3026119.jpg",
+  "prompt": "Eye-level straight-on empty Vietnamese school administration office at overcast midday, open pale tile floor in bottom third. Against the far wall, metal cabinets overflow with stamped meeting binders beneath a screen showing empty photo upload boxes, harsh fluorescent light, bureaucratic mood",
+  "tags": [
+   "school office",
+   "filing cabinets",
+   "binders",
+   "midday",
+   "overcast",
+   "bureaucratic"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-14T17:27:29.934Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.82
+ },
+ {
+  "id": "96b51f37748c",
+  "file": "img/bg-library/t-96b51f37748c.jpg",
+  "prompt": "Eye-level straight-on empty Vietnamese school administration office at overcast midday, open pale tile floor in bottom third. Against the far wall, metal cabinets overflow with stamped meeting binders beneath a screen showing empty photo upload boxes, harsh fluorescent light, bureaucratic mood, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "school office",
+   "filing cabinets",
+   "binders",
+   "midday",
+   "overcast",
+   "bureaucratic"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-14T17:28:01.788Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.82
+ },
+ {
+  "id": "20300d29cf39",
+  "file": "img/bg-library/t-20300d29cf39.jpg",
+  "prompt": "Eye-level straight-on empty Vietnamese school corridor at sunny midday, open tile floor in lower third. On the far wall, a ranking bulletin board displays flashy event photos under a bright 95 score beside a dim lower score, harsh shadows, ironic mood",
+  "tags": [
+   "school corridor",
+   "bulletin board",
+   "event photos",
+   "midday",
+   "sunny",
+   "ironic"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-14T17:28:48.453Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.85
+ },
+ {
+  "id": "b779185c068c",
+  "file": "img/bg-library/t-b779185c068c.jpg",
+  "prompt": "Eye-level straight-on empty Vietnamese classroom at foggy dawn, open tile floor in lower third. Against the far wall, a blank green chalkboard hangs below a 7:00 clock beside a cold coffee cup on a rear ledge, gray misty light, drained mood",
+  "tags": [
+   "classroom",
+   "blank chalkboard",
+   "wall clock",
+   "morning",
+   "fog",
+   "drained"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-14T17:29:14.336Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.78
+ },
+ {
+  "id": "21aefd00f479",
+  "file": "img/bg-library/t-21aefd00f479.jpg",
+  "prompt": "Eye-level straight-on empty industrial factory hall on an overcast afternoon, open concrete floor in bottom third. In the middle distance, a conveyor belt boxes framed photos and scorecards beneath a giant target gauge, dim skylight haze, cold dystopian mood",
+  "tags": [
+   "factory",
+   "conveyor belt",
+   "scorecards",
+   "afternoon",
+   "overcast",
+   "dystopian"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-14T17:29:40.414Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "57939f3921c5",
+  "file": "img/bg-library/t-57939f3921c5.jpg",
+  "prompt": "Eye-level straight-on empty Vietnamese teachers lounge at rainy dusk, open dull tile floor in bottom third. Against the far wall, towering stacks of manila folders and red stamps block a chalkboard and textbook shelf, rain-streaked windows, dim tungsten glow, oppressive mood",
+  "tags": [
+   "teachers lounge",
+   "paper stacks",
+   "chalkboard",
+   "dusk",
+   "rain",
+   "oppressive"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-14T17:30:11.559Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.82
+ },
+ {
+  "id": "fe2339d4b0ef",
+  "file": "img/bg-library/t-fe2339d4b0ef.jpg",
+  "prompt": "Eye-level straight-on empty bright Vietnamese school office on a sunny morning, open clean tile floor in lower third. Against the far wall, discarded KPI folders fill a recycling bin beside a rising student-progress chart and handwritten parent notes, warm sunlight, hopeful mood",
+  "tags": [
+   "school office",
+   "progress chart",
+   "recycling bin",
+   "morning",
+   "sunny",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-14T17:31:07.278Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.82
+ },
+ {
+  "id": "a3f3c1cec495",
+  "file": "img/bg-library/t-a3f3c1cec495.jpg",
+  "prompt": "Eye-level straight-on empty bright Vietnamese school office on a sunny morning, open clean tile floor in lower third. Against the far wall, discarded KPI folders fill a recycling bin beside a rising student-progress chart and handwritten parent notes, warm sunlight, hopeful mood, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "school office",
+   "progress chart",
+   "recycling bin",
+   "morning",
+   "sunny",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-14T17:31:37.525Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "4f78c95ebfe5",
+  "file": "img/bg-library/t-4f78c95ebfe5.jpg",
+  "prompt": "Eye-level straight-on empty Vietnamese schoolyard on a clear golden morning, open paved brick ground in lower third. In the middle distance, yellow classroom buildings with green shutters sit beneath blooming red poinciana trees and fluttering flag, warm sunlight, uplifting heartfelt mood",
+  "tags": [
+   "schoolyard",
+   "classroom building",
+   "poinciana tree",
+   "morning",
+   "sunny",
+   "heartfelt"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-14T17:32:18.006Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "6252f5d08bd2",
+  "file": "img/bg-library/t-6252f5d08bd2.jpg",
+  "prompt": "Split-mood hospital ward corridor at night, eye-level straight-on: left half glowing warm amber with two teacups on a wall shelf, right half cold blue with a monitor showing falling blood pressure, wide empty tiled floor across the bottom third",
+  "tags": [
+   "hospital",
+   "corridor",
+   "night",
+   "monitor",
+   "teacups",
+   "warm and cold light",
+   "tense"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T05:49:13.472Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.78
+ },
+ {
+  "id": "07d8edc26db7",
+  "file": "img/bg-library/t-07d8edc26db7.jpg",
+  "prompt": "Quiet living room at dusk, eye-level, a giant glowing thermometer shadow cast on the plain back wall beside a calendar and a small lamp, red mercury rising, soft orange light, empty tiled floor across the bottom third, uneasy mood",
+  "tags": [
+   "living room",
+   "thermometer",
+   "shadow",
+   "dusk",
+   "lamp",
+   "fever",
+   "uneasy"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T05:49:39.910Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.82
+ },
+ {
+  "id": "fbdb4e2a8167",
+  "file": "img/bg-library/t-fbdb4e2a8167.jpg",
+  "prompt": "Vietnamese bedroom without any bed at night, eye-level, a wooden cabinet against the back wall holding a thermometer glowing red, a blister pack of pills and a glass of water, rainy window, dim lamp, empty tiled floor in the lower third",
+  "tags": [
+   "bedroom",
+   "night",
+   "thermometer",
+   "pills",
+   "rain",
+   "lamp",
+   "fever"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T05:50:07.099Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.82
+ },
+ {
+  "id": "7c3c199c5846",
+  "file": "img/bg-library/t-7c3c199c5846.jpg",
+  "prompt": "Symbolic fortress inside a bone marrow cavern, eye-level, crumbling ivory bone walls, abandoned white shields and empty guard posts in the middle distance, only one faint white cell glowing above, dim red light, wide empty smooth ground across the bottom third",
+  "tags": [
+   "bone marrow",
+   "fortress",
+   "white blood cells",
+   "shields",
+   "empty",
+   "red light",
+   "vulnerable"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T05:50:30.082Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "b993153ce8b9",
+  "file": "img/bg-library/t-b993153ce8b9.jpg",
+  "prompt": "Symbolic fortress inside a bone marrow cavern, eye-level, crumbling ivory bone walls, abandoned white shields and empty guard posts in the middle distance, only one faint white cell glowing above, dim red light, wide empty smooth ground across the bottom third, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "bone marrow",
+   "fortress",
+   "white blood cells",
+   "shields",
+   "empty",
+   "red light",
+   "vulnerable"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T05:50:52.606Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "2061a8d19985",
+  "file": "img/bg-library/t-2061a8d19985.jpg",
+  "prompt": "Inside a giant blood vessel tunnel, eye-level, three broken gates in the back wall with spiky green bacteria pouring through and multiplying among floating red cells in the upper half, ominous crimson glow, flat empty walkway across the bottom third",
+  "tags": [
+   "blood vessel",
+   "bacteria",
+   "red blood cells",
+   "broken gates",
+   "infection",
+   "crimson",
+   "ominous"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T05:51:15.838Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "810e128229af",
+  "file": "img/bg-library/t-810e128229af.jpg",
+  "prompt": "Inside a giant blood vessel tunnel, eye-level, three broken gates in the back wall with spiky green bacteria pouring through and multiplying among floating red cells in the upper half, ominous crimson glow, flat empty walkway across the bottom third, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "blood vessel",
+   "bacteria",
+   "red blood cells",
+   "broken gates",
+   "infection",
+   "crimson",
+   "ominous"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T05:51:39.208Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.82
+ },
+ {
+  "id": "10a8f4dcedf5",
+  "file": "img/bg-library/t-10a8f4dcedf5.jpg",
+  "prompt": "Emergency room at three in the morning, eye-level, wall clock showing three o'clock, monitor with jagged racing heartbeat, IV stand and oxygen tank against the back wall, flickering cold blue light, red alarm glow, no bed, empty tiled floor in the lower third",
+  "tags": [
+   "emergency room",
+   "night",
+   "clock",
+   "heart monitor",
+   "iv stand",
+   "red alarm",
+   "urgent"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T05:52:05.550Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "68300dede973",
+  "file": "img/bg-library/t-68300dede973.jpg",
+  "prompt": "Hospital entrance before dawn, eye-level, parked ambulance with flashing red and blue lights in the middle distance, huge glowing clock above the doors with blurred spinning hands, light rain, wet reflections, wide empty driveway across the bottom third, desperate urgency",
+  "tags": [
+   "hospital entrance",
+   "ambulance",
+   "clock",
+   "dawn",
+   "rain",
+   "flashing lights",
+   "urgent"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T05:52:30.745Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "706c4556bccb",
+  "file": "img/bg-library/t-706c4556bccb.jpg",
+  "prompt": "Dark security control room, eye-level, back wall of silent unlit alarm bells and switched-off warning lamps, a single small thermometer-shaped light glowing red in the center, cold shadows, deceptive stillness, wide empty concrete floor across the bottom third",
+  "tags": [
+   "control room",
+   "alarm bells",
+   "warning light",
+   "thermometer",
+   "dark",
+   "silent",
+   "eerie"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T05:52:54.400Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.82
+ },
+ {
+  "id": "e0aa60edbff7",
+  "file": "img/bg-library/t-e0aa60edbff7.jpg",
+  "prompt": "Dark security control room, eye-level, back wall of silent unlit alarm bells and switched-off warning lamps, a single small thermometer-shaped light glowing red in the center, cold shadows, deceptive stillness, wide empty concrete floor across the bottom third, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "control room",
+   "alarm bells",
+   "warning light",
+   "thermometer",
+   "dark",
+   "silent",
+   "eerie"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T05:53:19.593Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "7089f60da5c7",
+  "file": "img/bg-library/t-7089f60da5c7.jpg",
+  "prompt": "Dim radiology room, eye-level, large illuminated brain scan on the back wall with a spreading red bleeding spot, beside it a lightbox showing scattered clotted blood cells, cold blue glow, dark corners, empty polished floor across the bottom third, grave mood",
+  "tags": [
+   "radiology room",
+   "brain scan",
+   "bleeding",
+   "blood clots",
+   "lightbox",
+   "blue glow",
+   "grave"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T05:53:41.414Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "e868028decfb",
+  "file": "img/bg-library/t-e868028decfb.jpg",
+  "prompt": "Dim radiology room, eye-level, large illuminated brain scan on the back wall with a spreading red bleeding spot, beside it a lightbox showing scattered clotted blood cells, cold blue glow, dark corners, empty polished floor across the bottom third, grave mood, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "radiology room",
+   "brain scan",
+   "bleeding",
+   "blood clots",
+   "lightbox",
+   "blue glow",
+   "grave"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T05:54:07.074Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "d4958535531b",
+  "file": "img/bg-library/t-d4958535531b.jpg",
+  "prompt": "Bright hospital emergency reception in the morning, eye-level, counter against the back wall with a telephone, medical folder, calendar with one circled date and medicine boxes, large thermometer sign marking 38°C above, clean light, wide empty tiled floor in the lower third",
+  "tags": [
+   "hospital reception",
+   "telephone",
+   "medical folder",
+   "calendar",
+   "medicine",
+   "morning",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T05:54:30.935Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.82
+ },
+ {
+  "id": "0dac5a2070af",
+  "file": "img/bg-library/t-0dac5a2070af.jpg",
+  "prompt": "Bright hospital emergency reception in the morning, eye-level, counter against the back wall with a telephone, medical folder, calendar with one circled date and medicine boxes, large thermometer sign marking 38°C above, clean light, wide empty tiled floor in the lower third, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "hospital reception",
+   "telephone",
+   "medical folder",
+   "calendar",
+   "medicine",
+   "morning",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T05:54:53.671Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.78
+ },
+ {
+  "id": "b944d4803a0f",
+  "file": "img/bg-library/t-b944d4803a0f.jpg",
+  "prompt": "Hospital courtyard at sunrise, eye-level, a large red emergency bell ringing beneath an archway in the upper half, glowing sound waves spreading through thin mist, golden and crimson sky, wide empty paved yard across the bottom third, solemn warning mood",
+  "tags": [
+   "hospital courtyard",
+   "emergency bell",
+   "sunrise",
+   "mist",
+   "sound waves",
+   "warning",
+   "solemn"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T05:55:17.016Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.84
+ },
+ {
+  "id": "f52af22cbf93",
+  "file": "img/bg-library/t-f52af22cbf93.jpg",
+  "prompt": "Cozy Vietnamese family living room in warm morning light, eye-level, a large smartphone glowing on a cabinet against the back wall with a heart-shaped message icon floating above, family photo frames, green plants, sunny window, empty tiled floor across the bottom third",
+  "tags": [
+   "living room",
+   "smartphone",
+   "heart icon",
+   "family",
+   "morning",
+   "sunlight",
+   "hopeful"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T05:55:43.849Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "74800f2e1893",
+  "file": "img/bg-library/t-74800f2e1893.jpg",
+  "prompt": "Empty Hanoi square on Christmas night, a gigantic glowing full moon hanging like a lantern in the upper sky, decorated pine tree and string lights in the middle distance, wide empty stone pavement across the bottom third, magical mood",
+  "tags": [
+   "city square",
+   "full moon",
+   "christmas tree",
+   "string lights",
+   "night",
+   "clear sky",
+   "magical"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T06:53:16.410Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "3eacfb4b3147",
+  "file": "img/bg-library/t-3eacfb4b3147.jpg",
+  "prompt": "Cozy Hanoi apartment room at evening, large wall calendar with one date circled in red and a small moon doodle, camera on tripod and framed moon photos against the back wall, warm lamp light, empty tiled floor in front",
+  "tags": [
+   "apartment room",
+   "wall calendar",
+   "camera",
+   "tripod",
+   "evening",
+   "warm light",
+   "anticipation"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T06:53:45.053Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.82
+ },
+ {
+  "id": "55093ea2adef",
+  "file": "img/bg-library/t-55093ea2adef.jpg",
+  "prompt": "Cozy Hanoi apartment room at evening, large wall calendar with one date circled in red and a small moon doodle, camera on tripod and framed moon photos against the back wall, warm lamp light, empty tiled floor in front, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "apartment room",
+   "wall calendar",
+   "camera",
+   "tripod",
+   "evening",
+   "warm light",
+   "anticipation"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T06:54:14.128Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.76
+ },
+ {
+  "id": "2205d2d45cb4",
+  "file": "img/bg-library/t-2205d2d45cb4.jpg",
+  "prompt": "Empty Hanoi rooftop terrace near midnight, a tiny ordinary full moon very high in a vast dark sky, water tanks and low railing at the back, lonely camera tripod, bare concrete floor across the bottom third, disappointed cold mood",
+  "tags": [
+   "rooftop",
+   "small moon",
+   "water tank",
+   "tripod",
+   "midnight",
+   "clear sky",
+   "disappointed"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T06:54:43.952Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.82
+ },
+ {
+  "id": "303e8862d967",
+  "file": "img/bg-library/t-303e8862d967.jpg",
+  "prompt": "Dim study room at night, back wall with two framed moon pictures side by side, one slightly larger, a big chalk question mark between them, bookshelf and window behind, soft blue moonlight, empty wooden floor in front, curious mood",
+  "tags": [
+   "study room",
+   "moon pictures",
+   "question mark",
+   "bookshelf",
+   "night",
+   "moonlight",
+   "curious"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T06:55:07.871Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "c7bcd24ece0f",
+  "file": "img/bg-library/t-c7bcd24ece0f.jpg",
+  "prompt": "Dim study room at night, back wall with two framed moon pictures side by side, one slightly larger, a big chalk question mark between them, bookshelf and window behind, soft blue moonlight, empty wooden floor in front, curious mood, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "study room",
+   "moon pictures",
+   "question mark",
+   "bookshelf",
+   "night",
+   "moonlight",
+   "curious"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T06:55:33.849Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
+ },
+ {
+  "id": "7146ff1b3d8e",
+  "file": "img/bg-library/t-7146ff1b3d8e.jpg",
+  "prompt": "Empty planetarium hall, huge glowing wall projection of Earth with a slightly flattened oval orbit, one small moon at the far end and one larger moon at the near end, deep blue light, smooth empty floor across the bottom third",
+  "tags": [
+   "planetarium",
+   "earth",
+   "moon orbit",
+   "ellipse",
+   "projection",
+   "blue light",
+   "educational"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T06:56:03.326Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.82
+ },
+ {
+  "id": "117879506f88",
+  "file": "img/bg-library/t-117879506f88.jpg",
+  "prompt": "Empty planetarium hall, huge glowing wall projection of Earth with a slightly flattened oval orbit, one small moon at the far end and one larger moon at the near end, deep blue light, smooth empty floor across the bottom third, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "planetarium",
+   "earth",
+   "moon orbit",
+   "ellipse",
+   "projection",
+   "blue light",
+   "educational"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T06:56:28.918Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.82
+ },
+ {
+  "id": "4fdd8fc252de",
+  "file": "img/bg-library/t-4fdd8fc252de.jpg",
+  "prompt": "Open grassy hilltop at night, an enormous bright full moon looming very close above the horizon, golden halo and faint orbit arc across the starry sky, flat empty packed-earth ground across the bottom third, awe-inspiring mood",
+  "tags": [
+   "hilltop",
+   "supermoon",
+   "orbit arc",
+   "stars",
+   "night",
+   "clear sky",
+   "awe"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T06:57:02.843Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.88
+ },
+ {
+  "id": "37625923603e",
+  "file": "img/bg-library/t-37625923603e.jpg",
+  "prompt": "Observatory exhibition hall, two illuminated full moon discs on the back wall, left one smaller and dim, right one noticeably larger and brighter, telescope standing in the middle distance, dark navy walls, empty polished floor in front, wonder",
+  "tags": [
+   "observatory",
+   "moon comparison",
+   "telescope",
+   "exhibition hall",
+   "night",
+   "glowing",
+   "wonder"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T06:57:31.393Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.82
+ },
+ {
+  "id": "138b382746b0",
+  "file": "img/bg-library/t-138b382746b0.jpg",
+  "prompt": "Observatory exhibition hall, two illuminated full moon discs on the back wall, left one smaller and dim, right one noticeably larger and brighter, telescope standing in the middle distance, dark navy walls, empty polished floor in front, wonder, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "observatory",
+   "moon comparison",
+   "telescope",
+   "exhibition hall",
+   "night",
+   "glowing",
+   "wonder"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T06:57:56.336Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "89d302e2a0da",
+  "file": "img/bg-library/t-89d302e2a0da.jpg",
+  "prompt": "Quiet northern Vietnamese village road on a winter night, brilliant full moon very high overhead flooding tiled roofs and bare trees with silver light, long crisp shadows, thin mist, wide empty road across the bottom third, serene mood",
+  "tags": [
+   "village road",
+   "high full moon",
+   "tiled roofs",
+   "bare trees",
+   "winter night",
+   "silver light",
+   "serene"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T06:58:22.059Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "47e830c5c670",
+  "file": "img/bg-library/t-47e830c5c670.jpg",
+  "prompt": "Quiet northern Vietnamese village road on a winter night, brilliant full moon very high overhead flooding tiled roofs and bare trees with silver light, long crisp shadows, thin mist, wide empty road across the bottom third, serene mood, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "village road",
+   "high full moon",
+   "tiled roofs",
+   "bare trees",
+   "winter night",
+   "silver light",
+   "serene"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T06:58:50.928Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.82
+ },
+ {
+  "id": "3b644360947d",
+  "file": "img/bg-library/t-3b644360947d.jpg",
+  "prompt": "Old Hanoi street at dusk, a huge orange full moon just rising, touching tiled rooftops and dark treetops at the end of the street, purple twilight sky, glowing windows, empty flat road across the bottom third, breathtaking mood",
+  "tags": [
+   "old street",
+   "rising moon",
+   "rooftops",
+   "treetops",
+   "dusk",
+   "orange glow",
+   "breathtaking"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T06:59:16.762Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.86
+ },
+ {
+  "id": "7a7d02e33c22",
+  "file": "img/bg-library/t-7a7d02e33c22.jpg",
+  "prompt": "Old Hanoi street at dusk, a huge orange full moon just rising, touching tiled rooftops and dark treetops at the end of the street, purple twilight sky, glowing windows, empty flat road across the bottom third, breathtaking mood, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "old street",
+   "rising moon",
+   "rooftops",
+   "treetops",
+   "dusk",
+   "orange glow",
+   "breathtaking"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-19T06:59:45.345Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.85
+ },
+ {
+  "id": "a0d24e486ef8",
+  "file": "img/bg-library/t-a0d24e486ef8.jpg",
+  "prompt": "Surreal dark gallery room, back wall mural of a glowing human brain outline projecting a magnified moon above small rooftops, beside an identical-sized plain moon circled by dotted lines, violet light, empty floor in front, dreamy illusion mood",
+  "tags": [
+   "gallery room",
+   "brain",
+   "moon illusion",
+   "optical illusion",
+   "dotted circles",
+   "violet light",
+   "dreamy"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T07:00:11.002Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.8
+ },
+ {
+  "id": "5e5884cf18e9",
+  "file": "img/bg-library/t-5e5884cf18e9.jpg",
+  "prompt": "Surreal dark gallery room, back wall mural of a glowing human brain outline projecting a magnified moon above small rooftops, beside an identical-sized plain moon circled by dotted lines, violet light, empty floor in front, dreamy illusion mood, no text, no letters, no signs with writing, no watermark, no signature, no logo",
+  "tags": [
+   "gallery room",
+   "brain",
+   "moon illusion",
+   "optical illusion",
+   "dotted circles",
+   "violet light",
+   "dreamy"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 0,
+  "createdAt": "2026-12-19T07:00:48.357Z",
+  "v": 2,
+  "checked": true,
+  "rejected": true,
+  "issues": [
+   "text"
+  ],
+  "floor": 0.82
  }
 ]

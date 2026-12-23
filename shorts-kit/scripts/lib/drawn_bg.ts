@@ -88,6 +88,7 @@ const PROP_PLAIN: [PropKind, string][] = [
   ["flames", "house fire|on fire|blaze|in flames|burning house"],
   ["altar", "altar"],
   ["boat", "boat|sampan"],
+  ["cradle", "cradle"],
   ["banyan", "banyan"],
   ["well", "water well|stone well"],
   ["lantern", "lantern|lanterns"],
@@ -108,6 +109,7 @@ const PROP_LINE: [PropKind, string][] = [
   ["dark_figure", "bóng người|bóng đen|cái bóng|bóng ai"],
   ["flames", "bốc cháy|đang cháy|lửa cháy|cháy rụi"],
   ["boat", "chiếc ghe|con đò|chiếc xuồng"],
+  ["cradle", "cái nôi|chiếc nôi|trong nôi"],
   ["banyan", "cây đa|cây đề"],
   ["well", "giếng"],
   ["lantern", "lồng đèn|đèn lồng"],
@@ -202,6 +204,9 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null): DrawnIt
       else if (has(l, "chiều|hoàng hôn|chạng vạng")) time = "dusk";
       else if (has(l, "sáng|trưa|ban ngày")) time = "day";
     }
+    const lying = Boolean(b && Object.values(b.act).some((a) => a === "lie" || a === "wake"));
+    // a bed never stands out in the yard: whoever lies in one is inside the house, even when the place is drawn from outside
+    if (lying && !INDOOR_SETS.has(set)) set = set === "stilt_house" || set === "mekong_canal" ? "stilt_interior" : era === "xua" ? "old_room" : "bedroom";
     // a close-up only when nobody is on stage, and never more than two lines in a row
     let insert: InsertKind | undefined;
     const nobody = b ? Boolean(b.empty) : false;
@@ -211,7 +216,6 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null): DrawnIt
     insertRun = insert ? insertRun + 1 : 0;
     const props = insert ? [] : propsFor(b?.see ?? "", line, b?.props);
     if (time === "night" && !INDOOR_SETS.has(set) && !insert && seedOf(place) % 3 === 0 && !props.includes("fog")) props.push("fog");
-    const lying = Boolean(b && Object.values(b.act).some((a) => a === "lie" || a === "wake"));
     const label = labelFor(insert, line);
     const scene: DrawnSpec = {
       set,

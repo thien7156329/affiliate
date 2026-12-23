@@ -139,7 +139,7 @@ export const StickCrowd: React.FC<{
       {slots.map((sl) => {
         const p = cast[sl.idx % cast.length];
         const j = hash(`${kind}-g-${sl.idx}`);
-        const crowdPoses = ["think", "stand", "slump", "stand"] as const;
+        const crowdPoses = ["think", "stand", "stand", "think"] as const;
         const crowdMoods = kind === "funeral" ? (["sad", "sad", "serious"] as const) : (["sad", "confused", "serious", "shock"] as const);
         return (
           <Stickman

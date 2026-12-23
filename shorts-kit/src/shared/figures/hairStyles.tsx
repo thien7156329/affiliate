@@ -92,13 +92,30 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
         <g key="t">{cap(x, "M -42 -4 C -46 -52, 42 -56, 43 -6 Q 34 -24, 8 -30 Q 0 -24, -8 -30 Q -34 -26, -42 -4 Z")}</g>,
       ];
     case "long":
-      // long hair past the shoulders with ends flicking outward, side parting + a fringe swept across the forehead
+      // sleek, smooth long Vietnamese hair falling neatly past the shoulders (tucked cleanly under hats when worn)
       return [
-        <path key="b" d="M -44 -20 C -54 10, -50 40, -60 62 C -52 67, -45 61, -40 67 C -36 64, -30 70, -20 72 L 20 72 C 30 70, 36 64, 40 67 C 45 61, 52 67, 60 62 C 50 40, 54 10, 44 -20 Q 0 -66 -44 -20 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
-        <g key="t">
-          {cap(x, "M -45 4 C -50 -40, -30 -56, -10 -55 C 20 -57, 48 -40, 45 4 Q 43 -8 35 -13 C 20 -17, 2 -24, -8 -40 C -18 -26, -32 -16, -45 4 Z")}
-          <path d="M -6 -46 C 8 -36, 22 -26, 36 -20" fill="none" stroke={x.strand} strokeWidth={2.2} strokeLinecap="round" />
-        </g>,
+        <path
+          key="b"
+          d={
+            x.hatOn
+              ? "M -42 -12 C -46 14, -46 42, -42 66 Q -22 72 0 70 Q 22 72 42 66 C 46 42, 46 14, 42 -12 Q 0 -30 -42 -12 Z"
+              : "M -43 -14 C -48 14, -47 42, -44 68 Q -22 74 0 72 Q 22 74 44 68 C 47 42, 48 14, 43 -14 Q 0 -52 -43 -14 Z"
+          }
+          fill={x.c}
+          stroke={x.line}
+          strokeWidth={3}
+          strokeLinejoin="round"
+        />,
+        x.hatOn ? (
+          <g key="t">
+            {cap(x, "M -42 -4 C -44 -32, 44 -32, 42 -4 Q 34 -20, 12 -24 Q 0 -21, -12 -24 Q -34 -20, -42 -4 Z")}
+          </g>
+        ) : (
+          <g key="t">
+            {cap(x, "M -43 0 C -46 -44, -22 -50, 0 -50 C 24 -50, 46 -44, 43 0 Q 38 -14, 24 -20 C 12 -24, 2 -28, -6 -36 C -16 -24, -30 -16, -43 0 Z")}
+            <path d="M -20 -38 Q 0 -44 22 -36" fill="none" stroke={x.strand} strokeWidth={2.2} strokeLinecap="round" />
+          </g>
+        ),
       ];
     case "short_crop":
       return [
@@ -181,17 +198,39 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
         </g>,
       ];
     case "wavy_lob":
+      // neat shoulder-length bob with gentle inward curve (no frizzy flares, tucks cleanly under hats)
       return [
-        <path key="b" d="M -46 -14 C -56 6, -52 28, -58 46 C -50 52, -43 44, -37 50 C -32 46, -28 46, -22 46 L 22 46 C 28 46, 32 46, 37 50 C 43 44, 50 52, 58 46 C 52 28, 56 6, 46 -14 Q 0 -64 -46 -14 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
-        <g key="t">
-          {cap(x, "M 45 4 C 50 -40, 30 -57, 10 -56 C -20 -58, -50 -40, -45 4 Q -43 -10 -34 -15 C -20 -18, -4 -26, 8 -43 C 16 -28, 30 -16, 45 4 Z")}
-          <path d="M 4 -47 C -10 -38, -22 -28, -34 -22" fill="none" stroke={x.strand} strokeWidth={2.2} strokeLinecap="round" />
-        </g>,
+        <path
+          key="b"
+          d={
+            x.hatOn
+              ? "M -42 -12 C -46 8, -46 28, -42 46 Q -20 52 0 50 Q 20 52 42 46 C 46 28, 46 8, 42 -12 Q 0 -28 -42 -12 Z"
+              : "M -43 -14 C -48 8, -47 28, -44 46 Q -22 52 0 50 Q 22 52 44 46 C 47 28, 48 8, 43 -14 Q 0 -52 -43 -14 Z"
+          }
+          fill={x.c}
+          stroke={x.line}
+          strokeWidth={3}
+          strokeLinejoin="round"
+        />,
+        x.hatOn ? (
+          <g key="t">
+            {cap(x, "M -42 -4 C -44 -32, 44 -32, 42 -4 Q 34 -20, 12 -24 Q 0 -21, -12 -24 Q -34 -20, -42 -4 Z")}
+          </g>
+        ) : (
+          <g key="t">
+            {cap(x, "M 43 0 C 46 -44, 22 -50, 0 -50 C -24 -50, -46 -44, -43 0 Q -38 -14, -24 -20 C -12 -24, -2 -28, 6 -36 C 16 -24, 30 -16, 43 0 Z")}
+            <path d="M 20 -38 Q 0 -44 -22 -36" fill="none" stroke={x.strand} strokeWidth={2.2} strokeLinecap="round" />
+          </g>
+        ),
       ];
     case "tousled":
+      // clean soft layered boy/young-man hair (no messy jagged spikes)
       return [
         null,
-        <g key="t">{cap(x, "M -42 -4 C -48 -40, -30 -56, -8 -56 C -2 -66, 12 -66, 12 -56 C 30 -56, 48 -42, 43 -4 L 38 -16 L 31 -11 L 26 -24 L 16 -17 L 10 -28 L 1 -19 L -8 -29 L -16 -19 L -24 -27 L -30 -15 L -37 -19 Z")}</g>,
+        <g key="t">
+          {cap(x, "M -42 -6 C -45 -48, 45 -50, 42 -6 Q 34 -20, 22 -24 Q 10 -18, 0 -26 Q -12 -18, -24 -24 Q -36 -20, -42 -6 Z")}
+          <path d="M -16 -36 Q 0 -44 18 -36" fill="none" stroke={x.strand} strokeWidth={2} strokeLinecap="round" />
+        </g>,
       ];
     case "headband_tail":
       return [

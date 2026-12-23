@@ -57,6 +57,7 @@ export const PROPS = [
   "flames", "altar", "boat", "banyan", "well", "lantern", "sign", "rain", "fog", "boxes", "bubbles",
   "speakers", "trung_bird", "hex_circle", "hex_circle_burning", "red_altar_glow", "eerie_green", "wood_pile", "high_window_beam",
   "hyacinths", "blood_moon", "spirit_mirror",
+  "cradle", "torch_drop", "mixer", // banana-sheath cradle with a living baby in it (on the boat when there is one)
 ] as const;
 export type PropKind = (typeof PROPS)[number];
 
@@ -72,6 +73,8 @@ export type DrawnSpec = {
   label?: string;
   /** Somebody lies in bed: the figure brings its own bed, the set draws none. */
   noBed?: boolean;
+  /** Office without the blackboard (a counter, a police post); house front without its right window (a see-through ghost stands there). */
+  plain?: boolean;
   /** Multi-storey villa override (e.g. 4 for Ông Đảm's 4-storey house + annex). */
   floors?: number;
   /** Number of portrait frames on the ancestor altar (default 1; e.g. 2 for mother+sister or Lệ+Đức). */

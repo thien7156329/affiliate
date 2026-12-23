@@ -38,25 +38,38 @@ export const SetPiece: React.FC<{kind: SetPieceKind; x: number; y: number; scale
     <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale})`} strokeLinecap="round" strokeLinejoin="round">
       {kind === "tea_table" ? (
         <>
-          {/* rustic wooden tea table between seated characters: warm clay teapot, two small ceramic cups, gentle steam */}
-          <ellipse cx={0} cy={4} rx={88} ry={10} fill="rgba(15, 23, 42, 0.25)" stroke="none" />
-          <rect x={-72} y={-62} width={11} height={62} rx={2} fill="#5A3720" stroke={OUT} strokeWidth={3} />
-          <rect x={61} y={-62} width={11} height={62} rx={2} fill="#5A3720" stroke={OUT} strokeWidth={3} />
-          <rect x={-64} y={-24} width={128} height={8} rx={2} fill="#4E2F1B" stroke={OUT} strokeWidth={2.4} />
-          <rect x={-82} y={-76} width={164} height={15} rx={5} fill="#8B5A2B" stroke={OUT} strokeWidth={3.2} />
-          <path d="M -70 -68 H 70" stroke="#6B4226" strokeWidth={2.2} />
-          {/* tray + teapot */}
-          <rect x={-48} y={-84} width={96} height={8} rx={3} fill="#6B341C" stroke={OUT} strokeWidth={2.4} />
-          <path d="M -22 -84 Q -26 -108 -6 -110 Q 14 -108 10 -84 Z" fill="#8C4A32" stroke={OUT} strokeWidth={2.8} />
-          <path d="M 10 -95 Q 22 -99 24 -106" fill="none" stroke={OUT} strokeWidth={2.8} />
-          <path d="M -22 -99 Q -33 -99 -31 -90" fill="none" stroke={OUT} strokeWidth={2.8} />
-          <ellipse cx={-6} cy={-110} rx={8} ry={3} fill="#8C4A32" stroke={OUT} strokeWidth={2.2} />
-          {/* two ceramic teacups */}
-          {[-38, 30].map((cx) => (
-            <path key={cx} d={`M ${cx - 6} -94 L ${cx - 4} -84 L ${cx + 4} -84 L ${cx + 6} -94 Z`} fill="#F3EFE6" stroke={OUT} strokeWidth={2.2} />
+          {/* rustic Vietnamese wooden tea table: carved apron, stretcher rail, wood highlights, lacquered tray, clay teapot & steaming cups */}
+          <ellipse cx={0} cy={5} rx={94} ry={11} fill="rgba(15, 23, 42, 0.3)" stroke="none" />
+          {/* sturdy tapered legs */}
+          <rect x={-74} y={-64} width={12} height={64} rx={2} fill="#52311C" stroke={OUT} strokeWidth={3} />
+          <rect x={62} y={-64} width={12} height={64} rx={2} fill="#52311C" stroke={OUT} strokeWidth={3} />
+          {/* lower shelf / stretcher bar */}
+          <rect x={-64} y={-24} width={128} height={9} rx={2} fill="#462916" stroke={OUT} strokeWidth={2.4} />
+          {/* carved table apron */}
+          <rect x={-72} y={-66} width={144} height={14} rx={3} fill="#6B3F23" stroke={OUT} strokeWidth={2.6} />
+          <path d="M -56 -59 H 56" stroke="#8F5936" strokeWidth={2} opacity={0.7} />
+          {/* thick polished wooden tabletop + highlight */}
+          <rect x={-86} y={-78} width={172} height={16} rx={5} fill="#8B5A2B" stroke={OUT} strokeWidth={3.2} />
+          <path d="M -76 -72 H 76" stroke="#B6804A" strokeWidth={2.4} opacity={0.65} />
+          {/* lacquered wooden tea tray */}
+          <rect x={-52} y={-86} width={104} height={9} rx={3} fill="#5C2B18" stroke={OUT} strokeWidth={2.4} />
+          {/* warm terracotta teapot with lid knob & spout */}
+          <path d="M -22 -86 Q -26 -110 -6 -112 Q 14 -110 10 -86 Z" fill="#8C4A32" stroke={OUT} strokeWidth={2.8} />
+          <path d="M -14 -105 Q -6 -108 2 -103" fill="none" stroke="#B76D52" strokeWidth={2.2} opacity={0.75} />
+          <path d="M 10 -97 Q 22 -101 24 -108" fill="none" stroke={OUT} strokeWidth={3} />
+          <path d="M -22 -101 Q -33 -101 -31 -92" fill="none" stroke={OUT} strokeWidth={2.8} />
+          <ellipse cx={-6} cy={-112} rx={8} ry={3} fill="#9C563C" stroke={OUT} strokeWidth={2.2} />
+          <circle cx={-6} cy={-116} r={3} fill="#8C4A32" stroke={OUT} strokeWidth={1.8} />
+          {/* two ceramic teacups + saucer rim */}
+          {[-38, 32].map((cx) => (
+            <g key={cx}>
+              <path d={`M ${cx - 7} -96 L ${cx - 5} -86 L ${cx + 5} -86 L ${cx + 7} -96 Z`} fill="#F3EFE6" stroke={OUT} strokeWidth={2.2} />
+              <line x1={cx - 5} y1={-93} x2={cx + 5} y2={-93} stroke="#5B7F9E" strokeWidth={1.6} />
+            </g>
           ))}
+          {/* subtle rising tea steam */}
           {[0, 1].map((k) => (
-            <path key={k} d={`M ${-10 + k * 8} -114 q ${3 + Math.sin(frame * 0.06 + k) * 2.5} -10 0 -18`} fill="none" stroke="rgba(230,230,230,0.48)" strokeWidth={2} />
+            <path key={k} d={`M ${-10 + k * 8} -118 q ${3 + Math.sin(frame * 0.06 + k) * 2.5} -10 0 -18`} fill="none" stroke="rgba(235,235,235,0.48)" strokeWidth={2} />
           ))}
         </>
       ) : kind === "tea_floor" ? (

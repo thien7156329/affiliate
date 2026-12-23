@@ -48,8 +48,8 @@ export const vieneu: Engine = {
       }),
     );
     try {
-      // model load + first-run download + every line: allow a long time
-      await must(python(), [p("scripts/lib/engines/vieneu_bridge.py"), job], {timeoutMs: 90 * 60_000, inherit: true});
+      // model load + first-run download + every line: allow up to 3h for 1000+ line novels on CPU
+      await must(python(), [p("scripts/lib/engines/vieneu_bridge.py"), job], {timeoutMs: 180 * 60_000, inherit: true});
     } catch (e) {
       const msg = (e as Error).message;
       throw new Error(

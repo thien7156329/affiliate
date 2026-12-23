@@ -96,11 +96,26 @@ def main() -> None:
         if v and not is_ref(v) and v not in names:
             sys.exit(f'unknown VieNeu voice "{v}"; list them with: .venv-vieneu/bin/python scripts/lib/engines/vieneu_bridge.py --voices')
     out = Path(job["out"])
+    # Resume automatically if an earlier run in this exact content-hash cache dir was interrupted before segments.json existed.
+    can_resume = not (out / "segments.json").exists()
+    existing_idx = [
+        i for i in range(len(job["lines"]))
+        if can_resume and (out / f"line-{i}.wav").exists() and (out / f"line-{i}.wav").stat().st_size > 4096
+    ]
+    # Re-do the highest existing index just in case it was interrupted mid-write on an older non-atomic run.
+    skip_until = max(existing_idx) if len(existing_idx) > 1 else -1
+    if skip_until > 0:
+        print(f"  resuming VieNeu TTS: reusing {skip_until} cached lines (0..{skip_until - 1})", flush=True)
     for i, text in enumerate(job["lines"]):
+        target = out / f"line-{i}.wav"
+        if i < skip_until and target.exists() and target.stat().st_size > 4096:
+            continue
         v = (per_line[i] if i < len(per_line) else None) or voice
         kw = {"ref_audio": v} if is_ref(v) else ({"voice": v} if v else {})
         audio = tts.infer(text, temperature=0.4, top_p=0.9, apply_watermark=False, **kw)
-        tts.save(audio, str(out / f"line-{i}.wav"))
+        tmp = out / f"line-{i}.tmp.wav"
+        tts.save(audio, str(tmp))
+        os.replace(tmp, target)
         print(".", end="", flush=True)
     print()
 
