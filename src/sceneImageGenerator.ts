@@ -233,8 +233,10 @@ export function buildDetailedSceneImagePrompt(
   const refAnchorClause = refGuide
     ? `following the image guide and the Scene Prompt below`
     : hasAttachedReference
-    ? `keeping recurring character outfits, styling, and art direction consistent with the attached ${refText} while strictly following the Scene Prompt & Director Note below for WHICH characters appear in THIS scene, their outfits, props, setting, and actions`
-    : `strictly following the Scene Prompt & Director Note below for character identities, outfits, props, setting, and actions`;
+      ? hasPreviousScene
+        ? `STRICTLY prioritizing the FIRST attached image (Previous / Selected Scene Keyframe) as the #1 visual anchor for character faces, outfits, signboard color/material/layout/lettering, recurring props, architecture, and lighting, while using any later attached Original Reference image(s) ONLY as a secondary fallback to recover missing background scenery or off-screen elements, and strictly following the Scene Prompt & Director Note below for THIS scene's action and dialogue`
+        : `keeping recurring character outfits, styling, and art direction consistent with the attached ${refText} while strictly following the Scene Prompt & Director Note below for WHICH characters appear in THIS scene, their outfits, props, setting, and actions`
+      : `strictly following the Scene Prompt & Director Note below for character identities, outfits, props, setting, and actions`;
 
   if (refGuide) cleanPrompt = `${refGuide}\n\nSCENE PROMPT:\n${cleanPrompt}`;
 
@@ -244,6 +246,12 @@ export function buildDetailedSceneImagePrompt(
     : isStickman
       ? `Create ONE expressive 2D Chibi Comic Marshmallow Stickman storyboard sheet with 6 chronological action steps in a clean 2x3 vertical grid (reading top-left Panel 1 = opening 0s beat through bottom-right Panel 6 = final settled beat) for Scene ${sceneIndex + 1}, featuring glossy white round-headed 2D marshmallow stickman characters with bold black ink outlines and oversized expressive cartoon eyes/mouths, ${refAnchorClause}:\n\n${cleanPrompt}`
       : `Create ONE premium cinematic 3D storyboard sheet with 6 chronological action steps in a clean 2x3 vertical grid (reading top-left Panel 1 = opening 0s beat through bottom-right Panel 6 = final settled beat) for Scene ${sceneIndex + 1}, ${refAnchorClause}:\n\n${cleanPrompt}`;
+
+  if (hasAttachedReference && hasPreviousScene) {
+    prompt += `\n\nREFERENCE IMAGE PRIORITY RULE (STRICT CONTINUITY HIERARCHY — ${refText}):
+- #1 PRIMARY ANCHOR (Image 1 — Previous / Selected Scene Keyframe): MUST take absolute priority over any later Original Reference image for EVERY visual element already established in the previous scene — including signboard color, material, mounting, lettering style, recurring props, character faces/outfits, storefront architecture, and lighting. NEVER revert a signboard, prop, costume, or color shown in Image 1 back to a different look/color from the Original Reference image!
+- #2 SECONDARY FALLBACK (Later Original Reference Image(s)): Use the Original Reference image(s) ONLY to recover missing background scenery, environment landmarks, or off-screen objects/characters not visible in Image 1. Whenever Image 1 (Previous Scene) and an Original Reference image disagree on any visible prop or color, Image 1 MUST WIN 100% (unless the Director Revision Note below explicitly asks to change it).`;
+  }
 
   if (redrawInstructions && redrawInstructions.trim()) {
     prompt += `\n\nCRITICAL DIRECTOR REVISION NOTE (HIGHEST PRIORITY — OVERRIDES ANY CONFLICTING DETAIL IN ATTACHED REFERENCE IMAGES): ${redrawInstructions.trim()}`;
@@ -527,9 +535,16 @@ export async function generateSingleSceneImage(
     }
 
     const hasPreviousScene =
-      pathsToUpload.length > 1 ||
       sceneIndex > 0 ||
-      Boolean(referenceLabel && referenceLabel !== "Scene 1");
+      pathsToUpload.some((p) =>
+        /(?:^|[\\/])scene_\d+\.(?:png|jpe?g|webp)$/i.test(p),
+      ) ||
+      Boolean(
+        referenceLabel &&
+        /previous scene|primary.*scene|part\s*\d+|scene_\d+/i.test(
+          referenceLabel,
+        ),
+      );
     const fullPrompt = buildDetailedSceneImagePrompt(
       cleanScenePrompt,
       sceneIndex,
