@@ -8,7 +8,7 @@ import {Birds, Clouds, Land, Moon, Rain, Sea, Sky, SKIES, Stars, Sun} from "../n
 import {Campfire, Oak, Shade, Tent} from "../props";
 import {FPS, H, W} from "../theme";
 import type {SceneTiming, Voice} from "../timings";
-import {StickCrowd, type CrowdKind} from "./StickCrowd";
+import {StickCrowd, type CrowdAgeGroup, type CrowdKind} from "./StickCrowd";
 import {SetPiece, type SetPieceKind} from "./MealSet";
 import {
   Stickman,
@@ -100,8 +100,10 @@ export type StickmanSceneAct = {
   leftHair?: StickHair;
   rightHair?: StickHair;
   thirdHair?: StickHair;
-  /** Background crowd behind the cast (villagers / mourners / market people), standing still */
+  /** Background crowd behind the cast (villagers / friends / elders / kids / mourners / highland / cadre), standing still */
   crowd?: CrowdKind;
+  /** Strict age composition for the crowd ("young" = no elders, "elder" = elders only, "child" = kids only) */
+  crowdAge?: CrowdAgeGroup;
   /** How many people in the crowd (default 9) */
   crowdCount?: number;
   /** Ready-made set piece between the cast: family meal on a mat / at a table, tea tray on a mat, ancestor altar */
@@ -124,6 +126,16 @@ export type StickmanSceneAct = {
   leftCustomPropSvg?: string;
   /** Optional AI-generated SVG markup for any custom handheld prop/weapon in right character's hand */
   rightCustomPropSvg?: string;
+  /** Optional AI-drawn custom character costume colour & vector details when no built-in outfit/hat fits the role */
+  leftCustomOutfitColor?: string;
+  rightCustomOutfitColor?: string;
+  thirdCustomOutfitColor?: string;
+  leftCustomOutfitSvg?: string;
+  rightCustomOutfitSvg?: string;
+  thirdCustomOutfitSvg?: string;
+  leftCustomHatSvg?: string;
+  rightCustomHatSvg?: string;
+  thirdCustomHatSvg?: string;
   /** Top storyboard card badge (e.g., "CHẶNG 1 • KHỞI HÀNH") */
   badge: string;
   /** Top storyboard card main headline (e.g., "VF6 ĐI VŨNG TÀU 2N1Đ") */
@@ -159,6 +171,8 @@ export type StickmanSceneAct = {
   leftGender?: StickGender;
   rightGender?: StickGender;
   thirdGender?: StickGender;
+  /** True when the storyboard pipeline generated this act (strict per-line cast presence). */
+  fromStoryboard?: boolean;
   /** Per-sentence acting (one entry per narration line of this scene): overrides pose/mood/prop/position. */
   lineBeats?: StickmanLineBeat[];
 };
@@ -191,6 +205,9 @@ export type StickmanCharBeat = {
   hair?: StickHair;
   outfit?: StickOutfit;
   hat?: StickHat;
+  customOutfitColor?: string;
+  customOutfitSvg?: string;
+  customHatSvg?: string;
 };
 export type StickmanLineBeat = {
   left?: StickmanCharBeat;
@@ -198,6 +215,8 @@ export type StickmanLineBeat = {
   third?: StickmanCharBeat;
   /** Story mode: per-line background crowd override ("none" hides any act-level crowd on this line). */
   crowd?: CrowdKind | "none";
+  /** Story mode: per-line crowd age composition override ("young" | "adult" | "elder" | "child" | "mixed"). */
+  crowdAge?: CrowdAgeGroup;
   /** Story mode: optional per-line crowd size (e.g. 10 for 10 mourners in white). */
   crowdCount?: number;
   /** Story mode: optional table/meal/altar prop for this line. */
@@ -3012,6 +3031,23 @@ const resolveSceneSetting = (act: StickmanSceneAct | undefined, sceneText: strin
     return "street_vendor";
   }
 
+  // 1b. Medical / Health / Clinical scenes: rescue misclassified fallback settings (e.g. peach_banquet/ancient_village/office_board)
+  const isMedicalScene =
+    /(bệnh viện|khám sức khỏe|bác sĩ|phòng khám|cấp cứu|xét nghiệm|chức năng thận|cầu thận|bàng quang|bệnh nhân|đột quỵ|huyết áp|tiểu đường)/i.test(
+      text,
+    );
+  if (
+    isMedicalScene &&
+    (raw === "peach_banquet" ||
+      raw === "royal_palace" ||
+      raw === "imperial_court" ||
+      raw === "imperial_garden" ||
+      raw === "ancient_village" ||
+      raw === "park_dawn")
+  ) {
+    return "hospital_clinic";
+  }
+
   // Never allow nature/beach settings unless the scene is literally about travel/camping/beach
   const isTravelScene = /(du lịch|vũng tàu|biển|cắm trại|dã ngoại|bãi biển|khách sạn|hải sản|cao tốc|trạm sạc|thu phí)/i.test(text);
   if (!isTravelScene && (raw === "park_dawn" || raw === "beach_sunset")) {
@@ -3051,20 +3087,58 @@ export const StickmanStage: React.FC<{
   const f = useCurrentFrame();
   const sec = f / FPS;
 
-  // Determine active scene and smooth crossfade weights between scenes (30 frames = 1.0s fade)
+  // Unified cut timeline: in story mode (`minimalUi`), scene, lineBeat, and AiBackdrop ALL switch on the EXACT SAME
+  // frame (`Math.round((line.start - 0.15) * FPS)`), eliminating the 4–10 frame character flash/desync at scene cuts!
+  const leadSec = minimalUi ? sec + 0.15 : sec + 2 / FPS;
+
+  let globalLineIdx = 0;
+  if (minimalUi && voice.lines.length > 0) {
+    // Pick the latest line whose cut point (`start - 0.15s`, matching AiBackdrop.tsx) has been reached.
+    // Never let an earlier line's `end + 0.30s` hold the old cast on top of the next line's new backdrop!
+    for (let i = voice.lines.length - 1; i >= 0; i--) {
+      if (f >= (i === 0 ? 0 : Math.max(0, Math.round((voice.lines[i].start - 0.15) * FPS)))) {
+        globalLineIdx = i;
+        break;
+      }
+    }
+  } else {
+    globalLineIdx = voice.lines.findIndex((l) => leadSec >= l.start - 0.04 && leadSec <= l.end + 0.3);
+    if (globalLineIdx < 0) {
+      for (let i = voice.lines.length - 1; i >= 0; i--) {
+        if (leadSec >= voice.lines[i].start) {
+          globalLineIdx = i;
+          break;
+        }
+      }
+      if (globalLineIdx < 0) globalLineIdx = 0;
+    }
+  }
+
+  // Determine active scene (synced directly to globalLineIdx in story mode so activeAct & AiBackdrop NEVER desync)
   let activeSceneIdx = 0;
-  for (let i = 0; i < timings.length; i++) {
-    if (f >= timings[i].from) activeSceneIdx = i;
+  if (minimalUi && voice.lines[globalLineIdx]) {
+    const lineSceneId = voice.lines[globalLineIdx].scene;
+    const matched = timings.findIndex((t) => t.id === lineSceneId);
+    if (matched >= 0) {
+      activeSceneIdx = matched;
+    } else {
+      for (let i = 0; i < timings.length; i++) {
+        if (f >= timings[i].from) activeSceneIdx = i;
+      }
+    }
+  } else {
+    for (let i = 0; i < timings.length; i++) {
+      if (f >= timings[i].from) activeSceneIdx = i;
+    }
   }
   const activeTiming = timings[activeSceneIdx] ?? timings[0];
   const sceneLocalP = Math.max(0, Math.min(1, (f - (activeTiming?.from ?? 0)) / Math.max(1, activeTiming?.duration ?? 90)));
   const activeAct = acts[activeSceneIdx] ?? acts[0];
 
-  // Find which sentence inside the current scene is being spoken right now.
-  // Reaction Lead (from claude-animated-shorts motion.md): expressions & actions land 2 frames (2 / FPS) BEFORE the word onset!
-  const leadSec = sec + 2 / FPS;
   const sceneLines = voice.lines.filter((l) => l.scene === activeTiming?.id);
-  let sceneLineIdx = sceneLines.findIndex((l) => leadSec >= l.start - 0.04 && leadSec <= l.end + 0.3);
+  let sceneLineIdx = minimalUi && voice.lines[globalLineIdx]
+    ? sceneLines.indexOf(voice.lines[globalLineIdx])
+    : sceneLines.findIndex((l) => leadSec >= l.start - 0.04 && leadSec <= l.end + 0.3);
   if (sceneLineIdx < 0) {
     for (let i = sceneLines.length - 1; i >= 0; i--) {
       if (leadSec >= sceneLines[i].start) {
@@ -3073,17 +3147,6 @@ export const StickmanStage: React.FC<{
       }
     }
     if (sceneLineIdx < 0) sceneLineIdx = 0;
-  }
-
-  let globalLineIdx = voice.lines.findIndex((l) => leadSec >= l.start - 0.04 && leadSec <= l.end + 0.3);
-  if (globalLineIdx < 0) {
-    for (let i = voice.lines.length - 1; i >= 0; i--) {
-      if (leadSec >= voice.lines[i].start) {
-        globalLineIdx = i;
-        break;
-      }
-    }
-    if (globalLineIdx < 0) globalLineIdx = 0;
   }
 
   // Frame timestamps where sentence/expression swaps happen (triggers a 4-frame blink across swaps in Stickman.tsx)
@@ -3373,7 +3436,7 @@ export const StickmanStage: React.FC<{
         leftX = 315;
         rightX = 765;
         leftPose = "sit_eat";
-        rightPose = !teoTurn ? "explain" : "sit_eat";
+        rightPose = !teoTurn ? "sit" : "sit_eat";
         leftMood = subBeat === 0 || isCleverLine ? "scheming" : "happy";
         rightMood = isConflictLine ? "shock" : "idea";
         leftProp = "coffee";
@@ -3865,7 +3928,9 @@ export const StickmanStage: React.FC<{
     return isLeft ? "microphone" : "magnifier";
   };
 
-  const sentenceStartFrame = currentSpokenLine ? Math.round(currentSpokenLine.start * FPS) : activeTiming?.from ?? 0;
+  const sentenceStartFrame = currentSpokenLine
+    ? Math.max(0, Math.round((currentSpokenLine.start - (minimalUi ? 0.15 : 0)) * FPS))
+    : activeTiming?.from ?? 0;
   const sentenceLocalFrame = Math.max(0, f - sentenceStartFrame);
 
   const sanitizeFoodProp = (p: StickProp | undefined): StickProp => {
@@ -3927,20 +3992,33 @@ export const StickmanStage: React.FC<{
   const prevLineBeat: StickmanLineBeat | undefined = !minimalUi
     ? undefined
     : sceneLineIdx > 0 ? activeAct?.lineBeats?.[sceneLineIdx - 1] : prevActBeats?.[prevActBeats.length - 1];
-  // Story mode: characters enter/leave with the story and only move their lips on their own quoted line.
-  const visBlend = Math.min(1, Math.max(0, sentenceLocalFrame / (minimalUi ? 22 : 12)));
-  const visOf = (now?: StickmanCharBeat, prev?: StickmanCharBeat) => {
+  // Story mode: characters appear cleanly with ZERO ghost-flashing across location/scene cuts or insert cutaways!
+  const curBackdropEntry = [...(backdrops ?? [])].reverse().find((b) => b.line <= globalLineIdx);
+  const prevBackdropEntry = globalLineIdx > 0 ? [...(backdrops ?? [])].reverse().find((b) => b.line <= globalLineIdx - 1) : undefined;
+  const backdropLocationChanged = Boolean(
+    minimalUi &&
+      prevBackdropEntry &&
+      curBackdropEntry &&
+      (prevBackdropEntry.scene?.set !== curBackdropEntry.scene?.set ||
+        prevBackdropEntry.scene?.seed !== curBackdropEntry.scene?.seed ||
+        Boolean(prevBackdropEntry.scene?.insert) !== Boolean(curBackdropEntry.scene?.insert) ||
+        prevBackdropEntry.src !== curBackdropEntry.src),
+  );
+  const visBlend = Math.min(1, Math.max(0, sentenceLocalFrame / (minimalUi ? 8 : 12)));
+  const visOf = (now?: StickmanCharBeat, prev?: StickmanCharBeat, isThirdSlot: boolean = false) => {
     if (!minimalUi) return 1;
-    const b = now?.hidden ? 0 : 1;
-    // A scene opens with exactly the people it is about: no "previous line" to fade from (that showed a second
-    // character on the very first frames, who then dissolved).
-    if (sceneLineIdx === 0) return b;
-    const a = prev?.hidden ? 0 : 1;
+    // In storyboard-driven acts, an omitted third slot means "absent" (never flash a phantom 3rd figure!)
+    const b = now ? (now.hidden ? 0 : 1) : isThirdSlot && activeAct?.fromStoryboard ? 0 : 1;
+    // Hard cut immediately (no 22-frame ghost fade!) on scene start, location/backdrop cut, insert cut, or cast swap
+    if (sceneLineIdx === 0 || backdropLocationChanged || (now?.name && prev?.name && now.name !== prev.name)) {
+      return b;
+    }
+    const a = prev ? (prev.hidden ? 0 : 1) : isThirdSlot && activeAct?.fromStoryboard ? 0 : 1;
     return a + (b - a) * visBlend;
   };
-  const leftVis = visOf(lineBeat?.left, prevLineBeat?.left);
-  const rightVis = visOf(lineBeat?.right, prevLineBeat?.right);
-  const thirdVis = visOf(lineBeat?.third, prevLineBeat?.third);
+  const leftVis = visOf(lineBeat?.left, prevLineBeat?.left, false);
+  const rightVis = visOf(lineBeat?.right, prevLineBeat?.right, false);
+  const thirdVis = visOf(lineBeat?.third, prevLineBeat?.third, true);
   const leftSpeak = Boolean(lineBeat?.left?.speak);
   const rightSpeak = Boolean(lineBeat?.right?.speak);
   const finalLeftProp: StickProp = lineBeat?.left?.prop ?? (minimalUi ? "none" : resolvedLeftProp);
@@ -3970,7 +4048,11 @@ export const StickmanStage: React.FC<{
               ? "non_la"
               : /(đại gia|nhà giàu|tỷ phú|ông trùm)/i.test(leftNameLower)
                 ? "tophat"
-                : "none";
+                : /(công an|cảnh sát|điều tra viên)/i.test(leftNameLower)
+                  ? "mu_kepi"
+                  : /(kiểm lâm|biên phòng|bộ đội|cán bộ xã|cán bộ huyện)/i.test(leftNameLower)
+                    ? "mu_coi"
+                    : "none";
   const finalRightHat: StickHat =
     activeAct?.rightHat && activeAct?.rightHat !== "none"
       ? activeAct.rightHat === "tophat" && !isRightTycoonOrScammer
@@ -3988,7 +4070,11 @@ export const StickmanStage: React.FC<{
               ? "cap"
               : /(đại gia|nhà giàu|tỷ phú|ông trùm)/i.test(rightNameLower)
                 ? "tophat"
-                : "none";
+                : /(công an|cảnh sát|điều tra viên)/i.test(rightNameLower)
+                  ? "mu_kepi"
+                  : /(kiểm lâm|biên phòng|bộ đội|cán bộ xã|cán bộ huyện)/i.test(rightNameLower)
+                    ? "mu_coi"
+                    : "none";
 
   const isHistoricalSetting =
     activeSetting === "royal_palace" ||
@@ -3997,13 +4083,20 @@ export const StickmanStage: React.FC<{
     activeSetting === "imperial_garden" ||
     activeSetting === "ancient_village";
 
+  const isHighlandBackdropNow =
+    curBackdropEntry?.scene?.set === "mountain_village" ||
+    curBackdropEntry?.scene?.set === "highland_interior" ||
+    curBackdropEntry?.scene?.set === "deep_jungle" ||
+    curBackdropEntry?.scene?.set === "mountain_stream" ||
+    curBackdropEntry?.scene?.set === "mountain_cave";
+
   const resolveAutoOutfit = (
     nameLower: string,
     hat: StickHat,
     acc: StickAccessory,
     isVendorRole: boolean,
     isRightSide: boolean,
-    explicitOutfit?: StickOutfit
+    explicitOutfit?: StickOutfit,
   ): StickOutfit => {
     if (explicitOutfit && explicitOutfit !== "none") return explicitOutfit;
     if (isSoccerContext || /(cầu thủ|thủ môn|bóng đá|tiền đạo)/i.test(nameLower)) {
@@ -4018,17 +4111,49 @@ export const StickmanStage: React.FC<{
     if (isMartialContext || /(võ sĩ|quyền anh|boxing|võ sư)/i.test(nameLower)) {
       return "martial_gi";
     }
-    if (isHistoricalSetting || hat === "crown" || hat === "three_tuft" || /(vua|hoàng đế|quan|tể tướng|nương nương|cổ trang|quỳnh)/i.test(nameLower)) {
-      return "royal_robe";
+    if (/(công an|cảnh sát|điều tra viên|thiếu úy|trung úy|đại úy|thiếu tá|trung tá)/i.test(nameLower)) {
+      return "ao_cong_an";
     }
-    if (hat === "official" || /(cảnh sát|công an|đoàn kiểm tra|trật tự|phường|thanh tra|bảo vệ|quan tòa)/i.test(nameLower)) {
-      return "uniform";
+    if (/(chủ tịch xã|chủ tịch huyện|trưởng thôn|trưởng bản|bí thư|thanh tra|cán bộ địa phương)/i.test(nameLower)) {
+      return "ao_dai_can";
     }
-    if (activeSetting === "hospital_clinic" || /(bác sĩ|dược sĩ|y tá|chuyên gia y tế|bệnh viện)/i.test(nameLower)) {
+    if (/(cán bộ|kiểm lâm|biên phòng|bộ đội|dân quân|chiến sĩ)/i.test(nameLower)) {
+      return "ao_can_bo";
+    }
+    if (/(bác sĩ|dược sĩ|y tá|điều dưỡng|chuyên gia y tế|bệnh viện)/i.test(nameLower) || (!minimalUi && activeSetting === "hospital_clinic")) {
       return "doctor_coat";
     }
-    if (isVendorRole || hat === "non_la") {
+    if (/(thầy mo|già làng|thầy ngải)/i.test(nameLower)) {
+      return "ao_thay_mo";
+    }
+    if (/(thầy cúng|thầy pháp|thầy bói|bà đồng|pháp sư)/i.test(nameLower)) {
+      return "ao_thay_cung";
+    }
+    if (/(sư thầy|sư cụ|sư cô|hòa thượng|nhà sư|ni cô|chú tiểu)/i.test(nameLower)) {
+      return "ao_nau_song";
+    }
+    if (/(tìm trầm|phu trầm|đi rừng|thợ rừng|thợ săn)/i.test(nameLower)) {
+      return "ao_di_rung";
+    }
+    if (/(dân tộc|vùng cao|thổ cẩm|h'mông|người dao|người thái|người tày|dân bản|người bản)/i.test(nameLower)) {
+      return "ao_tho_cam";
+    }
+    if (
+      isHistoricalSetting ||
+      hat === "crown" ||
+      hat === "three_tuft" ||
+      /(vua|hoàng đế|quan huyện|quan phủ|quan lại|ông quan|tể tướng|nương nương|cổ trang|trạng quỳnh)/i.test(nameLower)
+    ) {
+      return "royal_robe";
+    }
+    if (hat === "official" || /(đoàn kiểm tra|trật tự|phường|bảo vệ|quan tòa)/i.test(nameLower)) {
+      return "uniform";
+    }
+    if (isVendorRole || (!minimalUi && hat === "non_la")) {
       return "vendor_apron";
+    }
+    if (minimalUi) {
+      return isHighlandBackdropNow ? "ao_tho_cam" : "ao_ba_ba";
     }
     if (
       acc === "necktie" ||
@@ -4083,11 +4208,59 @@ export const StickmanStage: React.FC<{
       /(cả dãy|đám đông|xếp hàng|tấp nập|nhiều khách|mọi người xung quanh)/i.test(sentenceContext));
 
   // story mode: per-line crowd override beats act-level crowd; never let regex heuristics spawn random crowds in story mode
-  const crowdKind: CrowdKind | undefined = minimalUi
+  const rawCrowdKind: CrowdKind | undefined = minimalUi
     ? lineBeat?.crowd === "none"
       ? undefined
       : (lineBeat?.crowd ?? activeAct?.crowd)
     : activeAct?.crowd;
+  // Render-time crowd age-group safety guard: even on already-generated scripts, a crowd of young friends / students /
+  // youths NEVER shows grey-haired elders, and a crowd of elders/kids NEVER mixes in mismatched ages!
+  const crowdWindowText = [
+    sceneLines[sceneLineIdx - 1]?.text ?? "",
+    currentSpokenLine?.text ?? "",
+    sceneLines[sceneLineIdx + 1]?.text ?? "",
+    activeAct?.title ?? "",
+  ]
+    .join(" ")
+    .toLowerCase();
+  const mentionsYoungCrowd =
+    /(nhóm bạn|đám bạn|bạn bè|mấy đứa bạn|tụi bạn|bạn học|bạn cùng lớp|sinh viên|nhóm sinh viên|đám thanh niên|nhóm thanh niên|thanh niên trong làng|thanh niên bản|mấy anh em trẻ|các bạn trẻ|những người trẻ|đồng nghiệp|nhóm phượt|đoàn phượt|đám học trò|học sinh cấp ba|học sinh cấp 3|nhóm bạn trẻ|hội bạn|lũ bạn)/i.test(
+      crowdWindowText,
+    );
+  const mentionsElderCrowd =
+    /(các cụ|mấy cụ|các cụ già|đám cụ già|bô lão|các bô lão|hội người cao tuổi|hội phụ lão|các ông bà già|mấy ông lão|mấy bà lão|các bậc trưởng lão|những người già|các già làng|mấy ông cụ|mấy bà cụ)/i.test(
+      crowdWindowText,
+    );
+  const mentionsChildCrowd =
+    /(lũ trẻ|đám trẻ|mấy đứa nhỏ|mấy đứa trẻ|bọn trẻ|trẻ con trong làng|trẻ em|đám con nít|lũ con nít|học sinh tiểu học|mấy em nhỏ|các em nhỏ)/i.test(
+      crowdWindowText,
+    );
+  const crowdCueCount = Number(mentionsYoungCrowd) + Number(mentionsElderCrowd) + Number(mentionsChildCrowd);
+  const inferredCrowdAge: CrowdAgeGroup | undefined =
+    crowdCueCount === 1
+      ? mentionsYoungCrowd
+        ? "young"
+        : mentionsElderCrowd
+          ? "elder"
+          : "child"
+      : undefined;
+  const crowdAgeGroup: CrowdAgeGroup =
+    lineBeat?.crowdAge ??
+    activeAct?.crowdAge ??
+    inferredCrowdAge ??
+    (rawCrowdKind === "friends" ? "young" : rawCrowdKind === "elders" ? "elder" : rawCrowdKind === "kids" ? "child" : "mixed");
+  const crowdKind: CrowdKind | undefined =
+    rawCrowdKind && inferredCrowdAge === "young" && (rawCrowdKind === "village" || rawCrowdKind === "market" || rawCrowdKind === "elders" || rawCrowdKind === "kids")
+      ? isHighlandBackdropNow
+        ? "highland"
+        : "friends"
+      : rawCrowdKind && inferredCrowdAge === "elder" && (rawCrowdKind === "village" || rawCrowdKind === "friends" || rawCrowdKind === "kids")
+        ? isHighlandBackdropNow
+          ? "highland"
+          : "elders"
+        : rawCrowdKind && inferredCrowdAge === "child" && (rawCrowdKind === "village" || rawCrowdKind === "friends" || rawCrowdKind === "elders")
+          ? "kids"
+          : rawCrowdKind;
   const hasFourthChar = hasFourthCharRaw && !crowdKind && !minimalUi;
   // Harmoniously space out characters (1, 2, 3, or 4) across the stage so nobody overlaps or blocks the visual showcase!
   if (activeSetting === "custom_scene" && !isSolo) {
@@ -4111,12 +4284,14 @@ export const StickmanStage: React.FC<{
     }
   }
   // sitting round a meal / tea tray: the pair draws in close on both sides, the third person sits behind it facing us
-  const activeGlobalLineIdx = Math.max(0, voice.lines.indexOf(sceneLines[sceneLineIdx]));
+  const activeGlobalLineIdx = minimalUi ? globalLineIdx : Math.max(0, voice.lines.indexOf(sceneLines[sceneLineIdx]));
   const activeBackdropScene = [...(backdrops ?? [])].reverse().find((b) => b.line <= activeGlobalLineIdx)?.scene;
   const isInsertBackdrop = Boolean(activeBackdropScene?.insert);
   const backdropHasAltar = Boolean(
     activeBackdropScene &&
       (activeBackdropScene.set === "altar_room" ||
+        activeBackdropScene.set === "rustic_altar" ||
+        activeBackdropScene.set === "ancient_altar" ||
         activeBackdropScene.set === "funeral_tent" ||
         activeBackdropScene.props?.includes("altar")),
   );
@@ -4413,12 +4588,47 @@ export const StickmanStage: React.FC<{
   const effLeftHair = (minimalUi && lineBeat?.left?.hair) || activeAct?.leftHair;
   const effRightHair = (minimalUi && lineBeat?.right?.hair) || activeAct?.rightHair;
   const effThirdHair = (minimalUi && lineBeat?.third?.hair) || activeAct?.thirdHair;
-  const effLeftOutfit = (minimalUi && lineBeat?.left?.outfit) || finalLeftOutfit;
-  const effRightOutfit = (minimalUi && lineBeat?.right?.outfit) || finalRightOutfit;
-  const effThirdOutfit = (minimalUi && lineBeat?.third?.outfit) || activeAct?.thirdOutfit || "ao_ba_ba";
-  const effLeftHat = (minimalUi && lineBeat?.left?.hat) || finalLeftHat;
-  const effRightHat = (minimalUi && lineBeat?.right?.hat) || finalRightHat;
-  const effThirdHat = (minimalUi && lineBeat?.third?.hat) || thirdHat;
+  const autoHatForName = (nm: string): StickHat => {
+    const low = nm.toLowerCase();
+    if (/(công an|cảnh sát|điều tra viên|thiếu úy|trung úy|đại úy|thiếu tá|trung tá)/i.test(low)) return "mu_kepi";
+    if (/(kiểm lâm|biên phòng|bộ đội|cán bộ xã|cán bộ huyện|dân quân)/i.test(low)) return "mu_coi";
+    if (/(thầy mo|già làng)/i.test(low)) return "khan_piau";
+    if (/(tìm trầm|thợ rừng|đi rừng)/i.test(low)) return "khan_ran_rung";
+    return "none";
+  };
+  const effLeftOutfit: StickOutfit =
+    (minimalUi && lineBeat?.left?.outfit) ||
+    (minimalUi && lineBeat?.left?.name && lineBeat.left.name !== finalCharLeft
+      ? resolveAutoOutfit(effLeftName.toLowerCase(), (lineBeat?.left?.hat ?? autoHatForName(effLeftName)) as StickHat, "none", false, false)
+      : finalLeftOutfit);
+  const effRightOutfit: StickOutfit =
+    (minimalUi && lineBeat?.right?.outfit) ||
+    (minimalUi && lineBeat?.right?.name && lineBeat.right.name !== finalCharRight
+      ? resolveAutoOutfit(effRightName.toLowerCase(), (lineBeat?.right?.hat ?? autoHatForName(effRightName)) as StickHat, "none", false, true)
+      : finalRightOutfit);
+  const effThirdOutfit: StickOutfit =
+    (minimalUi && lineBeat?.third?.outfit) ||
+    (minimalUi && lineBeat?.third?.name && lineBeat.third.name !== thirdLabel
+      ? resolveAutoOutfit(effThirdName.toLowerCase(), (lineBeat?.third?.hat ?? autoHatForName(effThirdName)) as StickHat, "none", false, false)
+      : activeAct?.thirdOutfit || resolveAutoOutfit(effThirdName.toLowerCase(), thirdHat, "none", false, false));
+  const effLeftHat: StickHat =
+    (minimalUi && lineBeat?.left?.hat) ||
+    (minimalUi && lineBeat?.left?.name && lineBeat.left.name !== finalCharLeft ? autoHatForName(effLeftName) : finalLeftHat);
+  const effRightHat: StickHat =
+    (minimalUi && lineBeat?.right?.hat) ||
+    (minimalUi && lineBeat?.right?.name && lineBeat.right.name !== finalCharRight ? autoHatForName(effRightName) : finalRightHat);
+  const effThirdHat: StickHat =
+    (minimalUi && lineBeat?.third?.hat) ||
+    (minimalUi && lineBeat?.third?.name && lineBeat.third.name !== thirdLabel ? autoHatForName(effThirdName) : thirdHat !== "none" ? thirdHat : autoHatForName(effThirdName));
+  const effLeftCustomOutfitColor = (minimalUi && lineBeat?.left?.customOutfitColor) || activeAct?.leftCustomOutfitColor;
+  const effRightCustomOutfitColor = (minimalUi && lineBeat?.right?.customOutfitColor) || activeAct?.rightCustomOutfitColor;
+  const effThirdCustomOutfitColor = (minimalUi && lineBeat?.third?.customOutfitColor) || activeAct?.thirdCustomOutfitColor;
+  const effLeftCustomOutfitSvg = (minimalUi && lineBeat?.left?.customOutfitSvg) || activeAct?.leftCustomOutfitSvg;
+  const effRightCustomOutfitSvg = (minimalUi && lineBeat?.right?.customOutfitSvg) || activeAct?.rightCustomOutfitSvg;
+  const effThirdCustomOutfitSvg = (minimalUi && lineBeat?.third?.customOutfitSvg) || activeAct?.thirdCustomOutfitSvg;
+  const effLeftCustomHatSvg = (minimalUi && lineBeat?.left?.customHatSvg) || activeAct?.leftCustomHatSvg;
+  const effRightCustomHatSvg = (minimalUi && lineBeat?.right?.customHatSvg) || activeAct?.rightCustomHatSvg;
+  const effThirdCustomHatSvg = (minimalUi && lineBeat?.third?.customHatSvg) || activeAct?.thirdCustomHatSvg;
   const showRightInStory = !isSolo || Boolean(minimalUi && (rightVis > 0.01) && (lineBeat?.right?.name || prevLineBeat?.right?.name));
   const showThirdInStory = Boolean(minimalUi && (activeAct?.charThird || lineBeat?.third?.name) && thirdVis > 0.01);
   const thirdSpeak = Boolean(lineBeat?.third?.speak);
@@ -4441,17 +4651,49 @@ export const StickmanStage: React.FC<{
   if (lineBeat?.left?.mood) leftMood = lineBeat.left.mood;
   if (lineBeat?.right?.mood) rightMood = lineBeat.right.mood;
 
-  // Story mode: when a character is speaking and only set to "stand", upgrade to "explain" so speaker actively gestures while talking.
-  // Never allow stationary walk/run/travel in place unless travelDx or walking is genuinely translating them!
+  // Story mode: keep seated characters SEATED while speaking/listening unless the narration explicitly says they stand up!
+  // Walk back within the current act & same backdrop location so even already-generated scripts never stand up mid-conversation.
+  const STAND_UP_LINE_RE = /(đứng dậy|đứng lên|đứng phắt|bật dậy|vùng dậy|nhổm dậy|bước tới|bước ra|bước đi|bước vào|bước xuống|đi ra|đi vào|chạy|lao tới|lao ra|rời khỏi|ra khỏi|nhảy xuống|vội chạy|xông tới)/i;
+  const keepSeatedPoseIfContinuous = (
+    side: "left" | "right" | "third",
+    rawPose: StickPose | undefined,
+    isSpeaking: boolean,
+  ): StickPose | undefined => {
+    if (!minimalUi) return rawPose;
+    if (rawPose && rawPose !== "stand" && rawPose !== "explain") return rawPose;
+    const beats = activeAct?.lineBeats;
+    if (!Array.isArray(beats) || sceneLineIdx <= 0) return rawPose;
+    if (STAND_UP_LINE_RE.test(currentSpokenLine?.text ?? "")) return rawPose;
+    const curBg = curBackdropEntry?.scene;
+    const curName = lineBeat?.[side]?.name;
+    for (let li = sceneLineIdx - 1; li >= 0; li--) {
+      const gIdx = voice.lines.indexOf(sceneLines[li]);
+      const bg = gIdx >= 0 ? [...(backdrops ?? [])].reverse().find((b) => b.line <= gIdx)?.scene : undefined;
+      if (curBg && bg && (bg.set !== curBg.set || bg.seed !== curBg.seed || Boolean(bg.insert) !== Boolean(curBg.insert))) break;
+      const bSide = beats[li]?.[side];
+      if (!bSide || bSide.hidden) break;
+      if (curName && bSide.name && bSide.name !== curName) break;
+      const p = bSide.pose as StickPose | undefined;
+      if (p === "sit_floor" || p === "sit_floor_eat") return isSpeaking ? "sit_floor" : p;
+      if (p === "sit" || p === "sit_eat") return isSpeaking ? "sit" : p;
+      if (p === "sit_bed") return "sit_bed";
+      if (p === "dead_bed") return "dead_bed";
+      if (p === "lie_ground") return "lie_ground";
+      if (p && p !== "stand" && p !== "explain") break;
+      if (STAND_UP_LINE_RE.test(sceneLines[li]?.text ?? "")) break;
+    }
+    return rawPose;
+  };
   const stripStaticWalk = (p?: StickPose) => (minimalUi && (p === "walk" || p === "run") ? "stand" : p);
-  const rawLeftBeatPose = stripStaticWalk(lineBeat?.left?.pose);
-  const rawRightBeatPose = stripStaticWalk(lineBeat?.right?.pose);
+  const rawLeftBeatPose = keepSeatedPoseIfContinuous("left", stripStaticWalk(lineBeat?.left?.pose), leftSpeak);
+  const rawRightBeatPose = keepSeatedPoseIfContinuous("right", stripStaticWalk(lineBeat?.right?.pose), rightSpeak);
   const finalLeftPose: StickPose = leftWalking
     ? "walk"
     : (minimalUi && leftSpeak && (!rawLeftBeatPose || rawLeftBeatPose === "stand") ? "explain" : rawLeftBeatPose) ?? (minimalUi ? "stand" : isAfterAllSpeech && dynamicLeftPose === "explain" ? "wave" : dynamicLeftPose);
   const finalRightPose: StickPose = rightWalking
     ? "walk"
     : (minimalUi && rightSpeak && (!rawRightBeatPose || rawRightBeatPose === "stand") ? "explain" : rawRightBeatPose) ?? (minimalUi ? "stand" : isAfterAllSpeech && dynamicRightPose === "explain" ? "stand" : dynamicRightPose);
+  const finalThirdPose: StickPose = keepSeatedPoseIfContinuous("third", thirdPose, thirdSpeak) ?? thirdPose;
 
   const {width: stageW, height: stageH} = useVideoConfig();
   const isLandscapeStage = stageW > stageH;
@@ -4485,14 +4727,15 @@ export const StickmanStage: React.FC<{
     // story mode: cast closer to the centre and kept inside 10–90 % of the width, whatever the moves add up to
     const clampX = (x: number) => (minimalUi ? Math.min(lw * 0.9, Math.max(lw * 0.1, x)) : x);
     const moveGain = minimalUi ? 3.2 : 1.4; // story mode: steps you can actually see across a 1920 px stage
-    // Story mode: a lone character stands in the middle; two people who talk stand close together near the middle.
-    // "travel" lines: smooth realistic human walk speed (~145 px/s) across the picture, never walking in place or teleporting
-    const travelDx = (() => {
+    // Per-character travel translation: ONLY the character whose own pose is "travel" (and not hidden/rigged)
+    // walks across the floor — standing, sitting, or watching characters NEVER drift sideways like statues!
+    const travelDxFor = (side: "left" | "right"): number | null => {
       if (!minimalUi) return null;
       const beats = activeAct?.lineBeats ?? [];
-      const on = (i: number) =>
-        (beats[i] as any)?.left?.pose === "travel" ||
-        (beats[i] as any)?.right?.pose === "travel";
+      const on = (i: number) => {
+        const s = (beats[i] as any)?.[side];
+        return Boolean(s && !s.hidden && s.pose === "travel" && !s.lead);
+      };
       if (!on(sceneLineIdx)) return null;
       let a = sceneLineIdx;
       let b = sceneLineIdx;
@@ -4502,11 +4745,13 @@ export const StickmanStage: React.FC<{
       const t1 = sceneLines[b + 1]?.start ?? (sceneLines[b]?.end ?? t0 + 1) + 1.2;
       const dur = Math.max(0.5, t1 - t0);
       const p = Math.min(1, Math.max(0, (sec - t0) / dur));
-      const maxSpan = Math.min(1100, dur * 155);
+      const maxSpan = Math.min(920, dur * 145);
       const from = -maxSpan * 0.5;
       const to = maxSpan * 0.5;
       return from + (to - from) * p;
-    })();
+    };
+    const leftTravelDx = !leftRig ? travelDxFor("left") : null;
+    const rightTravelDx = !rightRig ? travelDxFor("right") : null;
     // at a shrine / altar on the right, shift cast slightly left unless praying over a left body or explicitly facing left toward a left grave/shrine
     const prayingOverBody =
       minimalUi &&
@@ -4518,10 +4763,11 @@ export const StickmanStage: React.FC<{
       ((lineBeat?.left?.face === "left" && (lineBeat?.left?.pose === "kneel_pray" || lineBeat?.left?.pose === "bow_respect")) ||
         (lineBeat?.right?.face === "left" && (lineBeat?.right?.pose === "kneel_pray" || lineBeat?.right?.pose === "bow_respect")));
     const prayDx = shot.prays && !prayingOverBody && !prayingLeft ? -210 : prayingLeft && isSolo && !showRightInStory ? -260 : 0;
-    // travelDx is added outside clampX: a traveller is allowed to leave the picture
-    const walkX = (base: number, other: number) => (travelDx === null ? other : base + travelDx);
+    // Translate ONLY along the character's facing direction (never moonwalk backwards!) and stay cleanly inside frame
+    const walkXFor = (dx: number | null, flipDir: boolean, base: number, other: number) =>
+      dx === null ? other : Math.min(lw - 160, Math.max(160, base + (flipDir ? -dx : dx)));
     // the bed stays at ONE place (also when the next act has the sleeper on the other side); everyone else stands beside it
-    const inBed = (c?: {pose?: string; hidden?: boolean}) => Boolean(c && !c.hidden && (c.pose === "lie_bed" || c.pose === "sit_bed"));
+    const inBed = (c?: {pose?: string; hidden?: boolean}) => Boolean(c && !c.hidden && (c.pose === "lie_bed" || c.pose === "sit_bed" || c.pose === "dead_bed"));
     const BED_X = 940;
     const leftInBed = minimalUi && inBed(lineBeat?.left);
     const rightInBed = minimalUi && inBed(lineBeat?.right);
@@ -4543,6 +4789,13 @@ export const StickmanStage: React.FC<{
         lineBeat?.right?.pose === "slap" ||
         lineBeat?.right?.pose === "punch" ||
         lineBeat?.right?.pose === "recoil_hit");
+    // Balanced cinematic composition: auto-center a lone visible character (whether left or right slot),
+    // and spread a 3-person trio cleanly across the 1920px frame instead of crowding one side!
+    const onlyLeftVisible = minimalUi && leftVis > 0.01 && (!showRightInStory || rightVis <= 0.01) && !showThirdInStory;
+    const onlyRightVisible = minimalUi && showRightInStory && rightVis > 0.01 && leftVis <= 0.01 && !showThirdInStory;
+    const trioVisible = minimalUi && leftVis > 0.01 && showRightInStory && rightVis > 0.01 && showThirdInStory;
+    const staticLeftBase = onlyLeftVisible ? 960 : trioVisible ? 640 : 770;
+    const staticRightBase = onlyRightVisible ? 960 : trioVisible ? 1280 : 1150;
     const wideLeftX =
       minimalUi && lineBeat?.left?.pose === "hanging"
         ? 1230
@@ -4551,9 +4804,11 @@ export const StickmanStage: React.FC<{
           : bedX(
               leftInBed,
               rightInBed,
-              walkX(
-                isSolo && !showRightInStory ? 960 : 770,
-                clampX((minimalUi ? (isSolo && !showRightInStory ? 960 : 770) : isSolo ? 460 : 295) + leftBeatX * moveGain + (shot.prays ? prayDx + 40 : 0)),
+              walkXFor(
+                leftTravelDx,
+                leftFaceFlip,
+                staticLeftBase,
+                clampX((minimalUi ? staticLeftBase : isSolo ? 460 : 295) + leftBeatX * moveGain + (shot.prays ? prayDx + 40 : 0)),
               ),
               430,
             );
@@ -4562,13 +4817,26 @@ export const StickmanStage: React.FC<{
         ? 1230
         : isCloseCombat
           ? 1095
-          : bedX(rightInBed, leftInBed, walkX(1150, clampX((minimalUi ? 1150 : 1625) + rightBeatX * moveGain + prayDx)), 1440);
+          : bedX(
+              rightInBed,
+              leftInBed,
+              walkXFor(
+                rightTravelDx,
+                rightFaceFlip,
+                staticRightBase,
+                clampX((minimalUi ? staticRightBase : 1625) + rightBeatX * moveGain + prayDx),
+              ),
+              1440,
+            );
+    // Keep 3rd character anchored to static layout (NEVER dragged along when left character walks!)
     const wideThirdX =
       minimalUi && lineBeat?.third?.pose === "hanging"
         ? 1230
         : minimalUi && lineBeat?.left?.pose === "lie_ground"
-          ? Math.max(150, wideLeftX - 510)
-          : Math.max(210, wideLeftX - 310);
+          ? Math.max(150, staticLeftBase - 510)
+          : trioVisible
+            ? 960
+            : Math.max(210, staticLeftBase - 310);
     // ── Actions over one line: a chase (victim IN FRONT) and going under water ──
     const lineT0 = sceneLines[sceneLineIdx]?.start ?? 0;
     const lineT1 = sceneLines[sceneLineIdx + 1]?.start ?? (sceneLines[sceneLineIdx]?.end ?? lineT0 + 1) + 1.2;
@@ -4582,7 +4850,7 @@ export const StickmanStage: React.FC<{
     const FALL_AT = 0.6;
     const act2 = (side: "left" | "right") => {
       const me = lineBeat?.[side];
-      if (leadSide && me && !me.hidden) {
+      if (leadSide && me && !me.hidden && (side === leadSide || me.pose === "travel")) {
         const isLead = side === leadSide;
         const x = isLead ? 640 + (stumbles ? 640 * Math.min(1, lineP / FALL_AT) : 860 * lineP) : 200 + 760 * lineP;
         const down = isLead && stumbles && lineP >= FALL_AT;
@@ -6325,6 +6593,9 @@ export const StickmanStage: React.FC<{
           {crowdKind && (
             <StickCrowd
               kind={crowdKind}
+              ageGroup={crowdAgeGroup}
+              era={activeBackdropScene?.era ?? (minimalUi ? "cu" : "nay")}
+              highland={isHighlandBackdropNow}
               count={(lineBeat as any)?.crowdCount ?? activeAct?.crowdCount ?? (minimalUi ? 6 : 12)}
               width={lw}
               floorY={floorY - 6}
@@ -6358,12 +6629,14 @@ export const StickmanStage: React.FC<{
           {/* Expressive Widescreen Main Cast on Left & Right Sides (Open Stage, Clean 2-Speaker Layout) */}
           <clipPath id="sink-left"><rect x={-400} y={-600} width={lw + 800} height={600 + (leftAct?.clipY ?? lh)} /></clipPath>
           <clipPath id="sink-right"><rect x={-400} y={-600} width={lw + 800} height={600 + (rightAct?.clipY ?? lh)} /></clipPath>
+          {leftVis > 0.01 && (
           <g clipPath={leftAct?.clipY != null ? "url(#sink-left)" : undefined}>
           <BlendStickman
             x={leftAct?.x ?? wideLeftX}
             y={leftAct?.y ?? (floorY - 6) + leftDepth * 46}
             scale={(minimalUi ? 1.75 : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth)}
             pose={leftAct ? leftAct.pose : leftRig ? "stand" : activeLeftPose}
+            walkDist={leftAct || leftTravelDx !== null || leftWalking ? ((leftAct?.flip ?? leftFaceFlip) ? -1 : 1) * (leftAct?.x ?? wideLeftX) : undefined}
             mood={leftMood}
             prop={wideLeftProp}
             hat={effLeftHat}
@@ -6392,18 +6665,23 @@ export const StickmanStage: React.FC<{
             moodFx={!minimalUi}
             opacity={leftVis}
             customPropSvg={effectiveLeftCustomPropSvg}
+            customOutfitColor={effLeftCustomOutfitColor}
+            customOutfitSvg={effLeftCustomOutfitSvg}
+            customHatSvg={effLeftCustomHatSvg}
             prevPose={prevLeftPose}
             blend={poseBlend}
           />
           </g>
+          )}
 
-          {showRightInStory && (
+          {showRightInStory && rightVis > 0.01 && (
             <g clipPath={rightAct?.clipY != null ? "url(#sink-right)" : undefined}>
             <BlendStickman
               x={rightAct?.x ?? wideRightX}
               y={rightAct?.y ?? (floorY - 6) + rightDepth * 46}
               scale={(minimalUi ? 1.75 : 1.38) * (1 + 0.2 * rightDepth)}
               pose={rightAct ? rightAct.pose : rightRig ? "stand" : activeRightPose}
+              walkDist={rightAct || rightTravelDx !== null || rightWalking ? ((rightAct?.flip ?? rightFaceFlip) ? -1 : 1) * (rightAct?.x ?? wideRightX) : undefined}
               mood={rightMood}
               prop={wideRightProp}
               hat={effRightHat}
@@ -6432,6 +6710,9 @@ export const StickmanStage: React.FC<{
             moodFx={!minimalUi}
             opacity={rightVis}
               customPropSvg={effectiveRightCustomPropSvg}
+              customOutfitColor={effRightCustomOutfitColor}
+              customOutfitSvg={effRightCustomOutfitSvg}
+              customHatSvg={effRightCustomHatSvg}
               prevPose={prevRightPose}
             blend={poseBlend}
           />
@@ -6504,13 +6785,13 @@ export const StickmanStage: React.FC<{
             })()
           )}
 
-          {showThirdInStory && (
-            // third person of the group: stands beside the left one, or suspended if pose === "hanging"
+          {showThirdInStory && thirdVis > 0.01 && (
+            // third person of the group: centered slightly behind when trio is visible, or beside left
             <BlendStickman
               x={wideThirdX}
-              y={floorY - 6}
-              scale={1.7}
-              pose={thirdSpeak && thirdPose === "stand" ? "explain" : thirdPose}
+              y={trioVisible ? floorY - 30 : floorY - 6}
+              scale={trioVisible ? 1.62 : 1.7}
+              pose={thirdSpeak && finalThirdPose === "stand" ? "explain" : finalThirdPose}
               mood={thirdMood}
               prop={thirdProp}
               hat={effThirdHat}
@@ -6531,6 +6812,9 @@ export const StickmanStage: React.FC<{
               storyLook
               moodFx={false}
               opacity={thirdVis}
+              customOutfitColor={effThirdCustomOutfitColor}
+              customOutfitSvg={effThirdCustomOutfitSvg}
+              customHatSvg={effThirdCustomHatSvg}
               prevPose={(prevLineBeat?.third?.pose as StickPose | undefined) ?? "stand"}
               blend={poseBlend}
             />
@@ -6677,7 +6961,19 @@ export const StickmanStage: React.FC<{
 
         {/* background crowd (behind everyone): era villagers standing still, only breathing / blinking */}
         {crowdKind && (
-          <StickCrowd kind={crowdKind} count={activeAct?.crowdCount ?? 9} width={W} floorY={FLOOR_Y} scale={1.5} frame={f} clear={[Math.min(leftX, rightX) - 60, Math.max(leftX, rightX) + 60]} eerie={minimalUi} />
+          <StickCrowd
+            kind={crowdKind}
+            ageGroup={crowdAgeGroup}
+            era={activeBackdropScene?.era ?? (minimalUi ? "cu" : "nay")}
+            highland={isHighlandBackdropNow}
+            count={(lineBeat as any)?.crowdCount ?? activeAct?.crowdCount ?? 9}
+            width={W}
+            floorY={FLOOR_Y}
+            scale={1.5}
+            frame={f}
+            clear={[Math.min(leftX, rightX) - 60, Math.max(leftX, rightX) + 60]}
+            eerie={minimalUi}
+          />
         )}
         {gathered && hasThirdChar ? null : setPieceNow && <SetPiece kind={setPieceNow} x={(leftX + rightX) / 2} y={FLOOR_Y} scale={1.45} frame={f} />}
         {/* Expressive 2D Comic Characters acting out the mini-story (1, 2, 3, or 4 Stickmen!) */}
@@ -6708,29 +7004,31 @@ export const StickmanStage: React.FC<{
           />
         )}
 
+        {!isInsertBackdrop && leftVis > 0.01 && (
         <BlendStickman
-          x={choreographedLeftX}
+          x={minimalUi && (!showRightInStory || rightVis <= 0.01) && !showThirdInStory ? Math.round(W / 2) : choreographedLeftX}
           y={(leftY) + leftDepth * 46}
           scale={(isSolo ? 1.62 : hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * leftDepth)}
           pose={leftRig ? "stand" : finalLeftPose}
+          walkDist={leftWalking ? (leftFaceFlip ? -1 : 1) * choreographedLeftX : undefined}
           mood={leftMood}
           prop={finalLeftProp}
-          hat={finalLeftHat}
-          hair={activeAct?.leftHair}
+          hat={effLeftHat}
+          hair={effLeftHair}
             flip={leftFaceFlip}
-            colorKey={finalCharLeft}
-            colorSlot={slotOf(finalCharLeft)}
+            colorKey={effLeftName}
+            colorSlot={slotOf(effLeftName)}
             view={leftFace.view}
             squash={leftFace.squash}
             customRig={leftRig}
-            age={activeAct?.leftAge}
-            gender={activeAct?.leftGender}
+            age={effLeftAge}
+            gender={effLeftGender}
           accessory={finalLeftAccessory}
-          outfit={finalLeftOutfit}
+          outfit={effLeftOutfit}
           talking={minimalUi ? leftSpeak : isVoiceSpeakingNow && (isSolo ? true : teoTurn)}
           color="#FFFFFF"
           accent="#FFD60A"
-          label={minimalUi ? undefined : finalCharLeft}
+          label={minimalUi ? undefined : effLeftName}
           bubble={minimalUi ? undefined : isAfterAllSpeech ? undefined : isSolo ? activeDialogue : bubble1}
           bubbleOpacity={bubbleFadeOpacity}
           bubbleLocalFrame={sentenceLocalFrame}
@@ -6741,34 +7039,39 @@ export const StickmanStage: React.FC<{
             moodFx={!minimalUi}
             opacity={leftVis}
           customPropSvg={effectiveLeftCustomPropSvg}
+          customOutfitColor={effLeftCustomOutfitColor}
+          customOutfitSvg={effLeftCustomOutfitSvg}
+          customHatSvg={effLeftCustomHatSvg}
           prevPose={prevLeftPose}
             blend={poseBlend}
           />
+        )}
 
-        {!isSolo && (
+        {!isInsertBackdrop && showRightInStory && rightVis > 0.01 && (
           <BlendStickman
-            x={choreographedRightX}
+            x={minimalUi && leftVis <= 0.01 && !showThirdInStory ? Math.round(W / 2) : choreographedRightX}
             y={(rightY) + rightDepth * 46}
             scale={(hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * rightDepth)}
             pose={rightRig ? "stand" : finalRightPose}
+            walkDist={rightWalking ? (rightFaceFlip ? -1 : 1) * choreographedRightX : undefined}
             mood={rightMood}
             prop={finalRightProp}
-            hat={finalRightHat}
-            hair={activeAct?.rightHair}
-            colorKey={finalCharRight}
-            colorSlot={slotOf(finalCharRight)}
+            hat={effRightHat}
+            hair={effRightHair}
+            colorKey={effRightName}
+            colorSlot={slotOf(effRightName)}
             view={rightFace.view}
             squash={rightFace.squash}
             customRig={rightRig}
-            age={activeAct?.rightAge}
-            gender={activeAct?.rightGender}
+            age={effRightAge}
+            gender={effRightGender}
             accessory={finalRightAccessory}
-            outfit={finalRightOutfit}
+            outfit={effRightOutfit}
             talking={minimalUi ? rightSpeak : isVoiceSpeakingNow && !teoTurn}
             color="#FFFFFF"
             accent="#30D5C8"
             flip={rightFaceFlip}
-            label={minimalUi ? undefined : finalCharRight}
+            label={minimalUi ? undefined : effRightName}
             bubble={minimalUi ? undefined : bubble2}
             bubbleOpacity={bubbleFadeOpacity}
             bubbleLocalFrame={sentenceLocalFrame}
@@ -6779,38 +7082,44 @@ export const StickmanStage: React.FC<{
             moodFx={!minimalUi}
             opacity={rightVis}
             customPropSvg={effectiveRightCustomPropSvg}
+            customOutfitColor={effRightCustomOutfitColor}
+            customOutfitSvg={effRightCustomOutfitSvg}
+            customHatSvg={effRightCustomHatSvg}
             prevPose={prevRightPose}
             blend={poseBlend}
           />
         )}
 
-        {hasThirdChar && (
+        {!isInsertBackdrop && (hasThirdChar || showThirdInStory) && thirdVis > 0.01 && (
           <Stickman
             x={thirdX}
             y={thirdY}
             scale={1.38}
-            pose={thirdPose}
+            pose={thirdSpeak && finalThirdPose === "stand" ? "explain" : finalThirdPose}
             mood={thirdMood}
             prop={thirdProp}
-            hat={thirdHat}
-            hair={activeAct?.thirdHair}
-            colorKey={thirdLabel}
-            colorSlot={slotOf(thirdLabel)}
+            hat={effThirdHat}
+            hair={effThirdHair}
+            colorKey={effThirdName}
+            colorSlot={slotOf(effThirdName)}
             view={gathered ? "front" : lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side"}
-            age={activeAct?.thirdAge}
-            gender={activeAct?.thirdGender}
-            outfit={activeAct?.thirdOutfit ?? (isInspectionMoment ? "uniform" : "hoodie")}
-            talking={minimalUi ? false : false}
+            age={effThirdAge}
+            gender={effThirdGender}
+            outfit={minimalUi ? effThirdOutfit : (activeAct?.thirdOutfit ?? (isInspectionMoment ? "uniform" : "hoodie"))}
+            talking={minimalUi ? thirdSpeak : false}
             color="#FFFFFF"
             accent="#A78BFA"
             flip={lineBeat?.third?.face !== "right"}
-            label={minimalUi ? undefined : thirdLabel}
+            label={minimalUi ? undefined : effThirdName}
             seed={3}
             swapFrames={swapFrames}
             eerie={minimalUi}
             storyLook
             moodFx={!minimalUi}
             opacity={thirdVis}
+            customOutfitColor={effThirdCustomOutfitColor}
+            customOutfitSvg={effThirdCustomOutfitSvg}
+            customHatSvg={effThirdCustomHatSvg}
           />
         )}
         {gathered && hasThirdChar && setPieceNow ? <SetPiece kind={setPieceNow} x={(leftX + rightX) / 2} y={FLOOR_Y} scale={1.45} frame={f} /> : null}

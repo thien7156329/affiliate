@@ -33,35 +33,260 @@ import {
 } from "./promptValidator.js";
 
 
-/** New Gemini video UI (2026-12): pick vertical 9:16 and the clip length in the composer menus. */
+/** New Gemini video UI (2026-12): pick vertical 9:16 and the clip length in the composer menus (VI + EN). */
 async function selectGeminiVideoOptions(page: any, seconds = 10): Promise<void> {
-  const pick = async (menuLabel: string, optionText: string) => {
+  const pick = async (menuLabels: string[], optionTexts: string[]) => {
     try {
-      const opened = await page.evaluate((l: string, want: string) => {
-        const bt = Array.from(document.querySelectorAll("button")).find((b) =>
-          (b.getAttribute("aria-label") || "").startsWith(l),
-        ) as HTMLElement | undefined;
+      const opened = await page.evaluate((labels: string[], wants: string[]) => {
+        const bt = Array.from(document.querySelectorAll("button")).find((b) => {
+          const aria = (b.getAttribute("aria-label") || "").toLowerCase();
+          const txt = (b.textContent || "").trim().toLowerCase();
+          return labels.some((l) => aria.startsWith(l) || txt.startsWith(l));
+        }) as HTMLElement | undefined;
         if (!bt) return "none";
-        if ((bt.getAttribute("aria-label") || "").includes(want)) return "already";
+        const cur = ((bt.getAttribute("aria-label") || "") + " " + (bt.textContent || "")).toLowerCase();
+        if (wants.some((w) => cur.includes(w))) return "already";
         bt.click();
         return "opened";
-      }, menuLabel, optionText);
+      }, menuLabels, optionTexts);
       if (opened !== "opened") return;
       await new Promise((r) => setTimeout(r, 700));
-      await page.evaluate((t: string) => {
+      await page.evaluate((wants: string[]) => {
         const it = Array.from(
           document.querySelectorAll('[role="menuitemradio"], [role="menuitem"], [role="option"]'),
-        ).find((e) => (e.textContent || "").includes(t)) as HTMLElement | undefined;
+        ).find((e) => {
+          const t = (e.textContent || "").toLowerCase();
+          return wants.some((w) => t.includes(w));
+        }) as HTMLElement | undefined;
         it?.click();
-      }, optionText);
+      }, optionTexts);
       await new Promise((r) => setTimeout(r, 500));
       await page.keyboard.press("Escape").catch(() => {});
     } catch (e: any) {
-      console.warn(`⚠️  [VeoAuto] Could not set "${menuLabel}": ${e?.message}`);
+      console.warn(`⚠️  [VeoAuto] Could not set "${menuLabels[0]}": ${e?.message}`);
     }
   };
-  await pick("Tỷ lệ khung hình", "9:16");
-  await pick("Thời lượng", `${seconds} giây`);
+  await pick(["tỷ lệ khung hình", "aspect ratio", "format"], ["9:16", "portrait", "dọc"]);
+  await pick(["thời lượng", "duration"], [`${seconds} giây`, `${seconds}s`, `${seconds} sec`]);
+}
+
+/**
+ * If Gemini opened the full-screen Image Editor overlay ("Describe | Restyle | Select | Resize | Erase" /
+ * "Describe your edit"), close it immediately so we never type a Veo prompt into the image editor.
+ */
+async function exitGeminiImageEditorIfOpen(page: any, logPrefix: string): Promise<boolean> {
+  const isEditorOpen = await page.evaluate(() => {
+    const bodyText = (document.body?.innerText || "").toLowerCase();
+    const hasEditorTabs =
+      bodyText.includes("restyle") &&
+      bodyText.includes("erase") &&
+      (bodyText.includes("describe your edit") || bodyText.includes("resize"));
+    if (hasEditorTabs) return true;
+    const inputs = Array.from(document.querySelectorAll('[contenteditable="true"], textarea, input'));
+    return inputs.some((el) =>
+      ((el.getAttribute("placeholder") || "") + " " + (el.getAttribute("aria-label") || "") + " " + (el.getAttribute("data-placeholder") || ""))
+        .toLowerCase()
+        .includes("describe your edit"),
+    );
+  });
+  if (!isEditorOpen) return false;
+  console.warn(`🧹 ${logPrefix} Phát hiện đang kẹt trong Image Editor ("Describe your edit") — đang thoát ra...`);
+  await page.evaluate(() => {
+    const btns = Array.from(document.querySelectorAll("button, [role='button']")) as HTMLElement[];
+    const backBtn = btns.find((b) => {
+      const r = b.getBoundingClientRect();
+      if (r.top > 100 || r.left > 120 || r.width === 0) return false;
+      const a = ((b.getAttribute("aria-label") || "") + " " + (b.textContent || "")).toLowerCase();
+      return a.includes("back") || a.includes("close") || a.includes("quay lại") || a.includes("đóng") || r.left < 80;
+    });
+    if (backBtn) backBtn.click();
+  });
+  await page.keyboard.press("Escape").catch(() => {});
+  await new Promise((r) => setTimeout(r, 1000));
+  return true;
+}
+
+/**
+ * Ensures Gemini Web composer is ACTUALLY in Video mode (not stuck in "Tạo hình ảnh" / "Images" mode).
+ * Uses verified 2026 Gemini Web DOM selectors:
+ *  - Image chip: button[aria-label*="Tạo hình ảnh" i] / text "image_create...close"
+ *  - "+" tools button: button with text "plus" or aria-label containing "chọn công cụ" / "tools"
+ *  - Video option inside "+" menu: [role="menuitemcheckbox"] with text "movie Tạo video" / "movie Create video"
+ */
+async function ensureGeminiVideoComposerMode(page: any, logPrefix: string): Promise<boolean> {
+  await exitGeminiImageEditorIfOpen(page, logPrefix);
+
+  const inspectComposer = async () => {
+    return await page.evaluate(() => {
+      const input =
+        document.querySelector('rich-textarea [contenteditable="true"]') ||
+        document.querySelector('[contenteditable="true"]') ||
+        document.querySelector("textarea");
+      const placeholder = (
+        input?.getAttribute("data-placeholder") ||
+        input?.getAttribute("aria-label") ||
+        input?.getAttribute("placeholder") ||
+        ""
+      ).toLowerCase();
+      const root =
+        input?.closest("form, input-area-v2, .input-area-container, .input-container") ||
+        document.body;
+      const btns = Array.from(root.querySelectorAll("button, [role='button']")) as HTMLElement[];
+
+      const hasImageChip = btns.some((b) => {
+        const a = (b.getAttribute("aria-label") || "").toLowerCase();
+        const t = (b.textContent || "").trim().toLowerCase();
+        return (
+          a.includes("tạo hình ảnh") ||
+          a.includes("create image") ||
+          a.includes("deselect image") ||
+          (t.includes("image_create") && t.includes("close"))
+        );
+      });
+
+      const hasVideoChip = btns.some((b) => {
+        const a = (b.getAttribute("aria-label") || "").toLowerCase();
+        const t = (b.textContent || "").trim().toLowerCase();
+        return (
+          a.includes("tạo video") ||
+          a.includes("create video") ||
+          a.includes("deselect video") ||
+          (t.includes("movie") && t.includes("close"))
+        );
+      });
+
+      const hasDurationBtn = btns.some((b) => {
+        const a = ((b.getAttribute("aria-label") || "") + " " + (b.textContent || "")).toLowerCase();
+        return a.includes("thời lượng") || a.includes("duration") || /\b(8|10)\s*(giây|s|sec)\b/.test(a);
+      });
+
+      const inImageMode =
+        hasImageChip ||
+        placeholder.includes("describe your image") ||
+        placeholder.includes("describe your edit") ||
+        placeholder.includes("mô tả hình ảnh");
+
+      const inVideoMode =
+        !inImageMode &&
+        (hasVideoChip || hasDurationBtn || placeholder.includes("video"));
+
+      return { inImageMode, inVideoMode, hasImageChip, hasVideoChip, hasDurationBtn, placeholder };
+    });
+  };
+
+  let state = await inspectComposer();
+  if (state.inVideoMode) {
+    return true;
+  }
+
+  // 1. If stuck in Image mode (`Bỏ chọn công cụ Tạo hình ảnh`), click that chip directly to deselect it
+  if (state.hasImageChip) {
+    console.log(`🧹 ${logPrefix} Composer đang dính chip Tạo hình ảnh ("${state.placeholder}") — đang bỏ chọn...`);
+    await page.evaluate(() => {
+      const input =
+        document.querySelector('rich-textarea [contenteditable="true"]') ||
+        document.querySelector('[contenteditable="true"]');
+      const root =
+        input?.closest("form, input-area-v2, .input-area-container, .input-container") ||
+        document.body;
+      const imgChip = Array.from(root.querySelectorAll("button, [role='button']")).find((b) => {
+        const a = (b.getAttribute("aria-label") || "").toLowerCase();
+        const t = (b.textContent || "").trim().toLowerCase();
+        return (
+          a.includes("tạo hình ảnh") ||
+          a.includes("create image") ||
+          a.includes("deselect image") ||
+          (t.includes("image_create") && t.includes("close"))
+        );
+      }) as HTMLElement | undefined;
+      imgChip?.click();
+    });
+    await new Promise((r) => setTimeout(r, 800));
+  }
+
+  // 2. Click the "+" button inside composer and select `[role="menuitemcheckbox"]` -> "movie Tạo video" / "Create video"
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const openedMenu = await page.evaluate(() => {
+      const input =
+        document.querySelector('rich-textarea [contenteditable="true"]') ||
+        document.querySelector('[contenteditable="true"]');
+      const root =
+        input?.closest("form, input-area-v2, .input-area-container, .input-container") ||
+        document.body;
+      const plusBtn = Array.from(root.querySelectorAll("button")).find((b) => {
+        const r = b.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return false;
+        const t = (b.textContent || "").trim().toLowerCase();
+        const a = (b.getAttribute("aria-label") || "").toLowerCase();
+        return (
+          t === "plus" ||
+          t === "add" ||
+          t === "+" ||
+          a.includes("chọn công cụ") ||
+          a.includes("công cụ") ||
+          a.includes("tools") ||
+          a.includes("input menu")
+        );
+      }) as HTMLElement | undefined;
+      if (plusBtn) {
+        plusBtn.click();
+        return true;
+      }
+      return false;
+    });
+
+    if (!openedMenu) {
+      console.warn(`⚠️  ${logPrefix} Không tìm thấy nút '+' mở trình đơn công cụ (lần ${attempt})`);
+      await new Promise((r) => setTimeout(r, 600));
+      continue;
+    }
+
+    await new Promise((r) => setTimeout(r, 900));
+
+    const clickedVideo = await page.evaluate(() => {
+      const items = Array.from(
+        document.querySelectorAll(
+          '[role="menuitemcheckbox"], [role="menuitemradio"], [role="menuitem"], [role="option"], .mat-mdc-menu-item',
+        ),
+      ) as HTMLElement[];
+      const match = items.find((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return false;
+        const txt = (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ").toLowerCase();
+        return (
+          txt.includes("tạo video") ||
+          txt.includes("create video") ||
+          txt.includes("generate video") ||
+          (txt.startsWith("movie") && txt.includes("video"))
+        );
+      });
+      if (match) {
+        match.click();
+        return (match.innerText || match.textContent || "").trim().replace(/\s+/g, " ");
+      }
+      return null;
+    });
+
+    if (clickedVideo) {
+      console.log(`✅ ${logPrefix} Đã chọn chế độ Video ("${clickedVideo}") từ menu '+'`);
+      await new Promise((r) => setTimeout(r, 1200));
+      await page.keyboard.press("Escape").catch(() => {});
+      await new Promise((r) => setTimeout(r, 400));
+      state = await inspectComposer();
+      if (state.inVideoMode) return true;
+    } else {
+      await page.keyboard.press("Escape").catch(() => {});
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+
+  state = await inspectComposer();
+  if (!state.inVideoMode) {
+    console.warn(
+      `⚠️  ${logPrefix} Chưa xác nhận được chế độ Video (placeholder="${state.placeholder}", inImageMode=${state.inImageMode})`,
+    );
+  }
+  return state.inVideoMode;
 }
 
 /**
@@ -262,6 +487,9 @@ export interface VeoResult {
   prompt: string;
   durationMs: number;
   connectionMode?: "remote" | "profile_copy";
+  creditsUsed?: number;
+  flowQuota?: any;
+  flowQuotaExceeded?: boolean;
 }
 
 /**
@@ -282,6 +510,31 @@ export const GEMINI_QUOTA_PHRASES = [
   "try again tomorrow",
   "thử lại vào ngày mai",
   "hết lượt",
+];
+
+/** Answers that mean "no video will come". Unknown wording used to wait for the full 7-minute timeout. */
+const GEMINI_VIDEO_REFUSAL_PHRASES = [
+  "không thể tạo video",
+  "i cannot generate video",
+  "i can't generate video",
+  "i can't make that type of video",
+  "i can't make videos",
+  "i cannot make videos",
+  "i cannot make that type of video",
+  "show minors in dangerous",
+  "compromising situations",
+  "can i help you with something else?",
+  "can't generate that video",
+  "cannot generate that video",
+  "policy guidelines",
+  "try describing another idea",
+  "không thể tạo nội dung",
+  "against our safety guidelines",
+  "vi phạm chính sách",
+  "third-party content",
+  "interests of third-party",
+  "having a hard time fulfilling",
+  "encountering an error",
 ];
 
 export async function generateVeoVideo(
@@ -652,6 +905,7 @@ export async function generateVeoVideo(
       'rich-textarea [contenteditable="true"], textarea, [contenteditable="true"]',
       { timeout: 30_000 },
     );
+    await ensureGeminiVideoComposerMode(page, "[VeoAuto]");
 
     // ── Upload file if provided ──────────────────────────────────────────────
     if (localImagePath && fs.existsSync(localImagePath)) {
@@ -808,6 +1062,8 @@ export async function generateVeoVideo(
     }
 
     // Set text in the contenteditable div via DOM injection to prevent typing/clear lag
+    // Guard against Gemini's Image Editor overlay or reverting to Image mode after upload
+    await ensureGeminiVideoComposerMode(page, "[VeoAuto]");
     await selectGeminiVideoOptions(page);
     console.log("✏️  [VeoAuto] Typing prompt via DOM...");
     const inputSelector =
@@ -2137,9 +2393,19 @@ export async function extractThreeKeyframes(
 export interface VeoUploadContext {
   hasSceneKeyframe?: boolean;
   hasPrevVideoFrame?: boolean;
+  /** How many previous-video frames are uploaded before the storyboard (default 1 when hasPrevVideoFrame). */
+  prevFrameCount?: number;
   totalUploaded?: number;
   /** 1-based upload position + character name of each character anchor frame (see generateSingleVeoSegment). */
   characterAnchors?: { image: number; name: string; part: number }[];
+}
+
+/** True when the scene text itself says it goes on from the previous shot ("shot as in Scene 7", "continuing from…"). */
+export function isContinuationScene(prompt: string): boolean {
+  const visual = String(prompt || "").split(/DUB_TIMELINE\s*:/i)[0];
+  return /\bseamless(?:ly)?\b[^.]{0,60}\bcontinu|\b(?:continu(?:e|es|ing|ation)|picks? up)\b[^.]{0,60}\bfrom\b[^.]{0,20}\b(?:previous|scene|last frame)|\bcontinuity from (?:the )?(?:previous|scene)|\b(?:framed|framing|shot|camera|angle)\b[^.]{0,50}\bas (?:in )?(?:the )?(?:scenes?|previous)\b/i.test(
+    visual,
+  );
 }
 
 export function buildVeoScenePrompt(
@@ -2186,65 +2452,69 @@ export function buildVeoScenePrompt(
   const sections: string[] = [];
   const hasStoryboard = Boolean(uploadContext?.hasSceneKeyframe);
   const hasPrevFrame = Boolean(uploadContext?.hasPrevVideoFrame);
+  const prevCount = hasPrevFrame ? Math.max(1, uploadContext?.prevFrameCount ?? 1) : 0;
+  const prevLabel = prevCount > 1 ? `Images 1-${prevCount}` : "Image 1";
+  const boardLabel = `Image ${prevCount + 1}`;
   const hasAnyUpload =
     (uploadContext?.totalUploaded ?? (hasStoryboard || hasPrevFrame ? 1 : 0)) >
     0;
 
-  // Clear, unambiguous directive teaching Veo 3 how to combine the 9:16 continuity frame + 2x3 sequential storyboard into ONE seamless 9:16 video
-  // while keeping the Scene Prompt as the supreme authority for cast, outfits, props, and plot!
+  // Concise, high-signal directive (kept tight so total prompt stays near Veo 3's ~250-word sweet spot)
   if (isReal) {
     sections.push(
       hasStoryboard && hasPrevFrame
-        ? "Using Image 1 (previous scene's 9:16 frame) for recurring character facial likeness & 9:16 vertical framing, follow Image 2 (the 2x3 sequential storyboard sheet: top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below for THIS scene's exact cast, outfits, props, setting, and chronological action beats to render ONE continuous borderless LIVE-ACTION 9:16 vertical cinema shot (no grid lines or split panels in the output video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
+        ? `Follow ${boardLabel} (2x3 rough key poses, Panel 1→6) as ONE unbroken borderless LIVE-ACTION 9:16 take, no cuts, calm film pace.`
         : hasStoryboard
-          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below to render ONE continuous borderless LIVE-ACTION 9:16 vertical cinema shot (no grid lines or split panels in the output video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
+          ? "Follow Image 1 (2x3 rough key poses, Panel 1→6) as ONE unbroken, borderless LIVE-ACTION 9:16 single-take cinema shot (no split grids, no cuts, calm film pace). Scene Prompt:"
           : hasAnyUpload
-            ? "Using the attached reference image for recurring character likeness & visual style while strictly obeying the Scene Prompt below for THIS scene's cast, outfits, props, and actions, render ONE continuous photorealistic LIVE-ACTION 9:16 vertical cinema shot:"
-            : "Render ONE continuous borderless photorealistic LIVE-ACTION 9:16 vertical cinema shot strictly following the Scene Prompt below:",
+            ? "Use the reference image for fictional character costume & style continuity in ONE unbroken borderless LIVE-ACTION 9:16 vertical cinema shot. Scene Prompt:"
+            : "Render ONE unbroken borderless LIVE-ACTION 9:16 vertical cinema shot. Scene Prompt:",
     );
   } else if (isStickman) {
     sections.push(
       hasStoryboard && hasPrevFrame
-        ? "Using Image 1 for recurring character continuity and following Image 2 (the 2x3 sequential storyboard sheet: Panel 1 → Panel 6) plus the Scene Prompt below for THIS scene's cast, outfits, props, setting, and timeline action, render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video (no grid lines in video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
+        ? `Follow ${boardLabel} (2x3 key poses, Panel 1→6) as ONE unbroken borderless 2D Chibi Stickman 9:16 single take (no split grids, no cuts).`
         : hasStoryboard
-          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (Panel 1 → Panel 6) and the Scene Prompt below to render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video (no grid lines or split panels in the output video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
+          ? "Follow Image 1 (2x3 key poses, Panel 1→6) as ONE unbroken borderless 2D Chibi Stickman 9:16 single take (no split grids, no cuts). Scene Prompt:"
           : hasAnyUpload
-            ? "Using the attached reference frame for style continuity while strictly following the Scene Prompt below for THIS scene's cast, outfits, props, and actions, render ONE continuous 2D Chibi Comic Marshmallow Stickman 9:16 vertical video:"
-            : "Render ONE continuous borderless 2D Chibi Comic Marshmallow Stickman 9:16 vertical video strictly following the Scene Prompt below:",
+            ? "Use the reference frame for style continuity in ONE unbroken borderless 2D Chibi Stickman 9:16 video. Scene Prompt:"
+            : "Render ONE unbroken borderless 2D Chibi Stickman 9:16 video. Scene Prompt:",
     );
   } else {
     sections.push(
       hasStoryboard && hasPrevFrame
-        ? "Using Image 1 (previous scene's 9:16 frame) for recurring character likeness & 9:16 vertical framing, follow Image 2 (the 2x3 sequential storyboard sheet: top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below for THIS scene's exact cast, outfits, props, setting, and chronological action beats to render ONE continuous borderless cinematic 3D 9:16 vertical shot (no grid lines or split panels in the video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
+        ? `Follow ${boardLabel} (2x3 rough key poses, Panel 1→6) as ONE unbroken borderless cinematic 3D 9:16 single take (no split grids, no cuts, calm pace).`
         : hasStoryboard
-          ? "Follow the sequential action beats in the attached 2x3 storyboard sheet chronologically (top-left Panel 1 = 0.0s start → bottom-right Panel 6 = end) and the Scene Prompt below to render ONE continuous borderless cinematic 3D 9:16 vertical shot (no grid lines or split panels in the video). The storyboard panels are only rough key poses, NOT separate shots: glide smoothly between them in ONE unbroken take with a single continuous, calm, unhurried camera move (normal film pace, never rushed) — no cuts, no jumps, no teleporting or popping characters, every character keeps one continuous path and the same look from first to last frame. Scene Prompt:"
+          ? "Follow Image 1 (2x3 rough key poses, Panel 1→6) as ONE unbroken borderless cinematic 3D 9:16 single take (no split grids, no cuts, calm pace). Scene Prompt:"
           : hasAnyUpload
-            ? "Using the attached reference image for recurring character likeness & visual style while strictly obeying the Scene Prompt below for THIS scene's cast, outfits, props, and actions, render ONE continuous high-fidelity cinematic 3D 9:16 vertical shot:"
-            : "Render ONE continuous borderless high-fidelity cinematic 3D 9:16 vertical shot strictly following the Scene Prompt below:",
+            ? "Use the reference image for fictional character costume & 3D style continuity in ONE unbroken borderless cinematic 3D 9:16 shot. Scene Prompt:"
+            : "Render ONE unbroken borderless cinematic 3D 9:16 shot. Scene Prompt:",
     );
   }
   const anchors = uploadContext?.characterAnchors || [];
   if (anchors.length) {
     sections.push(
-      "Character identity references: " +
-        anchors
-          .map((a) => `Image ${a.image} shows ${a.name} exactly as earlier in this film (Part ${a.part})`)
-          .join("; ") +
-        ". Each of these characters must keep exactly that face, fur colour, outfit, props and body size relative to the other characters for the whole clip — never a different animal, never bigger, never closer to the camera than the scene prompt says.",
+      "Character refs: " +
+        anchors.map((a) => `Image ${a.image} = ${a.name} (keep same face, outfit, size)`).join("; ") +
+        ".",
     );
   }
   if (hasPrevFrame) {
+    // Veo copies the previous frame (old sign text, old props, old angle) when told to start from it,
+    // so only a scene that really continues the previous shot may do that.
     sections.push(
-      "Continuity: this clip continues straight on from Image 1. Its first frame shows exactly what Image 1 shows — the same objects in the same places and the same count of dishes, trays and props — and nothing already present ever vanishes, multiplies, swaps or changes shape during the clip.",
+      isContinuationScene(prompt)
+        ? `Continuity: start seamlessly from Image ${prevCount} (end of the previous clip); keep its props and characters intact without popping or multiplying.`
+        : `${prevLabel} (earlier clip): faces, outfits and place look only. Camera, staging, props and written text come from ${hasStoryboard ? `${boardLabel} and ` : ""}the Scene Prompt.`,
     );
   }
-  const knownUploads = (hasPrevFrame ? 1 : 0) + (hasStoryboard ? 1 : 0) + anchors.length;
+  const knownUploads = prevCount + (hasStoryboard ? 1 : 0) + anchors.length;
   if ((uploadContext?.totalUploaded ?? 0) > knownUploads && knownUploads > 0) {
     sections.push(
-      "Reference priority: the frame from the previous video is the main reference for every recurring character's face, body proportions and outfit; any further attached images are original character/setting references, used only for details the earlier images do not show.",
+      "Priority: previous video frame wins for character appearance; extra images are secondary details only.",
     );
   }
-  sections.push(cleanPrompt);
+  sections.push(hasStoryboard && hasPrevFrame ? `Scene Prompt: ${cleanPrompt}` : cleanPrompt);
 
   // Only append standalone dialogue block if DUB_TIMELINE does NOT already embed the spoken lines
   const alreadyHasDubTimeline = /DUB_TIMELINE\s*:/i.test(cleanPrompt);
@@ -2260,19 +2530,13 @@ export function buildVeoScenePrompt(
     );
   }
 
-  // Concise, high-signal Single-Take Motion & Object Permanence Lock
+  // Short closing style lock (avoid bloating total prompt length past Veo's attention sweet spot)
   if (isReal) {
-    sections.push(
-      "Continuity & Object Permanence Lock: Single continuous camera take (no split grids). Every held prop, container, and garment stays 100% solid, intact, and naturally held from first to last frame without vanishing or morphing. Maintain steady 0.3s lead-in and lead-out motion beats for smooth scene transitions. Photorealistic live-action cinema (no 3D CGI, no cartoon).",
-    );
+    sections.push("Style Lock: Photorealistic live-action cinema (no 3D/cartoon, no split grids); props stay solid.");
   } else if (isStickman) {
-    sections.push(
-      "Continuity & Object Permanence Lock: Single continuous 2D cel-shaded take (no split grids). Bold black outlines, white round marshmallow heads, and all held cosplay props stay 100% solid and intact throughout the shot without vanishing.",
-    );
+    sections.push("Style Lock: 2D cel-shaded Chibi Stickman (no split grids); outlines and props stay solid.");
   } else {
-    sections.push(
-      "Continuity & Object Permanence Lock: Single continuous cinematic 3D camera take (no split grids). Realistic PBR textures and all held props/accessories stay 100% solid and naturally held from first to last frame without vanishing or morphing, with smooth lead-in/lead-out motion for seamless transitions.",
-    );
+    sections.push("Style Lock: Cinematic 3D CGI (no split grids); textures and props stay solid.");
   }
 
   return sections.join("\n\n");
@@ -2894,6 +3158,20 @@ async function runSingleVeoAutomation(
     const inputSelector =
       'rich-textarea [contenteditable="true"], textarea, [contenteditable="true"]';
     await page.waitForSelector(inputSelector, { timeout: 30_000 });
+    // Switch composer to Video mode BEFORE uploading reference images so Gemini never opens Image Editor
+    if (!(await ensureGeminiVideoComposerMode(page, `[VeoAuto-Tab ${index + 1}]`))) {
+      // The page is sometimes not ready yet: reload once before giving up.
+      await page
+        .reload({ waitUntil: "networkidle2", timeout: 30_000 })
+        .catch(() => {});
+      await page.waitForSelector(inputSelector, { timeout: 30_000 });
+      await new Promise((r) => setTimeout(r, 2500));
+      if (!(await ensureGeminiVideoComposerMode(page, `[VeoAuto-Tab ${index + 1}]`))) {
+        throw new Error(
+          "Không bật được chế độ Tạo video trên Gemini — đã dừng, chưa gửi prompt (không mất lượt)",
+        );
+      }
+    }
 
     // Upload image or video if provided
     const pathsToUpload: string[] = Array.isArray(localImagePath)
@@ -3113,6 +3391,12 @@ async function runSingleVeoAutomation(
 
     // Set text in the contenteditable div via DOM injection to prevent typing and focus conflicts between tabs
     const prevAppTyping = getFrontmostApp();
+    // Guard against Gemini's Image Editor overlay or reverting to Image mode after upload
+    if (!(await ensureGeminiVideoComposerMode(page, `[VeoAuto-Tab ${index + 1}]`))) {
+      throw new Error(
+        "Gemini rời khỏi chế độ Tạo video sau khi tải ảnh lên — đã dừng, chưa gửi prompt (không mất lượt)",
+      );
+    }
     await selectGeminiVideoOptions(page);
     console.log(`✏️  [VeoAuto-Tab ${index + 1}] Typing prompt via DOM...`);
     await page.evaluate(
@@ -3420,51 +3704,42 @@ async function runSingleVeoAutomation(
 
       // Early detection: If Gemini refused video generation due to policy or capability (check from 10s onwards)
       if (elapsed >= 10 && !found) {
-        const refusalText = await page
-          .evaluate(() => {
-            const els = Array.from(
-              document.querySelectorAll(
-                "message-content, .model-response, model-response, .response-container",
-              ),
-            );
-            for (const el of els) {
-              if (
-                el.closest(
-                  "user-query, .user-query, rich-textarea, input-area-v2, .input-area, .file-preview",
+        const answer: { kind: "quota" | "refusal"; text: string } | null = await page
+          .evaluate(
+            (quota: string[], refusals: string[]) => {
+              const els = Array.from(
+                document.querySelectorAll(
+                  "message-content, .model-response, model-response, .response-container",
+                ),
+              );
+              for (const el of els) {
+                if (
+                  el.closest(
+                    "user-query, .user-query, rich-textarea, input-area-v2, .input-area, .file-preview",
+                  )
                 )
-              )
-                continue;
-              const txt = (el.textContent || "").trim();
-              if (
-                txt.includes("Tôi không thể tạo video") ||
-                txt.includes("không thể tạo video") ||
-                txt.includes("I cannot generate video") ||
-                txt.includes("I can't generate video") ||
-                txt.includes("I can't make that type of video") ||
-                txt.includes("I can't make videos") ||
-                txt.includes("I cannot make videos") ||
-                txt.includes("I cannot make that type of video") ||
-                txt.includes("show minors in dangerous") ||
-                txt.includes("compromising situations") ||
-                txt.includes("Can I help you with something else?") ||
-                txt.includes("can't generate that video") ||
-                txt.includes("cannot generate that video") ||
-                txt.includes("video policy guidelines") ||
-                txt.includes("policy guidelines") ||
-                txt.includes("Try describing another idea") ||
-                txt.includes("không thể tạo nội dung") ||
-                txt.includes("against our safety guidelines") ||
-                txt.includes("vi phạm chính sách") ||
-                txt.includes("third-party content") ||
-                txt.includes("interests of third-party")
-              ) {
-                return txt.slice(0, 300);
+                  continue;
+                const txt = (el.textContent || "").trim();
+                const low = txt.toLowerCase().replace(/\u2019/g, "'");
+                if (quota.some((q) => low.includes(q)))
+                  return { kind: "quota" as const, text: txt.slice(0, 300) };
+                if (refusals.some((r) => low.includes(r)))
+                  return { kind: "refusal" as const, text: txt.slice(0, 300) };
               }
-            }
-            return null;
-          })
+              return null;
+            },
+            GEMINI_QUOTA_PHRASES,
+            GEMINI_VIDEO_REFUSAL_PHRASES,
+          )
           .catch(() => null);
 
+        if (answer?.kind === "quota") {
+          // "QUOTA:" keeps the caller from rewriting the prompt and rendering again.
+          throw new Error(
+            `QUOTA: Gemini hết lượt tạo video — "${answer.text}"`,
+          );
+        }
+        const refusalText = answer?.text;
         if (refusalText) {
           console.error(
             `❌ [VeoAuto-Tab ${index + 1}] Gemini refusal detected at ${elapsed}s: ${refusalText}`,
@@ -3953,6 +4228,10 @@ async function runSingleVeoAutomation(
 
     return { success: false, error: err.message, prompt, durationMs };
   } finally {
+    // The early returns (refusal, image instead of video) skip the cleanups above
+    try {
+      if (tabDownloadDir) fs.rmSync(tabDownloadDir, { recursive: true, force: true });
+    } catch {}
     if (localImagePath) {
       const pathsArr = Array.isArray(localImagePath)
         ? localImagePath
@@ -3989,6 +4268,11 @@ export async function generateSingleVeoSegment(
     visualStyle?: string;
     /** Recurring characters of this part + the earlier part whose video shows them best (mid-frame is uploaded). */
     characterAnchors?: { name: string; part: number }[];
+    renderMode?: string;
+    flowModel?: string;
+    aspectRatio?: string;
+    durationSeconds?: number;
+    flowVoiceRefPath?: string | null;
   },
 ): Promise<VeoResult> {
   const startTime = Date.now();
@@ -4312,6 +4596,12 @@ export async function generateSingleVeoSegment(
   console.log(
     `📸 [VeoAuto-Single] Part ${sceneIndex + 1} [PrevFrame: ${String(rawPrevOpt ?? includePrev)}, RefMode: ${refMode}] UPLOAD TỔNG CỘNG ${pathsToUpload.length} TẤM: [${pathsToUpload.map((p) => path.basename(p)).join(", ")}]`,
   );
+  // Clean up temporary anchor_part*.jpg copies after render completes
+  for (const a of anchorFrames) {
+    if (a.file && path.basename(a.file).startsWith("anchor_part")) {
+      tempFilesToClean.push(a.file);
+    }
+  }
   const uploadFilePath =
     pathsToUpload.length === 0
       ? null
@@ -4371,29 +4661,148 @@ export async function generateSingleVeoSegment(
       ownsBrowser = true;
     }
 
-    const finalPrompt = buildVeoScenePrompt(
-      prompt,
-      dialogue,
-      sceneIndex,
-      options?.visualStyle || "real",
-      {
-        hasSceneKeyframe,
-        hasPrevVideoFrame,
-        totalUploaded: pathsToUpload.length,
-        characterAnchors: anchorUploads,
-      },
-    );
-    console.log(
-      `🎬 [VeoAuto-Single] Running Veo generation for Part ${sceneIndex + 1}... ${dialogue ? `(Thoại: "${dialogue.slice(0, 50)}...")` : "(Không thoại)"}`,
-    );
-    const result = await runSingleVeoAutomation(
-      browser,
-      finalPrompt,
-      uploadFilePath,
-      sceneIndex,
-      productSlug,
-      outputDir,
-    );
+    let result: VeoResult;
+    if (options?.renderMode === "google_flow") {
+      // Google Flow (Ingredients to Video) works best with up to 3 clean single-frame images.
+      // Priority: 1) Previous rendered video end frames, 2) Character anchor frames from earlier videos,
+      // 3) Other earlier video frames. Only fall back to cropped Panel #1 of storyboard + original refs
+      // when no earlier video frames exist (e.g. Part 1 or independent scene), so original images never
+      // pull later parts away from the style/faces already established in rendered clips.
+      const flowUploads: string[] = [];
+      const addFlowImg = (p?: string | null) => {
+        if (p && fs.existsSync(p) && !flowUploads.includes(p) && flowUploads.length < 3) {
+          flowUploads.push(p);
+        }
+      };
+
+      for (const pf of prevVideoFrames) addFlowImg(pf);
+      const flowAnchorUploads: { image: number; name: string; part: number }[] = [];
+      for (const a of anchorFrames) {
+        const beforeLen = flowUploads.length;
+        addFlowImg(a.file);
+        if (flowUploads.length > beforeLen) {
+          flowAnchorUploads.push({ image: flowUploads.length, name: a.name, part: a.part });
+        }
+      }
+      for (const ef of extraLocalRefFrames) {
+        if (!ef.includes(`${path.sep}scenes${path.sep}`)) addFlowImg(ef);
+      }
+
+      if (flowUploads.length === 0) {
+        // Part 1 or independent scene without earlier video frames:
+        // Crop top-left panel (#1) of 2x3 storyboard sheet if present so Flow doesn't render a 6-panel grid.
+        if (refMode !== "none" && currentSceneImage && fs.existsSync(currentSceneImage)) {
+          let singlePanelPath = currentSceneImage;
+          try {
+            const croppedPath = path.join(
+              outputDir,
+              `flow_panel1_part${sceneIndex + 1}_${Date.now()}.jpg`,
+            );
+            execFileSync(
+              "ffmpeg",
+              [
+                "-y",
+                "-i",
+                currentSceneImage,
+                "-vf",
+                "crop=iw/3:ih/2:0:0",
+                "-q:v",
+                "2",
+                croppedPath,
+              ],
+              { stdio: "ignore", timeout: 15000 },
+            );
+            if (fs.existsSync(croppedPath) && fs.statSync(croppedPath).size > 5000) {
+              singlePanelPath = croppedPath;
+              tempFilesToClean.push(croppedPath);
+              console.log(
+                `✂️  [GoogleFlow-Single] Part ${sceneIndex + 1}: Đã cắt ô #1 từ storyboard 2x3 (${path.basename(croppedPath)})`,
+              );
+            }
+          } catch {}
+          addFlowImg(singlePanelPath);
+        }
+        // Fill remaining slots (up to 3) with original reference images on Part 1 / independent scene
+        for (const p of pathsToUpload) {
+          if (p === currentSceneImage) continue;
+          addFlowImg(p);
+        }
+      }
+
+      // Build clean Flow prompt without "2x3 storyboard sheet" wording (since Flow only receives single frames)
+      const flowPrompt = buildVeoScenePrompt(
+        prompt,
+        dialogue,
+        sceneIndex,
+        options?.visualStyle || "real",
+        {
+          hasSceneKeyframe: false,
+          hasPrevVideoFrame: prevVideoFrames.length > 0 && flowUploads.includes(prevVideoFrames[0]),
+          prevFrameCount: prevVideoFrames.filter((f) => flowUploads.includes(f)).length,
+          totalUploaded: flowUploads.length,
+          characterAnchors: flowAnchorUploads,
+        },
+      );
+
+      console.log(
+        `📸 [GoogleFlow-Single] Part ${sceneIndex + 1} chọn ${flowUploads.length} ảnh đơn (ưu tiên frame từ video trước): [${flowUploads.map((p) => path.basename(p)).join(", ")}]`,
+      );
+      const flowUploadArg =
+        flowUploads.length === 0 ? null : flowUploads.length === 1 ? flowUploads[0] : flowUploads;
+
+      console.log(
+        `🎬 [GoogleFlow-Single] Running Google Flow (${options?.flowModel || "veo-3.1-lite"}) for Part ${sceneIndex + 1}... ${dialogue ? `(Thoại: "${dialogue.slice(0, 50)}...")` : "(Không thoại)"}`,
+      );
+      const { runGoogleFlowAutomation } = await import("./googleFlowAutomation.js");
+      const flowRes = await runGoogleFlowAutomation({
+        browser,
+        prompt: flowPrompt,
+        uploadFilePath: flowUploadArg,
+        sceneIndex,
+        productSlug,
+        outputDir,
+        flowModel: (options?.flowModel as any) || "veo-3.1-lite",
+        aspectRatio: options?.aspectRatio || "9:16",
+        durationSeconds: options?.durationSeconds,
+        voiceRefPath: options?.flowVoiceRefPath || null,
+      });
+      result = {
+        success: flowRes.success,
+        localPath: flowRes.localPath,
+        videoUrl: flowRes.videoUrl,
+        error: flowRes.error,
+        prompt: flowRes.prompt || prompt,
+        durationMs: flowRes.durationMs,
+        creditsUsed: flowRes.creditsUsed,
+        flowQuota: flowRes.flowQuota,
+        flowQuotaExceeded: flowRes.flowQuotaExceeded,
+      };
+    } else {
+      const finalPrompt = buildVeoScenePrompt(
+        prompt,
+        dialogue,
+        sceneIndex,
+        options?.visualStyle || "real",
+        {
+          hasSceneKeyframe,
+          hasPrevVideoFrame,
+          prevFrameCount: prevVideoFrames.filter((f) => pathsToUpload.includes(f)).length,
+          totalUploaded: pathsToUpload.length,
+          characterAnchors: anchorUploads,
+        },
+      );
+      console.log(
+        `🎬 [VeoAuto-Single] Running Veo generation for Part ${sceneIndex + 1}... ${dialogue ? `(Thoại: "${dialogue.slice(0, 50)}...")` : "(Không thoại)"}`,
+      );
+      result = await runSingleVeoAutomation(
+        browser,
+        finalPrompt,
+        uploadFilePath,
+        sceneIndex,
+        productSlug,
+        outputDir,
+      );
+    }
 
     if (!result.success) {
       console.error(

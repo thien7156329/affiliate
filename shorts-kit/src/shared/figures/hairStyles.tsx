@@ -31,90 +31,170 @@ export const isExtraHair = (h: string): h is ExtraHair => (EXTRA_HAIR as string[
 
 type Ctx = {c: string; line: string; strand: string; side: boolean; hatOn: boolean};
 
-/** hair colour set: young women dark brown, men black, elders grey */
+/** hair colour set: warm storybook tones matching `#241A16` ink — young women warm espresso, men soft ink-black, elders luminous warm silver */
 export const hairColours = (grey: boolean, female: boolean) => {
-  const c = grey ? (female ? "#E5E7EB" : "#D1D5DB") : female ? "#2A1D17" : "#111827";
-  return {c, line: grey ? "#6B7280" : "#0B0F17", strand: grey ? "#B8BDC4" : female ? "#4A3A30" : "#2B3442"};
+  const c = grey ? (female ? "#EBE6DC" : "#DFDAD0") : female ? "#2E1F18" : "#1E1918";
+  return {c, line: grey ? "#4A4139" : "#241A16", strand: grey ? "#BCB3A4" : female ? "#543C30" : "#3E3633"};
 };
 
-const cap = (x: Ctx, d: string) => <path d={d} fill={x.c} stroke={x.line} strokeWidth={2.5} strokeLinejoin="round" />;
-// a neat cap combed back, hairline just above the brows
-const BACK_CAP = "M -42 -4 C -46 -52, 42 -56, 42 -4 Q 36 -26, 0 -32 Q -36 -26, -42 -4 Z";
+const cap = (x: Ctx, d: string) => <path d={d} fill={x.c} stroke={x.line} strokeWidth={2.6} strokeLinejoin="round" />;
+// Glossy arched storybook crown highlight ribbon + delicate cheek-framing wisps (inspired by chibi/storybook sheets!)
+const sheen = (x: Ctx, y = -35) => (
+  <path
+    d={`M -22 ${(y + 4).toFixed(1)} Q -6 ${(y - 4).toFixed(1)} 10 ${(y - 2).toFixed(1)} M 16 ${y.toFixed(1)} Q 25 ${(y + 3).toFixed(1)} 30 ${(y + 9).toFixed(1)}`}
+    fill="none"
+    stroke="#FFF6EA"
+    strokeWidth={2.4}
+    strokeLinecap="round"
+    opacity={x.c === "#EBE6DC" || x.c === "#DFDAD0" ? 0.38 : 0.22}
+  />
+);
+const cheekWisps = (x: Ctx) => (
+  <g>
+    <path d="M -41 -6 C -46 6, -42 18, -36 25 C -38 15, -38 5, -36 -5 Z" fill={x.c} stroke={x.line} strokeWidth={2} strokeLinejoin="round" />
+    <path d="M 41 -6 C 46 6, 42 18, 36 25 C 38 15, 38 5, 36 -5 Z" fill={x.c} stroke={x.line} strokeWidth={2} strokeLinejoin="round" />
+  </g>
+);
+// a sleek, naturally parted cap hugging the head contour cleanly (not overly tall/puffy!)
+const BACK_CAP = "M -42.5 2 C -45 -40, -22 -46.5, 1 -46.5 C 24 -46.5, 45 -38, 42.5 -3 Q 34 -21, 12 -26.5 Q 3 -22, -5 -27.5 Q -29 -23.5, -42.5 2 Z";
+// Layered fluffy storybook front bangs (parted softly with tapered locks — warm & expressive!)
+const FLUFFY_BANGS = "M -42.5 0 C -46 -44, -22 -50, 0 -50 C 24 -50, 46 -42, 42.5 -2 Q 37 -18, 28 -23 L 22 -14 Q 16 -24, 6 -27 L 0 -17 Q -6 -25, -14 -27 L -21 -15 Q -32 -20, -42.5 0 Z";
 
 /** Front / profile view: [behind the head, on the head]. */
 export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.ReactNode] => {
   switch (style) {
     case "pigtails": {
-      // a tail tied above each ear, falling to the shoulders, small red ties
+      // Fluffy storybook twin-tails tied with cute ribbons + layered bangs & cheek wisps (Image 8 Row 3 Col 2)
       const tail = (sd: number) => (
         <g key={sd}>
-          <path d={`M ${sd * 38} -20 C ${sd * 64} -14, ${sd * 64} 24, ${sd * 50} 50 Q ${sd * 44} 56 ${sd * 42} 48 C ${sd * 50} 22, ${sd * 50} -2, ${sd * 34} -12 Z`} fill={x.c} stroke={x.line} strokeWidth={2.6} strokeLinejoin="round" />
-          <circle cx={sd * 42} cy={-16} r={5.5} fill="#C0392B" stroke={x.line} strokeWidth={1.6} />
+          <path d={`M ${sd * 36} -22 C ${sd * 68} -16, ${sd * 68} 22, ${sd * 52} 50 Q ${sd * 44} 58 ${sd * 40} 48 C ${sd * 48} 24, ${sd * 48} -2, ${sd * 32} -12 Z`} fill={x.c} stroke={x.line} strokeWidth={2.6} strokeLinejoin="round" />
+          <path d={`M ${sd * 48} -8 C ${sd * 58} 10, ${sd * 56} 28, ${sd * 47} 44`} fill="none" stroke={x.strand} strokeWidth={1.8} strokeLinecap="round" />
+          {/* Cute ribbon bow */}
+          <path d={`M ${sd * 38} -18 L ${sd * 49} -26 L ${sd * 47} -14 Z M ${sd * 38} -18 L ${sd * 29} -26 L ${sd * 31} -14 Z`} fill="#D94854" stroke={x.line} strokeWidth={1.5} strokeLinejoin="round" />
+          <circle cx={sd * 39} cy={-18} r={3.6} fill="#F47280" stroke={x.line} strokeWidth={1.4} />
         </g>
       );
       return [
         <g key="b">{tail(-1)}{tail(1)}</g>,
-        <g key="t">{cap(x, "M -42 -4 C -46 -52, 42 -56, 43 -6 Q 34 -24, 8 -30 Q 0 -24, -8 -30 Q -34 -26, -42 -4 Z")}</g>,
+        <g key="t">
+          {cheekWisps(x)}
+          {cap(x, FLUFFY_BANGS)}
+          {sheen(x, -37)}
+        </g>,
       ];
     }
     case "bun_top":
+      // High messy-chic bun with decorative wooden hairpin & cheek-framing wisps (Image 6 right & Image 9 center!)
       return [
         null,
         <g key="t">
-          {!x.hatOn && <circle cx={0} cy={-54} r={15} fill={x.c} stroke={x.line} strokeWidth={2.5} />}
-          {cap(x, BACK_CAP)}
-          <path d="M -24 -38 Q -8 -46 0 -46 M 24 -38 Q 8 -46 0 -46" fill="none" stroke={x.strand} strokeWidth={2} strokeLinecap="round" />
+          {!x.hatOn && (
+            <g>
+              <path d="M -22 -48 L 22 -58" stroke="#6E442A" strokeWidth={3.2} strokeLinecap="round" />
+              <circle cx={24} cy={-58.5} r={3.2} fill="#C97B4B" stroke={x.line} strokeWidth={1.4} />
+              <ellipse cx={0} cy={-53} rx={17} ry={14.5} fill={x.c} stroke={x.line} strokeWidth={2.5} />
+              <path d="M -10 -56 Q 0 -62 10 -55 M -8 -48 Q 0 -45 9 -49" fill="none" stroke={x.strand} strokeWidth={1.8} strokeLinecap="round" />
+            </g>
+          )}
+          {cheekWisps(x)}
+          {cap(x, FLUFFY_BANGS)}
+          {sheen(x, -36)}
         </g>,
       ];
     case "bun_low":
       return [
-        x.side ? <circle key="b" cx={-40} cy={12} r={15} fill={x.c} stroke={x.line} strokeWidth={2.6} /> : null,
+        x.side ? (
+          <g key="b">
+            {/* Subtle wooden hairpin (trâm cài gỗ mộc Việt Nam) tucked diagonally through grandma's bun */}
+            <path d="M -52 -6 L -30 28" stroke="#5C3824" strokeWidth={3.4} strokeLinecap="round" />
+            <circle cx={-53} cy={-7} r={3.4} fill="#8C5230" stroke="#241A16" strokeWidth={1.6} />
+            {/* Sculpted coiled low chignon bun (búi tóc củ tỏi sau gáy) */}
+            <ellipse cx={-42} cy={12} rx={15} ry={16.5} fill={x.c} stroke={x.line} strokeWidth={2.6} />
+            <path d="M -51 6 Q -42 2 -34 10 M -49 16 Q -40 13 -33 20" fill="none" stroke={x.strand} strokeWidth={2} strokeLinecap="round" />
+            {/* Neat dark cloth hair-tie collar */}
+            <path d="M -33 1 Q -29 12 -33 23" fill="none" stroke="#3D2B22" strokeWidth={3.6} strokeLinecap="round" />
+          </g>
+        ) : null,
         <g key="t">
           {cap(x, BACK_CAP)}
+          {/* Delicate combed silver hair strands & soft crown sheen sweeping toward the nape */}
+          <path d="M -28 -32 Q -10 -40 14 -38" fill="none" stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round" opacity={0.34} />
+          <path d="M -32 -20 Q -12 -32 16 -32 M -37 -8 Q -21 -22 -6 -26 M 24 -34 Q 33 -25 37 -12" fill="none" stroke={x.strand} strokeWidth={1.7} strokeLinecap="round" />
         </g>,
       ];
     case "ponytail":
       return [
-        <path key="b" d="M -34 -30 C -62 -24, -64 16, -50 52 Q -44 58 -40 50 C -50 18, -46 -8, -28 -20 Z" fill={x.c} stroke={x.line} strokeWidth={2.6} strokeLinejoin="round" />,
+        <g key="b">
+          <path d="M -32 -30 C -64 -26, -68 14, -52 52 Q -44 60 -39 48 C -48 20, -44 -6, -26 -18 Z" fill={x.c} stroke={x.line} strokeWidth={2.6} strokeLinejoin="round" />
+          <path d="M -46 -12 C -56 8, -54 28, -46 44" fill="none" stroke={x.strand} strokeWidth={1.8} strokeLinecap="round" />
+        </g>,
         <g key="t">
-          {cap(x, "M -42 -4 C -46 -52, 42 -56, 43 -6 Q 34 -24, 8 -30 Q 0 -24, -8 -30 Q -34 -26, -42 -4 Z")}
-          <circle cx={-38} cy={-26} r={5} fill="#C0392B" stroke={x.line} strokeWidth={1.6} />
+          {cheekWisps(x)}
+          {cap(x, FLUFFY_BANGS)}
+          {sheen(x, -37)}
+          <path d="M -37 -26 L -47 -32 L -45 -21 Z" fill="#C9414B" stroke={x.line} strokeWidth={1.4} strokeLinejoin="round" />
+          <circle cx={-38} cy={-26} r={4.6} fill="#E0525E" stroke={x.line} strokeWidth={1.5} />
         </g>,
       ];
     case "braid":
+      // Thick glossy woven storybook braid + fluffy parted bangs & face-framing wisps (Image 7!)
       return [
         <g key="b">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <ellipse key={i} cx={-40 - i * 1.5} cy={2 + i * 15} rx={9 - i * 0.6} ry={9} fill={x.c} stroke={x.line} strokeWidth={2.2} />
-          ))}
-          <circle cx={-47} cy={76} r={4} fill="#C0392B" stroke={x.line} strokeWidth={1.4} />
+          {/* Soft loose back-hair cushion behind shoulders */}
+          <path d="M -44 -8 C -50 14, -52 38, -46 58 Q -38 62 -32 52 C -34 32, -34 10, -34 -6 Z" fill={x.c} stroke={x.line} strokeWidth={2.2} opacity={0.85} />
+          {/* Interlocking woven braid plaits */}
+          {[0, 1, 2, 3, 4].map((i) => {
+            const bx = -40 - i * 1.4;
+            const by = 4 + i * 14.5;
+            const r = 9.5 - i * 0.65;
+            return (
+              <g key={i}>
+                <ellipse cx={bx} cy={by} rx={r} ry={8.8} fill={x.c} stroke={x.line} strokeWidth={2.3} />
+                <path d={`M ${bx - r * 0.55} ${by - 3.5} Q ${bx} ${by + 2.5} ${bx + r * 0.55} ${by - 1.5}`} fill="none" stroke={x.strand} strokeWidth={1.7} strokeLinecap="round" />
+              </g>
+            );
+          })}
+          {/* Soft flared braid tassel + ribbon tie */}
+          <path d="M -48 74 C -54 84, -46 92, -42 86 C -41 80, -44 76, -48 74 Z" fill={x.c} stroke={x.line} strokeWidth={2} strokeLinejoin="round" />
+          <circle cx={-47} cy={74} r={4.2} fill="#C9414B" stroke={x.line} strokeWidth={1.4} />
         </g>,
-        <g key="t">{cap(x, "M -42 -4 C -46 -52, 42 -56, 43 -6 Q 34 -24, 8 -30 Q 0 -24, -8 -30 Q -34 -26, -42 -4 Z")}</g>,
+        <g key="t">
+          {cheekWisps(x)}
+          {cap(x, FLUFFY_BANGS)}
+          {sheen(x, -37)}
+        </g>,
       ];
     case "long":
-      // long hair past the shoulders with ends flicking outward, side parting + a fringe swept across the forehead
+      // Flowing glossy long storybook hair with feathered ends, soft side-swept bangs & crown sheen (Image 8 Row 4 Col 4!)
       return [
-        <path key="b" d="M -44 -20 C -54 10, -50 40, -60 62 C -52 67, -45 61, -40 67 C -36 64, -30 70, -20 72 L 20 72 C 30 70, 36 64, 40 67 C 45 61, 52 67, 60 62 C 50 40, 54 10, 44 -20 Q 0 -66 -44 -20 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
+        <g key="b">
+          <path d="M -44 -20 C -55 10, -52 40, -62 64 C -53 69, -45 62, -40 69 C -35 65, -28 71, -18 73 L 18 73 C 28 71, 35 65, 40 69 C 45 62, 53 69, 62 64 C 52 40, 55 10, 44 -20 Q 0 -64 -44 -20 Z" fill={x.c} stroke={x.line} strokeWidth={2.9} strokeLinejoin="round" />
+          <path d="M -48 16 Q -50 40 -52 58 M 48 16 Q 50 40 52 58" fill="none" stroke={x.strand} strokeWidth={1.9} strokeLinecap="round" />
+        </g>,
         <g key="t">
-          {cap(x, "M -45 4 C -50 -40, -30 -56, -10 -55 C 20 -57, 48 -40, 45 4 Q 43 -8 35 -13 C 20 -17, 2 -24, -8 -40 C -18 -26, -32 -16, -45 4 Z")}
-          <path d="M -6 -46 C 8 -36, 22 -26, 36 -20" fill="none" stroke={x.strand} strokeWidth={2.2} strokeLinecap="round" />
+          {cap(x, "M -44 6 C -49 -40, -28 -52, -8 -51 C 20 -53, 47 -38, 44 6 Q 41 -10 32 -16 L 26 -10 Q 16 -20, 4 -26 L -4 -17 Q -10 -28, -16 -36 C -24 -22, -35 -12, -44 6 Z")}
+          <path d="M -6 -43 C 8 -34, 22 -24, 34 -18" fill="none" stroke={x.strand} strokeWidth={2} strokeLinecap="round" />
+          {sheen(x, -38)}
         </g>,
       ];
     case "short_crop":
+      // Handsome layered storybook short hair with textured front bangs & neat sideburns (Image 6 left & Image 8 Row 1 Col 5!)
       return [
         null,
         <g key="t">
-          {cap(x, "M -41 -8 C -45 -52, 41 -56, 42 -8 Q 38 -22, 30 -26 Q 0 -32, -18 -30 L -22 -24 Q -34 -22, -41 -8 Z")}
-          <path d="M -18 -31 Q -15 -38 -11 -42" fill="none" stroke={x.strand} strokeWidth={2} strokeLinecap="round" />
+          {cap(x, "M -42 -2 C -46 -42, -24 -51, 0 -51 C 24 -51, 46 -40, 42 -4 L 38 -15 L 31 -12 Q 25 -22, 16 -26 L 11 -16 Q 4 -25, -4 -27 L -12 -16 Q -20 -25, -26 -24 L -32 -14 Q -38 -14, -42 -2 Z")}
+          <path d="M -16 -30 Q -12 -39 -6 -43 M 12 -30 Q 17 -38 23 -40" fill="none" stroke={x.strand} strokeWidth={1.9} strokeLinecap="round" />
+          {sheen(x, -38)}
         </g>,
       ];
     case "spiky":
-      // swept-up quiff: soft rounded volume at the front of the crown (young man)
+      // Dynamic tousled swept-up quiff with airy strands & glossy crown sheen (Image 8 Row 1 Col 3 & Row 3 Col 3!)
       return [
         null,
         <g key="t">
-          {cap(x, "M -41 -8 C -46 -38, -32 -52, -14 -54 C -10 -64, 6 -68, 12 -58 C 22 -68, 40 -60, 36 -46 C 46 -38, 46 -22, 42 -8 Q 34 -24, 0 -28 Q -30 -26, -41 -8 Z")}
-          <path d="M -6 -50 Q 4 -58 14 -54 M 16 -50 Q 26 -54 32 -46" fill="none" stroke={x.strand} strokeWidth={2.2} strokeLinecap="round" />
+          {cap(x, "M -42 -4 C -47 -38, -32 -50, -14 -52 C -10 -62, 6 -65, 13 -55 C 24 -64, 41 -56, 36 -43 C 46 -36, 46 -20, 42 -5 L 36 -16 L 28 -12 Q 20 -24, 10 -26 L 4 -15 Q -4 -25, -14 -26 L -22 -16 Q -34 -20, -42 -4 Z")}
+          <path d="M -6 -48 Q 4 -56 14 -51 M 16 -47 Q 26 -51 32 -43" fill="none" stroke={x.strand} strokeWidth={2} strokeLinecap="round" />
+          {sheen(x, -40)}
         </g>,
       ];
     case "topknot":
@@ -149,12 +229,13 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
         </g>,
       ];
     case "mai_ngo":
-      // rounded bob to the jaw + straight blunt bangs across the forehead
+      // Fluffy storybook bob with airy feathered bangs, cute inward cheek-curls & crown sheen (Image 9 & Image 10 Poppy!)
       return [
-        <path key="b" d="M -45 -14 C -50 4, -50 20, -44 28 L 44 28 C 50 20, 50 4, 45 -14 Q 0 -60 -45 -14 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
+        <path key="b" d="M -46 -12 C -53 6, -52 24, -44 32 Q -38 34 -34 29 L 34 29 Q 38 34 44 32 C 52 24, 53 6, 46 -12 Q 0 -56 -46 -12 Z" fill={x.c} stroke={x.line} strokeWidth={2.8} strokeLinejoin="round" />,
         <g key="t">
-          {cap(x, "M -44 4 C -50 -52, 46 -56, 44 4 L 40 4 L 38 -16 Q 0 -20 -38 -16 L -40 4 Z")}
-          <path d="M -24 -17 L -24 -28 M -8 -18 L -8 -30 M 8 -18 L 8 -30 M 24 -17 L 24 -28" fill="none" stroke={x.strand} strokeWidth={1.8} strokeLinecap="round" />
+          {cap(x, "M -44 6 C -50 -46, 46 -50, 44 6 L 39 8 L 36 -14 L 28 -18 L 22 -12 L 12 -19 L 4 -12 L -5 -19 L -14 -12 L -24 -18 L -34 -14 L -39 8 Z")}
+          <path d="M -22 -18 L -22 -28 M -6 -19 L -6 -30 M 10 -19 L 10 -30 M 24 -18 L 24 -28" fill="none" stroke={x.strand} strokeWidth={1.7} strokeLinecap="round" />
+          {sheen(x, -34)}
         </g>,
       ];
     case "space_buns":
@@ -163,35 +244,49 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
         <g key="t">
           {[-1, 1].map((sd) => (
             <g key={sd}>
-              <circle cx={sd * 26} cy={-46} r={12} fill={x.c} stroke={x.line} strokeWidth={2.4} />
-              <rect x={sd * 26 - 6} y={-37} width={12} height={4} rx={2} fill="#E11D48" />
+              <circle cx={sd * 26} cy={-46} r={12.5} fill={x.c} stroke={x.line} strokeWidth={2.4} />
+              <path d={`M ${sd * 20} -48 Q ${sd * 26} -53 ${sd * 32} -47`} fill="none" stroke={x.strand} strokeWidth={1.6} strokeLinecap="round" />
+              <rect x={sd * 26 - 6.5} y={-37} width={13} height={4.2} rx={2} fill="#E11D48" stroke={x.line} strokeWidth={1.2} />
             </g>
           ))}
-          {cap(x, "M -42 -4 C -46 -52, 42 -56, 43 -6 Q 34 -24, 8 -30 Q 0 -24, -8 -30 Q -34 -26, -42 -4 Z")}
+          {cheekWisps(x)}
+          {cap(x, FLUFFY_BANGS)}
+          {sheen(x, -36)}
         </g>,
       ];
     case "top_tuft":
       return [
         null,
         <g key="t">
-          {cap(x, "M -42 -4 C -46 -52, 42 -56, 43 -6 Q 34 -24, 8 -30 Q 0 -24, -8 -30 Q -34 -26, -42 -4 Z")}
+          {cheekWisps(x)}
+          {cap(x, FLUFFY_BANGS)}
+          {sheen(x, -36)}
           {/* little fountain of hair sprouting from a bow on the crown */}
-          <path d="M 0 -48 C -14 -56, -18 -66, -10 -70 C -6 -62, -2 -58, 0 -52 C 2 -58, 6 -64, 12 -70 C 18 -64, 14 -56, 0 -48 Z" fill={x.c} stroke={x.line} strokeWidth={2.2} strokeLinejoin="round" />
-          <path d="M -9 -50 L -1 -46 L -9 -42 Z M 9 -50 L 1 -46 L 9 -42 Z" fill="#E11D48" stroke={x.line} strokeWidth={1.4} strokeLinejoin="round" />
+          <path d="M 0 -47 C -14 -55, -18 -65, -10 -69 C -6 -61, -2 -57, 0 -51 C 2 -57, 6 -63, 12 -69 C 18 -63, 14 -55, 0 -47 Z" fill={x.c} stroke={x.line} strokeWidth={2.2} strokeLinejoin="round" />
+          <path d="M -9 -49 L -1 -45 L -9 -41 Z M 9 -49 L 1 -45 L 9 -41 Z" fill="#E11D48" stroke={x.line} strokeWidth={1.4} strokeLinejoin="round" />
         </g>,
       ];
     case "wavy_lob":
+      // Layered wavy shoulder-length storybook hair (Poppy / young woman — Image 8 Row 2 Col 4 & Image 10!)
       return [
-        <path key="b" d="M -46 -14 C -56 6, -52 28, -58 46 C -50 52, -43 44, -37 50 C -32 46, -28 46, -22 46 L 22 46 C 28 46, 32 46, 37 50 C 43 44, 50 52, 58 46 C 52 28, 56 6, 46 -14 Q 0 -64 -46 -14 Z" fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />,
+        <g key="b">
+          <path d="M -46 -14 C -57 6, -54 28, -60 46 C -51 52, -43 44, -37 50 C -32 46, -28 46, -22 46 L 22 46 C 28 46, 32 46, 37 50 C 43 44, 51 52, 60 46 C 54 28, 57 6, 46 -14 Q 0 -60 -46 -14 Z" fill={x.c} stroke={x.line} strokeWidth={2.8} strokeLinejoin="round" />
+          <path d="M -50 12 Q -52 28 -48 40 M 50 12 Q 52 28 48 40" fill="none" stroke={x.strand} strokeWidth={1.8} strokeLinecap="round" />
+        </g>,
         <g key="t">
-          {cap(x, "M 45 4 C 50 -40, 30 -57, 10 -56 C -20 -58, -50 -40, -45 4 Q -43 -10 -34 -15 C -20 -18, -4 -26, 8 -43 C 16 -28, 30 -16, 45 4 Z")}
-          <path d="M 4 -47 C -10 -38, -22 -28, -34 -22" fill="none" stroke={x.strand} strokeWidth={2.2} strokeLinecap="round" />
+          {cap(x, "M 44 6 C 49 -38, 28 -52, 8 -51 C -20 -53, -48 -38, -44 6 Q -41 -12 -32 -18 L -24 -14 Q -14 -24, -2 -29 L 6 -20 Q 12 -30, 18 -37 C 26 -24, 36 -12, 44 6 Z")}
+          <path d="M 4 -44 C -10 -35, -22 -26, -34 -20" fill="none" stroke={x.strand} strokeWidth={2} strokeLinecap="round" />
+          {sheen(x, -38)}
         </g>,
       ];
     case "tousled":
+      // Lively fluffy storybook boy/kid hair with wispy forehead curls & sheen (Image 9 bottom-center & Image 10!)
       return [
         null,
-        <g key="t">{cap(x, "M -42 -4 C -48 -40, -30 -56, -8 -56 C -2 -66, 12 -66, 12 -56 C 30 -56, 48 -42, 43 -4 L 38 -16 L 31 -11 L 26 -24 L 16 -17 L 10 -28 L 1 -19 L -8 -29 L -16 -19 L -24 -27 L -30 -15 L -37 -19 Z")}</g>,
+        <g key="t">
+          {cap(x, "M -43 -2 C -49 -38, -30 -53, -8 -53 C -2 -62, 12 -62, 12 -53 C 30 -53, 49 -40, 43 -2 L 38 -14 L 31 -9 L 25 -22 L 16 -14 L 9 -25 L 0 -15 L -9 -26 L -17 -15 L -25 -24 L -31 -13 L -38 -16 Z")}
+          {sheen(x, -39)}
+        </g>,
       ];
     case "headband_tail":
       return [
@@ -205,15 +300,53 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
         </g>,
       ];
     case "bald":
-      // only a thin fringe of hair over the ears
-      return [null, <g key="t">{cap(x, "M -43 4 Q -46 -14 -38 -22 Q -36 -8 -34 4 Z")}{cap(x, "M 43 4 Q 46 -14 38 -22 Q 36 -8 34 4 Z")}</g>];
+      // Dignified Vietnamese elder grandpa hair: smooth balding crown with soft layered silver tufts wrapping the temples & back of head
+      return [
+        null,
+        x.side ? (
+          <g key="t">
+            {/* Soft back-crown & temple silver hair framing the ear (3/4 profile facing +x) */}
+            <path
+              d="M -42 8 C -48 -4, -46 -22, -33 -30 C -25 -27, -23 -18, -28 -10 C -24 -6, -24 2, -29 6 C -33 10, -39 10, -42 8 Z"
+              fill={x.c}
+              stroke={x.line}
+              strokeWidth={2.4}
+              strokeLinejoin="round"
+            />
+            <path d="M -41 -14 Q -34 -18 -30 -10 M -42 -2 Q -36 -4 -31 2" fill="none" stroke={x.strand} strokeWidth={1.7} strokeLinecap="round" />
+            {/* Small far-temple silver wisp on +x edge */}
+            <path
+              d="M 41 -4 C 44 -14, 41 -23, 35 -26 C 33 -19, 34 -10, 36 -3 Z"
+              fill={x.c}
+              stroke={x.line}
+              strokeWidth={2.2}
+              strokeLinejoin="round"
+            />
+          </g>
+        ) : (
+          <g key="t">
+            {[-1, 1].map((sd) => (
+              <g key={sd}>
+                <path
+                  d={`M ${sd * 42} 7 C ${sd * 48} -4, ${sd * 46} -20, ${sd * 36} -26 C ${sd * 32} -18, ${sd * 33} -6, ${sd * 34} 5 C ${sd * 37} 9, ${sd * 40} 9, ${sd * 42} 7 Z`}
+                  fill={x.c}
+                  stroke={x.line}
+                  strokeWidth={2.4}
+                  strokeLinejoin="round"
+                />
+                <path d={`M ${sd * 42} -10 Q ${sd * 38} -12 ${sd * 36} -4`} fill="none" stroke={x.strand} strokeWidth={1.6} strokeLinecap="round" />
+              </g>
+            ))}
+          </g>
+        ),
+      ];
   }
 };
 
 /** Seen from behind: the whole back of the head. `toShoulder` = distance from the head centre to the shoulders. */
 export const hairBack = (style: ExtraHair, x: Ctx, toShoulder: number, ears: React.ReactNode): React.ReactNode => {
-  const shortNape = "M -44 4 C -48 -40, -24 -51, 0 -51 C 24 -51, 48 -40, 44 4 Q 42 22 32 30 Q 22 24 12 31 Q 0 26 -12 31 Q -22 24 -32 30 Q -42 22 -44 4 Z";
-  const combed = "M -44 2 C -48 -40, -24 -51, 0 -51 C 24 -51, 48 -40, 44 2 Q 40 24 0 28 Q -40 24 -44 2 Z";
+  const shortNape = "M -44 4 C -47 -36, -24 -46, 0 -46 C 24 -46, 47 -36, 44 4 Q 42 22 32 30 Q 22 24 12 31 Q 0 26 -12 31 Q -22 24 -32 30 Q -42 22 -44 4 Z";
+  const combed = "M -43 2 C -46 -36, -24 -46.5, 0 -46.5 C 24 -46.5, 46 -36, 43 2 Q 40 24 0 28 Q -40 24 -43 2 Z";
   const fill = (d: string) => <path d={d} fill={x.c} stroke={x.line} strokeWidth={3} strokeLinejoin="round" />;
   switch (style) {
     case "pigtails":
@@ -232,7 +365,18 @@ export const hairBack = (style: ExtraHair, x: Ctx, toShoulder: number, ears: Rea
     case "bun_top":
       return <>{ears}{fill(combed)}{!x.hatOn && <circle cx={0} cy={-54} r={15} fill={x.c} stroke={x.line} strokeWidth={2.6} />}</>;
     case "bun_low":
-      return <>{ears}{fill(combed)}<circle cx={0} cy={16} r={16} fill={x.c} stroke={x.line} strokeWidth={2.8} /></>;
+      return (
+        <>
+          {ears}
+          {fill(combed)}
+          <path d="M -30 -24 Q -14 -4 -6 10 M 0 -46 L 0 4 M 30 -24 Q 14 -4 6 10" fill="none" stroke={x.strand} strokeWidth={1.9} strokeLinecap="round" />
+          {/* Wooden hairpin & sculpted coiled low bun */}
+          <path d="M -24 22 L 24 8" stroke="#5C3824" strokeWidth={3.6} strokeLinecap="round" />
+          <circle cx={26} cy={7} r={3.5} fill="#8C5230" stroke="#241A16" strokeWidth={1.6} />
+          <ellipse cx={0} cy={16} rx={17} ry={15.5} fill={x.c} stroke={x.line} strokeWidth={2.8} />
+          <path d="M -10 12 Q 0 7 10 12 M -8 20 Q 0 17 8 20" fill="none" stroke={x.strand} strokeWidth={1.9} strokeLinecap="round" />
+        </>
+      );
     case "ponytail":
       return (
         <>
@@ -305,7 +449,26 @@ export const hairBack = (style: ExtraHair, x: Ctx, toShoulder: number, ears: Rea
         </>
       );
     case "bald":
-      return <>{ears}{fill("M -44 4 Q -40 22 0 26 Q 40 22 44 4 Q 30 14 0 15 Q -30 14 -44 4 Z")}</>;
+      // Natural back view of balding grandpa: smooth crown on top, soft gently arched silver hair wrapping the back & nape (convex top arch, never mask-like!)
+      return (
+        <>
+          {ears}
+          <path
+            d="M -42 -2 C -38 -18, -22 -24, 0 -22 C 22 -24, 38 -18, 42 -2 C 42 14, 34 29, 20 33 Q 0 36 -20 33 C -34 29, -42 14, -42 -2 Z"
+            fill={x.c}
+            stroke={x.line}
+            strokeWidth={2.6}
+            strokeLinejoin="round"
+          />
+          <path
+            d="M -28 -10 Q -24 10 -18 26 M -10 -14 Q -10 10 -8 29 M 10 -14 Q 10 10 8 29 M 28 -10 Q 24 10 18 26"
+            fill="none"
+            stroke={x.strand}
+            strokeWidth={1.7}
+            strokeLinecap="round"
+          />
+        </>
+      );
   }
 };
 

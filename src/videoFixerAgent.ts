@@ -4,7 +4,7 @@ import path from "path";
 import { exec, execSync } from "child_process";
 import { promisify } from "util";
 import { callAgy } from "./agyClient.js";
-import { getValidatorModel, GEMINI_NEON_MODEL, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL } from "./aiModelConfig.js";
+import { getValidatorModel, GEMINI_FALLBACK_CHAIN } from "./aiModelConfig.js";
 
 const execAsync = promisify(exec);
 
@@ -165,11 +165,11 @@ function analyzeMotionAndAudioTimeline(videoPath: string, duration: number, hasA
 }
 
 /**
- * AI Agent Argon 4.0 (gemini-4-argon-low) Multimodal Video Fixer
+ * AI Agent (Gemini, see GEMINI_FALLBACK_CHAIN) Multimodal Video Fixer
  * Analyzes the active video part (keyframes + motion profile + audio RMS + user instructions)
  * and executes direct FFmpeg post-processing to fix the video and replace the active version.
  */
-export async function runArgonVideoFixerAgent(params: {
+export async function runVideoFixerAgent(params: {
   downloadsDir: string;
   activeJobFolder: string;
   partNum: number;
@@ -213,9 +213,9 @@ export async function runArgonVideoFixerAgent(params: {
     info.hasAudio
   );
 
-  // Extract a 16-frame visual contact sheet (every ~0.5s) so Argon 4.0 can pinpoint exact faulty seconds
+  // Extract a 16-frame visual contact sheet (every ~0.5s) so the AI can pinpoint exact faulty seconds
   const ffmpeg = getFfmpegBinary();
-  const contactSheetPath = path.join(downloadsDir, `.argon_inspect_part${partNum}.jpg`);
+  const contactSheetPath = path.join(downloadsDir, `.aifix_inspect_part${partNum}.jpg`);
   try {
     const fpsVal = Math.max(0.5, 16 / Math.max(1, info.duration)).toFixed(3);
     execSync(
@@ -229,10 +229,10 @@ export async function runArgonVideoFixerAgent(params: {
   const shortId = Math.random().toString(36).substring(2, 8);
   const newVersionFilename = `${basePrefix}_part${partNum}_ai${shortId}.mp4`;
   const newVersionPath = path.join(downloadsDir, newVersionFilename);
-  const reportJsonPath = path.join(downloadsDir, `.argon_report_${shortId}.json`);
+  const reportJsonPath = path.join(downloadsDir, `.aifix_report_${shortId}.json`);
 
-  const model = getValidatorModel(); // Defaults to gemini-4-argon-low per AGENTS.md
-  console.log(`🤖 [ArgonVideoFixer] Launching AI Agent (${model}) to inspect Part ${partNum}, detect faulty segment & plan Veo 3 splice -> ${newVersionFilename}...`);
+  const model = getValidatorModel();
+  console.log(`🤖 [VideoFixer] Launching AI Agent (${model}) to inspect Part ${partNum}, detect faulty segment & plan Veo 3 splice -> ${newVersionFilename}...`);
 
   const systemPrompt = `Bạn là AI Video Director & Defect Repair Agent (${model}).
 NHIỆM VỤ CỦA BẠN:
@@ -305,7 +305,7 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
 
   try {
     const projectRootDir = path.resolve(__dirname, "..");
-    const candidateModels = [model, GEMINI_NEON_MODEL, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL].filter(
+    const candidateModels = [model, ...GEMINI_FALLBACK_CHAIN].filter(
       (m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx
     );
     let rawResp = "";
@@ -323,7 +323,7 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
         if (rawResp || existsSync(reportJsonPath)) break;
       } catch (candErr: any) {
         lastAiErr = candErr;
-        console.warn(`⚠️ [ArgonVideoFixer] Model ${cand} failed (${candErr.message}), trying next fallback...`);
+        console.warn(`⚠️ [VideoFixer] Model ${cand} failed (${candErr.message}), trying next fallback...`);
       }
     }
     if (!rawResp && !existsSync(reportJsonPath) && lastAiErr) {
@@ -350,7 +350,7 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
       } catch {}
     }
   } catch (aiErr: any) {
-    console.warn(`⚠️ [ArgonVideoFixer] AI analysis fallback (${aiErr.message}), using smart defect heuristic...`);
+    console.warn(`⚠️ [VideoFixer] AI analysis fallback (${aiErr.message}), using smart defect heuristic...`);
   }
 
   // Decide source video based on plan.use_original_backup
@@ -361,12 +361,12 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
   const activeSourceInfo = sourceVideoPath === backupPath ? origInfo : info;
   const maxDur = activeSourceInfo.duration;
 
-  // Check if Autonomous Argon 4.0 Agent already created newVersionPath directly via run_command
+  // Check if the autonomous agent already created newVersionPath directly via run_command
   let agentCreatedDirectly = existsSync(newVersionPath) && probeVideoInfo(newVersionPath).duration >= 0.3;
 
   // ── VEO 3 PARTIAL RE-RENDER & SEAMLESS SPLICE ENGINE ──────────────────────────
   if (!agentCreatedDirectly && plan.fix_mode !== "ffmpeg_only") {
-    const anchorFramePath = path.join(downloadsDir, `.argon_anchor_part${partNum}_${shortId}.jpg`);
+    const anchorFramePath = path.join(downloadsDir, `.aifix_anchor_part${partNum}_${shortId}.jpg`);
     try {
       const goodPrefixEndSec = Math.max(0, Math.min(maxDur - 1.2, Number(plan.good_prefix_end_sec) || 0));
       const rawSuffixStart =
@@ -387,7 +387,7 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
           `"${ffmpeg}" -y -ss ${extractAt} -i "${sourceVideoPath}" -frames:v 1 -q:v 2 -update 1 "${anchorFramePath}" 2>/dev/null`,
           { stdio: "ignore", timeout: 10000 }
         );
-        console.log(`📸 [ArgonVideoFixer] Extracted good-prefix anchor frame at ${extractAt}s -> ${path.basename(anchorFramePath)}`);
+        console.log(`📸 [VideoFixer] Extracted good-prefix anchor frame at ${extractAt}s -> ${path.basename(anchorFramePath)}`);
       } else if (existsSync(scenePng)) {
         await fs.copyFile(scenePng, anchorFramePath);
       } else if (existsSync(sceneJpg)) {
@@ -419,7 +419,7 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
       const { withWorldStyle } = await import("./worldStyles.js");
       const { generateSingleVeoSegment } = await import("./veoAutomation.js");
 
-      console.log(`🎬 [ArgonVideoFixer] Calling Veo 3 to render replacement segment for Part ${partNum} (good_prefix: 0 -> ${goodPrefixEndSec.toFixed(2)}s)...`);
+      console.log(`🎬 [VideoFixer] Calling Veo 3 to render replacement segment for Part ${partNum} (good_prefix: 0 -> ${goodPrefixEndSec.toFixed(2)}s)...`);
       const veoRes = await generateSingleVeoSegment(
         withWorldStyle(replacementPrompt, (worldStyle || "auto") as any),
         partNum - 1,
@@ -439,7 +439,7 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
       if (veoRes.success && veoRes.localPath && existsSync(veoRes.localPath)) {
         const veoClipPath = veoRes.localPath;
         const veoInfo = probeVideoInfo(veoClipPath);
-        const tempSplicePath = path.join(downloadsDir, `temp_argon_splice_${Date.now()}.mp4`);
+        const tempSplicePath = path.join(downloadsDir, `temp_aifix_splice_${Date.now()}.mp4`);
         const fadeDur = 0.20;
 
         if (goodPrefixEndSec >= 0.45 && veoInfo.duration >= 1.5) {
@@ -484,10 +484,10 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
 
           const mapArgs = bothHaveAudio ? `-map "[outv]" -map "[outa]" -c:a aac -b:a 192k -ar 48000` : `-map "[outv]" -an`;
           const spliceCmd = `"${ffmpeg}" -y -i "${sourceVideoPath}" -i "${veoClipPath}" -filter_complex "${filterComplex}" ${mapArgs} -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p -r 60 -movflags +faststart "${tempSplicePath}"`;
-          console.log(`✂️ [ArgonVideoFixer] Splicing good prefix (0 -> ${goodPrefixEndSec.toFixed(2)}s) + new Veo 3 segment (${veoKeepDur.toFixed(2)}s)...`);
+          console.log(`✂️ [VideoFixer] Splicing good prefix (0 -> ${goodPrefixEndSec.toFixed(2)}s) + new Veo 3 segment (${veoKeepDur.toFixed(2)}s)...`);
           await execAsync(spliceCmd, { timeout: 120_000 });
           await fs.rename(tempSplicePath, newVersionPath);
-          plan.analysis = `AI Argon 4.0 đã kiểm tra khung hình: giữ lại đoạn chuẩn đầu tiên (0.00s → ${goodPrefixEndSec.toFixed(2)}s), cắt bỏ đoạn lỗi phía sau, trích xuất frame mốc tại ${goodPrefixEndSec.toFixed(2)}s để gọi Veo 3 render đoạn mới (${veoKeepDur.toFixed(2)}s) và ghép nối mượt 60 FPS vào vị trí lỗi.`;
+          plan.analysis = `AI Gemini đã kiểm tra khung hình: giữ lại đoạn chuẩn đầu tiên (0.00s → ${goodPrefixEndSec.toFixed(2)}s), cắt bỏ đoạn lỗi phía sau, trích xuất frame mốc tại ${goodPrefixEndSec.toFixed(2)}s để gọi Veo 3 render đoạn mới (${veoKeepDur.toFixed(2)}s) và ghép nối mượt 60 FPS vào vị trí lỗi.`;
         } else if (goodSuffixStartSec && goodSuffixStartSec < maxDur - 0.5 && veoInfo.duration >= 1.5) {
           // Faulty beginning, good suffix: splice [New Veo 3 Clip] + [Good Suffix]
           const veoKeepDur = Math.min(veoInfo.duration, goodSuffixStartSec + fadeDur);
@@ -507,12 +507,12 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
           const spliceCmd = `"${ffmpeg}" -y -i "${veoClipPath}" -i "${sourceVideoPath}" -filter_complex "${filterComplex}" ${mapArgs} -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p -r 60 -movflags +faststart "${tempSplicePath}"`;
           await execAsync(spliceCmd, { timeout: 120_000 });
           await fs.rename(tempSplicePath, newVersionPath);
-          plan.analysis = `AI Argon 4.0 đã cắt bỏ đoạn đầu bị lỗi (0.00s → ${goodSuffixStartSec.toFixed(2)}s), gọi Veo 3 render mới và ghép nối mượt 60 FPS với đoạn cuối chuẩn (${goodSuffixStartSec.toFixed(2)}s → ${maxDur.toFixed(2)}s).`;
+          plan.analysis = `AI Gemini đã cắt bỏ đoạn đầu bị lỗi (0.00s → ${goodSuffixStartSec.toFixed(2)}s), gọi Veo 3 render mới và ghép nối mượt 60 FPS với đoạn cuối chuẩn (${goodSuffixStartSec.toFixed(2)}s → ${maxDur.toFixed(2)}s).`;
         } else {
           // Entire segment re-rendered by Veo 3
           await fs.rename(veoClipPath, newVersionPath);
           if (!plan.analysis || plan.analysis.startsWith("Đã kiểm tra")) {
-            plan.analysis = `AI Argon 4.0 đã phát hiện lỗi xuyên suốt cảnh, tự động tối ưu Prompt và gọi Veo 3 render lại bản mới hoàn chỉnh (${veoInfo.duration.toFixed(2)}s).`;
+            plan.analysis = `AI Gemini đã phát hiện lỗi xuyên suốt cảnh, tự động tối ưu Prompt và gọi Veo 3 render lại bản mới hoàn chỉnh (${veoInfo.duration.toFixed(2)}s).`;
           }
         }
 
@@ -533,7 +533,7 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
         agentCreatedDirectly = existsSync(newVersionPath) && probeVideoInfo(newVersionPath).duration >= 0.3;
       }
     } catch (veoErr: any) {
-      console.warn(`⚠️ [ArgonVideoFixer] Veo 3 splice fallback to FFmpeg (${veoErr.message})`);
+      console.warn(`⚠️ [VideoFixer] Veo 3 splice fallback to FFmpeg (${veoErr.message})`);
     } finally {
       if (existsSync(anchorFramePath)) {
         await fs.unlink(anchorFramePath).catch(() => {});
@@ -542,7 +542,7 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
   }
 
   if (agentCreatedDirectly) {
-    console.log(`🎯 [ArgonVideoFixer] Completed Veo 3 splice / direct generation: ${newVersionFilename}`);
+    console.log(`🎯 [VideoFixer] Completed Veo 3 splice / direct generation: ${newVersionFilename}`);
   } else {
     // If AI returned a default untouched plan without running run_command, enrich plan from userInstruction so we NEVER output an unedited copy
     const isUnchangedDefault =
@@ -581,20 +581,20 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
     const targetFps = plan.interpolate_60fps !== false ? 60 : 30;
 
     // Build FFmpeg filter_complex
-    const tempFixedPath = path.join(downloadsDir, `temp_argon_fix_${Date.now()}.mp4`);
+    const tempFixedPath = path.join(downloadsDir, `temp_aifix_fix_${Date.now()}.mp4`);
     let customFilterSucceeded = false;
 
     if (plan.custom_filter_complex && String(plan.custom_filter_complex).trim()) {
       try {
         const customCmd = `"${ffmpeg}" -y -i "${sourceVideoPath}" -filter_complex "${plan.custom_filter_complex}" -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p -r ${targetFps} -movflags +faststart "${tempFixedPath}"`;
-        console.log(`🛠️ [ArgonVideoFixer] Running AI custom_filter_complex for Part ${partNum}...`);
+        console.log(`🛠️ [VideoFixer] Running AI custom_filter_complex for Part ${partNum}...`);
         await execAsync(customCmd, { timeout: 120_000 });
         if (existsSync(tempFixedPath) && probeVideoInfo(tempFixedPath).duration >= 0.3) {
           await fs.rename(tempFixedPath, newVersionPath);
           customFilterSucceeded = true;
         }
       } catch (custErr: any) {
-        console.warn(`⚠️ [ArgonVideoFixer] custom_filter_complex failed (${custErr.message}), falling back to structured filter builder...`);
+        console.warn(`⚠️ [VideoFixer] custom_filter_complex failed (${custErr.message}), falling back to structured filter builder...`);
       }
     }
 
@@ -693,7 +693,7 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
       const mapArgs = hasOutputAudio ? `-map "[outv]" -map "[outa]" -c:a aac -b:a 192k -ar 48000` : `-map "[outv]" -an`;
       const cmd = `"${ffmpeg}" -y -i "${sourceVideoPath}" -filter_complex "${fullFilterComplex}" ${mapArgs} -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p -r ${targetFps} -movflags +faststart "${tempFixedPath}"`;
 
-      console.log(`🛠️ [ArgonVideoFixer] Running fallback FFmpeg repair pipeline for Part ${partNum}...`);
+      console.log(`🛠️ [VideoFixer] Running fallback FFmpeg repair pipeline for Part ${partNum}...`);
       await execAsync(cmd, { timeout: 120_000 });
       await fs.rename(tempFixedPath, newVersionPath);
     }
@@ -729,7 +729,7 @@ YÊU CẦU SỬA VIDEO TỪ NGƯỜI DÙNG (BẮT BUỘC KIỂM TRA ĐOẠN REND
   await fs.writeFile(activeVersionsFile, JSON.stringify(activeVersions, null, 2), "utf-8").catch(() => {});
 
   const webUrl = `/downloads/${activeJobFolder}/${newVersionFilename}?t=${Date.now()}`;
-  console.log(`✅ [ArgonVideoFixer] Created new AI-fixed version ${newVersionFilename} & set as active for Part ${partNum}: ${fixedInfo.duration.toFixed(2)}s (source: ${partVideoFile})`);
+  console.log(`✅ [VideoFixer] Created new AI-fixed version ${newVersionFilename} & set as active for Part ${partNum}: ${fixedInfo.duration.toFixed(2)}s (source: ${partVideoFile})`);
 
   return {
     success: true,

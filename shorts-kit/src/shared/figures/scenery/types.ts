@@ -7,7 +7,11 @@ export const SETS = [
   // indoors
   "main_room", // the family's front room
   "old_room", // old wooden-plank house
-  "altar_room", // ancestor / incense altar
+  "rural_tiled_house", // ngôi nhà làng quê Việt Nam lót gạch men bóng / gạch bông & ốp gạch chân tường
+  "rural_mud_interior", // bên trong ngôi nhà tranh vách đất nền đất nện làng quê xưa
+  "altar_room", // ancestor / incense altar (modern/mid-century; auto-uses rustic raw-wood altar when era="xua")
+  "rustic_altar", // bàn thờ gỗ mộc đơn sơ nhà nghèo / nhà nông bình thường ngày xưa (gỗ mộc, vách đất/ván gỗ, đèn dầu hột vịt, bát nhang gốm, mâm chuối trầu cau)
+  "ancient_altar", // bàn thờ cổ nhà giàu / địa chủ / từ đường / nhà thờ họ (cột gỗ lim, cửa võng, bài vị son thếp vàng, đỉnh đồng hạc chầu, đèn lồng cổ)
   "bedroom",
   "kitchen",
   "hallway", // corridor with doors
@@ -19,6 +23,8 @@ export const SETS = [
   "vehicle_cab", // seen from inside, through the windscreen
   // outdoors
   "house_front", // country house with a yard
+  "rural_red_yard", // sân trước ngôi nhà làng quê Việt Nam lót gạch men đỏ bóng, mái ngói, hàng hiên, hàng cau & giàn hoa giấy
+  "rural_mud_yard", // sân đất nện trước ngôi nhà tranh vách đất làng quê xưa có cây rơm, rào tre, cửa chống nạng & lu nước
   "back_yard",
   "city_street", // town houses and an iron gate
   "village_road",
@@ -37,11 +43,17 @@ export const SETS = [
   "stilt_interior", // inside a Mekong stilt house (thatch walls, mosquito net, canal view)
   "khmer_pagoda", // Khmer temple with tiered curved spires & sugar palms
   "swamp_shrine", // mossy Miếu Âm Nương under a gnarled kapok tree beside flooded marsh
+  // Highland / Ethnic Mountain & Deep Jungle sets (Tây Bắc, Trường Sơn, Tây Nguyên)
+  "mountain_village", // bản làng vùng cao: dãy núi sương mù, ruộng bậc thang, nhà sàn gỗ mái tranh trên sườn đồi
+  "highland_interior", // trong nhà sàn dân tộc: vách nứa, thổ cẩm, bắp ngô treo, gùi mây, bếp lửa giữa nhà
+  "deep_jungle", // rừng già / rừng thiêng đại ngàn: cổ thụ rễ chùm, dây leo, tán rừng rậm, sương núi
+  "mountain_stream", // suối đá & thác nước giữa núi rừng sương mù
+  "mountain_cave", // hang đá rừng sâu / vách núi thiêng / miếu đá cột vải đỏ
 ] as const;
 export type SetKind = (typeof SETS)[number];
 
 export const INDOOR_SETS: ReadonlySet<SetKind> = new Set<SetKind>([
-  "main_room", "old_room", "altar_room", "bedroom", "kitchen", "hallway", "stairs", "cellar", "hospital", "cafe", "office", "vehicle_cab", "stilt_interior",
+  "main_room", "old_room", "rural_tiled_house", "rural_mud_interior", "altar_room", "rustic_altar", "ancient_altar", "bedroom", "kitchen", "hallway", "stairs", "cellar", "hospital", "cafe", "office", "vehicle_cab", "stilt_interior", "highland_interior",
 ]);
 
 /** Close-up of one thing, shown instead of the set (a line about an object, nobody on stage). */
@@ -57,6 +69,8 @@ export const PROPS = [
   "flames", "altar", "boat", "banyan", "well", "lantern", "sign", "rain", "fog", "boxes", "bubbles",
   "speakers", "trung_bird", "hex_circle", "hex_circle_burning", "red_altar_glow", "eerie_green", "wood_pile", "high_window_beam",
   "hyacinths", "blood_moon", "spirit_mirror",
+  "campfire", "bamboo_torch", "spirit_totem", "agarwood_tree", "gui_basket",
+  "pig", "cow", "buffalo", "dog", "cat", "chicken", "duck",
 ] as const;
 export type PropKind = (typeof PROPS)[number];
 
@@ -76,6 +90,10 @@ export type DrawnSpec = {
   floors?: number;
   /** Number of portrait frames on the ancestor altar (default 1; e.g. 2 for mother+sister or Lệ+Đức). */
   portraits?: number;
+  /** Auto-drawn 1920×1080 2D vector backdrop SVG when no built-in set matches the story's exact location. */
+  customSvg?: string;
+  /** Short description of the custom auto-drawn location (for debugging/cache). */
+  customLabel?: string;
 };
 
 /** Ground line of every set, as drawn in a 1920×1080 frame (matches the wide stickman stage). */

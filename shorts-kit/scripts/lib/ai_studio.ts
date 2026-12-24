@@ -31,7 +31,9 @@ import {
 import { planBackdrops, renderBackdrops, writeBackdrops } from "./stickman_bg";
 import { applyStoryboard, backdropHints, buildStoryboard, type Storyboard } from "./story_beats";
 import { castVoices, splitRole } from "./voice_cast";
-import { planDrawnScenes, redrawScenes, spliceScenes, type DrawnItem } from "./drawn_bg";
+import { planDrawnScenes, redrawScenes, spliceScenes, synthesizeCustomDrawnScenes, type DrawnItem } from "./drawn_bg";
+import { sanitizeHexColor, sanitizeInlineSvg } from "../../src/shared/figures/sanitizeSvg";
+import { detectStoryWorld, hasWord, plainWords } from "./story_world";
 import { isClonedVoice, resolveVoice } from "./engines/voice_clones";
 import { fetchStoryFromUrl, findStoryUrl } from "./story_fetch";
 
@@ -721,11 +723,20 @@ export const STUDIO_AI_MODELS: Record<string, string> = {
   "gemini-4-carbon-high": "Gemini 4 Carbon (High)",
   "gemini-4-carbon-medium": "Gemini 4 Carbon (Medium)",
   "gemini-4-carbon-low": "Gemini 4 Carbon (Low)",
+  "gemini-helium-high": "Gemini Helium (High)",
+  "gemini-4-hydrogen-high": "Gemini 4 Hydrogen (High)",
   "claude-opus-5-5-medium": "Claude Opus 5.5 (Medium)",
   "claude-opus-5-5-low": "Claude Opus 5.5 (Low)",
   "claude-sonnet-5-5-medium": "Claude Sonnet 5.5",
 };
 export const DEFAULT_STUDIO_AI_MODEL = "gemini-4-neon-high";
+/** Tried in this order when the chosen model fails (same chain as src/aiModelConfig.ts). */
+const GEMINI_FALLBACK_CHAIN = [
+  process.env.NEON_MODEL || process.env.AGY_MODEL || "gemini-4-neon-high",
+  process.env.CARBON_MODEL || "gemini-4-carbon-high",
+  process.env.HELIUM_MODEL || "gemini-helium-high",
+  process.env.HYDROGEN_MODEL || "gemini-4-hydrogen-high",
+];
 const pickStudioModel = (m?: string): string | undefined => (m && STUDIO_AI_MODELS[m] ? m : undefined);
 
 /** Mặc định cho Shorts/Long Studio: Gemini 4 Neon (High) chạy qua AGY CLI. */
@@ -733,8 +744,8 @@ const OPUS_BOSS_MODEL = process.env.STUDIO_DEFAULT_MODEL || DEFAULT_STUDIO_AI_MO
 /** Dựng hoạt cảnh (JSON + SVG) — mặc định dùng Gemini 4 Neon (High). */
 const VISUAL_MODEL = process.env.VISUAL_MODEL || DEFAULT_STUDIO_AI_MODEL;
 /** Storyboard (who / where / what per line) and its checking pass. */
-const STORYBOARD_MODEL = process.env.STORYBOARD_MODEL || "gemini-4-neon-medium";
-const STORY_CHECK_MODEL = process.env.STORY_CHECK_MODEL || "gemini-4-neon-medium";
+const STORYBOARD_MODEL = process.env.STORYBOARD_MODEL || "gemini-4-neon-high";
+const STORY_CHECK_MODEL = process.env.STORY_CHECK_MODEL || "gemini-4-neon-high";
 
 // ── 1 AI chạy tại 1 thời điểm + không để tiến trình AI mồ côi ─────────────
 // Opus/Gemini được gọi tuần tự (fallback chỉ khi model trước fail). Các job khác xếp hàng.
@@ -1000,7 +1011,9 @@ const runAiPromptInner = async (
   }
   if (isCancelled(job)) return null;
   const bin = resolveAgyBin();
-  const agyTimeout = Math.max(timeoutSec, 120);
+  const agyTimeout = model.includes("-xhigh")
+    ? Math.max(timeoutSec * 2, 360)
+    : Math.max(timeoutSec, 120);
   const t0 = Date.now();
 
   const runStreamJson = async (): Promise<{ unsupported?: boolean; text: string | null; combined: string }> => {
@@ -1116,14 +1129,11 @@ const callAgyJson = async (
   prompt: string,
   job?: StudioJob,
   scriptwriterModel = OPUS_BOSS_MODEL,
-  argonModel = "gemini-4-argon-low",
   duration: StudioDuration = "medium",
   aspectRatio: StudioAspectRatio = "9:16",
   style: StudioStyle = "stickman",
   visualModel: string = VISUAL_MODEL,
 ): Promise<GeneratedPlan | null> => {
-  const neonModel = process.env.NEON_MODEL || process.env.AGY_MODEL || "gemini-4-neon-low";
-  const carbonModel = process.env.CARBON_MODEL || "gemini-4-carbon-low";
   // ── Word budget from real speaking rate (old fixed sentence counts gave ~7.9 min for "10 min") ──
   const targetMin = DURATION_MINUTES[duration] ?? 1.25;
   const targetWords = Math.round(targetMin * SPOKEN_WORDS_PER_MIN);
@@ -1214,9 +1224,9 @@ QUY TẮC BẮT BUỘC:
     job.logs.push(`[Scriptwriter] ${scriptwriterModel} failed (fallback disabled)`);
   }
 
-  // 2) Fallback chain (Neon -> Carbon -> Argon) if Opus 5.5 fails
+  // 2) Fallback chain (GEMINI_FALLBACK_CHAIN) if Opus 5.5 fails
   if (allowFallback && !scriptObj) {
-    const geminiFallbacks = [neonModel, carbonModel, argonModel].filter(
+    const geminiFallbacks = GEMINI_FALLBACK_CHAIN.filter(
       (m, i, arr) => Boolean(m) && m !== scriptwriterModel && arr.indexOf(m) === i,
     );
     for (const fbModel of geminiFallbacks) {
@@ -1249,7 +1259,7 @@ QUY TẮC BẮT BUỘC:
     };
   }
 
-  // 3) Gemini 4.0 Argon handles all visual direction, stats, cover titles, and chart parameters
+  // 3) The visual model handles all visual direction, stats, cover titles, and chart parameters
   const vis = await designVisualsFromScenes(
     scriptObj.scenes,
     prompt,
@@ -1279,8 +1289,8 @@ QUY TẮC BẮT BUỘC:
   };
 };
 
-const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","reach","lie_ground","lie_bed","sit_bed","sit_floor","sit_floor_eat","laugh_belly"]);
-const MOOD_SET = new Set(["happy","shock","serious","sad","cool","idea","celebrate","confused","scheming"]);
+const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","reach","lie_ground","lie_bed","dead_bed","sit_bed","sit_floor","sit_floor_eat","laugh_belly"]);
+const MOOD_SET = new Set(["happy","shock","serious","sad","cool","idea","celebrate","confused","scheming","dead"]);
 const PROP_SET = new Set(["none","phone","money","coffee","laptop","chart","question","bulb","peach","scroll","fan","sword","checklist","magnifier","pointer","gold","bowl","wheel","book","notebook","megaphone","soccer_ball","frying_pan","dumbbell","microphone","trophy","soda_can","water_bottle"]);
 const MOVE_SET = new Set(["stay","forward","back","left","right","near","far"]);
 const STORY_SFX_IDS = new Set(["stinger","footsteps","knock","creak","scream","howl","owl","bell","whisper","heartbeat","thud"]);
@@ -1310,11 +1320,34 @@ export const stabilizePresence = <T extends Record<string, any>>(beats: T[]): T[
 };
 
 const MOTION_NAME_SET = new Set(MOTION_NAMES);
+const OUTFIT_KINDS = new Set([
+  "none", "suit", "office_shirt", "teacher_shirt", "hoodie", "vendor_apron", "doctor_coat",
+  "uniform", "royal_robe", "soccer_jersey", "chef_coat", "gym_tank", "martial_gi",
+  "ao_ba_ba", "ao_dai", "ao_the", "ao_tang", "ao_thay_cung", "ao_nau_song", "ao_va", "ao_yem",
+  "ao_tho_cam", "ao_cham_nu", "ao_thay_mo", "ao_di_rung",
+  "ao_can_bo", "ao_cong_an", "ao_dai_can",
+]);
+const HAT_KINDS = new Set([
+  "none", "cap", "tophat", "crown", "scholar", "official", "non_la", "headband", "chef_hat",
+  "three_tuft", "khan_dong", "khan_piau", "khan_dao", "khan_ran_rung", "mu_coi", "mu_kepi",
+]);
 const sanitizeLineBeats = (raw: unknown, smooth = true): StickmanSceneAct["lineBeats"] => {
   if (!Array.isArray(raw)) return undefined;
   const one = (c: any) => {
     if (!c || typeof c !== "object") return undefined;
     const o: Record<string, unknown> = {};
+    if (typeof c.name === "string" && c.name.trim()) o.name = c.name.trim().slice(0, 40);
+    if (AGES.has(c.age)) o.age = c.age;
+    if (c.gender === "m" || c.gender === "f") o.gender = c.gender;
+    if (typeof c.outfit === "string" && OUTFIT_KINDS.has(c.outfit)) o.outfit = noAoDai(c.outfit);
+    if (typeof c.hair === "string" && HAIR_STYLES.has(c.hair)) o.hair = c.hair;
+    if (typeof c.hat === "string" && HAT_KINDS.has(c.hat)) o.hat = c.hat;
+    const cc = sanitizeHexColor(c.customOutfitColor);
+    if (cc) o.customOutfitColor = cc;
+    const co = sanitizeInlineSvg(c.customOutfitSvg, 6000);
+    if (co) o.customOutfitSvg = co;
+    const ch = sanitizeInlineSvg(c.customHatSvg, 6000);
+    if (ch) o.customHatSvg = ch;
     if (POSE_SET.has(c.pose)) o.pose = c.pose;
     if (MOOD_SET.has(c.mood)) o.mood = c.mood;
     if (PROP_SET.has(c.prop)) o.prop = c.prop;
@@ -1336,8 +1369,11 @@ const sanitizeLineBeats = (raw: unknown, smooth = true): StickmanSceneAct["lineB
     ...(Number.isFinite(Number(b?.tension)) && Number(b.tension) > 0 ? { tension: Math.min(3, Math.round(Number(b.tension))) } : {}),
     ...(["left", "right", "back"].includes(b?.shadow) ? { shadow: b.shadow } : {}),
     ...(SET_PIECE_KINDS.has(b?.setPiece) ? { setPiece: b.setPiece } : {}),
+    ...(b?.crowd === "none" || CROWD_KINDS.has(b?.crowd) ? { crowd: b.crowd } : {}),
+    ...(CROWD_AGE_KINDS.has(b?.crowdAge) ? { crowdAge: b.crowdAge } : {}),
     ...(typeof b?.card === "string" && b.card.trim() ? { card: b.card.trim().slice(0, 40) } : {}),
     ...(typeof b?.ambience === "string" && STORY_AMB_IDS.has(b.ambience) ? { ambience: b.ambience } : {}),
+    ...(Array.isArray(b?.family) && b.family.length ? { family: b.family.slice(0, 4) } : {}),
     ...(Array.isArray(b?.note?.lines) && b.note.lines.length
       ? {
           note: {
@@ -1365,7 +1401,8 @@ const pickAgeGender = (p: any) => {
 
 // Looks the renderer knows (src/shared/figures/hairStyles.tsx + StickCrowd.tsx); anything else from the AI is dropped.
 const HAIR_STYLES = new Set(["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald", "side_swoop", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft", "wavy_lob", "tousled", "headband_tail"]);
-const CROWD_KINDS = new Set(["village", "funeral", "market"]);
+const CROWD_KINDS = new Set(["village", "funeral", "market", "highland", "cadre", "friends", "elders", "kids", "mourner_ghosts"]);
+const CROWD_AGE_KINDS = new Set(["young", "adult", "elder", "child", "mixed"]);
 const SET_PIECE_KINDS = new Set(["meal_floor", "meal_table", "tea_floor", "altar"]);
 const FIGURE_LOOK_RULE = `
 KIỂU TÓC (tuỳ chọn, "leftHair" | "rightHair" | "thirdHair" trong stickmanActs; bỏ trống thì máy tự chọn theo tên cho đa dạng; cùng một vai giữ nguyên kiểu ở mọi cảnh):
@@ -1373,9 +1410,9 @@ KIỂU TÓC (tuỳ chọn, "leftHair" | "rightHair" | "thirdHair" trong stickman
   · nam: "short_crop" (ngắn rẽ ngôi), "spiky" (tóc vuốt, thanh niên nay), "topknot" (búi tó, đàn ông xưa)
   · bé trai: "ba_chom" (đầu ba chỏm, xưa), "trai_dao" (chỏm trái đào), "tousled" (tóc rối bồng, nay); bé gái: "mai_ngo" (mái ngố), "space_buns" (búi 2 bên), "top_tuft" (cột chỏm), "pigtails", "headband_tail" (bờm hồng + cột tóc, nay)
   · cụ ông không đội gì → tự là ông hói râu bạc; cụ bà → búi tóc bạc ("bun_low" cũng được).
-NÓN CỤ ÔNG / CỤ BÀ: "khan_dong" chỉ lúc trang trọng (cúng giỗ, lễ, ra đình, đi đám, tiếp khách); "non_la" khi ra đồng, đi đường, trời nắng; ở nhà, ban đêm, ngồi kể chuyện, ốm đau, nằm ngủ → "none". KHÔNG BAO GIỜ "cap", "tophat", "headband", "chef_hat" cho người già.
-ĐÁM ĐÔNG ("crowd" trong stickmanActs, tuỳ chọn): cảnh có cả làng / nhiều người chứng kiến → "village"; đám tang, đám giỗ đông người → "funeral"; chợ, phiên chợ → "market". Họ đứng yên phía sau nhân vật chính (không thoại). "crowdCount": 6–12. Chỉ dùng khi câu chuyện thật sự có đông người; cảnh riêng tư thì bỏ trống.
-CẢNH DỰNG SẴN ("setPiece" trong stickmanActs, tuỳ chọn, đặt giữa các nhân vật): "meal_floor" (mâm cơm trên chiếu — nhà quê / ngày xưa, ngồi pose "sit_floor" hoặc "sit_floor_eat"), "meal_table" (bàn ăn — nhà phố / nay, ngồi "sit" hoặc "sit_eat"), "tea_floor" (khay trà trên chiếu, ngồi "sit_floor"), "altar" (bàn thờ có nhang đèn — cúng giỗ, khấn vái, đứng "bow_respect" hoặc quỳ "kneel_pray"). NGỒI: không phải lúc nào cũng ngồi ghế — ngồi bệt dưới đất / trên chiếu → "sit_floor" ("sit_floor_eat" khi đang ăn); ngồi ghế / bàn → "sit" ("sit_eat" khi ăn). Chọn theo bối cảnh câu chuyện.`;
+NÓN / KHĂN ĐỘI ĐẦU: "khan_dong" (cụ ông trang trọng/cúng lễ); "non_la" (ra đồng/đi đường); vùng cao dân tộc → "khan_piau" (phụ nữ/thầy mo), "khan_dao" (phụ nữ Dao đỏ/bà già vùng cao), "khan_ran_rung" (thợ rừng/nam vùng cao); công an → "mu_kepi"; cán bộ / kiểm lâm / biên phòng → "mu_coi"; ở nhà/ban đêm/bệnh viện → "none". KHÔNG BAO GIỜ "cap", "tophat", "headband", "chef_hat" cho người già.
+ĐÁM ĐÔNG ("crowd" & "crowdAge" trong stickmanActs, tuỳ chọn): nhóm bạn trẻ / sinh viên / thanh niên / đồng nghiệp → "friends" (crowdAge: "young", TUYỆT ĐỐI KHÔNG lẫn người già); các cụ già / bô lão → "elders" (crowdAge: "elder", TUYỆT ĐỐI KHÔNG lẫn người trẻ); lũ trẻ con / học sinh nhỏ → "kids" (crowdAge: "child"); cả làng đồng bằng đủ lứa tuổi → "village"; dân bản vùng cao / dân tộc → "highland" (kèm crowdAge "young"/"elder"/"mixed" đúng nội dung); đoàn cán bộ / công an / kiểm lâm → "cadre"; đám tang → "funeral"; chợ → "market". Họ đứng yên phía sau nhân vật chính (không thoại). "crowdCount": 6–12. Chỉ dùng khi câu chuyện thật sự có đông người; cảnh riêng tư/trong nhà hẹp thì bỏ trống.
+CẢNH DỰNG SẴN ("setPiece" trong stickmanActs, tuỳ chọn, đặt giữa các nhân vật): "meal_floor" (mâm cơm trên chiếu — nhà quê / ngày xưa, ngồi pose "sit_floor" hoặc "sit_floor_eat"), "meal_table" (bàn ăn — nhà phố / nay, ngồi "sit" hoặc "sit_eat"), "tea_floor" (khay trà trên chiếu, ngồi "sit_floor"), "altar" (bàn thờ có nhang đèn — cúng giỗ, khấn vái, đứng "bow_respect" hoặc quỳ "kneel_pray"). NGỒI: đang ngồi (sit / sit_floor / sit_eat / sit_floor_eat) mà nói chuyện ở câu tiếp theo thì GIỮ NGUYÊN tư thế ngồi, KHÔNG đổi sang đứng nếu truyện không nói đứng dậy.`;
 const AGE_GENDER_RULE = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | elder và "leftGender" | "rightGender" | "thirdGender": m | f — đúng với vai (bác sĩ nữ, chị, cô → f; ông bà → elder; con nhỏ → child). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.`;
 const LINE_BEATS_RULES = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | elder và "leftGender" | "rightGender" | "thirdGender": m | f — đúng với vai (ông bà → elder, má/ba → adult, con nhỏ → child; nữ có búi tóc/bím tóc). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.
 
@@ -1402,7 +1439,7 @@ PHONG CÁCH "GIẢI MÃ TÂM LINH":
   · KHÔNG dùng "shake" (không rung lắc) và KHÔNG dùng pose "step_back": sợ hãi thể hiện bằng nét mặt (mood shock/sad), thân người đứng yên. TUYỆT ĐỐI KHÔNG dùng pose think / slump / crouch_inspect / analyze (tay đặt lên mặt, cằm, trán) trừ khi truyện nói rõ nhân vật đang suy nghĩ, ôm đầu hay cúi xuống xem xét thứ gì. Mọi di chuyển là ĐI BỘ từ điểm A tới điểm B (mặt hướng về đích): "move" left/right (ngang), "near" (đi lại gần, về phía người xem), "far" (đi ra xa, vào sâu trong cảnh); "back"/"forward" chỉ là đổi chỗ ngang.
   · NHỊP CHẬM, TỪ TỐN: mọi hành động chậm rãi, điềm đạm. CHỈ đổi chỗ ("move") khi truyện NÓI RÕ nhân vật đi/đến/lùi/ra cửa/vào nhà; không đi qua đi lại vô nghĩa, không đổi pose liên tục. Nhân vật chỉ đang nghe thì đứng yên, không đổi pose lung tung.
   · ĐỦ NGƯỜI: ai có mặt trong việc đang kể thì PHẢI có trên sân khấu. Câu nói về 3 người ("ba chị em", "mẹ và hai dì") → phân cảnh dùng "mode": "trio" với charThird (kèm thirdAge, thirdGender) và lineBeats có "third"; không được bỏ bớt người.
-  · NẰM TRÊN GIƯỜNG: đang ốm, sốt, ngủ, nằm mơ, bị đè, tỉnh giấc → pose "lie_bed" (mood sad/serious = đang ngủ, nhắm mắt; happy = tỉnh, mỉm cười; confused/idea = tỉnh, nằm bình thường; shock = giật mình mở trừng). Ông bà, em bé nằm đều được (em bé tự nằm nhỏ trên giường người lớn).
+  · NẰM TRÊN GIƯỜNG (NGỦ / ỐM vs CHẾT): đang sống nằm ngủ/ốm/sốt/nằm mơ → pose "lie_bed" (mood sad/serious = đang ngủ ấm áp nhắm mắt thở đều + chữ Zzz; happy = tỉnh mỉm cười; shock = giật mình ngồi bật dậy). ĐÃ CHẾT / TẮT THỞ TRÊN GIƯỜNG → pose "dead_bed" với mood "dead" (da xám tái, mắt X vô hồn, không thở, đắp vải trắng, một tay buông thõng khỏi mép giường — KHÁC HẲN lúc ngủ!). XÁC CHẾT DƯỚI ĐẤT / NGOÀI TRỜI → pose "lie_ground" với mood "dead" (nằm sõng soài trên đất trần, không giường, không chăn). Ông bà, em bé nằm đều tự đúng tỉ lệ.
   · BÓNG NGƯỜI NHÌN: câu có người đàn bà lạ / ma / bóng ai đó đứng nhìn, xuất hiện, cười, rình ngoài cửa → thêm vào lineBeats "shadow": "left" | "right" | "back" (bóng đen tóc dài hiện mờ, mắt sáng). Chỉ dùng ở đúng câu đó, không lạm dụng.
   · HÀNH ĐỘNG CỤ THỂ (bắt buộc): nhân vật phải LÀM đúng việc câu đang kể, không đứng chỉ tay. KHÔNG dùng "explain" và "point". Quét nhà/quét sân → "sweep" (cầm chổi); giặt giũ/rửa/vo gạo → "wash"; cuốc đất/làm ruộng → "hoe"; gánh nước/gánh hàng → "carry_pole"; nấu ăn → "cook_toss"; ăn cơm → "sit_eat"; ngồi nghỉ/ngồi kể → "sit"; cúi xem → "crouch_inspect"; QUỲ LẠY trước miếu/bàn thờ/mộ → "kneel_back" (nhìn từ sau lưng); quỳ nhìn từ trước → "kneel_pray"; thắp hương / chắp tay vái TRƯỚC miếu, bàn thờ, mộ → "bow_back" (nhìn từ sau lưng); chắp tay chào/vái một người → "bow_respect". ĐÚNG CHỖ: việc nhà (quét, giặt, nấu, ăn) chỉ diễn khi cảnh đang ở nhà/sân nhà; cuốc/cấy chỉ ở ruộng; vái/lạy chỉ ở miếu, bàn thờ, mộ. Một việc kéo dài nhiều câu thì GIỮ NGUYÊN pose đó liên tục các câu ấy.
   · NHÂN VẬT Ở LẠI TRÊN SÂN KHẤU: không bật/tắt "hidden" liên tục. Đã xuất hiện thì ở lại ít nhất 3 câu; chỉ ẩn khi cả đoạn từ 3 câu trở lên không liên quan tới họ.
@@ -1417,7 +1454,11 @@ PHONG CÁCH "GIẢI MÃ TÂM LINH":
   · HỒN MA / VONG: nếu truyện có người đã khuất hiện về, đặt tên vai bắt đầu bằng "Hồn ma …", "Ma nữ", "Vong …" (vd "Hồn ma ông Tư", "Ma nữ") — nhân vật tự hiện thành bóng trắng mờ, phát sáng nhẹ, lơ lửng. Người sống KHÔNG được đặt tên có chữ "ma", "hồn", "vong".
 - GIẤY TỜ VIẾT TAY: nếu truyện có di chúc, lá thư, bài thơ/văn thơ để lại, tờ giấy ghi chú, bùa chú viết trên giấy… thì ở (các) câu người kể đọc nội dung đó, thêm vào lineBeats "note": {"date": "Rằm tháng Bảy, 1980" (nếu có), "title": "Út ơi." (lời mở đầu, nếu có), "lines": ["dòng 1", "dòng 2", …]} — tối đa 6 dòng ngắn, đúng lời trong truyện (không bịa thêm); màn hình hiện tờ giấy viết tay, các dòng hiện dần theo giọng đọc. Lặp lại cùng "note" cho các câu liền nhau đang đọc tờ giấy.
 - THỜI ĐẠI: MẶC ĐỊNH là làng quê thời xưa ("xưa") — chỉ chọn "cũ"/"nay" khi truyện nói rõ có điện, xe máy, điện thoại… Xác định truyện xảy ra thời nào (ngày xưa / thời ông bà, chưa có điện → "xưa"; thập niên 70–90 ở quê → "cũ"; hiện nay → "nay") và giữ nhất quán.
-- TRANG PHỤC theo thời đại (leftOutfit/rightOutfit): truyện "xưa"/"cũ" → "ao_ba_ba" (áo bà ba, cả nam lẫn nữ, kể cả đám giỗ/lễ — TUYỆT ĐỐI KHÔNG dùng "ao_dai": hình váy dài bị lỗi), "ao_the" + leftHat/rightHat "khan_dong" (ông cụ, chức sắc làng); nón lá "non_la" khi ra đồng/đi đường. Theo vai: đám tang/để tang → "ao_tang" (tự có khăn tang trắng); thầy cúng/thầy pháp/bà đồng → "ao_thay_cung"; sư, ni, vãi chùa → "ao_nau_song"; người nghèo, ăn mày, làm thuê → "ao_va"; thiếu nữ thời xưa (rất xưa) → "ao_yem". Truyện "nay" → "office_shirt", "hoodie". leftAccessory "none". KHÔNG dùng "suit"/"necktie"/"doctor_coat" trong truyện tâm linh. Ông bà, cụ già (người lớn tuổi) LUÔN mặc đồ xưa ("ao_ba_ba", "ao_the", "ao_nau_song"), kể cả trong truyện "nay" — không bao giờ mặc đồ hiện đại.
+- TRANG PHỤC theo đúng bối cảnh & vai diễn (leftOutfit/rightOutfit/thirdOutfit):
+  · Vùng cao / dân tộc / núi rừng → "ao_tho_cam" (dân bản nam/nữ thổ cẩm), "ao_cham_nu" (phụ nữ áo chàm + khan_piau/khan_dao), "ao_thay_mo" (già làng / thầy mo vùng cao + khan_piau), "ao_di_rung" (thợ rừng / tìm trầm có gùi + khan_ran_rung).
+  · Lực lượng & cán bộ (ở mọi vùng, kể cả trên núi) → "ao_cong_an" + "mu_kepi" (công an / cảnh sát / điều tra viên), "ao_can_bo" + "mu_coi" (cán bộ xã / kiểm lâm / biên phòng / bộ đội), "ao_dai_can" (chủ tịch xã / trưởng thôn / trưởng bản / bí thư).
+  · Y tế / tâm linh / đặc thù → "doctor_coat" (bác sĩ / y tá khi truyện có cảnh bệnh viện/trạm xá), "ao_tang" (để tang), "ao_thay_cung" (thầy cúng/bà đồng), "ao_nau_song" (sư, ni, vãi chùa), "ao_va" (người nghèo/ăn mày), "ao_yem" (thiếu nữ xưa).
+  · Làng quê đồng bằng / miền Tây "xưa"/"cũ" → "ao_ba_ba" (KHÔNG dùng "ao_dai"), "ao_the" + "khan_dong" (ông cụ, chức sắc làng); "non_la" khi ra đồng/đi đường. Truyện "nay" thành thị → "office_shirt", "hoodie". leftAccessory "none". KHÔNG dùng "suit"/"necktie" cho dân quê. Ông bà, cụ già mặc đồ truyền thống hoặc đồ vùng cao (trừ khi vai đó là bác sĩ / công an).
 - TUỔI: luôn ghi leftAge/rightAge/thirdAge đúng vai (ông bà, cụ → elder: tóc bạc, râu, lưng còng; con nít → child: nhỏ hẳn; thanh niên → teen) và Gender (nữ có tóc dài).
 - ĐỒ CẦM TAY: mặc định TAY KHÔNG. Chỉ đặt "prop" trong lineBeats ở đúng câu mà cốt truyện nhắc nhân vật cầm/dùng vật gì (cầm sách, cầm điện thoại gọi…); không đặt leftProp/rightProp/leftCustomPropSvg cho cả phân cảnh. Hành động thể hiện bằng "pose"/"move"/"shake" theo diễn biến truyện.
 - BIỂU CẢM: TUYỆT ĐỐI không dùng mood "happy", "cool", "celebrate" trong phần kể chuyện; dùng serious, sad, shock, confused, scheming. Không pose cheer/dance/laugh_belly.
@@ -1432,14 +1473,14 @@ const designVisualsFromScenes = async (
   scenes: GeneratedPlan["scenes"],
   prompt: string,
   job?: StudioJob,
-  argonModel = VISUAL_MODEL,
+  directorModel = VISUAL_MODEL,
   style?: StudioStyle,
 ): Promise<Partial<GeneratedPlan>> => {
   if (job) {
-    job.step = `AGY ${argonModel} (trùm cuối) đang thiết kế nhân vật, đồ vật & bối cảnh theo từng câu kịch bản…`;
+    job.step = `AGY ${directorModel} (trùm cuối) đang thiết kế nhân vật, đồ vật & bối cảnh theo từng câu kịch bản…`;
     job.progress = 30;
     job.logs.push(
-      `[Visual Director] Calling ${argonModel} for script-driven visual parameters...`,
+      `[Visual Director] Calling ${directorModel} for script-driven visual parameters...`,
     );
   }
 
@@ -1476,9 +1517,9 @@ QUY TẮC SÁNG TẠO HÌNH ẢNH MỚI THEO KỊCH BẢN:
 5. Đạo cụ cầm tay ĐỘNG theo từng cảnh ("leftCustomPropSvg", "rightCustomPropSvg") + Thư viện chuẩn (leftProp, rightProp):
    - ƯU TIÊN SỐ 1 — AI TỰ VẼ ĐẠO CỤ CẦM TAY ĐỘNG ("leftCustomPropSvg", "rightCustomPropSvg"): Với mọi vật thể đặc trưng xuất hiện trong lời kể từng phân cảnh (ví dụ: lon nước ngọt Zero, bát đường, miếng bánh kem, viên thuốc/vi sinh, quả cam tươi, ly nước lọc, chìa khóa xe, biển số xe, thẻ căn cước/ngân hàng, sổ BHXH, hộp sữa, hóa đơn điện, chùm chìa khóa căn hộ...), HÃY TỰ VẼ thẻ SVG 2D sắc nét (tâm tại 0,0, tọa độ từ -22 đến 22, kết hợp từ 2-4 hình <path>/<polygon>/<circle>/<rect> có chi tiết rõ ràng, viền stroke='#111827' stroke-width='3') vào "leftCustomPropSvg" hoặc "rightCustomPropSvg" để đạo cụ trên tay nhân vật biến đổi linh hoạt 100% theo đúng mạch chuyện từng chặng!
    - Thư viện chuẩn có sẵn (dùng cho leftProp / rightProp khi nhân vật cầm công cụ phân tích phổ thông): "magnifier" (kính lúp), "chart" (bảng biểu đồ), "scroll" (bảng kẹp hồ sơ/hợp đồng), "money" (xấp tiền), "gold" (thỏi vàng), "phone" (điện thoại), "megaphone" (loa cảnh báo), "soda_can" (lon nước ngọt), "water_bottle" (chai nước lọc), "trophy" (cúp), "microphone" (mic), "fan" (quạt), "bowl" (CHỈ dùng cho tô phở/mì thực sự), "coffee" (CHỈ dùng cho ly trà sữa/cà phê thực sự).
-6. Danh sách mũ đội đầu (leftHat, rightHat, thirdHat): Mặc định là "none" hoặc "cap" (người già: chỉ "none", "khan_dong", "non_la"). Dùng "non_la" cho Cô Bán Hàng Rong; "headband" cho Kiếm khách / Võ sĩ / Gymer; "chef_hat" cho Đầu bếp; "three_tuft" cho Cậu bé đầu 3 chõm; CHỈ dùng "tophat" khi là Đại Gia / Tỷ Phú; "crown", "scholar", "official".
+6. Danh sách mũ đội đầu (leftHat, rightHat, thirdHat): Mặc định là "none" hoặc "cap" (người già: chỉ "none", "khan_dong", "non_la", "khan_dao", "khan_piau"). Dùng "non_la" cho Cô Bán Hàng Rong; "mu_kepi" cho Công an/Cảnh sát; "mu_coi" cho Cán bộ/Kiểm lâm/Biên phòng; "khan_piau"/"khan_dao"/"khan_ran_rung" cho nhân vật vùng cao dân tộc; "headband" cho Kiếm khách / Võ sĩ / Gymer; "chef_hat" cho Đầu bếp; "three_tuft" cho Cậu bé đầu 3 chõm; CHỈ dùng "tophat" khi là Đại Gia / Tỷ Phú; "crown", "scholar", "official". Nếu nhân vật có mũ/nón đặc thù không có sẵn (vd mũ bảo hộ công nhân, mũ lính cứu hỏa, mũ phi công…), hãy TỰ VẼ SVG bằng nháy đơn vào "leftCustomHatSvg" / "rightCustomHatSvg" (khung x:-40..40, y:-52..6, gốc 0,0 là tâm đầu) và đặt Hat="none".
 7. Danh sách phụ kiện đeo cổ (leftAccessory, rightAccessory): Mặc định là "none" hoặc "necktie". CHỈ đeo "gold_chain" khi câu thoại nhắc trực tiếp tới Đại Gia / Nhà Giàu / Tỷ Phú!
-8. Danh sách trang phục (leftOutfit, rightOutfit) & Hành động ("action"): Chọn trang phục chuẩn vai diễn ("suit" cho Chuyên gia/Giám đốc/Đại gia, "office_shirt" cho Dân công sở/Văn phòng, "hoodie" cho Người trẻ/Điềm đạm, "vendor_apron" cho Cô bán hàng, "doctor_coat" cho Bác sĩ, "uniform" cho Công an/CSGT/Trật tự, "royal_robe" cho Vua/Quan cổ trang, "martial_gi" cho Võ sư/Võ sĩ, "soccer_jersey" cho Cầu thủ, "chef_coat" cho Đầu bếp, "gym_tank" cho Gymer). "action" ưu tiên dùng "analyzing_board", "present_board", "compare_two", "relax_celebrate" để 2 nhân vật đối thoại tự nhiên (KHÔNG dùng "sword_duel" khi 2 nhân vật chỉ đang trò chuyện/giải thích kiến thức!).
+8. Danh sách trang phục (leftOutfit, rightOutfit) & Hành động ("action"): Chọn trang phục chuẩn vai diễn ("doctor_coat" cho Bác sĩ/Y tá, "ao_cong_an" cho Công an/Cảnh sát/Điều tra viên, "ao_can_bo" cho Cán bộ/Kiểm lâm/Biên phòng, "ao_dai_can" cho Chủ tịch xã/Trưởng thôn/Bí thư, "ao_tho_cam"/"ao_cham_nu"/"ao_thay_mo"/"ao_di_rung" cho nhân vật dân tộc vùng cao núi rừng, "suit" cho Chuyên gia/Giám đốc/Đại gia, "office_shirt" cho Dân công sở/Văn phòng, "hoodie" cho Người trẻ/Điềm đạm, "vendor_apron" cho Cô bán hàng, "uniform" cho Trật tự/Bảo vệ, "royal_robe" cho Vua/Quan cổ trang, "martial_gi" cho Võ sư/Võ sĩ, "soccer_jersey" cho Cầu thủ, "chef_coat" cho Đầu bếp, "gym_tank" cho Gymer). Nếu nhân vật có trang phục đặc thù chưa có sẵn (vd bệnh nhân áo sọc bệnh viện, công nhân áo phản quang, học sinh khăn quàng đỏ, lính cứu hỏa, shipper…), hãy TỰ VẼ bằng "leftCustomOutfitColor" / "rightCustomOutfitColor" (mã hex) + "leftCustomOutfitSvg" / "rightCustomOutfitSvg" (SVG nháy đơn, khung x:-24..24, y:-34..34). "action" ưu tiên dùng "analyzing_board", "present_board", "compare_two", "relax_celebrate" để 2 nhân vật đối thoại tự nhiên (KHÔNG dùng "sword_duel" khi 2 nhân vật chỉ đang trò chuyện/giải thích kiến thức!).
 9. "dialogues" & "speakers" — QUY TẮC GIAO TIẾP HƯỚNG VỀ NHAU (BẮT BUỘC):
    - Mảng câu thoại đối đáp nhập vai trực tiếp (5-8 chữ/câu) và mảng người nói ("left" | "right"), số lượng phần tử tương ứng với số câu thoại của phân cảnh đó (tối thiểu 2–6 câu đối đáp luân phiên để nhân vật tương tác sinh động xuyên suốt phân cảnh).
    - Khi có từ 2 nhân vật trở lên ("duo", "trio", "crowd"), nhân vật bên trái (charLeft) và bên phải (charRight) PHẢI luôn hướng mặt, ánh mắt và cử chỉ trực diện vào nhau để đối thoại tự nhiên (người nói hỏi/giải thích hướng về người nghe, người nghe nhìn thẳng vào người nói để phản hồi). Tuyệt đối KHÔNG để nhân vật quay ngang sang hướng vô định hoặc độc thoại lệch hướng!
@@ -1505,47 +1546,43 @@ Trả về DUY NHẤT 1 JSON object hợp lệ (không bọc markdown):
 }`;
 
   const visualFullPrompt = `${visualSys}\n\n${style === "spirit" ? LINE_BEATS_RULES + SPIRIT_VISUAL_RULES : AGE_GENDER_RULE}${FIGURE_LOOK_RULE}\n\nCHỦ ĐỀ / KỊCH BẢN GỐC: ${prompt.slice(0, 300)}\n\nKỊCH BẢN 7 PHÂN CẢNH:\n${JSON.stringify(scenes, null, 2)}`;
-  let rawVisual = await runAgyPrompt(visualFullPrompt, argonModel, 600, job);
-  const visualFallbacks = [
-    process.env.NEON_MODEL || process.env.AGY_MODEL || "gemini-4-neon-low",
-    process.env.CARBON_MODEL || "gemini-4-carbon-low",
-    "gemini-4-argon-low",
-  ].filter((m, i, arr) => Boolean(m) && m !== argonModel && arr.indexOf(m) === i);
-  if (process.env.SCRIPTWRITER_FALLBACK === "1" && !rawVisual) {
-    for (const fbModel of visualFallbacks) {
-      if (job) {
-        job.step = `${argonModel} bận/lỗi → Fallback sang ${fbModel} thiết kế đồ họa…`;
-        job.logs.push(`[Visual Director] ${argonModel} failed -> Fallback to ${fbModel}...`);
-      }
-      rawVisual = await runAgyPrompt(visualFullPrompt, fbModel, 600, job);
-      if (rawVisual) break;
-    }
-  }
-  let vis: Partial<GeneratedPlan> = {};
-  if (rawVisual) {
-    const cleaned = rawVisual
+  const parseVisJson = (raw: string | null): Partial<GeneratedPlan> => {
+    if (!raw) return {};
+    const cleaned = raw
       .replace(/^```(?:json)?\s*/i, "")
       .replace(/\s*```$/i, "")
       .trim();
     const m = cleaned.match(/\{[\s\S]*\}/);
-    if (m) {
+    if (!m) return {};
+    try {
+      return JSON.parse(m[0]);
+    } catch {
       try {
-        vis = JSON.parse(m[0]);
-      } catch {
-        // Auto-repair unescaped double quotes inside XML/SVG tags (e.g. <rect x="-10">)
-        try {
-          const repaired = m[0].replace(/<[^>]+>/g, (tag) =>
-            tag.replace(/\\?"/g, "'"),
+        const repaired = m[0].replace(/<[^>]+>/g, (tag) => tag.replace(/\\?"/g, "'"));
+        return JSON.parse(repaired);
+      } catch (err) {
+        if (job) {
+          job.logs.push(
+            `[Visual Director] JSON parse fallback triggered: ${err instanceof Error ? err.message : String(err)}`,
           );
-          vis = JSON.parse(repaired);
-        } catch (err) {
-          if (job) {
-            job.logs.push(
-              `[Visual Director] JSON parse fallback triggered: ${err instanceof Error ? err.message : String(err)}`,
-            );
-          }
         }
+        return {};
       }
+    }
+  };
+
+  let rawVisual = await runAgyPrompt(visualFullPrompt, directorModel, 600, job);
+  let vis: Partial<GeneratedPlan> = parseVisJson(rawVisual);
+  const visualFallbacks = GEMINI_FALLBACK_CHAIN.filter((m, i, arr) => Boolean(m) && m !== directorModel && arr.indexOf(m) === i);
+  if (!vis.stickmanActs?.length) {
+    for (const fbModel of visualFallbacks) {
+      if (job) {
+        job.step = `${directorModel} không trả đủ hoạt cảnh → Fallback sang ${fbModel} thiết kế đồ họa…`;
+        job.logs.push(`[Visual Director] ${directorModel} empty/invalid -> Fallback to ${fbModel}...`);
+      }
+      rawVisual = await runAgyPrompt(visualFullPrompt, fbModel, 600, job);
+      vis = parseVisJson(rawVisual);
+      if (vis.stickmanActs?.length) break;
     }
   }
   return vis;
@@ -1693,30 +1730,40 @@ const buildFallbackPlan = (prompt: string): GeneratedPlan => {
 
 const buildDefaultStickmanActs = (plan: GeneratedPlan, soloDefault = false): StickmanSceneAct[] => {
   const fullText = Object.values(plan.scenes).flat().join(" ").toLowerCase();
-  const isStreetVendorOrMarket =
-    /hàng rong|vỉa hè|xe đẩy|bán xôi|hàng nước|trà đá|bánh mì|gánh hàng|chợ cóc|buôn gánh/.test(
-      fullText,
-    );
-  const isAncientOrFolklore =
-    /vua|trạng|chúa|triều đình|quan|cổ|xưa|đào trường thọ|hoàng thượng|bệ hạ/.test(
-      fullText,
-    );
-  const isGoldOrMacro =
-    /vàng|ounce|fed|lãi suất|ngân hàng trung ương|dự trữ|đô la|tài sản/.test(
-      fullText,
-    );
-  const isCompanyOrJob =
-    /công ty|tuyển dụng|thử việc|remote|lương|nhân sự|văn phòng|sếp|review|pivot/.test(
-      fullText,
-    );
-  const isTechOrIt =
-    /it|code|lập trình|kỹ sư|ai|phần mềm|máy tính|công nghệ|developer|junior|senior/.test(
-      fullText,
-    );
-  const isTravelOrEv =
-    /xe|vũng tàu|du lịch|cao tốc|sạc|km|vf|hành trình|biển/.test(fullText);
-  const isFinance =
-    /ngân hàng|tiền|lãi|kinh tế|giá|đầu tư|thu nhập|tăng trưởng/.test(fullText);
+  const fullPlain = plainWords(fullText);
+  const isStreetVendorOrMarket = hasWord(
+    fullPlain,
+    "hang rong|via he|xe day|ban xoi|hang nuoc|tra da|banh mi|ganh hang|cho coc|buon ganh",
+  );
+  // Safe whole-word matching so "bàng quang", "quan trọng", "cổ phiếu", "trạng thái" NEVER trigger royal_palace/peach_banquet!
+  const isAncientOrFolklore = hasWord(
+    fullPlain,
+    "vua|hoang de|hoang thuong|be ha|trieu dinh|trang nguyen|trang quynh|quan huyen|quan phu|quan lai|te tuong|nuong nuong|dao truong tho|co trang|chua trinh|chua nguyen",
+  );
+  const isMedicalOrHealth = hasWord(
+    fullPlain,
+    "benh vien|bac si|y ta|kham suc khoe|cap cuu|xet nghiem|chuc nang than|cau than|bang quang|huyet ap|tieu duong|benh nhan|dot quy|ung thu|tim mach|duoc si|phong kham|suc khoe|benh ly|chua benh|uong thuoc|dinh duong|vitamin",
+  );
+  const isGoldOrMacro = hasWord(
+    fullPlain,
+    "vang|ounce|fed|lai suat|ngan hang trung uong|du tru|do la|tai san",
+  );
+  const isCompanyOrJob = hasWord(
+    fullPlain,
+    "cong ty|tuyen dung|thu viec|remote|luong|nhan su|van phong|sep|review|pivot",
+  );
+  const isTechOrIt = hasWord(
+    fullPlain,
+    "it|code|lap trinh|ky su|ai|tri tue nhan tao|phan mem|may tinh|cong nghe|developer|junior|senior|chatgpt",
+  );
+  const isTravelOrEv = hasWord(
+    fullPlain,
+    "vung tau|du lich|cao toc|tram sac|xe dien|xe may|o to|hanh trinh|bai bien",
+  );
+  const isFinance = hasWord(
+    fullPlain,
+    "ngan hang|tien|lai|kinh te|gia|dau tu|thu nhap|tang truong",
+  );
 
   const settings: StickmanSetting[] = isStreetVendorOrMarket
     ? [
@@ -1738,6 +1785,16 @@ const buildDefaultStickmanActs = (plan: GeneratedPlan, soloDefault = false): Sti
           "peach_banquet",
           "ancient_village",
         ]
+      : isMedicalOrHealth
+        ? [
+            "hospital_clinic",
+            "hospital_clinic",
+            "office_board",
+            "hospital_clinic",
+            "debugging_board",
+            "hospital_clinic",
+            "office_board",
+          ]
       : isGoldOrMacro
         ? [
             "mountain_chart",
@@ -2060,28 +2117,29 @@ const buildDefaultStickmanActs = (plan: GeneratedPlan, soloDefault = false): Sti
       !provided?.customSvg &&
       chosenSetting !== "street_vendor" &&
       chosenSetting !== "sidewalk_tea" &&
-      chosenSetting !== "race_track"
+      chosenSetting !== "race_track" &&
+      chosenSetting !== "hospital_clinic"
     ) {
       if (
-        /(nhà|bất động sản|căn hộ|chung cư|đất nền|mua nhà|giá nhà)/.test(
+        /(bất động sản|căn hộ|chung cư|đất nền|mua nhà|giá nhà)/.test(
           sceneText,
         )
       ) {
         fallbackCustomSvg = `<g><rect x="-115" y="-235" width="105" height="225" rx="8" fill="#0284C7" stroke="#111827" stroke-width="4"/><rect x="-95" y="-210" width="26" height="26" rx="3" fill="#FEF08A"/><rect x="-55" y="-210" width="26" height="26" rx="3" fill="#FEF08A"/><rect x="-95" y="-168" width="26" height="26" rx="3" fill="#FEF08A"/><rect x="-55" y="-168" width="26" height="26" rx="3" fill="#FEF08A"/><polygon points="5,-125 65,-180 125,-125" fill="#EF4444" stroke="#111827" stroke-width="4"/><rect x="18" y="-125" width="94" height="115" rx="6" fill="#F8FAFC" stroke="#111827" stroke-width="4"/><rect x="-95" y="-275" width="190" height="36" rx="10" fill="#FACC15" stroke="#111827" stroke-width="3.5"/><text x="0" y="-251" text-anchor="middle" font-size="16" font-weight="900" fill="#111827">${shortHead}</text></g>`;
       } else if (
-        /(tâm lý|adrenaline|não|cảm xúc|nghiện|hormone|thói quen)/.test(
+        /(tâm lý|adrenaline|bộ não|não bộ|dopamine|hormone)/.test(
           sceneText,
         )
       ) {
         fallbackCustomSvg = `<g><circle cx="0" cy="-145" r="92" fill="#1E1B4B" stroke="#A855F7" stroke-width="5"/><path d="M -55 -145 Q -30 -205 0 -175 Q 35 -205 58 -145 Q 35 -95 0 -115 Q -35 -95 -55 -145 Z" fill="#F472B6" stroke="#111827" stroke-width="4"/><polyline points="-75,-75 -35,-75 -15,-120 10,-45 30,-95 75,-95" fill="none" stroke="#22C55E" stroke-width="5"/><rect x="-105" y="-265" width="210" height="36" rx="10" fill="#A855F7" stroke="#111827" stroke-width="3.5"/><text x="0" y="-241" text-anchor="middle" font-size="16" font-weight="900" fill="#FFFFFF">${shortHead}</text></g>`;
       } else if (
-        /(tai nạn|ổ gà|cấp cứu|bệnh viện|vô tội|nguy hiểm|tông|mất mạng)/.test(
+        /(tai nạn|ổ gà|cấp cứu|vô tội|nguy hiểm|tông|mất mạng)/.test(
           sceneText,
         )
       ) {
         fallbackCustomSvg = `<g><polygon points="0,-245 -115,-35 115,-35" fill="#FACC15" stroke="#111827" stroke-width="5"/><polygon points="0,-215 -88,-52 88,-52" fill="#EF4444" stroke="#111827" stroke-width="3.5"/><rect x="-10" y="-165" width="20" height="58" rx="6" fill="#FFFFFF"/><circle cx="0" cy="-82" r="12" fill="#FFFFFF"/><rect x="-110" y="-32" width="220" height="30" rx="8" fill="#111827"/><text x="0" y="-11" text-anchor="middle" font-size="15" font-weight="900" fill="#FACC15">${shortTagA}</text></g>`;
       } else if (
-        /(mạng xã hội|tiktok|follow|view|lượt xem|đám đông|tung hô|xu hướng|chia sẻ)/.test(
+        /(mạng xã hội|tiktok|follow|view|lượt xem|đám đông|tung hô|xu hướng)/.test(
           sceneText,
         )
       ) {
@@ -2095,6 +2153,7 @@ const buildDefaultStickmanActs = (plan: GeneratedPlan, soloDefault = false): Sti
 
     return {
       id,
+      ...((provided as any)?.fromStoryboard ? { fromStoryboard: true } : {}),
       setting: chosenSetting,
       bgTheme: (provided as any)?.bgTheme,
       action: provided?.action || actions[idx],
@@ -2110,6 +2169,7 @@ const buildDefaultStickmanActs = (plan: GeneratedPlan, soloDefault = false): Sti
       rightHair: HAIR_STYLES.has((provided as any)?.rightHair) ? (provided as any).rightHair : undefined,
       thirdHair: HAIR_STYLES.has((provided as any)?.thirdHair) ? (provided as any).thirdHair : undefined,
       crowd: CROWD_KINDS.has((provided as any)?.crowd) ? (provided as any).crowd : undefined,
+      crowdAge: CROWD_AGE_KINDS.has((provided as any)?.crowdAge) ? (provided as any).crowdAge : undefined,
       setPiece: SET_PIECE_KINDS.has((provided as any)?.setPiece) ? (provided as any).setPiece : undefined,
       crowdCount: typeof (provided as any)?.crowdCount === "number" ? Math.max(4, Math.min(14, Math.round((provided as any).crowdCount))) : undefined,
       leftAccessory: provided?.leftAccessory,
@@ -2123,6 +2183,15 @@ const buildDefaultStickmanActs = (plan: GeneratedPlan, soloDefault = false): Sti
       thirdProp: provided?.thirdProp,
       leftCustomPropSvg: provided?.leftCustomPropSvg,
       rightCustomPropSvg: provided?.rightCustomPropSvg,
+      leftCustomOutfitColor: sanitizeHexColor((provided as any)?.leftCustomOutfitColor),
+      rightCustomOutfitColor: sanitizeHexColor((provided as any)?.rightCustomOutfitColor),
+      thirdCustomOutfitColor: sanitizeHexColor((provided as any)?.thirdCustomOutfitColor),
+      leftCustomOutfitSvg: sanitizeInlineSvg((provided as any)?.leftCustomOutfitSvg, 6000) || undefined,
+      rightCustomOutfitSvg: sanitizeInlineSvg((provided as any)?.rightCustomOutfitSvg, 6000) || undefined,
+      thirdCustomOutfitSvg: sanitizeInlineSvg((provided as any)?.thirdCustomOutfitSvg, 6000) || undefined,
+      leftCustomHatSvg: sanitizeInlineSvg((provided as any)?.leftCustomHatSvg, 6000) || undefined,
+      rightCustomHatSvg: sanitizeInlineSvg((provided as any)?.rightCustomHatSvg, 6000) || undefined,
+      thirdCustomHatSvg: sanitizeInlineSvg((provided as any)?.thirdCustomHatSvg, 6000) || undefined,
       customSvg: provided?.customSvg || fallbackCustomSvg || undefined,
       customSvgBeats: Array.isArray((provided as any)?.customSvgBeats)
         ? (provided as any).customSvgBeats
@@ -3085,23 +3154,14 @@ const syncStoryboard = (id: string) => {
   );
 };
 
-const SPIRIT_TONE =
-  "DEFAULT SETTING: an old-times Vietnamese village (rice fields, bamboo hedges, thatched or old wooden houses, " +
-  "banyan trees, village temple, well, dirt paths, oil lamps) unless the story clearly happens in a city or the present day. " +
-  "Match the story's ERA everywhere: old times (before electricity, 'ngày xưa', grandparents' youth) → thatched or wooden houses, " +
-  "oil lamps, dirt paths, bamboo fences, wells, no power poles, no motorbikes, no modern objects; 1970s–90s countryside → simple brick houses, " +
-  "bicycles, light bulbs; present day only if the story says so. " +
-  "Story beats (hook, problem, layer1): eerie Vietnamese night scenes — misty village roads, old banyan trees, abandoned temples, " +
-  "old wooden houses, moonlight, lanterns; mysterious, never gory. Decoding beats (layer2 onward): STAY IN THE STORY'S WORLD (the same village house, bedroom, garden) in calmer dawn or " +
-  "morning light, and illustrate the explanation with the story's own moments (a woman lying frozen in bed with a dark shape by the door, " +
-  "an old man sitting quietly on the porch at dawn). NEVER labs, hospitals, screens, brain diagrams or modern offices.";
+const spiritToneFor = (topic: string, lines: string[]) => detectStoryWorld(topic, lines).spiritToneEn;
 
 /** Long ghost stories draw every background by code (shared/figures/scenery); shorts keep the generated pictures.
  *  STORY_DRAWN_BG=0 brings the generated pictures back. */
 const usesDrawnBackdrops = (style: StudioStyle, aspectRatio: StudioAspectRatio) =>
   style === "spirit" && aspectRatio === "16:9" && process.env.STORY_DRAWN_BG !== "0";
 
-const writeDrawnBackdrops = (dir: string, job: StudioJob) => {
+const writeDrawnBackdrops = async (dir: string, job: StudioJob, topic = "", model = VISUAL_MODEL) => {
   const nar = JSON.parse(readFileSync(join(dir, "narration.json"), "utf8"));
   const lines = (nar.scenes as any[]).flatMap((sc) => (sc.lines as any[]).map((l) => String(l.text)));
   let sb: Storyboard | null = null;
@@ -3110,9 +3170,19 @@ const writeDrawnBackdrops = (dir: string, job: StudioJob) => {
   } catch {
     sb = null;
   }
-  const items = planDrawnScenes(lines, sb);
+  const planned = planDrawnScenes(lines, sb, topic);
+  const items = await synthesizeCustomDrawnScenes(
+    planned,
+    sb,
+    topic,
+    (p, t) => runAgyPrompt(p, model, t, job),
+    (l) => job.logs.push(l),
+  );
   writeBackdrops(dir, items);
-  job.logs.push(`[Cảnh tự vẽ] ${items.length} cảnh cho ${lines.length} câu, ${new Set(items.map((i) => i.scene.set)).size} loại bối cảnh, ${items.filter((i) => i.scene.insert).length} cận cảnh (không gọi AI vẽ ảnh)`);
+  const customCount = items.filter((i) => i.scene.customSvg).length;
+  job.logs.push(
+    `[Cảnh tự vẽ] ${items.length} cảnh cho ${lines.length} câu, ${new Set(items.map((i) => i.scene.set)).size} loại bối cảnh${customCount ? `, ${customCount} cảnh tự vẽ SVG riêng` : ""}, ${items.filter((i) => i.scene.insert).length} cận cảnh`,
+  );
 };
 
 /** Stickman styles: plan one backdrop per beat from the voiced narration, draw them, write backdrops.json. */
@@ -3128,15 +3198,16 @@ const buildStickmanBackdrops = async (
 ) => {
   const dir = join(REPO, "src", "videos", id);
   if (usesDrawnBackdrops(style, aspectRatio)) {
-    job.step = "Đang dựng bối cảnh tự vẽ theo bảng phân cảnh…";
+    job.step = "Đang dựng bối cảnh tự vẽ (tự vẽ thêm SVG riêng cho nơi chưa có sẵn)…";
     job.progress = from;
-    writeDrawnBackdrops(dir, job);
+    await writeDrawnBackdrops(dir, job, topic, model);
     return;
   }
   if (process.env.STICKMAN_AI_BG === "0") return;
   try {
     const nar = JSON.parse(readFileSync(join(dir, "narration.json"), "utf8"));
     const scenes = (nar.scenes as any[]).map((sc) => ({ id: sc.id, lines: (sc.lines as any[]).map((l) => l.text) }));
+    const allLines = scenes.flatMap((sc) => sc.lines as string[]);
     job.step = "AI đang lên bối cảnh nền theo từng câu thoại…";
     job.progress = from;
     const ui = storyUi(job);
@@ -3149,7 +3220,7 @@ const buildStickmanBackdrops = async (
     }
     const plan = await planBackdrops(scenes, topic, (p, t) => runAgyPrompt(p, model, t, job), {
       aspectRatio,
-      toneHint: style === "spirit" ? SPIRIT_TONE : undefined,
+      toneHint: style === "spirit" ? spiritToneFor(topic, allLines) : undefined,
       log: ui.log,
       recurringSets: style === "spirit",
       perLine: style === "spirit",
@@ -3580,7 +3651,6 @@ export const startCreateAndRender = (opts: {
               opts.prompt,
               job,
               scriptModel,
-              OPUS_BOSS_MODEL,
               duration,
               aspectRatio,
               style,
@@ -4053,8 +4123,8 @@ export const startRebuildVideo = (
 export type SegmentFix = { from: number; to: number; note: string; redrawBackground?: boolean; at?: string; status?: string };
 
 const ACT_KEYS = new Set([
-  "charLeft", "charRight", "charThird", "mode", "action", "setting", "bgTheme", "crowd", "crowdCount", "setPiece",
-  ...["left", "right", "third"].flatMap((s) => ["Age", "Gender", "Hat", "Hair", "Outfit", "Prop", "Accessory"].map((k) => `${s}${k}`)),
+  "charLeft", "charRight", "charThird", "mode", "action", "setting", "bgTheme", "crowd", "crowdAge", "crowdCount", "setPiece",
+  ...["left", "right", "third"].flatMap((s) => ["Age", "Gender", "Hat", "Hair", "Outfit", "Prop", "Accessory", "CustomOutfitColor", "CustomOutfitSvg", "CustomHatSvg"].map((k) => `${s}${k}`)),
 ]);
 const WORD = /^[a-z][a-z0-9_]{0,30}$/;
 const readActs = (worldFile: string): { acts: any[]; before: string; after: string } | null => {
@@ -4157,7 +4227,15 @@ export const startFixSegment = (id: string, fix: SegmentFix): StudioJob => {
               }
             } else if (ACT_KEYS.has(k)) {
               if (k === "crowdCount" && typeof v === "number") act[k] = Math.max(4, Math.min(14, Math.round(v)));
-              else if (k.endsWith("Hair") ? HAIR_STYLES.has(v as string) : k === "crowd" ? CROWD_KINDS.has(v as string) : k === "setPiece" ? SET_PIECE_KINDS.has(v as string) || v === null : typeof v === "string" && (k.startsWith("char") || WORD.test(v))) {
+              else if (k.endsWith("CustomOutfitColor")) {
+                const hex = sanitizeHexColor(v as string);
+                if (v === null) { delete act[k]; touched++; }
+                else if (hex) { act[k] = hex; touched++; }
+              } else if (k.endsWith("CustomOutfitSvg") || k.endsWith("CustomHatSvg")) {
+                const svg = sanitizeInlineSvg(v as string, 6000);
+                if (v === null) { delete act[k]; touched++; }
+                else if (svg) { act[k] = svg; touched++; }
+              } else if (k.endsWith("Hair") ? HAIR_STYLES.has(v as string) : k === "crowd" ? CROWD_KINDS.has(v as string) || v === null : k === "crowdAge" ? CROWD_AGE_KINDS.has(v as string) || v === null : k === "setPiece" ? SET_PIECE_KINDS.has(v as string) || v === null : typeof v === "string" && (k.startsWith("char") || WORD.test(v))) {
                 if (v === null) delete act[k];
                 else act[k] = v;
                 touched++;
@@ -4184,7 +4262,7 @@ export const startFixSegment = (id: string, fix: SegmentFix): StudioJob => {
           sb = JSON.parse(readFileSync(join(dir, "beats.json"), "utf8"));
         } catch {}
         const part = sb ? { ...sb, beats: sb.beats.slice(from, to + 1) } : null;
-        const fresh = await redrawScenes(picked.map((p) => p.text), part, fix.note, (p, t) => runAgyPrompt(p, VISUAL_MODEL, t, job));
+        const fresh = await redrawScenes(picked.map((p) => p.text), part, fix.note, (p, t) => runAgyPrompt(p, VISUAL_MODEL, t, job), (l) => job.logs.push(l));
         writeBackdrops(dir, spliceScenes(drawnNow, fresh, from, to, where.length));
         job.logs.push(`[Cảnh tự vẽ] đổi bối cảnh câu ${from + 1}–${to + 1}`);
       } else if (fix.redrawBackground && existsSync(join(dir, "backdrops.json"))) {
@@ -4193,7 +4271,7 @@ export const startFixSegment = (id: string, fix: SegmentFix): StudioJob => {
         const subset = [{ id: "fix", lines: picked.map((p) => p.text) }];
         const plan = await planBackdrops(subset, `${fix.note}\n${picked.map((p) => p.text).join(" ")}`.slice(0, 400), (p, t) => runAgyPrompt(p, VISUAL_MODEL, t, job), {
           aspectRatio: ar,
-          toneHint: spirit ? SPIRIT_TONE : undefined,
+          toneHint: spirit ? spiritToneFor(`${brief.slice(0, 400)} ${fix.note}`, picked.map((p) => p.text)) : undefined,
           log: (s) => job.logs.push(s),
           recurringSets: false,
           perLine: true,

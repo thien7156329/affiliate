@@ -11,6 +11,8 @@
  * Saved as src/videos/<id>/beats.json.
  */
 import {INSERTS, PROPS, SETS} from "../../src/shared/figures/scenery/types";
+import {sanitizeHexColor, sanitizeInlineSvg} from "../../src/shared/figures/sanitizeSvg";
+import {detectStoryWorld, inferCrowdAgeFromText, inferRoleTraits, type StoryWorld} from "./story_world";
 
 type RunPrompt = (prompt: string, timeoutSec: number) => Promise<string | null>;
 type Log = (s: string) => void;
@@ -23,6 +25,12 @@ export type CastMember = {
   outfit?: string;
   hair?: string;
   ghost?: boolean;
+  /** Optional AI-drawn costume base colour (#RRGGBB) when no built-in outfit fits the character. */
+  customOutfitColor?: string;
+  /** Optional AI-drawn torso costume SVG (local box x:-24..24, y:-34..34, single quotes only). */
+  customOutfitSvg?: string;
+  /** Optional AI-drawn headwear SVG (local box x:-40..40, y:-52..6, single quotes only). */
+  customHatSvg?: string;
 };
 export const ACTIVITIES = [
   "stand", // just there, listening, watching
@@ -33,7 +41,7 @@ export const ACTIVITIES = [
   "sit", // sitting (floor or chair decided by code)
   "eat", // eating a meal
   "tea", // drinking tea
-  "lie", // lying in bed: asleep, sick, resting
+  "lie", // lying in bed ALIVE: asleep, sick, resting (NEVER use for dead!)
   "wake", // startled awake in bed
   "bow", // joined hands, vái (to a person, an altar, a grave)
   "kneel", // kneeling, praying
@@ -42,7 +50,7 @@ export const ACTIVITIES = [
   "flee", // runs away from someone who is after them
   "chase", // runs after someone
   "sink", // falls or is dragged INTO water and goes under
-  "corpse", // a dead body lying on the bare ground (no bed, no blanket)
+  "corpse", // DEAD body (outdoors/floor → lie_ground bare ground; died in bed indoors → dead_bed motionless with pale sheet & dangling arm)
   "sweep",
   "wash",
   "hoe",
@@ -67,7 +75,8 @@ export type Beat = {
   mood: Record<string, string>; // serious | sad | shock | confused | scheming | happy
   target?: "altar" | "grave" | "person" | null; // what a bow / kneel is directed at
   meal?: boolean; // a family meal is on stage
-  crowd?: "village" | "funeral" | "market" | null;
+  crowd?: "village" | "funeral" | "market" | "highland" | "cadre" | "friends" | "elders" | "kids" | null;
+  crowdAge?: "young" | "adult" | "elder" | "child" | "mixed" | null;
   see?: string; // what the picture must show for this line (objects, marks), English, for the background
   empty?: boolean; // a line about scenery / a letter / a sound: no one on stage
   set?: string; // code-drawn set of this place (long stories), one of SETS
@@ -75,11 +84,16 @@ export type Beat = {
   insert?: string | null; // close-up of one object when nobody is on stage, one of INSERTS
   stumble?: boolean; // the one fleeing falls at the end of the line
 };
-export type Storyboard = { era: Era; cast: CastMember[]; beats: Beat[] };
+export type Storyboard = { era: Era; world?: StoryWorld; cast: CastMember[]; beats: Beat[] };
 
-const OUTFITS = new Set(["ao_ba_ba", "ao_the", "ao_tang", "ao_thay_cung", "ao_nau_song", "ao_va", "ao_yem", "office_shirt", "hoodie", "teacher_shirt", "doctor_coat", "uniform", "vendor_apron"]);
+const OUTFITS = new Set([
+  "ao_ba_ba", "ao_the", "ao_tang", "ao_thay_cung", "ao_nau_song", "ao_va", "ao_yem",
+  "ao_tho_cam", "ao_cham_nu", "ao_thay_mo", "ao_di_rung",
+  "ao_can_bo", "ao_cong_an", "ao_dai_can",
+  "office_shirt", "hoodie", "teacher_shirt", "doctor_coat", "uniform", "vendor_apron",
+]);
 const HAIRS = new Set(["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft", "wavy_lob", "tousled", "headband_tail"]);
-const MOODS = new Set(["serious", "sad", "shock", "confused", "scheming", "happy"]);
+const MOODS = new Set(["serious", "sad", "shock", "confused", "scheming", "happy", "angry", "cry", "shy", "sleepy", "tired", "celebrate", "love"]);
 const ACT_SET = new Set<string>(ACTIVITIES);
 
 const parseJson = (raw: string | null): any => {
@@ -99,34 +113,51 @@ const splitRole = (t: string): {role: string | null; text: string} => {
   return m ? {role: m[1].trim(), text: m[2]} : {role: null, text: t};
 };
 
-const castPrompt = (topic: string, lines: string[]) => `Bạn đọc một câu chuyện tiếng Việt sẽ được dựng thành phim hoạt hình người que.
+const castPrompt = (topic: string, lines: string[], worldSummary: string) => `Bạn đọc một câu chuyện tiếng Việt sẽ được dựng thành phim hoạt hình người que.
+${worldSummary}
+
 Liệt kê NHÂN VẬT THẬT trong truyện (không có người dẫn chuyện, không bịa thêm người). Với mỗi người:
-- "name": tên vai ngắn đúng như truyện gọi ("Bà Tư", "Út Lan", "Cu Tí", "Hồn ma ông Hai" nếu là người đã khuất hiện về)
+- "name": tên vai ngắn đúng như truyện gọi ("Bà Tư", "Út Lan", "Cu Tí", "Già làng A Páo", "Công an xã", "Bác sĩ Hùng", "Hồn ma ông Hai" nếu là người đã khuất hiện về)
 - "age": child | teen | adult | elder ; "gender": m | f
-- "outfit": một trong ${[...OUTFITS].join(", ")} (đúng thời đại và vai: ngày xưa → ao_ba_ba / ao_the / ao_nau_song / ao_va / ao_yem; thầy cúng → ao_thay_cung; để tang → ao_tang; ông bà LUÔN đồ xưa; truyện đời nay → office_shirt / hoodie…)
+- "outfit": một trong ${[...OUTFITS].join(", ")} (KHỚP 100% bối cảnh & vai diễn:
+  • vùng cao / dân tộc / núi rừng → ao_tho_cam (nam/nữ thổ cẩm), ao_cham_nu (phụ nữ áo chàm), ao_di_rung (thợ rừng / tìm trầm), ao_thay_mo (thầy mo / già làng vùng cao);
+  • công an / cảnh sát / điều tra viên → ao_cong_an; cán bộ xã / kiểm lâm / biên phòng → ao_can_bo; chủ tịch xã / trưởng thôn / trưởng bản / bí thư → ao_dai_can;
+  • bác sĩ / y tá → doctor_coat; thầy cúng / bà đồng → ao_thay_cung; sư thầy / ni cô → ao_nau_song; để tang → ao_tang;
+  • làng quê đồng bằng xưa / miền Tây → ao_ba_ba / ao_the / ao_va / ao_yem;
+  • truyện đời nay / thành phố → office_shirt / hoodie; ông bà lớn tuổi LUÔN mặc đồ truyền thống hoặc đồ vùng cao trừ khi là bác sĩ/công an)
 - "hair" (tuỳ chọn): ${[...HAIRS].join(", ")}
-Và "era": "xua" (ngày xưa, chưa có điện) | "cu" (thập niên 70–90 ở quê) | "nay" (có điện thoại, xe máy, đời nay). Mặc định "xua" nếu truyện không nói.
+- TỰ VẼ TRANG PHỤC / MŨ KHI KHÔNG CÓ SẴN (tuỳ chọn — CHỈ thêm khi vai có trang phục/mũ đặc thù không có trong danh sách trên, vd lính cứu hỏa, bệnh nhân áo sọc bệnh viện, công nhân áo phản quang + mũ bảo hộ, học sinh đồng phục khăn quàng đỏ, cha xứ, shipper, thợ lặn, thợ rèn…):
+  • "customOutfitColor": mã màu hex áo chính ("#DC2626", "#38BDF8"…)
+  • "customOutfitSvg": thẻ SVG 2D (CHỈ dùng dấu nháy đơn '...', khung tọa độ x từ -24 đến 24, y từ -34 đến 34, gốc 0,0 là giữa thân áo) vẽ chi tiết cổ áo/cúc/túi/dải phản quang/huy hiệu
+  • "customHatSvg": thẻ SVG 2D (CHỈ dùng dấu nháy đơn '...', khung x từ -40 đến 40, y từ -52 đến 6, gốc 0,0 là tâm đầu, đỉnh đầu ở y=-32) vẽ mũ/nón/khăn đặc thù
+Và "era": "xua" (ngày xưa, chưa có điện) | "cu" (thập niên 70–90 ở quê) | "nay" (có điện thoại, xe máy, bệnh viện, công an hiện đại, đời nay). Mặc định "xua" nếu truyện không nói.
 Trả về DUY NHẤT JSON: {"era": "...", "cast": [{"name": "...", "age": "...", "gender": "...", "outfit": "...", "hair": "..."}]}
 
 TÊN TRUYỆN / Ý TƯỞNG: ${topic.slice(0, 300)}
 TRUYỆN:
 ${lines.map((l, i) => `${i + 1}. ${l}`).join("\n").slice(0, 24000)}`;
 
-const beatsPrompt = (cast: CastMember[], era: Era, lines: {i: number; text: string; role: string | null}[], before: Beat[]) => `Bạn là trợ lý đạo diễn, ghi BẢNG PHÂN CẢNH cho phim hoạt hình người que từ một câu chuyện (lời người kể).
+const beatsPrompt = (cast: CastMember[], era: Era, worldSummary: string, lines: {i: number; text: string; role: string | null}[], before: Beat[]) => `Bạn là trợ lý đạo diễn, ghi BẢNG PHÂN CẢNH cho phim hoạt hình người que từ một câu chuyện (lời người kể).
+${worldSummary}
 Với MỖI câu bên dưới, ghi đúng sự thật trong câu (không bịa, không thêm việc truyện không nói):
 - "place": mã nơi chốn ngắn, KHÔNG DẤU, giữ NGUYÊN mã mỗi lần truyện quay lại nơi đó (vd "nha_ba_tu_gian_giua", "vuon_sau", "duong_lang")
 - "where": nơi đó trông thế nào (vài chữ tiếng Việt), "time": day | dusk | night, "indoor": true/false
 - "present": tên những người ĐANG CÓ MẶT ở cảnh của câu này (lấy đúng tên trong danh sách nhân vật). Ai có mặt trong việc đang kể thì phải có. Câu tả cảnh vật, đọc thư, tiếng động, việc ở nơi khác → "empty": true và "present": [].
 - "speaker": tên người nói nếu câu là lời thoại của người đó (câu có {Tên vai} ở đầu là lời của vai đó), còn lại null
 - "act": mỗi người có mặt đang làm gì, CHỈ chọn trong: ${ACTIVITIES.join(", ")}
-  (đang ăn cơm → eat; ngồi uống trà → tea; ngủ / ốm nằm → lie; giật mình tỉnh dậy → wake; chắp tay vái → bow; quỳ khấn → kneel; quỳ lạy rạp xuống → kneel_bow; ngã → fall; đi đường → travel; bị đuổi đánh / bỏ chạy → flee, người đuổi theo → chase; rơi / bị kéo chìm XUỐNG NƯỚC → sink; xác chết nằm ngoài trời / dạt vào bờ → corpse (KHÔNG phải lie; "như người ngủ" chỉ là ví von); đi vào / lại gần → arrive; bỏ đi → leave; người đang nói → talk; người đang nghe / đứng đó → stand)
-- "mood": mỗi người có mặt: serious | sad | shock | confused | scheming | happy
+  (đang ăn cơm → eat; ngồi uống trà → tea; ngồi nói chuyện / ngồi nghe → sit; ĐANG SỐNG ngủ / ốm nằm trên giường → lie; giật mình tỉnh dậy → wake; ĐÃ CHẾT / tắt thở / xác chết nằm trên giường hoặc dưới đất / ngoài trời → corpse (PHẢI tách bạch rõ: ngủ còn sống = lie, đã chết / xác = corpse, TUYỆT ĐỐI KHÔNG dùng lie cho người đã chết!); chắp tay vái → bow; quỳ khấn → kneel; quỳ lạy rạp xuống → kneel_bow; ngã → fall; đi đường → travel; bị đuổi đánh / bỏ chạy → flee, người đuổi theo → chase; rơi / bị kéo chìm XUỐNG NƯỚC → sink; đi vào / lại gần → arrive; bỏ đi → leave; người đang đứng nói → talk; người đang đứng nghe → stand).
+  QUAN TRỌNG VỀ TƯ THẾ NGỒI / NẰM / QUỲ: nếu câu trước nhân vật đang ngồi (sit / eat / tea), đang nằm (lie) hay đang quỳ (kneel), mà sang câu này họ NÓI CHUYỆN hoặc NGHE trong cùng căn phòng và truyện KHÔNG nói đứng dậy → PHẢI GIỮ NGUYÊN sit / eat / tea / lie / kneel (chỉ đặt "speaker": tên họ để mở miệng nói), KHÔNG đổi sang "talk" hay "stand"!
+- "mood": mỗi người có mặt: serious | sad | shock | confused | scheming | happy | angry | cry | shy | sleepy | tired | celebrate | love
 - "target": nếu có bow / kneel: altar (bàn thờ, miếu) | grave (mộ) | person ; còn lại null
 - "meal": true nếu cảnh đang có mâm cơm / bữa ăn
-- "crowd": village | funeral | market nếu cảnh đông người (cả làng, đám tang, chợ), còn lại null
+- "crowd": village | funeral | market | highland | cadre | friends | elders | kids nếu cảnh đông người (nhóm bạn trẻ / sinh viên / thanh niên / đồng nghiệp → friends, các cụ già / bô lão → elders, lũ trẻ con / học sinh nhỏ → kids, cả làng đủ lứa tuổi → village, dân bản vùng cao → highland, đoàn cán bộ/công an/kiểm lâm → cadre, đám tang → funeral, chợ → market), còn lại null
+- "crowdAge" (khi có "crowd"): young (chỉ người trẻ, KHÔNG lẫn người già) | adult (trung niên/trưởng thành) | elder (chỉ người già, KHÔNG lẫn người trẻ) | child (chỉ trẻ con) | mixed (đủ lứa tuổi). BẮT BUỘC chọn khớp nội dung: bạn bè/thanh niên → "young", các cụ/bô lão → "elder", lũ trẻ → "child"!
 - "see": tiếng Anh, 3–12 chữ: thứ hình nền PHẢI có ở câu này (đồ vật, dấu vết, ánh sáng) — không tả người
-- "set": cảnh vẽ sẵn hợp nhất với nơi chốn, CHỈ chọn trong: ${SETS.join(", ")} (cùng "place" → cùng "set")
-- "props": 0–3 thứ câu này làm xuất hiện trong cảnh, CHỈ chọn trong: ${PROPS.join(", ")} (dark_figure = bóng người lạ / ma, dark_row = nhiều bóng đứng hàng)
+- "set": cảnh vẽ sẵn KHỚP ĐÚNG NƠI CHỐN & ĐÚNG indoor/outdoor, chọn trong: ${SETS.join(", ")} HOẶC **ƯU TIÊN ĐẶT "custom"** mỗi khi địa điểm thực tế trong truyện có bố cục/kiến trúc đặc thù KHÔNG KHỚP sát với các cảnh vẽ sẵn (vd xưởng nhang, chuồng heo/trại chăn nuôi, nhà máy, công trường, đồn công an, phòng hỏi cung, nhà thờ, phòng trọ chật, nhà nghỉ, ga tàu, bến phà, lò gạch, trại hòm, tiệm tạp hóa, quán nhậu…) → hệ thống sẽ TỰ VẼ SVG bối cảnh 1920×1080 MỚI RIÊNG khớp 100% mô tả "where" + "see", KHÔNG ép nhét vào các phòng cũ không liên quan!
+  • Trong nhà (indoor=true): main_room (nhà hiện đại/thường), old_room (nhà gỗ xưa), rural_tiled_house (ngôi nhà làng quê lót gạch men/gạch bông, ốp gạch chân tường, có tủ thờ & cửa mở ra sân vườn), rural_mud_interior (bên trong nhà tranh vách đất nền đất nện xưa), highland_interior (trong nhà sàn dân tộc có bếp lửa/thổ cẩm), stilt_interior (trong nhà sàn miền Tây), rustic_altar (bàn thờ gỗ mộc đơn sơ của nhà nghèo / nhà nông bình thường ngày xưa — gỗ mộc mộc mạc, vách đất/ván gỗ, đèn dầu hột vịt, bát nhang gốm, mâm chuối), ancient_altar (bàn thờ cổ nhà giàu / địa chủ / từ đường / nhà thờ họ — cột gỗ lim, cửa võng thếp vàng, bài vị, đỉnh đồng, đôi hạc đồng), altar_room (phòng thờ/bàn thờ trung lưu/hiện đại), bedroom (buồng ngủ), kitchen (nhà bếp), hallway, stairs, cellar (hầm/kho), hospital (bệnh viện/phòng khám), cafe, office, vehicle_cab (trong xe).
+  • Ngoài trời (indoor=false): mountain_village (bản làng vùng cao/nhà sàn sườn núi/ruộng bậc thang), deep_jungle (rừng già/rừng thiêng/tìm trầm/Trường Sơn), mountain_stream (suối đá/thác nước rừng), mountain_cave (hang đá/vách núi/miếu đá), rural_red_yard (sân trước nhà làng quê lót gạch men đỏ, mái ngói 3 gian, giàn hoa giấy & hàng cau), rural_mud_yard (sân đất nện trước ngôi nhà tranh vách đất xưa có cây rơm vàng, hàng rào tre, cửa chống nạng & lu nước), house_front (sân trước nhà), back_yard (vườn sau), village_road (đường làng), forest_road (đường rừng cao su/đèo), city_street, bridge, field, water (sông/ao), graveyard (nghĩa địa/mộ), shrine (miếu/đình/chùa), funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine.
+  (QUAN TRỌNG: cùng 1 nơi nhưng đi từ ngoài sân vào trong nhà phải đổi indoor & đổi "set" tương ứng, không giữ set ngoài trời khi đã vào nhà!)
+- "props": 0–4 thứ câu này làm xuất hiện trong cảnh, CHỈ chọn trong: ${PROPS.join(", ")} (vật nuôi làng quê — BẮT BUỘC gắn khi câu nhắc tới: pig = con heo/lợn, cow = con bò vàng, buffalo = con trâu, dog = con chó, cat = con mèo, chicken = đàn gà trống mái con, duck = cặp vịt; đạo cụ rừng/tâm linh: campfire = đống lửa rừng, bamboo_torch = đuốc tre, spirit_totem = cột nêu/bùa vải đỏ, agarwood_tree = cây dó bầu trầm hương, gui_basket = gùi mây, dark_figure = bóng người lạ / ma, dark_row = nhiều bóng đứng hàng)
 - "insert": CHỈ khi "empty": true và câu nói về MỘT đồ vật cần quay cận: ${INSERTS.join(", ")}; còn lại null
 Giữ mạch: nơi chốn và người có mặt không đổi nếu truyện không nói đã chuyển; một việc kéo dài nhiều câu thì giữ nguyên.
 
@@ -138,11 +169,17 @@ ${lines.map((l) => `${l.i}. ${l.role ? `{${l.role}} ` : ""}${l.text}`).join("\n"
 
 Trả về DUY NHẤT JSON: [{"i": <số câu>, "place": "...", "where": "...", "time": "...", "indoor": true, "present": [], "speaker": null, "act": {}, "mood": {}, "target": null, "meal": false, "crowd": null, "see": "...", "empty": false, "set": "...", "props": [], "insert": null}] — đủ một phần tử cho mỗi câu.`;
 
-const checkPrompt = (cast: CastMember[], lines: {i: number; text: string; role: string | null}[], beats: Beat[]) => `Bạn là người KIỂM TRA bảng phân cảnh của một phim hoạt hình kể chuyện. So từng câu truyện với dòng phân cảnh của nó.
-Tìm những dòng SAI so với câu: thiếu người đang có mặt hoặc thừa người không có mặt; sai người nói; hành động không khớp động từ trong câu (vd truyện nói đang ăn mà ghi stand); nhảy nơi chốn vô lý hoặc đổi mã "place" cho cùng một nơi; sai giờ (truyện nói tối mà ghi day); đặt người lên cảnh ở câu chỉ tả cảnh vật / đọc thư.
-Hoạt động hợp lệ: ${ACTIVITIES.join(", ")}. Nhân vật: ${cast.map((c) => c.name).join(", ")}.
+const checkPrompt = (cast: CastMember[], worldSummary: string, lines: {i: number; text: string; role: string | null}[], beats: Beat[]) => `Bạn là người KIỂM TRA bảng phân cảnh của một phim hoạt hình kể chuyện. So từng câu truyện với dòng phân cảnh của nó.
+${worldSummary}
+Tìm những dòng SAI so với câu:
+1) Nhân vật & hành động: thiếu người đang có mặt hoặc thừa người không có mặt; sai người nói; hành động không khớp động từ trong câu; nhân vật đang ngồi (sit/eat/tea) hay nằm/quỳ mà tự dưng đổi sang "talk"/"stand" khi nói chuyện dù truyện không nói đứng dậy (PHẢI giữ nguyên sit/eat/tea/lie/kneel); tránh chớp tắt "empty: true" ở 1 câu lẻ giữa 2 câu cùng nơi có cùng nhân vật (trừ khi câu đó thật sự là cảnh quay cận đồ vật / cảnh thiên nhiên); kiểm tra độ tuổi đám đông ("crowd" & "crowdAge"): nhóm bạn trẻ/thanh niên/sinh viên PHẢI dùng crowd="friends" hoặc crowdAge="young" (KHÔNG lẫn người già), nhóm các cụ/bô lão PHẢI dùng crowd="elders" hoặc crowdAge="elder" (KHÔNG lẫn người trẻ), lũ trẻ con PHẢI dùng crowd="kids" hoặc crowdAge="child".
+2) Khung cảnh & bố cục ("set", "indoor", "time", "props"): "set" KHÔNG KHỚP nội dung câu (vd truyện ở bản làng/rừng già/hang đá/suối/bệnh viện mà lại chọn old_room hay village_road; nếu địa điểm đặc thù không có trong danh sách thì đặt "set": "custom" để hệ thống tự vẽ riêng); "indoor" trái ngược với "set" (nhân vật ở trong nhà mà set ngoài trời hoặc ngược lại); sai giờ (đêm/chiều/sáng); thiếu props quan trọng (lửa trại, đuốc, cây dó bầu, quan tài, bóng ma, hoặc con vật được nhắc tới: pig, cow, buffalo, dog, cat, chicken, duck…).
+Hoạt động hợp lệ: ${ACTIVITIES.join(", ")}.
+Cảnh vẽ sẵn ("set") hợp lệ: ${SETS.join(", ")}, custom.
+Đạo cụ ("props") hợp lệ: ${PROPS.join(", ")}.
+Nhân vật: ${cast.map((c) => c.name).join(", ")}.
 Chỉ trả về những dòng cần sửa, mỗi dòng gồm "i" và CHỈ các trường cần đổi (cùng định dạng). Không có gì sai → [].
-Trả về DUY NHẤT JSON: [{"i": 12, "present": [...], "act": {...}, "why": "ngắn gọn"}]
+Trả về DUY NHẤT JSON: [{"i": 12, "present": [...], "act": {...}, "set": "...", "indoor": false, "props": [...], "why": "ngắn gọn"}]
 
 ${lines.map((l) => `CÂU ${l.i}: ${l.role ? `{${l.role}} ` : ""}${l.text}\nPHÂN CẢNH ${l.i}: ${JSON.stringify(beats.find((b) => b.i === l.i) ?? {})}`).join("\n")}`;
 
@@ -169,11 +206,29 @@ const cleanBeat = (raw: any, i: number, names: Set<string>, prev?: Beat): Beat =
     mood,
     target: raw?.target === "altar" || raw?.target === "grave" || raw?.target === "person" ? raw.target : null,
     meal: raw?.meal === true,
-    crowd: raw?.crowd === "village" || raw?.crowd === "funeral" || raw?.crowd === "market" ? raw.crowd : null,
+    crowd:
+      raw?.crowd === "village" ||
+      raw?.crowd === "funeral" ||
+      raw?.crowd === "market" ||
+      raw?.crowd === "highland" ||
+      raw?.crowd === "cadre" ||
+      raw?.crowd === "friends" ||
+      raw?.crowd === "elders" ||
+      raw?.crowd === "kids"
+        ? raw.crowd
+        : null,
+    crowdAge:
+      raw?.crowdAge === "young" ||
+      raw?.crowdAge === "adult" ||
+      raw?.crowdAge === "elder" ||
+      raw?.crowdAge === "child" ||
+      raw?.crowdAge === "mixed"
+        ? raw.crowdAge
+        : null,
     see: typeof raw?.see === "string" ? raw.see.slice(0, 120) : "",
     empty: raw?.empty === true || present.length === 0,
-    ...((SETS as readonly string[]).includes(raw?.set) ? {set: raw.set} : prev && prev.place === place && prev.set ? {set: prev.set} : {}),
-    props: (Array.isArray(raw?.props) ? raw.props : []).filter((x: any) => (PROPS as readonly string[]).includes(x)).slice(0, 3),
+    ...(raw?.set === "custom" || (SETS as readonly string[]).includes(raw?.set) ? {set: raw.set} : prev && prev.place === place && prev.set ? {set: prev.set} : {}),
+    props: (Array.isArray(raw?.props) ? raw.props : []).filter((x: any) => (PROPS as readonly string[]).includes(x)).slice(0, 4),
     insert: (INSERTS as readonly string[]).includes(raw?.insert) ? raw.insert : null,
   };
 };
@@ -187,46 +242,91 @@ export const buildStoryboard = async (
   log: Log,
 ): Promise<Storyboard | null> => {
   const lines = rawLines.map((t, i) => ({i, ...splitRole(t)}));
-  const castRaw = parseJson(await run(castPrompt(topic, lines.map((l) => (l.role ? `{${l.role}} ${l.text}` : l.text))), 240));
-  const era: Era = castRaw?.era === "cu" || castRaw?.era === "nay" ? castRaw.era : "xua";
+  const worldInfo = detectStoryWorld(topic, lines.map((l) => l.text));
+  const castRaw = parseJson(await run(castPrompt(topic, lines.map((l) => (l.role ? `{${l.role}} ${l.text}` : l.text)), worldInfo.promptSummaryVi), 240));
+  const era: Era =
+    castRaw?.era === "cu" || castRaw?.era === "nay"
+      ? castRaw.era
+      : worldInfo.world === "modern_urban" || worldInfo.hasHospital
+        ? "nay"
+        : "xua";
+  const normalizeMember = (raw: {
+    name: string;
+    age?: any;
+    gender?: any;
+    outfit?: any;
+    hair?: any;
+    customOutfitColor?: any;
+    customOutfitSvg?: any;
+    customHatSvg?: any;
+  }): CastMember => {
+    const name = raw.name.trim().slice(0, 40);
+    const aiAge = ["child", "teen", "adult", "elder"].includes(raw.age) ? (raw.age as CastMember["age"]) : undefined;
+    const aiGender = raw.gender === "f" || raw.gender === "m" ? (raw.gender as CastMember["gender"]) : undefined;
+    const aiOutfit = typeof raw.outfit === "string" && OUTFITS.has(raw.outfit) ? raw.outfit : undefined;
+    const customOutfitColor = sanitizeHexColor(raw.customOutfitColor);
+    const customOutfitSvg = sanitizeInlineSvg(raw.customOutfitSvg, 6000) || undefined;
+    const customHatSvg = sanitizeInlineSvg(raw.customHatSvg, 6000) || undefined;
+    const inferred = inferRoleTraits(name, worldInfo.world, era, {age: aiAge, gender: aiGender, outfit: aiOutfit});
+    const age: CastMember["age"] = aiAge ?? inferred.age ?? "adult";
+    const gender: CastMember["gender"] = aiGender ?? inferred.gender ?? "m";
+    const outfit =
+      inferred.lockedOutfit && inferred.outfit
+        ? inferred.outfit
+        : customOutfitSvg || customOutfitColor
+          ? aiOutfit ?? "office_shirt"
+          : worldInfo.world === "highland" && inferred.outfit && (!aiOutfit || aiOutfit === "ao_ba_ba" || aiOutfit === "office_shirt")
+            ? inferred.outfit
+            : aiOutfit ?? inferred.outfit;
+    return {
+      name,
+      age,
+      gender,
+      ...(outfit && OUTFITS.has(outfit) ? {outfit} : {}),
+      ...(typeof raw.hair === "string" && HAIRS.has(raw.hair) ? {hair: raw.hair} : {}),
+      ...(inferred.ghost ? {ghost: true} : {}),
+      ...(customOutfitColor ? {customOutfitColor} : {}),
+      ...(customOutfitSvg ? {customOutfitSvg} : {}),
+      ...(customHatSvg ? {customHatSvg} : {}),
+    };
+  };
   const cast: CastMember[] = (Array.isArray(castRaw?.cast) ? castRaw.cast : [])
     .filter((c: any) => typeof c?.name === "string" && c.name.trim())
     .slice(0, 12)
-    .map((c: any) => ({
-      name: c.name.trim().slice(0, 40),
-      age: ["child", "teen", "adult", "elder"].includes(c.age) ? c.age : "adult",
-      gender: c.gender === "f" ? "f" : "m",
-      ...(OUTFITS.has(c.outfit) ? {outfit: c.outfit} : {}),
-      ...(HAIRS.has(c.hair) ? {hair: c.hair} : {}),
-      ...(/(^|\s)(ma|hồn|vong|quỷ)(\s|$)/i.test(c.name) ? {ghost: true} : {}),
-    }));
-  // every speaking role is a cast member, even if the AI forgot it
-  for (const l of lines) if (l.role && !cast.some((c) => c.name === l.role)) cast.push({name: l.role, age: "adult", gender: "m"});
+    .map((c: any) => normalizeMember(c));
+  // every speaking role is a cast member, even if the AI forgot it — with deterministic age/gender/outfit inference!
+  for (const l of lines) if (l.role && !cast.some((c) => c.name === l.role)) cast.push(normalizeMember({name: l.role}));
   if (!cast.length) {
     log("[Storyboard] không nhận ra nhân vật nào → bỏ qua bảng phân cảnh");
     return null;
   }
-  log(`[Storyboard] thời đại ${era}; nhân vật: ${cast.map((c) => `${c.name} (${c.age}/${c.gender}${c.outfit ? `/${c.outfit}` : ""})`).join(", ")}`);
+  log(`[Storyboard] bối cảnh ${worldInfo.world}, thời đại ${era}; nhân vật: ${cast.map((c) => `${c.name} (${c.age}/${c.gender}${c.outfit ? `/${c.outfit}` : ""})`).join(", ")}`);
   const names = new Set(cast.map((c) => c.name));
 
   const beats: Beat[] = [];
   const CHUNK = 30;
   for (let s = 0; s < lines.length; s += CHUNK) {
     const part = lines.slice(s, s + CHUNK);
-    const got = parseJson(await run(beatsPrompt(cast, era, part, beats), 300));
+    const got = parseJson(await run(beatsPrompt(cast, era, worldInfo.promptSummaryVi, part, beats), 300));
     const arr: any[] = Array.isArray(got) ? got : [];
     for (const l of part) {
       const raw = arr.find((b) => Number(b?.i) === l.i);
       beats.push(cleanBeat(raw ?? {}, l.i, names, beats[beats.length - 1]));
     }
   }
-  // a line spoken by a role always has that person on stage, talking
-  for (const b of beats) {
+  // a line spoken by a role always has that person on stage, talking — without forcing a seated/lying/kneeling character to stand!
+  const SEATED_OR_LOW = new Set<Activity>(["sit", "eat", "tea", "kneel", "lie"]);
+  for (let idx = 0; idx < beats.length; idx++) {
+    const b = beats[idx];
+    const prev = idx > 0 ? beats[idx - 1] : undefined;
     const role = lines[b.i].role;
     if (role && names.has(role)) {
       b.speaker = role;
       if (!b.present.includes(role)) b.present.push(role);
-      b.act[role] = b.act[role] && b.act[role] !== "stand" ? b.act[role] : "talk";
+      const prevRoleAct = prev && prev.place === b.place && prev.indoor === b.indoor ? prev.act[role] : undefined;
+      if (!b.act[role] || b.act[role] === "stand") {
+        b.act[role] = prevRoleAct && SEATED_OR_LOW.has(prevRoleAct) ? (prevRoleAct === "eat" ? "sit" : prevRoleAct) : "talk";
+      }
       b.mood[role] ??= "serious";
       b.empty = false;
     }
@@ -236,7 +336,7 @@ export const buildStoryboard = async (
   let fixed = 0;
   for (let s = 0; s < lines.length; s += CHUNK) {
     const part = lines.slice(s, s + CHUNK);
-    const got = parseJson(await check(checkPrompt(cast, part, beats), 240));
+    const got = parseJson(await check(checkPrompt(cast, worldInfo.promptSummaryVi, part, beats), 240));
     for (const c of Array.isArray(got) ? got : []) {
       const k = beats.findIndex((b) => b.i === Number(c?.i));
       if (k < 0) continue;
@@ -245,25 +345,70 @@ export const buildStoryboard = async (
       if (c?.why) log(`[Storyboard] sửa câu ${beats[k].i + 1}: ${String(c.why).slice(0, 100)}`);
     }
   }
-  const staged = stageFromText(beats, lines.map((l) => l.text));
+  const staged = stageFromText(beats, lines.map((l) => l.text), worldInfo.world);
   if (staged) log(`[Storyboard] dàn lại ${staged} câu theo lời kể (rượt đuổi, rơi xuống nước, xác ngoài trời)`);
   log(`[Storyboard] ${beats.length} câu, kiểm tra sửa ${fixed} câu; ${new Set(beats.map((b) => b.place)).size} nơi chốn`);
-  return {era, cast, beats};
+  return {era, world: worldInfo.world, cast, beats};
 };
 
 /**
  * Physical actions the AI tends to flatten, read straight from the narration (rules in docs/HANDOFF.md):
  * a body outdoors lies on the bare ground; someone chased runs IN FRONT of the chaser; going into the water is shown.
  */
-export const stageFromText = (beats: Beat[], texts: string[]): number => {
+export const stageFromText = (beats: Beat[], texts: string[], world?: StoryWorld): number => {
   let n = 0;
-  for (const b of beats) {
+  // Deterministic posture continuity: once seated (sit/eat/tea), kneeling, or lying in a place,
+  // stay in that posture while talking/listening unless the text explicitly says they stand up or move!
+  const STAND_UP_RE = /(đứng dậy|đứng lên|đứng phắt|bật dậy|vùng dậy|nhổm dậy|bước tới|bước ra|bước đi|bước vào|bước xuống|đi ra|đi vào|chạy|lao tới|lao ra|rời khỏi|ra khỏi|nhảy xuống|vội chạy|xông tới)/;
+  const HOLD_POSTURE = new Set<Activity>(["sit", "eat", "tea", "kneel", "lie"]);
+  const PASSIVE_TALK = new Set<Activity>(["talk", "stand", "cry", "scared"]);
+  for (let biIdx = 0; biIdx < beats.length; biIdx++) {
+    const b = beats[biIdx];
+    const prev = biIdx > 0 ? beats[biIdx - 1] : undefined;
     const t = String(texts[b.i] ?? "").toLowerCase();
     const who = b.present;
-    if (!who.length) continue;
-    const before = JSON.stringify([b.act, b.stumble]);
-    // no beds outdoors: whoever "lies" there is a body on the ground
+    const before = JSON.stringify([b.act, b.stumble, b.meal, b.crowd, b.crowdAge]);
+    // Deterministic crowd age-group & world alignment so young friends NEVER mix with elders and vice versa!
+    if (b.crowd) {
+      if (world === "highland" && b.crowd === "village") b.crowd = "highland";
+      const windowText = [texts[b.i - 1] ?? "", texts[b.i] ?? "", texts[b.i + 1] ?? ""].join(" ");
+      const inferredCrowdAge = inferCrowdAgeFromText(texts[b.i] ?? "") ?? inferCrowdAgeFromText(windowText);
+      if (inferredCrowdAge === "young") {
+        b.crowdAge = "young";
+        if (b.crowd === "village" || b.crowd === "market" || b.crowd === "elders" || b.crowd === "kids") b.crowd = "friends";
+      } else if (inferredCrowdAge === "elder") {
+        b.crowdAge = "elder";
+        if (b.crowd === "village" || b.crowd === "friends" || b.crowd === "kids") b.crowd = "elders";
+      } else if (inferredCrowdAge === "child") {
+        b.crowdAge = "child";
+        if (b.crowd === "village" || b.crowd === "friends" || b.crowd === "elders") b.crowd = "kids";
+      } else if (!b.crowdAge) {
+        if (b.crowd === "friends") b.crowdAge = "young";
+        else if (b.crowd === "elders") b.crowdAge = "elder";
+        else if (b.crowd === "kids") b.crowdAge = "child";
+      }
+    }
+    if (!who.length) {
+      if (JSON.stringify([b.act, b.stumble, b.meal, b.crowd, b.crowdAge]) !== before) n++;
+      continue;
+    }
+    // Keep seated/kneeling/lying characters in their posture across dialogue lines in the same place
+    if (prev && prev.place === b.place && prev.indoor === b.indoor && !STAND_UP_RE.test(t)) {
+      let keptMealSeat = false;
+      for (const p of who) {
+        const prevAct = prev.act[p];
+        const curAct = b.act[p] ?? "stand";
+        if (prevAct && HOLD_POSTURE.has(prevAct) && PASSIVE_TALK.has(curAct)) {
+          b.act[p] = prevAct === "eat" && b.speaker === p ? "sit" : prevAct;
+          if (prevAct === "eat" || prevAct === "tea") keptMealSeat = true;
+        }
+      }
+      if (keptMealSeat && prev.meal && !b.meal) b.meal = true;
+    }
+    // no beds outdoors: whoever "lies" there is a body on the ground; indoors, explicitly dead/stopped-breathing -> corpse (dead_bed / lie_ground), NEVER sleeping!
+    const DEAD_TEXT_RE = /(đã chết|chết cứng|chết ngất|tắt thở|ngừng thở|không còn thở|hết thở|qua đời|tử vong|mất mạng|xác chết|thi thể|tử thi|cái xác)/;
     if (!b.indoor) for (const p of who) if (b.act[p] === "lie" || b.act[p] === "wake") b.act[p] = "corpse";
+    if (b.indoor && DEAD_TEXT_RE.test(t)) for (const p of who) if (b.act[p] === "lie") b.act[p] = "corpse";
     if (!b.indoor && /(^|\s)(xác|thi thể|tử thi)(\s|[,.]|$)/.test(t) && who.length === 1 && b.act[who[0]] === "stand") b.act[who[0]] = "corpse";
     if (!b.indoor && who.length >= 2 && /(đuổi (đánh|theo|bắt|giết|chém)|bị[^,.]{0,24}đuổi|rượt)/.test(t)) {
       const bi = t.indexOf(" bị ");
@@ -282,7 +427,7 @@ export const stageFromText = (beats: Beat[], texts: string[]): number => {
       b.act[victim] = "sink";
       b.mood[victim] = "shock";
     }
-    if (JSON.stringify([b.act, b.stumble]) !== before) n++;
+    if (JSON.stringify([b.act, b.stumble, b.meal, b.crowd, b.crowdAge]) !== before) n++;
   }
   return n;
 };
@@ -324,7 +469,9 @@ const poseFor = (a: Activity, b: Beat, sb: Storyboard): {pose?: string; motion?:
     case "sink":
       return {pose: "reach", motion: "sink"};
     case "corpse":
-      return {pose: "lie_ground"};
+      return b.indoor && /(giuong|buong_ngu|phong_ngu|benh_vien|giuong_benh|bedroom|hospital|ward)/i.test(`${b.place} ${b.where}`)
+        ? {pose: "dead_bed"}
+        : {pose: "lie_ground"};
     case "sweep":
     case "wash":
     case "hoe":
@@ -339,6 +486,10 @@ const poseFor = (a: Activity, b: Beat, sb: Storyboard): {pose?: string; motion?:
       return {pose: "check_phone"};
     case "look_down":
       return {pose: "crouch_inspect"};
+    case "scared":
+      return {pose: "panic"};
+    case "cry":
+      return {pose: "despair"};
     default:
       return {pose: "stand"};
   }
@@ -370,9 +521,24 @@ export const applyStoryboard = (acts: any[], sceneLines: {id: string; count: num
     act.fromStoryboard = true; // who is on stage per line is decided here: no "stay on stage" smoothing later
     act.mode = chosen.length >= 3 ? "trio" : chosen.length === 2 ? "duo" : "solo";
     for (const s of slots) {
-      for (const k of ["Age", "Gender", "Outfit", "Hair", "Hat"]) delete act[`${s}${k}`];
+      for (const k of ["Age", "Gender", "Outfit", "Hair", "Hat", "CustomOutfitColor", "CustomOutfitSvg", "CustomHatSvg"]) delete act[`${s}${k}`];
     }
     delete act.charThird;
+    // Helper to derive appropriate headwear for any cast member in this scene
+    const hatForMember = (c: CastMember & {order: number}, n: string) => {
+      if (c.customHatSvg) return "none";
+      const outdoorWork = beats.filter((b) => b.present.includes(n) && !b.indoor && ["travel", "hoe", "carry", "sweep"].includes(b.act[n] ?? "")).length;
+      const formal = beats.some((b) => b.present.includes(n) && (b.target === "altar" || b.crowd === "funeral"));
+      if (c.outfit === "doctor_coat") return "none";
+      if (c.outfit === "ao_thay_mo") return "khan_piau";
+      if (c.outfit === "ao_cham_nu") return c.age === "elder" ? "khan_dao" : "khan_piau";
+      if (c.outfit === "ao_tho_cam") return c.gender === "f" ? "khan_piau" : outdoorWork > 0 ? "khan_ran_rung" : "none";
+      if (c.outfit === "ao_di_rung") return "khan_ran_rung";
+      if (c.outfit === "ao_cong_an") return "mu_kepi";
+      if (c.outfit === "ao_can_bo") return outdoorWork > 0 || beats.some((b) => b.present.includes(n) && !b.indoor) ? "mu_coi" : "none";
+      if (c.outfit === "ao_dai_can") return outdoorWork > 0 ? "mu_coi" : "none";
+      return sb.era !== "nay" && outdoorWork >= Math.max(1, beats.length / 3) ? "non_la" : formal && c.age === "elder" && c.gender === "m" ? "khan_dong" : "none";
+    };
     chosen.forEach((n, k) => {
       const c = byName.get(n)!;
       const s = slots[k];
@@ -383,10 +549,10 @@ export const applyStoryboard = (acts: any[], sceneLines: {id: string; count: num
       act[`${s}Gender`] = c.gender;
       if (c.outfit) act[`${s}Outfit`] = c.outfit;
       if (c.hair) act[`${s}Hair`] = c.hair;
-      // hats from what the scene is: out on the road / fields in old times → nón lá; formal at an altar → khăn đóng
-      const outdoorWork = beats.filter((b) => b.present.includes(n) && !b.indoor && ["travel", "hoe", "carry", "sweep"].includes(b.act[n] ?? "")).length;
-      const formal = beats.some((b) => b.present.includes(n) && (b.target === "altar" || b.crowd === "funeral"));
-      act[`${s}Hat`] = sb.era !== "nay" && outdoorWork >= Math.max(1, beats.length / 3) ? "non_la" : formal && c.age === "elder" && c.gender === "m" ? "khan_dong" : "none";
+      act[`${s}Hat`] = hatForMember(c, n);
+      if (c.customOutfitColor) act[`${s}CustomOutfitColor`] = c.customOutfitColor;
+      if (c.customOutfitSvg) act[`${s}CustomOutfitSvg`] = c.customOutfitSvg;
+      if (c.customHatSvg) act[`${s}CustomHatSvg`] = c.customHatSvg;
     });
     if (!chosen.length) act.mode = "solo";
     // crowd for the scene if the story says so
@@ -394,31 +560,73 @@ export const applyStoryboard = (acts: any[], sceneLines: {id: string; count: num
     if (crowds.length) {
       act.crowd = crowds.sort((a, b) => crowds.filter((x) => x === b).length - crowds.filter((x) => x === a).length)[0];
       act.crowdCount = 9;
-    } else delete act.crowd;
+      const crowdAges = beats.map((b) => b.crowdAge).filter(Boolean) as string[];
+      if (crowdAges.length) {
+        act.crowdAge = crowdAges.sort((a, b) => crowdAges.filter((x) => x === b).length - crowdAges.filter((x) => x === a).length)[0];
+      } else delete act.crowdAge;
+    } else {
+      delete act.crowd;
+      delete act.crowdAge;
+    }
     // per line: keep the director's camera / sound / cards / notes, replace the acting
+    // Dynamic slot mapping: if a beat features characters outside the scene's top-3 `chosen` (common in 30-line acts!),
+    // assign them into free slots via per-line cast overrides so NO speaker or active character ever disappears!
     const old: any[] = Array.isArray(act.lineBeats) ? act.lineBeats : [];
     act.lineBeats = beats.map((b, li) => {
       const keep: any = {};
       for (const k of ["sfx", "sfxPause", "camera", "tension", "shadow", "card", "ambience", "note"]) if (old[li]?.[k] !== undefined) keep[k] = old[li][k];
-      for (const s of slots) {
-        const n = chosen[slots.indexOf(s)];
+      // Prevent 1-line accidental empty-stage blink inside the same place when adjacent lines share the same cast (unless insert)
+      let presentNow = b.empty ? [] : [...b.present];
+      if (presentNow.length === 0 && !b.insert && li > 0 && li < beats.length - 1) {
+        const prevB = beats[li - 1];
+        const nextB = beats[li + 1];
+        if (prevB && nextB && prevB.place === b.place && nextB.place === b.place && prevB.indoor === b.indoor && nextB.indoor === b.indoor && prevB.present.length > 0 && nextB.present.length > 0) {
+          const shared = prevB.present.filter((nm) => nextB.present.includes(nm));
+          if (shared.length > 0) presentNow = shared;
+        }
+      }
+      // Map each slot: keep default `chosen` members in their stable slot when present, fill free slots with extra present cast
+      const slotAssign: (string | null)[] = [null, null, null];
+      const extras: string[] = [];
+      for (const nm of presentNow) {
+        const defaultIdx = chosen.indexOf(nm);
+        if (defaultIdx >= 0 && defaultIdx < 3) slotAssign[defaultIdx] = nm;
+        else extras.push(nm);
+      }
+      for (const nm of extras) {
+        const freeIdx = slotAssign.indexOf(null);
+        if (freeIdx >= 0) slotAssign[freeIdx] = nm;
+      }
+      slots.forEach((s, si) => {
+        const n = slotAssign[si];
         if (!n) {
-          if (s !== "third") keep[s] = {hidden: true}; // nobody in this slot: never a default figure
-          continue;
+          keep[s] = {hidden: true}; // explicitly hide every unused slot (including third!) so no phantom figure flashes
+          return;
         }
-        if (!b.present.includes(n)) {
-          keep[s] = {hidden: true};
-          continue;
-        }
-        const a = b.act[n] ?? "stand";
+        const a = b.act[n] ?? (b.speaker === n ? "talk" : "stand");
         const p = poseFor(a, b, sb);
         let mood = b.mood[n] ?? "serious";
         if (spirit && (mood === "happy")) mood = "serious";
         if (a === "wake") mood = "shock";
-        if (a === "lie" && mood !== "shock") mood = "sad"; // asleep / resting = eyes shut
-        if (a === "corpse") mood = "sad";
+        if (a === "lie" && mood !== "shock") mood = "sad"; // asleep / resting = eyes shut + warm Zzz
+        if (a === "corpse") mood = "dead"; // dead = pallid skin + X-slit dead eyes + zero breathing (distinct from sleeping!)
         if (["flee", "chase", "sink", "corpse"].includes(a)) keep.camera = "wide"; // the whole action in the picture
+        const isDynamicCast = chosen[si] !== n;
+        const member = byName.get(n);
         keep[s] = {
+          ...(isDynamicCast && member
+            ? {
+                name: member.name,
+                age: member.age,
+                gender: member.gender,
+                ...(member.outfit ? {outfit: member.outfit} : {}),
+                ...(member.hair ? {hair: member.hair} : {}),
+                hat: hatForMember(member, n),
+                ...(member.customOutfitColor ? {customOutfitColor: member.customOutfitColor} : {}),
+                ...(member.customOutfitSvg ? {customOutfitSvg: member.customOutfitSvg} : {}),
+                ...(member.customHatSvg ? {customHatSvg: member.customHatSvg} : {}),
+              }
+            : {}),
           ...(p.pose ? {pose: p.pose} : {}),
           mood,
           ...(p.motion ? {motion: p.motion} : {}),
@@ -427,12 +635,15 @@ export const applyStoryboard = (acts: any[], sceneLines: {id: string; count: num
           ...(p.move && !spirit ? {move: p.move} : {}),
           ...(b.speaker === n || p.speak ? {speak: true} : {}),
         };
-      }
+      });
       // set piece for this line: a meal, a tea tray, an altar
       const doing = Object.values(b.act);
       const floor = sb.era !== "nay" && !MODERN.test(b.place);
       const piece = b.meal || doing.includes("eat") ? (floor ? "meal_floor" : "meal_table") : doing.includes("tea") ? "tea_floor" : b.target === "altar" && (doing.includes("bow") || doing.includes("kneel")) ? "altar" : null;
       if (piece) keep.setPiece = piece;
+      // Per-line crowd & crowdAge override so indoor scenes hide crowd and young/elder/cadre crowds never mix!
+      if (act.crowd || b.crowd) keep.crowd = b.crowd ?? "none";
+      if (b.crowdAge) keep.crowdAge = b.crowdAge;
       return keep;
     });
     // a set piece shared by most lines of the scene becomes the scene's own (people gather round it)

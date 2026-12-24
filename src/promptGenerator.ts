@@ -1,6 +1,6 @@
 /**
  * Prompt Generator — scriptwriter is Claude (Claude Code CLI) or Gemini via AGY;
- * auditor and every other text call is Gemini via AGY (Neon → Carbon → Argon).
+ * auditor and every other text call is Gemini via AGY (Neon → Carbon → Helium → Hydrogen).
  */
 
 
@@ -35,9 +35,7 @@ import {
   formatModelDisplayName,
   getScriptwriterModel,
   getAuditorModel,
-  GEMINI_NEON_MODEL,
-  GEMINI_CARBON_MODEL,
-  GEMINI_ARGON_MODEL,
+  GEMINI_FALLBACK_CHAIN,
 } from "./aiModelConfig.js";
 
 const SCRIPTWRITER_PRIMARY_MODEL = getScriptwriterModel();
@@ -93,10 +91,7 @@ export async function callScriptwriter(
     const candidateModels = [
       // Claude is no longer offered by AGY: only send it there when Claude Code is unavailable
       isClaudeModelId(primaryModel) && isClaudeCodeEnabled() ? "" : primaryModel,
-      GEMINI_NEON_MODEL,
-      GEMINI_CARBON_MODEL,
-      GEMINI_ARGON_MODEL,
-      "gemini-4-argon-medium",
+      ...GEMINI_FALLBACK_CHAIN,
     ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
 
     for (let i = 0; i < candidateModels.length; i++) {
@@ -139,7 +134,7 @@ export async function callScriptwriter(
 
 /**
  * Audit and review screenplay with primary auditor (via AGY)
- * with robust fallbacks to Gemini 4 Carbon -> Gemini 4 Argon -> Codex Terra -> Zhipu GLM-5.
+ * with robust fallbacks to the other Gemini models (GEMINI_FALLBACK_CHAIN).
  */
 export async function callAuditor(
   systemPrompt: string,
@@ -154,13 +149,10 @@ export async function callAuditor(
   const primaryAuditor = getAuditorModel();
 
   if (isAgyEnabled()) {
-    // Priority order in AGY: Primary Auditor (Neon) -> Gemini 4 Neon -> Gemini 4 Carbon -> Gemini 4 Argon Low -> Gemini 4 Argon Medium
+    // Priority order in AGY: primary auditor, then GEMINI_FALLBACK_CHAIN
     const candidateAgyModels = [
       primaryAuditor,
-      GEMINI_NEON_MODEL,
-      GEMINI_CARBON_MODEL,
-      GEMINI_ARGON_MODEL,
-      "gemini-4-argon-medium",
+      ...GEMINI_FALLBACK_CHAIN,
     ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
 
     for (let i = 0; i < candidateAgyModels.length; i++) {
@@ -169,7 +161,7 @@ export async function callAuditor(
       if (quotaCheck.blocked) {
         const nextModel = candidateAgyModels[i + 1];
         console.warn(
-          `⚡ [Auditor] ${formatModelDisplayName(model)} đang hết Quota (${quotaCheck.reason}) → Chuyển ngay sang ${nextModel ? formatModelDisplayName(nextModel) : "Codex/GLM-5"}!`
+          `⚡ [Auditor] ${formatModelDisplayName(model)} đang hết Quota (${quotaCheck.reason}) → Chuyển ngay sang ${nextModel ? formatModelDisplayName(nextModel) : "(hết model)"}!`
         );
         if (nextModel) {
           onFallback?.(formatModelDisplayName(model), formatModelDisplayName(nextModel), quotaCheck.reason || "Quota blocked");
@@ -179,14 +171,14 @@ export async function callAuditor(
 
       const lowerModel = model.toLowerCase();
       const isNeon = lowerModel.includes("neon");
-      const isArgon = lowerModel.includes("argon");
+      const isHelium = lowerModel.includes("helium");
       const isCarbon = lowerModel.includes("carbon");
       const modelTimeout = isNeon
         ? Number(process.env.NEON_TIMEOUT_MS || 270_000)
         : isCarbon
         ? Number(process.env.CARBON_TIMEOUT_MS || 270_000)
-        : isArgon
-        ? Number(process.env.ARGON_TIMEOUT_MS || 240_000)
+        : isHelium
+        ? Number(process.env.HELIUM_TIMEOUT_MS || 270_000)
         : Number(process.env.AGY_TIMEOUT_MS || 240_000);
 
       try {
@@ -203,7 +195,7 @@ export async function callAuditor(
 
         if (isQuotaError) {
           markModelQuotaBlocked(model, "Quota reached / 429", 30 * 60 * 1000);
-        } else if ((isNeon || isArgon || isCarbon) && i === 0) {
+        } else if ((isNeon || isHelium || isCarbon) && i === 0) {
           // Transient glitch retry once for primary model when NOT quota-blocked
           try {
             console.log(`🔄 [Auditor] Retrying AI 2 (${formatModelDisplayName(model)}) once more after transient failure...`);
@@ -224,15 +216,15 @@ export async function callAuditor(
             errMsg
           );
         } else {
-          console.warn(`⚠️ [Auditor] Gemini Neon/Carbon/Argon all failed (${errMsg}). Skipping review.`);
+          console.warn(`⚠️ [Auditor] every Gemini model failed (${errMsg}). Skipping review.`);
         }
       }
     }
   }
 
-  // User decision (2026-12-11): reviewers are Gemini Neon → Carbon → Argon only. When none answers, the
+  // User decision (2026-12-11): reviewers are Gemini only (GEMINI_FALLBACK_CHAIN). When none answers, the
   // review is skipped and only the code checks (scene count, every story line) guard the script.
-  throw new AuditorUnavailableError("Không có model kiểm định khả dụng (Gemini Neon/Carbon/Argon đều lỗi)");
+  throw new AuditorUnavailableError("Không có model kiểm định khả dụng (Gemini Neon/Carbon/Helium/Hydrogen đều lỗi)");
 }
 
 export class AuditorUnavailableError extends Error {
@@ -256,6 +248,10 @@ DUB_TIMELINE (end of every prompt1..prompt${sceneCount}):
 - SOLO vs MULTI-CHARACTER BLOCKING:
   * When 2+ characters are on screen: Speaker and Listener(s) turn their bodies, shoulders, and heads toward each other at a 3/4 inward angle with locked eye contact ("X.X-Y.Ys, Name turns toward Listener at a 3/4 inward angle with direct eye contact and speaks line N in Vietnamese (\\"exact Vietnamese dialogue line\\") with expressive acting and precise lip-sync; only Name's mouth moves while Listener faces Name attentively with mouth closed.").
   * When ONLY 1 character is on screen (solo scene): NEVER mention "listener" or "all listeners"! Write: "X.X-Y.Ys, Name (solo in frame, angled 3/4 to camera) speaks line N in Vietnamese (\\"exact Vietnamese dialogue line\\") with expressive acting and precise lip-sync."
+- STRICT DIALOGUE BUDGET (prevents overlapping voices & cut-off lines in 8–10s Veo clips):
+  * PREFER 1 SPEAKER PER SCENE (max ~26–30 Vietnamese words/syllables per clip).
+  * NEVER combine a long line (≥ 20 Vietnamese words) with a second speaker in the same scene — split the second speaker's line into its own scene (or pair only two very short lines totaling ≤ 24 Vietnamese words, separated by a clear 0.5s pause, never using "|" on one line).
+  * NEVER repeat the spoken dialogue text outside DUB_TIMELINE; keep DUB_TIMELINE concise so Veo focuses on exact lip-sync.
 - Each dialogue line maps to one interval in order, same speaker, no overlaps, only the speaker's mouth moves. Listeners and everyone else on screen keep facing the speaker for the whole line — nobody turns away.
 `;
 }
@@ -344,7 +340,8 @@ export function extractDialogueFromTimeline(prompt: string): string {
  */
 export function normalizeDialogue(dialogue: string): string {
   return String(dialogue || "")
-    .split("\n")
+    // Split multi-speaker lines separated by "|" (e.g. `A: "..." | B: "..."`) into separate lines
+    .split(/\n|\s*\|\s*(?=[^|:"“'‘]{1,40}:)/)
     .map(l => l.trim())
     .filter(l => {
       const spoken = l.replace(/^[^:"“'‘]{1,40}:\s*/, "");
@@ -392,13 +389,29 @@ export function autoRepairDubbingTimeline(prompt: string, dialogue: string, char
 
   // Also detect silent on-screen characters mentioned in the prompt from characterBible
   const bodyWithoutTimeline = prompt.replace(/DUB_TIMELINE\s*:[\s\S]*$/i, "").trim();
+  // Strip "Continuity Lock: ..." and explicit absence clauses so characters noted as absent
+  // (e.g. "Quan Huyện is not present") are never added as listeners.
+  const presenceBody = bodyWithoutTimeline
+    .replace(/Continuity\s*Lock\s*:[\s\S]*?(?=\bCast\s*Lock\s*:|$)/gi, "")
+    .toLowerCase();
   const knownCharacters = new Set<string>(speakers.filter(s => s !== "Character"));
   if (characterBible) {
     for (const rawLine of characterBible.split("\n")) {
       const m = rawLine.replace(/^[-*•\d.)\s]+/, "").match(/^([^:—–-]+)\s*[:—–-]/);
       if (m) {
         const candidateName = m[1].trim();
-        if (candidateName && candidateName.length <= 35 && bodyWithoutTimeline.toLowerCase().includes(candidateName.toLowerCase())) {
+        const lowerName = candidateName.toLowerCase();
+        const escaped = lowerName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const explicitlyAbsent = new RegExp(
+          `(?:no[-\\s]+${escaped}|without\\s+${escaped}|${escaped}\\s+(?:is\\s+)?(?:not\\s+present|absent|nowhere|has\\s+left))`,
+          "i",
+        ).test(bodyWithoutTimeline);
+        if (
+          candidateName &&
+          candidateName.length <= 35 &&
+          !explicitlyAbsent &&
+          presenceBody.includes(lowerName)
+        ) {
           knownCharacters.add(candidateName);
         }
       }
@@ -415,13 +428,14 @@ export function autoRepairDubbingTimeline(prompt: string, dialogue: string, char
     });
     const idealDurations = spokenTexts.map(text => {
       const words = text.split(/\s+/).filter(Boolean).length;
-      return Math.max(1.1, Math.min(4.2, words / 3));
+      // Natural expressive Vietnamese speech is ~4.0 syllables/sec
+      return Math.max(1.3, Math.min(6.6, words / 4.0));
     });
     const initial = 0.3;
-    const gap = 0.2;
+    const gap = speakers.length > 1 ? 0.5 : 0.2; // 0.5s pause between speakers prevents voice overlap
     const tail = 0.4;
     const fixed = initial + gap * Math.max(0, speakers.length - 1) + tail;
-    const available = 8 - fixed; // speech must end by ~7.6s: Veo sometimes returns only 8 seconds
+    const available = 8.2 - fixed; // fit cleanly inside 8-10s Veo output without clipping
     const idealTotal = idealDurations.reduce((sum, value) => sum + value, 0);
     const scale = idealTotal > available ? available / idealTotal : 1;
 
@@ -430,8 +444,8 @@ export function autoRepairDubbingTimeline(prompt: string, dialogue: string, char
 
     const parts: string[] = [
       isSoloScene
-        ? `0.0-${initial.toFixed(1)}s, no dialogue; mouth closed.`
-        : `0.0-${initial.toFixed(1)}s, no dialogue; all mouths closed.`
+        ? `0.0-${initial.toFixed(1)}s, silent.`
+        : `0.0-${initial.toFixed(1)}s, silent (all mouths closed).`
     ];
     let cur = initial;
     for (let i = 0; i < speakers.length; i++) {
@@ -441,24 +455,22 @@ export function autoRepairDubbingTimeline(prompt: string, dialogue: string, char
       );
       const inlineLineText = spokenTexts[i].replace(/"/g, "'").replace(/(\d+)\s*-\s*(\d+)s/gi, "$1 to $2 seconds");
       if (isSoloScene || otherCharacters.length === 0) {
-        parts.push(`${cur.toFixed(1)}-${end.toFixed(1)}s, ${speakers[i]} (angled 3/4 to camera) speaks line ${i + 1} in Vietnamese ("${inlineLineText}") with expressive acting and precise lip-sync.`);
+        parts.push(`${cur.toFixed(1)}-${end.toFixed(1)}s, ${speakers[i]} speaks line ${i + 1} in Vietnamese ("${inlineLineText}") with clear lip-sync.`);
       } else {
         const listeners = otherCharacters.join(" and ");
-        parts.push(`${cur.toFixed(1)}-${end.toFixed(1)}s, ${speakers[i]} turns toward ${listeners} at a 3/4 inward angle with direct eye contact and speaks line ${i + 1} in Vietnamese ("${inlineLineText}") with expressive acting and precise lip-sync; only ${speakers[i]}'s mouth moves while ${listeners} face ${speakers[i]} attentively with mouths closed.`);
+        parts.push(`${cur.toFixed(1)}-${end.toFixed(1)}s, ${speakers[i]} speaks line ${i + 1} in Vietnamese ("${inlineLineText}") facing ${listeners} with clear lip-sync (only ${speakers[i]} speaks; ${listeners} stay silent, mouths closed).`);
       }
       cur = end;
       if (i < speakers.length - 1) {
-        parts.push(`${cur.toFixed(1)}-${(cur + gap).toFixed(1)}s, no dialogue; ${isSoloScene ? "mouth closed." : "all mouths closed."}`);
+        parts.push(`${cur.toFixed(1)}-${(cur + gap).toFixed(1)}s, pause (all mouths closed).`);
         cur += gap;
       }
     }
-    // Dialogue that fills most of the clip leaves no time to show the setting → run the scene to 10s
-    // with a silent tail (if Veo only returns 8s, just that tail is lost, never a line).
-    const sceneEnd = cur > 6.0 ? 10 : Math.min(8, Math.max(MIN_SCENE_TIMELINE_SEC, cur + tail));
+    const sceneEnd = cur > 5.8 ? 10 : Math.min(8, Math.max(MIN_SCENE_TIMELINE_SEC, cur + tail));
     parts.push(
       sceneEnd >= 10
-        ? `${cur.toFixed(1)}-${sceneEnd.toFixed(1)}s, no dialogue; ${isSoloScene ? "mouth closed" : "all mouths closed"}; the characters finish their action and the camera move continues, showing the setting.`
-        : `${cur.toFixed(1)}-${sceneEnd.toFixed(1)}s, no dialogue; ${isSoloScene ? "mouth closed" : "all mouths closed"}; scene settles smoothly.`,
+        ? `${cur.toFixed(1)}-${sceneEnd.toFixed(1)}s, silent reaction and camera settle.`
+        : `${cur.toFixed(1)}-${sceneEnd.toFixed(1)}s, silent settle.`,
     );
     timelineBlock = `DUB_TIMELINE: ${parts.join(" ")}`;
   }
@@ -686,8 +698,8 @@ export interface AiConsensusResult {
 }
 
 /**
- * Text calls go to Gemini only: Neon → Carbon → Argon (AWS Bedrock was removed on the user's
- * request, 2026-12-11). When all three fail the call fails; nothing else is tried.
+ * Text calls go to Gemini only: Neon → Carbon → Helium → Hydrogen (AWS Bedrock was removed on the user's
+ * request, 2026-12-11). When all of them fail the call fails; nothing else is tried.
  */
 export async function callGeminiText(
   systemPrompt: string,
@@ -701,7 +713,7 @@ export async function callGeminiText(
   const agyUserPrompt = imageUrl
     ? `${userPrompt}\n\nREFERENCE IMAGE URL (inspect it when accessible): ${imageUrl}`
     : userPrompt;
-  const candidates = [GEMINI_NEON_MODEL, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL]
+  const candidates = GEMINI_FALLBACK_CHAIN
     .filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
   let lastErr = "";
   for (const candidate of candidates) {
@@ -719,7 +731,7 @@ export async function callGeminiText(
       console.warn(`⚠️ [AGY] Model ${candidate} failed (${lastErr}). Trying next Gemini model...`);
     }
   }
-  throw new Error(`Gemini Neon, Carbon và Argon đều lỗi${lastErr ? ` (${lastErr})` : ""}.`);
+  throw new Error(`Gemini Neon, Carbon, Helium và Hydrogen đều lỗi${lastErr ? ` (${lastErr})` : ""}.`);
 }
 
 export async function generateVideoPrompt(
@@ -2033,7 +2045,7 @@ YOUR TASK:
 6. Output ONLY valid JSON. Include story_title and story_theme fields.`;
 
     const resJson = await callGeminiText(sixPromptsSystemPrompt, userMessage, imageUrl, true);
-    console.log("🤖 [PromptGen] Raw Bedrock Response:\n", resJson);
+    console.log("🤖 [PromptGen] Raw Gemini Response:\n", resJson);
     const parsed = JSON.parse(resJson);
 
     const getVal = (obj: any, baseKey: string, idx: number, defaultValue: string = ""): string => {

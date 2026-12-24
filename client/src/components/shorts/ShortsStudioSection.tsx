@@ -355,10 +355,13 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
   };
   // AI model for script + visual direction; remembered per browser (default: Gemini 4 Neon High).
   const STUDIO_AI_MODEL_OPTIONS = [
+    { value: 'gemini-4-neon-xhigh', label: '🚀 Gemini 4 Neon (Extra High) — Suy luận sâu & mô tả kỹ nhất', short: 'Gemini 4 Neon XHigh' },
     { value: 'gemini-4-neon-high', label: '🌟 Gemini 4 Neon (High) — Mặc định, thông minh & nhanh', short: 'Gemini 4 Neon High' },
     { value: 'gemini-4-neon-medium', label: '✨ Gemini 4 Neon (Medium) — cân bằng tốc độ', short: 'Gemini 4 Neon Med' },
     { value: 'gemini-4-carbon-high', label: '🔥 Gemini 4 Carbon (High) — chất lượng cao', short: 'Gemini 4 Carbon High' },
     { value: 'gemini-4-carbon-medium', label: '⚖️ Gemini 4 Carbon (Medium) — cân bằng', short: 'Gemini 4 Carbon Med' },
+    { value: 'gemini-helium-high', label: '🆕 Gemini Helium (High) — model mới của AGY', short: 'Gemini Helium High' },
+    { value: 'gemini-4-hydrogen-high', label: '💧 Gemini 4 Hydrogen (High) — dự phòng', short: 'Gemini 4 Hydrogen High' },
     { value: 'claude-opus-5-5-medium', label: '💎 Opus 5.5 Medium — đẹp nhất, chậm nhất', short: 'Claude Opus 5.5 Med' },
     { value: 'claude-opus-5-5-low', label: '⚖️ Opus 5.5 Low — nhanh hơn một chút', short: 'Claude Opus 5.5 Low' },
     { value: 'claude-sonnet-5-5-medium', label: '⚡ Sonnet 5.5 — nhanh', short: 'Claude Sonnet 5.5' },
@@ -623,12 +626,21 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
       loadOverview();
     };
     window.addEventListener('affiliate:video-published', onVideoPublished);
-    const timer = setInterval(loadOverview, 3500);
     return () => {
       window.removeEventListener('affiliate:video-published', onVideoPublished);
-      clearInterval(timer);
     };
   }, []);
+
+  // Adaptive polling: fast (4s) only when a job is actively running/reviewing, slow (25s) when idle, paused when tab is hidden
+  const hasActiveStudioJob = jobs.some((j) => j.status === 'running' || j.status === 'review');
+  useEffect(() => {
+    const intervalMs = hasActiveStudioJob ? 4000 : 25000;
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      loadOverview();
+    }, intervalMs);
+    return () => clearInterval(timer);
+  }, [hasActiveStudioJob]);
 
   const handleSampleVoice = async () => {
     setIsSamplingVoice(true);
@@ -943,10 +955,14 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
     }
   };
 
-  const resolveVideoPlaylistForPublish = (vid: VideoItem, textFallback: string) => {
+  const resolveVideoPlaylistForPublish = (vid: VideoItem, textFallback: string, videoStyle?: string) => {
     const fmt: 'short' | 'long' = isLongStudio || vid.video_format === 'long' || vid.aspect_ratio === '16:9' ? 'long' : 'short';
+    const tag = fmt === 'long' ? '[Video Dài]' : '[Shorts]';
     if (vid.playlist_name && vid.playlist_name.trim()) {
       return formatYoutubePlaylistName(vid.playlist_name, fmt, textFallback);
+    }
+    if (videoStyle === 'spirit' || (vid as any)?.style === 'spirit') {
+      return `🕯️ ${tag} Giải Mã Tâm Linh`;
     }
     return inferDefaultYoutubePlaylist(textFallback, fmt);
   };
@@ -956,7 +972,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
     if (v.dbVideo) {
       onOpenPublishModal({
         ...v.dbVideo,
-        playlist_name: resolveVideoPlaylistForPublish(v.dbVideo, hint),
+        playlist_name: resolveVideoPlaylistForPublish(v.dbVideo, hint, v.style),
       });
       return;
     }
@@ -964,7 +980,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
     if (synced) {
       onOpenPublishModal({
         ...synced,
-        playlist_name: resolveVideoPlaylistForPublish(synced, hint),
+        playlist_name: resolveVideoPlaylistForPublish(synced, hint, v.style),
       });
     }
   };
@@ -1806,7 +1822,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                         ⏸ Chương {cur?.n}/{chs.length} {cur ? `(${fmt(cur.from)} – ${fmt(cur.to)})` : ''} — xem bản nháp, ghi lại chỗ cần sửa rồi chọn:
                       </div>
                       {cur?.url ? (
-                        <video key={cur.url} src={cur.url} controls style={{ width: '100%', maxHeight: '420px', borderRadius: '8px', background: '#000' }} />
+                        <video key={cur.url} src={cur.url} controls preload="metadata" style={{ width: '100%', maxHeight: '420px', borderRadius: '8px', background: '#000' }} />
                       ) : null}
                       {(cur?.lines?.length ?? 0) > 0 && (
                         <div style={{ marginTop: '10px', maxHeight: '260px', overflowY: 'auto', display: 'grid', gap: '6px' }}>

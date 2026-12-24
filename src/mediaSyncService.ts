@@ -17,13 +17,20 @@ import fsp from "fs/promises";
 import path from "path";
 import os from "os";
 import { pipeline } from "stream/promises";
-import { S3Client, PutObjectCommand, GetObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, GetObjectCommand, ListObjectsV2Command, DeleteObjectCommand } from "@aws-sdk/client-s3";
 
 const PREFIX = (process.env.MEDIA_SYNC_PREFIX || "job-media/").replace(/\/?$/, "/");
 const MANIFEST = "_manifest.json";
 const SETTLE_MS = 15_000; // a file must be untouched this long before upload (renders in progress)
 const CACHE_MS = 30_000;
 const CONCURRENCY = 3;
+// Only jobs touched in the last N days are pushed / pulled (user decision 2026-12-18: 45 days).
+// Older jobs are left as they are: their S3 files and job_media.json links stay, nothing is deleted.
+const MAX_AGE_DAYS = Number(process.env.MEDIA_SYNC_MAX_AGE_DAYS ?? 45);
+const isTooOld = (files: { mtimeMs: number }[]) =>
+  MAX_AGE_DAYS > 0 &&
+  files.length > 0 &&
+  Math.max(...files.map((f) => f.mtimeMs || 0)) < Date.now() - MAX_AGE_DAYS * 86_400_000;
 
 export interface RemoteFile {
   rel: string;
@@ -56,12 +63,114 @@ const keyOf = (job: string, rel: string) => `${PREFIX}${job}/${rel}`;
 const urlOf = (job: string, rel: string) =>
   `https://${_bucket}.s3.${_region}.amazonaws.com/${keyOf(job, rel)}`;
 
-/** Files the part editor uses: scenes/scene_N.*, every part/merged/voiced .mp4, active_versions.json. */
+// ── S3 links in the DB ─────────────────────────────────────────────────────
+// data/job_media.json travels with Push/Pull DB (dbSyncService SYNC_FILES): per job, the S3 URL of
+// every synced image/video. Another machine reads its links from there even when it cannot read the
+// S3 manifest (or has media sync off) — never a /downloads/ link to a file it does not have.
+export const JOB_MEDIA_DB_FILE = "job_media.json";
+type JobMediaDb = Record<
+  string,
+  { updatedAtMs: number; files: Record<string, { url: string; size: number; mtimeMs: number }> }
+>;
+const jobMediaDbPath = () => path.join(path.dirname(_downloadsDir), JOB_MEDIA_DB_FILE);
+
+function readJobMediaDb(): JobMediaDb {
+  if (!_downloadsDir) return {};
+  try {
+    return JSON.parse(fs.readFileSync(jobMediaDbPath(), "utf-8")) || {};
+  } catch {
+    return {};
+  }
+}
+
+/** Store the S3 links of one job's manifest in job_media.json (no write when nothing changed). */
+function recordJobMedia(job: string, m: Manifest): void {
+  if (!_downloadsDir || !_bucket || !Object.keys(m).length) return;
+  try {
+    const db = readJobMediaDb();
+    const files: JobMediaDb[string]["files"] = {};
+    for (const [rel, v] of Object.entries(m)) files[rel] = { url: urlOf(job, rel), size: v.size, mtimeMs: v.mtimeMs };
+    if (db[job] && JSON.stringify(db[job].files) === JSON.stringify(files)) return;
+    db[job] = { updatedAtMs: Date.now(), files };
+    const dest = jobMediaDbPath();
+    const tmp = `${dest}.sync_tmp_${Date.now()}`;
+    fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+    fs.renameSync(tmp, dest);
+  } catch (err: any) {
+    console.warn(`⚠️  [MediaSync] job_media.json ${job}: ${err?.message || err}`);
+  }
+}
+
+const filesFromDb = (job: string): RemoteFile[] =>
+  Object.entries(readJobMediaDb()[job]?.files || {}).map(([rel, v]) => ({
+    rel,
+    size: v.size,
+    mtimeMs: v.mtimeMs,
+    url: v.url,
+  }));
+
+/**
+ * Pull DB: merge the remote job_media.json into the local one — per job the newer entry wins,
+ * and files only the older entry knows are kept.
+ */
+export function mergeJobMediaBuffers(localPath: string, remoteBuf: Buffer): Buffer {
+  try {
+    const remote: JobMediaDb = JSON.parse(remoteBuf.toString("utf-8")) || {};
+    let local: JobMediaDb = {};
+    try {
+      local = JSON.parse(fs.readFileSync(localPath, "utf-8")) || {};
+    } catch {}
+    const out: JobMediaDb = { ...local };
+    for (const [job, r] of Object.entries(remote)) {
+      const l = out[job];
+      if (!l) {
+        out[job] = r;
+        continue;
+      }
+      const [newer, older] = (r.updatedAtMs || 0) >= (l.updatedAtMs || 0) ? [r, l] : [l, r];
+      out[job] = { updatedAtMs: newer.updatedAtMs, files: { ...older.files, ...newer.files } };
+    }
+    return Buffer.from(JSON.stringify(out, null, 2), "utf-8");
+  } catch {
+    return remoteBuf;
+  }
+}
+
+/** Skip staging / temp folders in data/downloads that should never be synced to job-media/. */
+function isIgnoredJobDir(name: string): boolean {
+  const n = (name || "").toLowerCase();
+  return (
+    !n ||
+    n.startsWith(".") ||
+    n.startsWith("shorts_") ||
+    n.startsWith("tmp") ||
+    n.startsWith("temp") ||
+    n === "rejected" ||
+    n === "bk"
+  );
+}
+
+/**
+ * Only sync files actually needed across machines:
+ *  - scenes/scene_N.* (images used to generate videos)
+ *  - active/newest part videos (*_partN_*.mp4)
+ *  - finished videos (*_merged*.mp4, *_full*.mp4, *_epN*.mp4, *_final*.mp4)
+ *  - active_versions.json
+ * Never sync raw/temp/backup/preview/staging files.
+ */
+const JUNK_MP4_RE =
+  /(\.orig|\.bak|sync_tmp|_raw_original|_raw\.mp4|_tmp|_temp|^temp_|^tmp_|-upload\.mp4|_preview|_test|rejected|_concat_tmp|_trim_tmp)/i;
+const FINISHED_MP4_RE = /(_merged|_full|_ep\d+|_final)/i;
+const PART_MP4_RE = /_part(\d+)_/i;
+
 function isMedia(rel: string): boolean {
   const r = rel.replace(/\\/g, "/");
   if (r === "active_versions.json") return true;
   if (/^scenes\/scene_\d+\.(png|jpe?g|webp)$/i.test(r)) return true;
-  if (!r.includes("/") && r.toLowerCase().endsWith(".mp4") && !/\.(orig|bak)|sync_tmp/i.test(r)) return true;
+  if (!r.includes("/") && r.toLowerCase().endsWith(".mp4")) {
+    if (JUNK_MP4_RE.test(r)) return false;
+    return PART_MP4_RE.test(r) || FINISHED_MP4_RE.test(r);
+  }
   return false;
 }
 
@@ -84,8 +193,9 @@ async function readManifest(job: string, fresh = false): Promise<Manifest> {
 }
 
 async function localMedia(job: string): Promise<{ rel: string; abs: string; size: number; mtimeMs: number }[]> {
+  if (isIgnoredJobDir(job)) return [];
   const dir = path.join(_downloadsDir, job);
-  const out: { rel: string; abs: string; size: number; mtimeMs: number }[] = [];
+  const raw: { rel: string; abs: string; size: number; mtimeMs: number }[] = [];
   for (const sub of ["", "scenes"]) {
     let names: string[] = [];
     try {
@@ -98,17 +208,60 @@ async function localMedia(job: string): Promise<{ rel: string; abs: string; size
       if (!isMedia(rel)) continue;
       try {
         const st = await fsp.stat(path.join(dir, rel));
-        if (st.isFile()) out.push({ rel, abs: path.join(dir, rel), size: st.size, mtimeMs: st.mtimeMs });
+        if (st.isFile() && st.size > 0) raw.push({ rel, abs: path.join(dir, rel), size: st.size, mtimeMs: st.mtimeMs });
       } catch {}
     }
   }
+
+  // Read active_versions.json so we only push the active/latest video per Part (skipping old superseded renders)
+  let activeVersions: Record<string, string> = {};
+  try {
+    const actPath = path.join(dir, "active_versions.json");
+    if (fs.existsSync(actPath)) {
+      activeVersions = JSON.parse(fs.readFileSync(actPath, "utf-8")) || {};
+    }
+  } catch {}
+
+  const out: typeof raw = [];
+  const partGroups = new Map<string, typeof raw>();
+
+  for (const item of raw) {
+    const pm = !item.rel.includes("/") ? item.rel.match(PART_MP4_RE) : null;
+    if (pm) {
+      const isVoiced = /(_voiced|_longtieng)/i.test(item.rel);
+      const key = `part${pm[1]}${isVoiced ? ":voiced" : ""}`;
+      const list = partGroups.get(key) || [];
+      list.push(item);
+      partGroups.set(key, list);
+    } else {
+      out.push(item);
+    }
+  }
+
+  for (const [key, group] of partGroups.entries()) {
+    if (group.length === 1) {
+      out.push(group[0]);
+      continue;
+    }
+    const basePartKey = key.replace(":voiced", "");
+    const activeName = activeVersions[basePartKey];
+    const activeItem = activeName ? group.find((g) => g.rel === activeName) : undefined;
+    if (activeItem) {
+      out.push(activeItem);
+    } else {
+      // Keep only the single newest render for this part
+      group.sort((a, b) => b.mtimeMs - a.mtimeMs);
+      out.push(group[0]);
+    }
+  }
+
   return out;
 }
 
 /** Upload one job folder's media that S3 lacks; returns the number of files uploaded. */
 export async function pushJob(job: string): Promise<number> {
   const files = await localMedia(job);
-  if (!files.length) return 0;
+  if (!files.length || isTooOld(files)) return 0;
   const remote = await readManifest(job, true);
   const now = Date.now();
   const todo = files.filter((f) => {
@@ -122,7 +275,10 @@ export async function pushJob(job: string): Promise<number> {
     if (r && f.rel === "active_versions.json" && r.mtimeMs >= f.mtimeMs) return false;
     return true;
   });
-  if (!todo.length) return 0;
+  if (!todo.length) {
+    recordJobMedia(job, remote); // backfill job_media.json for jobs already on S3
+    return 0;
+  }
 
   let i = 0;
   const done: typeof todo = [];
@@ -157,6 +313,7 @@ export async function pushJob(job: string): Promise<number> {
     }),
   );
   _manifestCache.set(job, { at: Date.now(), m: merged });
+  recordJobMedia(job, merged);
   console.log(`☁️  [MediaSync] ${job}: uploaded ${done.length} file(s)`);
   return done.length;
 }
@@ -175,7 +332,7 @@ export async function pushAllJobMedia(reason = "auto"): Promise<{ uploaded: numb
   try {
     const entries = await fsp.readdir(_downloadsDir, { withFileTypes: true }).catch(() => []);
     for (const e of entries) {
-      if (!e.isDirectory()) continue;
+      if (!e.isDirectory() || isIgnoredJobDir(e.name)) continue;
       try {
         const n = await pushJob(e.name);
         if (n) jobs++;
@@ -204,15 +361,21 @@ export function scheduleMediaPush(reason = "auto", delayMs = 20_000): void {
   }, delayMs);
 }
 
-/** Remote media of one job (from its S3 manifest), or [] when sync is off / nothing pushed. */
+/**
+ * Remote media of one job: from its S3 manifest (also saved into job_media.json), else from the
+ * S3 links stored in job_media.json (pulled with the DB); [] when neither knows the job.
+ */
 export async function getRemoteJobFiles(job: string): Promise<RemoteFile[]> {
-  if (!enabled() || !job) return [];
+  if (!job) return [];
+  if (!enabled()) return filesFromDb(job);
   try {
     const m = await readManifest(job);
+    if (!Object.keys(m).length) return filesFromDb(job);
+    recordJobMedia(job, m);
     return Object.entries(m).map(([rel, v]) => ({ rel, size: v.size, mtimeMs: v.mtimeMs, url: urlOf(job, rel) }));
   } catch (err: any) {
-    console.warn(`⚠️  [MediaSync] manifest ${job}: ${err?.message || err}`);
-    return [];
+    console.warn(`⚠️  [MediaSync] manifest ${job}: ${err?.message || err} — using S3 links from job_media.json`);
+    return filesFromDb(job);
   }
 }
 
@@ -227,6 +390,52 @@ export async function readRemoteActiveVersions(job: string): Promise<Record<stri
   }
 }
 
+/** Delete a file from S3 job-media, its remote _manifest.json, and local job_media.json so deleted videos never reappear. */
+export async function deleteRemoteJobFile(job: string, rel: string): Promise<void> {
+  if (!job || !rel) return;
+  const cleanRel = rel.replace(/\\/g, "/");
+
+  // 1. Remove from local data/job_media.json
+  try {
+    const db = readJobMediaDb();
+    if (db[job]?.files?.[cleanRel]) {
+      delete db[job].files[cleanRel];
+      db[job].updatedAtMs = Date.now();
+      const dest = jobMediaDbPath();
+      const tmp = `${dest}.sync_tmp_${Date.now()}`;
+      fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+      fs.renameSync(tmp, dest);
+    }
+  } catch {}
+
+  if (!enabled() || !_s3) return;
+
+  // 2. Delete object from S3
+  try {
+    await _s3.send(new DeleteObjectCommand({ Bucket: _bucket, Key: keyOf(job, cleanRel) }));
+  } catch {}
+
+  // 3. Remove entry from S3 _manifest.json & refresh cache
+  try {
+    const m = { ...(await readManifest(job, true)) };
+    if (cleanRel in m) {
+      delete m[cleanRel];
+      await _s3.send(
+        new PutObjectCommand({
+          Bucket: _bucket,
+          Key: keyOf(job, MANIFEST),
+          Body: JSON.stringify(m),
+          ContentType: "application/json",
+          CacheControl: "no-cache",
+        }),
+      );
+      _manifestCache.set(job, { at: Date.now(), m });
+    }
+  } catch (err: any) {
+    console.warn(`⚠️  [MediaSync] deleteRemoteJobFile ${job}/${cleanRel}: ${err?.message || err}`);
+  }
+}
+
 /** Download, in the background, the remote files this machine lacks (or has an older copy of). */
 export function hydrateJob(job: string, files: RemoteFile[]): void {
   hydrateJobNow(job, files).catch((err) => console.warn(`⚠️  [MediaSync] hydrate ${job}: ${err?.message || err}`));
@@ -234,7 +443,7 @@ export function hydrateJob(job: string, files: RemoteFile[]): void {
 
 /** Download the remote files this machine lacks (or has an older copy of); resolves with the count. */
 export async function hydrateJobNow(job: string, files: RemoteFile[]): Promise<number> {
-  if (!enabled() || _hydrating.has(job)) return 0;
+  if (!enabled() || _hydrating.has(job) || isTooOld(files)) return 0;
   const dir = path.join(_downloadsDir, job);
   const todo = files.filter((f) => {
     try {

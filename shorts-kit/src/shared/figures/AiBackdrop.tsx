@@ -44,7 +44,7 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
       if (!s) return s;
       // Strip redundant "altar" prop on sets that already render an altar (prevents pointless re-fades/flicker)
       const props = s.props
-        ? s.props.filter((p) => !(p === "altar" && (s.set === "altar_room" || s.set === "funeral_tent")))
+        ? s.props.filter((p) => !(p === "altar" && (s.set === "altar_room" || s.set === "rustic_altar" || s.set === "ancient_altar" || s.set === "funeral_tent")))
         : undefined;
       return {...s, props: props?.length ? [...props].sort() : undefined};
     };
@@ -88,13 +88,13 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
             : mv === 1
               ? `scale(1.16) translateX(${-2.5 + 5 * t}%)`
               : `scale(1.16) translateX(${2.5 - 5 * t}%)`;
-        // Keep drawn-scene scale steady across prop changes inside the same room (eliminates altar jump/flicker)
-        const drawnScale = b.sameRoom ? 1.022 : 1 + 0.045 * (mv === 0 ? t : mv === 1 ? 1 - t : 0.5);
+        // Lock drawn-scene scale strictly to 1.0 so the backdrop NEVER slides independently underneath standing
+        // characters' feet (all gentle camera drift lives in StoryCamera, which moves backdrop + cast TOGETHER as one world!).
+        const drawnScale = 1;
         return (
           <AbsoluteFill key={`${b.line}-${b.src}`} style={{opacity: inW}}>
             {b.scene ? (
-              // slow push-in anchored on the feet line, so the cast never leaves the ground
-              <AbsoluteFill style={{transform: `scale(${drawnScale})`, transformOrigin: "50% 86%"}}>
+              <AbsoluteFill style={{transform: drawnScale === 1 ? undefined : `scale(${drawnScale})`, transformOrigin: "50% 86%"}}>
                 <DrawnScene spec={b.scene} />
               </AbsoluteFill>
             ) : (

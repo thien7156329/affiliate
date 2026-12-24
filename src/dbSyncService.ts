@@ -27,7 +27,7 @@ import {
   GetObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getDb, closeDb, setOnDbMutation } from "./database.js";
-import { pushAllJobMedia, pullAllJobMedia } from "./mediaSyncService.js";
+import { pushAllJobMedia, pullAllJobMedia, mergeJobMediaBuffers, JOB_MEDIA_DB_FILE } from "./mediaSyncService.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, "../data");
@@ -45,6 +45,7 @@ export const SYNC_FILES = [
   "long_videos.json",
   "deleted_videos.json",
   "characters.json",
+  "job_media.json", // S3 links of every job's images & videos (mediaSyncService)
 ] as const;
 
 export interface SyncFileMeta {
@@ -201,6 +202,25 @@ export async function pushDbToS3(reason: string = "manual"): Promise<{
     }
 
     const remoteBefore = await fetchRemoteManifest().catch(() => null);
+
+    // Guard against silent cross-machine overwrites during background auto-push:
+    // If another machine pushed a newer manifest since our last pull, skip auto-push
+    // so we never clobber the other machine's products.db (manual Push still overrides).
+    if (reason.startsWith("auto:") && remoteBefore) {
+      const lastPullMs = _lastPullAt ? Date.parse(_lastPullAt) || 0 : 0;
+      const lastPushMs = _lastPushAt ? Date.parse(_lastPushAt) || 0 : 0;
+      const lastSyncMs = Math.max(lastPullMs, lastPushMs);
+      const otherMachineNewer =
+        remoteBefore.machine !== os.hostname() &&
+        remoteBefore.updatedAtMs > lastSyncMs + 5000;
+      if (otherMachineNewer) {
+        const msg = `Bỏ qua auto-push: máy ${remoteBefore.machine} đã push bản mới hơn (${remoteBefore.updatedAt}) — hãy bấm Pull DB trước để tránh ghi đè.`;
+        _lastError = msg;
+        console.warn(`⚠️  [DbSync] ${msg}`);
+        return { success: false, uploaded: [], manifest: remoteBefore, error: msg };
+      }
+    }
+
     const filesMeta: Record<string, SyncFileMeta> = {};
 
     for (const name of SYNC_FILES) {
@@ -424,6 +444,8 @@ export async function pullDbFromS3(reason: string = "manual"): Promise<{
       let finalBuf = buf;
       if (name === "metadata.json" || name === "long_videos.json") {
         finalBuf = mergeMetadataBuffers(dest, buf);
+      } else if (name === JOB_MEDIA_DB_FILE) {
+        finalBuf = mergeJobMediaBuffers(dest, buf);
       } else if (name === "deleted_videos.json" && fs.existsSync(dest)) {
         try {
           const loc = JSON.parse(fs.readFileSync(dest, "utf-8"));

@@ -355,8 +355,60 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
   const [uploadS3, setUploadS3] = useState(true);
   const [publishTiktok, setPublishTiktok] = useState(false);
 
-  // Video Render Mode & Image Attachment Modes
-  const [videoRenderMode, setVideoRenderMode] = useState<'browser'>('browser');
+  // Video Render Mode (Gemini Web vs Google Flow) & Monthly Flow Quota
+  const [videoRenderMode, setVideoRenderMode] = useState<'browser' | 'google_flow'>(() => {
+    try {
+      return localStorage.getItem('videoRenderMode') === 'google_flow' ? 'google_flow' : 'browser';
+    } catch {
+      return 'browser';
+    }
+  });
+  const [flowModel, setFlowModelState] = useState<'veo-3.1-lite' | 'omni-flash'>(() => {
+    try {
+      return localStorage.getItem('googleFlowModel') === 'omni-flash' ? 'omni-flash' : 'veo-3.1-lite';
+    } catch {
+      return 'veo-3.1-lite';
+    }
+  });
+  const [flowQuota, setFlowQuota] = useState<{
+    month: string;
+    used: number;
+    limit: number;
+    remaining: number;
+    percent: number;
+    blocked: boolean;
+    resetDate: string;
+    accountBalance?: number | null;
+    renderCount?: number;
+  } | null>(null);
+
+  const refreshFlowQuota = async () => {
+    try {
+      const r = await fetch('/api/flow/quota');
+      if (!r.ok) return;
+      const d = await r.json();
+      if (d?.success) {
+        setFlowQuota({
+          month: d.month,
+          used: d.used ?? 0,
+          limit: d.limit ?? 6000,
+          remaining: d.remaining ?? 6000,
+          percent: d.percent ?? 0,
+          blocked: !!d.blocked,
+          resetDate: d.resetDate || '',
+          accountBalance: d.accountBalance ?? null,
+          renderCount: d.renderCount ?? 0,
+        });
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      refreshFlowQuota();
+    }
+  }, [isOpen]);
+
   const [includePrevFrame, setIncludePrevFrame] = useState<boolean | string>(true);
   const [autoReviewVideo, setAutoReviewVideoState] = useState<boolean>(() => {
     try { return localStorage.getItem('autoReviewVideo') === '1'; } catch { return false; }
@@ -367,8 +419,22 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
   };
   const [refImagesMode, setRefImagesMode] = useState<string>('all');
 
-  const handleSetVideoRenderMode = (_mode: 'browser') => {
-    setVideoRenderMode('browser');
+  const handleSetVideoRenderMode = (mode: 'browser' | 'google_flow') => {
+    const next = mode === 'google_flow' ? 'google_flow' : 'browser';
+    setVideoRenderMode(next);
+    try { localStorage.setItem('videoRenderMode', next); } catch {}
+    if (next === 'google_flow') {
+      refreshFlowQuota();
+      showToast('🎬 Đã chuyển sang chế độ tạo video: Google Flow');
+    } else {
+      showToast('🌐 Đã chuyển sang chế độ tạo video: Gemini Web (Veo 3)');
+    }
+  };
+
+  const handleSetFlowModel = (model: 'veo-3.1-lite' | 'omni-flash') => {
+    const next = model === 'omni-flash' ? 'omni-flash' : 'veo-3.1-lite';
+    setFlowModelState(next);
+    try { localStorage.setItem('googleFlowModel', next); } catch {}
   };
 
   // Modals inside Generate
@@ -527,7 +593,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
       const initialDesc = initialProduct.description || '';
       setProductDescription(initialDesc);
       setWorldStyle(initialProduct.world_style || 'auto');
-      const savedVis = (initialProduct.promptsObj as any)?._visualStyle;
+      const savedVis = (initialProduct.promptsObj as any)?._visualStyle || (initialProduct as any)?.visual_style;
       setVisualStyle(savedVis === '3d' || savedVis === 'stickman' ? savedVis : 'real');
       setSuggestedWorldStyle(null);
       const sugg = analyzeStorySceneCount(initialDesc);
@@ -541,7 +607,8 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
       const img = initialProduct.image_url || rawImgs[0] || '';
       setImageUrl(img);
 
-      let targetSceneCount = 8;
+      const listSavedCount = Number((initialProduct as any)?.scene_count);
+      let targetSceneCount = Number.isFinite(listSavedCount) && listSavedCount > 0 ? listSavedCount : 8;
       if (initialProduct.promptsObj) {
         setPromptsObj(initialProduct.promptsObj);
         promptsObjRef.current = initialProduct.promptsObj;
@@ -563,7 +630,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
         setPromptsObj({});
         promptsObjRef.current = {};
         setCustomPromptText('');
-        if (initialProduct.episodes && initialProduct.episodes.length > 0) {
+        if (!(Number.isFinite(listSavedCount) && listSavedCount > 0) && initialProduct.episodes && initialProduct.episodes.length > 0) {
           const maxEpEnd = Math.max(...initialProduct.episodes.map((ep: any) => Number(ep.endScene) || 0));
           if (maxEpEnd > 0) targetSceneCount = maxEpEnd;
         }
@@ -594,6 +661,14 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
                     ? Math.max(...dbPKeys)
                     : targetSceneCount;
               setSelectedSceneCount(resolvedCount);
+              if (resolvedCount !== targetSceneCount) {
+                setEpisodes([{ id: 'ep_1', title: 'Tập 1 (Full Story)', startScene: 1, endScene: resolvedCount }]);
+                refreshPartsStatus(initialProduct.name || '', resolvedCount);
+              }
+            }
+            if (p && Array.isArray(p.debate_messages) && p.debate_messages.length > 0) {
+              setDebateMessages(p.debate_messages);
+              setShowDebateBox(true);
             }
           })
           .catch(() => {});
@@ -1473,7 +1548,18 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
       const data = await res.json();
       if (data.success && data.scene_image_url) {
         lastImageErrorRef.current = '';
-        showToast(`🎉 Đã vẽ xong ảnh Part ${partNum}!`);
+        if (data.repaired_prompt && typeof data.repaired_prompt === 'string' && data.repaired_prompt !== prompt) {
+          const updated = { ...promptsObjRef.current, [`prompt${partNum}`]: data.repaired_prompt };
+          promptsObjRef.current = updated;
+          setPromptsObj(updated);
+          persistPrompts(updated).catch(() => {});
+          showToast(
+            `🛠️ Ảnh Part ${partNum} đã tự sửa prompt (${data.repair_note || 'tối ưu an toàn'}) và vẽ thành công!`,
+            7000,
+          );
+        } else {
+          showToast(`🎉 Đã vẽ xong ảnh Part ${partNum}!`);
+        }
         const cleanUrl = data.scene_image_url.split('?')[0];
         const freshUrl = `${cleanUrl}?t=${Date.now()}`;
         sceneImagesRef.current[sIdx] = freshUrl;
@@ -1530,6 +1616,14 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
     }
     if (!await ensureGeminiSafe(promptOverride || JSON.stringify(promptsObjRef.current), dialogueOverride || '')) return false;
 
+    if (videoRenderMode === 'google_flow' && flowQuota?.blocked) {
+      showToast(
+        `🚫 Google Flow tháng ${flowQuota.month} đã đạt giới hạn ${flowQuota.used.toLocaleString('vi-VN')}/${flowQuota.limit.toLocaleString('vi-VN')} credits. Sẽ tự reset vào ${flowQuota.resetDate} — hãy chuyển sang Gemini Web nếu cần tạo ngay.`,
+        8000,
+      );
+      return false;
+    }
+
     inFlightRenderingPartsRef.current.add(partNum);
     const sIdx = partNum - 1;
     setRenderingParts((prev) => {
@@ -1537,7 +1631,11 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
       copy[sIdx] = true;
       return copy;
     });
-    setPipelineStatusText(`🌐 Trình duyệt Chrome đang tạo video Part ${partNum}...`);
+    setPipelineStatusText(
+      videoRenderMode === 'google_flow'
+        ? `🎬 Google Flow (${flowModel}) đang tạo video Part ${partNum}...`
+        : `🌐 Trình duyệt Chrome (Gemini Web) đang tạo video Part ${partNum}...`,
+    );
 
     try {
       const curPrompts = promptsObjRef.current;
@@ -1594,6 +1692,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
           prev_frame_parts: optionsOverride?.prevFrameParts,
           ref_images_mode: effectiveRefMode,
           render_mode: videoRenderMode,
+          flow_model: flowModel,
           world_style: worldStyle,
           visual_style: visualStyle,
           auto_review: autoReviewVideo,
@@ -1601,6 +1700,15 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
       });
 
       if (!res.ok) {
+        if (res.status === 429) {
+          try {
+            const errJson = await res.json();
+            if (errJson?.flow_quota) setFlowQuota(errJson.flow_quota);
+            throw new Error(errJson?.error || 'Đã đạt giới hạn 6.000 credits Google Flow trong tháng này.');
+          } catch (e: any) {
+            if (e?.message) throw e;
+          }
+        }
         const rawErr = await res.text();
         if (res.status === 524 || rawErr.includes('<!DOCTYPE html>')) {
           throw new Error(`HTTP ${res.status}: Kết nối qua Cloudflare quá 100s (Timeout)`);
@@ -1609,12 +1717,21 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
       }
 
       const data = await res.json();
+      if (data?.flow_quota) {
+        setFlowQuota(data.flow_quota);
+      } else if (videoRenderMode === 'google_flow') {
+        refreshFlowQuota();
+      }
       if (data.success && data.video_url && data.video_path) {
         lastVideoErrorRef.current = '';
         const review = data.review;
-        if (review?.final_prompt && typeof review.final_prompt === 'string' && review.final_prompt !== prompt) {
-          // The AI reviewer rewrote this part's prompt to fix render errors: keep it so later renders use it
-          const updated = { ...promptsObjRef.current, [`prompt${partNum}`]: review.final_prompt };
+        const effectiveFinalPrompt =
+          (review?.final_prompt && typeof review.final_prompt === 'string' && review.final_prompt) ||
+          (data.repaired_prompt && typeof data.repaired_prompt === 'string' && data.repaired_prompt) ||
+          null;
+        if (effectiveFinalPrompt && effectiveFinalPrompt !== prompt) {
+          // Keep the AI-repaired / reviewed prompt so later renders and UI stay in sync
+          const updated = { ...promptsObjRef.current, [`prompt${partNum}`]: effectiveFinalPrompt };
           promptsObjRef.current = updated;
           setPromptsObj(updated);
           persistPrompts(updated).catch(() => {});
@@ -1629,6 +1746,11 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
           } else {
             showToast(`⚠️ Part ${partNum}: vẫn còn lỗi sau ${renders} lần render — ${(last?.issues || []).slice(0, 2).join('; ')}`, 10000);
           }
+        } else if (data.repaired_prompt) {
+          showToast(
+            `🛠️ Video Part ${partNum} đã tự sửa prompt (${data.repair_note || 'tối ưu an toàn'}) và render thành công!`,
+            7000,
+          );
         } else {
           showToast(`🎉 Render video Part ${partNum} thành công!`);
         }
@@ -2991,6 +3113,10 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
             revisingTargetParts={revisingTargetParts}
             videoRenderMode={videoRenderMode}
             onChangeVideoRenderMode={handleSetVideoRenderMode}
+            flowModel={flowModel}
+            onChangeFlowModel={handleSetFlowModel}
+            flowQuota={flowQuota}
+            onRefreshFlowQuota={refreshFlowQuota}
             includePrevFrame={includePrevFrame}
             onChangeIncludePrevFrame={setIncludePrevFrame}
             autoReviewVideo={autoReviewVideo}

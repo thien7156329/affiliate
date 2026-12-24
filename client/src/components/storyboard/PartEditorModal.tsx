@@ -143,7 +143,7 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
   const [isSettingActive, setIsSettingActive] = useState<string | null>(null);
   const [isDeletingVersion, setIsDeletingVersion] = useState<string | null>(null);
 
-  // AI Agent Argon 4.0 Video Fixer state
+  // AI Agent Gemini Video Fixer state
   const [videoFixInstruction, setVideoFixInstruction] = useState('');
   const [isFixingVideoWithAi, setIsFixingVideoWithAi] = useState(false);
   const [fixFromOriginalBackup, setFixFromOriginalBackup] = useState(false);
@@ -536,7 +536,7 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
     }
   };
 
-  const handleArgonFixVideo = async () => {
+  const handleGeminiFixVideo = async () => {
     if (!displayedVideo) return;
     if (!videoFixInstruction.trim()) {
       showToast(`⚠️ Vui lòng nhập nội dung cần sửa cho video Part ${partNum}!`);
@@ -549,7 +549,7 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
     setIsFixingVideoWithAi(true);
     setLastAiVideoFixReport(null);
     try {
-      showToast(`🤖 AI Agent Argon 4.0 đang kiểm tra đoạn lỗi, cắt giữ đoạn tốt, tự render Veo 3 đoạn thay thế & ghép vào bản mới cho Part ${targetPartNum}...`);
+      showToast(`🤖 AI Agent Gemini đang kiểm tra đoạn lỗi, cắt giữ đoạn tốt, tự render Veo 3 đoạn thay thế & ghép vào bản mới cho Part ${targetPartNum}...`);
       const res = await fetch('/api/pipeline/ai-fix-part-video', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -566,9 +566,9 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'AI Agent Argon 4.0 xử lý thất bại');
+      if (!res.ok || !data.success) throw new Error(data.error || 'AI Agent Gemini xử lý thất bại');
 
-      showToast(`✅ AI Argon 4.0 đã cắt ghép & tạo bản mới (${formatSeconds(data.duration_sec)}) đặt làm ★ Video chính! Bản cũ vẫn giữ nguyên bên trên.`);
+      showToast(`✅ AI Gemini đã cắt ghép & tạo bản mới (${formatSeconds(data.duration_sec)}) đặt làm ★ Video chính! Bản cũ vẫn giữ nguyên bên trên.`);
       let nextP = snapshotPrompt;
       let nextD = snapshotDialogue;
       let promptOrDialogueChanged = false;
@@ -605,13 +605,13 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
       await onRefreshPartsStatus();
       await fetchPartVersions();
     } catch (err: any) {
-      showToast(`❌ Lỗi AI Argon 4.0 sửa video: ${err.message}`);
+      showToast(`❌ Lỗi AI Gemini sửa video: ${err.message}`);
     } finally {
       setIsFixingVideoWithAi(false);
     }
   };
 
-  const handleArgonRerenderAndReplace = async () => {
+  const handleGeminiRerenderAndReplace = async () => {
     if (!videoFixInstruction.trim()) {
       showToast(`⚠️ Vui lòng nhập nội dung lỗi cần sửa cho video Part ${partNum}!`);
       return;
@@ -623,7 +623,7 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
     const snapshotDialogue = localDialogue;
     setIsFixingVideoWithAi(true);
     try {
-      showToast(`🤖 AI Argon 4.0 đang phân tích lỗi video Part ${targetPartNum} để viết lại Prompt & Render bản mới...`);
+      showToast(`🤖 AI Gemini đang phân tích lỗi video Part ${targetPartNum} để viết lại Prompt & Render bản mới...`);
       let nextPrompt = snapshotPrompt;
       let nextDialogue = snapshotDialogue;
       let extraUpdatedFields: Record<string, string> | undefined;
@@ -1155,13 +1155,13 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', marginBottom: '8px', flexWrap: 'wrap' }}>
               <div>
                 <div style={{ fontSize: '13px', fontWeight: 700, color: '#34d399', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>🤖 Sửa lại video bằng AI Agent Neon 4.0 · Part {partNum}</span>
+                  <span>🤖 Sửa lại video bằng AI Agent Gemini · Part {partNum}</span>
                   <span style={{ fontSize: '10px', background: 'rgba(16,185,129,0.2)', color: '#6ee7b7', padding: '1px 7px', borderRadius: '999px', fontWeight: 700 }}>
-                    gemini-4-neon-low
+                    gemini-4-neon-high
                   </span>
                 </div>
                 <div style={{ fontSize: '10.5px', color: 'var(--muted)', marginTop: '2px' }}>
-                  Nhập nội dung lỗi cần sửa — AI Agent Neon 4.0 sẽ tạo <b>phiên bản mới</b> từ bản sửa và đặt làm <b>★ Video chính</b> (bản cũ vẫn giữ nguyên ở danh sách trên để bạn xóa thủ công 🗑️ nếu không ưng ý).
+                  Nhập nội dung lỗi cần sửa — AI Agent Gemini sẽ tạo <b>phiên bản mới</b> từ bản sửa và đặt làm <b>★ Video chính</b> (bản cũ vẫn giữ nguyên ở danh sách trên để bạn xóa thủ công 🗑️ nếu không ưng ý).
                 </div>
               </div>
 
@@ -1237,7 +1237,7 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
                 }}
               >
                 <div style={{ fontWeight: 700, color: '#34d399', marginBottom: '2px' }}>
-                  ✨ Kết quả xử lý của AI Agent Argon 4.0:
+                  ✨ Kết quả xử lý của AI Agent Gemini:
                 </div>
                 <div>{lastAiVideoFixReport.analysis}</div>
               </div>
@@ -1246,14 +1246,14 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '10px' }}>
               <span style={{ fontSize: '10px', color: 'var(--muted)' }}>
                 {isFixingVideoWithAi
-                  ? '⏳ AI Argon 4.0 đang kiểm tra đoạn lỗi, cắt giữ đoạn tốt, render Veo 3 & ghép tạo bản mới...'
+                  ? '⏳ AI Gemini đang kiểm tra đoạn lỗi, cắt giữ đoạn tốt, render Veo 3 & ghép tạo bản mới...'
                   : `★ Đang áp dụng trên: ${activeVersion?.filename || `Part ${partNum}`}`}
               </span>
 
               <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap', marginLeft: 'auto' }}>
                 <button
                   type="button"
-                  onClick={handleArgonRerenderAndReplace}
+                  onClick={handleGeminiRerenderAndReplace}
                   disabled={isFixingVideoWithAi || isRendering || !videoFixInstruction.trim()}
                   style={{
                     background: 'rgba(139,92,246,0.2)',
@@ -1273,7 +1273,7 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
 
                 <button
                   type="button"
-                  onClick={handleArgonFixVideo}
+                  onClick={handleGeminiFixVideo}
                   disabled={isFixingVideoWithAi || isRendering || !videoFixInstruction.trim()}
                   style={{
                     background: isFixingVideoWithAi
@@ -1289,9 +1289,9 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
                     opacity: isFixingVideoWithAi || isRendering || !videoFixInstruction.trim() ? 0.65 : 1,
                     boxShadow: '0 2px 10px rgba(16,185,129,0.28)',
                   }}
-                  title="AI Argon 4.0 tự soi 16 khung hình, giữ lại đoạn đã đẹp, trích xuất frame neo ngay trước đoạn lỗi để tự render Veo 3 đoạn thay thế và ghép nối mượt mà thành bản mới"
+                  title="AI Gemini tự soi 16 khung hình, giữ lại đoạn đã đẹp, trích xuất frame neo ngay trước đoạn lỗi để tự render Veo 3 đoạn thay thế và ghép nối mượt mà thành bản mới"
                 >
-                  {isFixingVideoWithAi ? '⏳ AI Argon 4.0 đang cắt & render Veo 3 ghép bản mới...' : '🛠️ AI Argon 4.0 Sửa Tạo Bản Mới (Đặt Làm Chính)'}
+                  {isFixingVideoWithAi ? '⏳ AI Gemini đang cắt & render Veo 3 ghép bản mới...' : '🛠️ AI Gemini Sửa Tạo Bản Mới (Đặt Làm Chính)'}
                 </button>
               </div>
             </div>
@@ -1312,14 +1312,14 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
                 </span>
               )}
             </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <input
-                type="text"
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+              <textarea
+                rows={3}
                 value={aiFeedbackModal}
                 disabled={isRevisingPrompts || Boolean(otherPartRevisingNotice)}
                 onChange={(e) => setAiFeedbackModal(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                     e.preventDefault();
                     if (!aiFeedbackModal.trim()) {
                       showToast(`⚠️ Vui lòng nhập góp ý sửa cho Part ${partNum}!`);
@@ -1330,8 +1330,16 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
                     });
                   }
                 }}
-                placeholder={otherPartRevisingNotice ? otherPartRevisingNotice : `Nhập yêu cầu để AI viết lại Part ${partNum} (VD: Đổi góc quay, biểu cảm hài hước... rồi nhấn Enter)`}
-                style={{ ...fieldStyle, flex: 1, opacity: otherPartRevisingNotice ? 0.7 : 1 }}
+                placeholder={otherPartRevisingNotice ? otherPartRevisingNotice : `Nhập yêu cầu để AI viết lại Part ${partNum} (có thể xuống dòng nhiều ý; nhấn Ctrl/Cmd + Enter hoặc bấm nút AI Sửa)`}
+                style={{
+                  ...fieldStyle,
+                  flex: 1,
+                  resize: 'vertical',
+                  minHeight: '64px',
+                  lineHeight: 1.45,
+                  fontFamily: 'inherit',
+                  opacity: otherPartRevisingNotice ? 0.7 : 1,
+                }}
               />
               <button
                 type="button"

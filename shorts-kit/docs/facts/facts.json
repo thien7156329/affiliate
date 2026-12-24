@@ -2463,5 +2463,28 @@
         ]
       }
     ]
+  },
+  {
+    "id": "f-studio-ba-thoi-quen-kh",
+    "claim": "Ba thói quen khiến thận dân văn phòng 36 tuổi như người già 70. Người đàn ông 36 tuổi có chỉ số lọc cầu thận tụt xuống tương đương người cao",
+    "value": "ba-thoi-quen-khien-than-dan-van",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-22",
+    "usedIn": [
+      {
+        "video": "ba-thoi-quen-khien-than-dan-van",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
   }
 ]

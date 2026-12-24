@@ -45,10 +45,12 @@ function wait(ms: number, signal?: AbortSignal | null): Promise<void> {
 }
 
 async function shouldRetryVideoGeneration(response: Response): Promise<boolean> {
+  if (response.status === 429) return false;
   if ([502, 503, 504].includes(response.status)) return true;
 
   try {
     const data = await response.clone().json();
+    if (data?.flow_quota_exceeded) return false;
     if (data?.success && data?.video_url && data?.video_path) return false;
 
     const message = String(data?.error || data?.message || '').toLowerCase();

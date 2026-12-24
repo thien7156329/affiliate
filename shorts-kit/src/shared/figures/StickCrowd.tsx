@@ -1,27 +1,64 @@
 /**
- * Background crowd for story scenes (villagers, mourners, onlookers):
+ * Background crowd for story scenes (villagers, friends, elders, kids, mourners, highland locals, cadres):
  * Grounded strictly on the walkable courtyard/road/riverbank floor band (NEVER floating on roofs, windows, or rivers!),
  * cleanly split into balanced left & right flanking groups outside the main cast's clear zone, facing inward.
+ * Supports strict `ageGroup` filtering ("young" | "adult" | "elder" | "child" | "mixed") plus `era` & `highland`
+ * adaptation so a group of young friends NEVER has elders mixed in, and a group of elders NEVER has youths mixed in.
  */
 import React from "react";
 import {Stickman, type StickAge, type StickGender, type StickHat, type StickOutfit} from "./Stickman";
 
-export type CrowdKind = "village" | "funeral" | "market" | "mourner_ghosts";
+export type CrowdKind =
+  | "village"
+  | "funeral"
+  | "market"
+  | "mourner_ghosts"
+  | "highland"
+  | "cadre"
+  | "friends"
+  | "elders"
+  | "kids";
+
+export type CrowdAgeGroup = "young" | "adult" | "elder" | "child" | "mixed";
 
 type Extra = {age: StickAge; gender: StickGender; outfit: StickOutfit; hat: StickHat; key: string};
 
 const CASTS: Record<CrowdKind, Extra[]> = {
   village: [
     {age: "adult", gender: "m", outfit: "ao_nau_song", hat: "non_la", key: "Anh nông dân"},
-    {age: "elder", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bà cụ làng"},
     {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "non_la", key: "Chị hàng xóm"},
+    {age: "elder", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bà cụ làng"},
     {age: "elder", gender: "m", outfit: "ao_nau_song", hat: "khan_dong", key: "Ông lão làng"},
     {age: "adult", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Chú Ba làng"},
     {age: "adult", gender: "f", outfit: "ao_nau_song", hat: "none", key: "Thím Năm"},
   ],
+  friends: [
+    {age: "adult", gender: "m", outfit: "hoodie", hat: "none", key: "Bạn nam 1"},
+    {age: "adult", gender: "f", outfit: "hoodie", hat: "none", key: "Bạn nữ 1"},
+    {age: "teen", gender: "m", outfit: "office_shirt", hat: "none", key: "Bạn trẻ nam 2"},
+    {age: "teen", gender: "f", outfit: "office_shirt", hat: "none", key: "Bạn trẻ nữ 2"},
+    {age: "adult", gender: "m", outfit: "office_shirt", hat: "none", key: "Thanh niên 3"},
+    {age: "adult", gender: "f", outfit: "hoodie", hat: "none", key: "Cô gái trẻ 3"},
+  ],
+  elders: [
+    {age: "elder", gender: "m", outfit: "ao_the", hat: "khan_dong", key: "Cụ ông 1"},
+    {age: "elder", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Cụ bà 1"},
+    {age: "elder", gender: "m", outfit: "ao_nau_song", hat: "none", key: "Ông lão 2"},
+    {age: "elder", gender: "f", outfit: "ao_nau_song", hat: "none", key: "Bà lão 2"},
+    {age: "elder", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Bô lão 3"},
+    {age: "elder", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Cụ bà 3"},
+  ],
+  kids: [
+    {age: "child", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Bé trai 1"},
+    {age: "child", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bé gái 1"},
+    {age: "child", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Nhóc trai 2"},
+    {age: "child", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bé gái 2"},
+    {age: "child", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Cu Tí 3"},
+    {age: "child", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bé Na 3"},
+  ],
   funeral: [
-    {age: "adult", gender: "m", outfit: "ao_tang", hat: "none", key: "Con trai"},
-    {age: "adult", gender: "f", outfit: "ao_tang", hat: "none", key: "Con gái"},
+    {age: "adult", gender: "m", outfit: "ao_tang", hat: "none", key: "Người nhà nam"},
+    {age: "adult", gender: "f", outfit: "ao_tang", hat: "none", key: "Người nhà nữ"},
     {age: "elder", gender: "f", outfit: "ao_nau_song", hat: "none", key: "Bà cụ viếng"},
     {age: "elder", gender: "m", outfit: "ao_nau_song", hat: "khan_dong", key: "Ông trưởng họ"},
     {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Hàng xóm"},
@@ -42,11 +79,139 @@ const CASTS: Record<CrowdKind, Extra[]> = {
   market: [
     {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "non_la", key: "Chị bán rau"},
     {age: "adult", gender: "m", outfit: "ao_nau_song", hat: "none", key: "Anh gánh hàng"},
+    {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Cô hàng xóm"},
     {age: "elder", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bà bán trầu"},
     {age: "adult", gender: "m", outfit: "ao_va", hat: "non_la", key: "Chú bán cá"},
     {age: "teen", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Cậu học trò"},
-    {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Cô hàng xóm"},
   ],
+  highland: [
+    {age: "adult", gender: "f", outfit: "ao_tho_cam", hat: "khan_piau", key: "Chị dân tộc"},
+    {age: "adult", gender: "m", outfit: "ao_di_rung", hat: "khan_ran_rung", key: "Anh đi rừng"},
+    {age: "adult", gender: "m", outfit: "ao_tho_cam", hat: "none", key: "Chàng trai bản"},
+    {age: "elder", gender: "m", outfit: "ao_thay_mo", hat: "khan_piau", key: "Già làng bản"},
+    {age: "teen", gender: "f", outfit: "ao_cham_nu", hat: "khan_piau", key: "Cô gái bản"},
+    {age: "elder", gender: "f", outfit: "ao_cham_nu", hat: "khan_dao", key: "Bà cụ bản"},
+  ],
+  cadre: [
+    {age: "adult", gender: "m", outfit: "ao_cong_an", hat: "mu_kepi", key: "Cán bộ công an"},
+    {age: "adult", gender: "m", outfit: "ao_can_bo", hat: "mu_coi", key: "Cán bộ kiểm lâm"},
+    {age: "adult", gender: "f", outfit: "ao_can_bo", hat: "none", key: "Nữ cán bộ xã"},
+    {age: "adult", gender: "m", outfit: "ao_can_bo", hat: "mu_coi", key: "Bộ đội biên phòng"},
+    {age: "adult", gender: "m", outfit: "ao_dai_can", hat: "none", key: "Cán bộ điều tra"},
+    {age: "elder", gender: "m", outfit: "ao_dai_can", hat: "none", key: "Chủ tịch xã"},
+  ],
+};
+
+/**
+ * Strictly adapt one bystander to the requested `ageGroup`, `era`, and `highland` setting so:
+ * - "young" NEVER shows grey-haired elders or children, and replaces elder headwear/keys;
+ * - "elder" NEVER shows young people, and dresses elders in culturally appropriate elder attire;
+ * - "child" NEVER shows adults or elders;
+ * - "friends" / "kids" / "elders" adapt automatically between modern ("nay"), highland, and rural ("xua"/"cu").
+ */
+export const resolveCrowdExtra = (
+  base: Extra,
+  idx: number,
+  kind: CrowdKind,
+  ageGroup: CrowdAgeGroup,
+  era: "xua" | "cu" | "nay",
+  highland: boolean,
+): Extra => {
+  const effectiveGroup: CrowdAgeGroup =
+    kind === "friends"
+      ? ageGroup === "elder" || ageGroup === "child"
+        ? ageGroup
+        : "young"
+      : kind === "elders"
+        ? "elder"
+        : kind === "kids"
+          ? "child"
+          : ageGroup;
+
+  // Modern friends ("friends" + era === "nay") keep modern clothes even when visiting mountain backdrops (e.g. nhóm phượt / sinh viên lên bản);
+  // local ethnic youths use kind="highland" + ageGroup="young".
+  const isHighlandCrowd = kind === "highland" || (highland && !(kind === "friends" && era === "nay"));
+  const isModern = era === "nay";
+
+  let age: StickAge = base.age;
+  let outfit: StickOutfit = base.outfit;
+  let hat: StickHat = base.hat;
+  let key: string = base.key;
+  const gender: StickGender = base.gender;
+
+  // Adapt preset base clothes to era & region before applying age-group locks
+  if (kind === "friends") {
+    if (isHighlandCrowd) {
+      outfit = gender === "f" ? (idx % 2 === 0 ? "ao_tho_cam" : "ao_cham_nu") : idx % 2 === 0 ? "ao_tho_cam" : "ao_di_rung";
+      hat = gender === "f" ? "khan_piau" : idx % 2 === 1 ? "khan_ran_rung" : "none";
+    } else if (!isModern) {
+      outfit = "ao_ba_ba";
+      hat = "none";
+    }
+  } else if (kind === "elders") {
+    if (isHighlandCrowd) {
+      outfit = gender === "f" ? "ao_cham_nu" : "ao_thay_mo";
+      hat = gender === "f" ? "khan_dao" : "khan_piau";
+    }
+  } else if (kind === "kids") {
+    if (isHighlandCrowd) {
+      outfit = gender === "f" ? "ao_cham_nu" : "ao_tho_cam";
+    } else if (isModern) {
+      outfit = "hoodie";
+    }
+    hat = "none";
+  }
+
+  // Strict age-group enforcement
+  if (effectiveGroup === "young") {
+    age = idx % 3 === 2 ? "teen" : "adult";
+    key = gender === "f" ? `Bạn nữ trẻ ${idx}` : `Bạn nam trẻ ${idx}`;
+    if (hat === "khan_dong" || hat === "khan_dao") hat = isHighlandCrowd && gender === "f" ? "khan_piau" : "none";
+    if (outfit === "ao_thay_mo") outfit = "ao_tho_cam";
+    if (outfit === "ao_the") outfit = "ao_ba_ba";
+    if (isModern && !isHighlandCrowd && kind !== "cadre" && kind !== "funeral" && kind !== "mourner_ghosts") {
+      if (/^ao_/.test(outfit)) {
+        outfit = idx % 2 === 0 ? "hoodie" : "office_shirt";
+        if (hat === "non_la" || hat === "khan_piau" || hat === "khan_ran_rung") hat = "none";
+      }
+    }
+  } else if (effectiveGroup === "adult") {
+    age = "adult";
+    key = gender === "f" ? `Người lớn nữ ${idx}` : `Người lớn nam ${idx}`;
+    if (hat === "khan_dong" || hat === "khan_dao") hat = isHighlandCrowd && gender === "f" ? "khan_piau" : "none";
+    if (outfit === "ao_thay_mo") outfit = "ao_tho_cam";
+  } else if (effectiveGroup === "elder") {
+    age = "elder";
+    key = gender === "f" ? `Cụ bà ${idx}` : `Cụ ông ${idx}`;
+    if (kind === "cadre") {
+      outfit = "ao_dai_can";
+      hat = "none";
+    } else if (kind === "funeral" || kind === "mourner_ghosts") {
+      outfit = idx % 2 === 0 ? "ao_tang" : "ao_nau_song";
+      hat = "none";
+    } else if (isHighlandCrowd) {
+      outfit = gender === "f" ? "ao_cham_nu" : "ao_thay_mo";
+      hat = gender === "f" ? "khan_dao" : "khan_piau";
+    } else {
+      outfit = gender === "f" ? (idx % 2 === 0 ? "ao_ba_ba" : "ao_nau_song") : idx % 2 === 0 ? "ao_the" : "ao_nau_song";
+      hat = gender === "m" && idx % 2 === 0 ? "khan_dong" : "none";
+    }
+  } else if (effectiveGroup === "child") {
+    age = "child";
+    key = gender === "f" ? `Bé gái ${idx}` : `Bé trai ${idx}`;
+    hat = "none";
+    if (kind === "funeral" || kind === "mourner_ghosts") {
+      outfit = "ao_tang";
+    } else if (isHighlandCrowd) {
+      outfit = gender === "f" ? "ao_cham_nu" : "ao_tho_cam";
+    } else if (isModern) {
+      outfit = "hoodie";
+    } else {
+      outfit = "ao_ba_ba";
+    }
+  }
+
+  return {age, gender, outfit, hat, key};
 };
 
 const hash = (s: string) => {
@@ -57,6 +222,12 @@ const hash = (s: string) => {
 
 export const StickCrowd: React.FC<{
   kind?: CrowdKind;
+  /** Strict age composition for the crowd ("young" = zero elders/kids, "elder" = all elders, "child" = all kids). */
+  ageGroup?: CrowdAgeGroup;
+  /** Story era ("xua" | "cu" | "nay") so friends/kids/villagers wear era-fitting clothes. */
+  era?: "xua" | "cu" | "nay";
+  /** True on mountain/ethnic backdrops so friends/elders/kids adapt to highland attire automatically. */
+  highland?: boolean;
   /** how many people total (capped cleanly so bystanders never crowd/clutter the frame) */
   count?: number;
   /** stage width and the main cast's floor line; all crowd feet stay grounded strictly on the walkable strip */
@@ -70,7 +241,20 @@ export const StickCrowd: React.FC<{
   /** when an altar sits on the right side during a ceremony, keep all bystanders respectfully behind the cast on the left facing right */
   altarRight?: boolean;
   eerie?: boolean;
-}> = ({kind = "village", count = 6, width, floorY, scale, frame, clear, altarRight = false, eerie = true}) => {
+}> = ({
+  kind = "village",
+  ageGroup = "mixed",
+  era = "cu",
+  highland = false,
+  count = 6,
+  width,
+  floorY,
+  scale,
+  frame,
+  clear,
+  altarRight = false,
+  eerie = true,
+}) => {
   const cast = CASTS[kind] ?? CASTS.village;
   const isMournerGhosts = kind === "mourner_ghosts";
   const capped = isMournerGhosts ? Math.max(2, Math.min(10, count)) : Math.max(2, Math.min(4, count));
@@ -137,10 +321,16 @@ export const StickCrowd: React.FC<{
   return (
     <g>
       {slots.map((sl) => {
-        const p = cast[sl.idx % cast.length];
-        const j = hash(`${kind}-g-${sl.idx}`);
+        const rawP = cast[sl.idx % cast.length];
+        const p = resolveCrowdExtra(rawP, sl.idx, kind, ageGroup, era, highland);
+        const j = hash(`${kind}-${ageGroup}-g-${sl.idx}`);
         const crowdPoses = ["think", "stand", "slump", "stand"] as const;
-        const crowdMoods = kind === "funeral" ? (["sad", "sad", "serious"] as const) : (["sad", "confused", "serious", "shock"] as const);
+        const crowdMoods =
+          kind === "funeral"
+            ? (["sad", "sad", "serious"] as const)
+            : kind === "friends" || kind === "kids"
+              ? (["serious", "confused", "shock", "serious"] as const)
+              : (["sad", "confused", "serious", "shock"] as const);
         return (
           <Stickman
             key={sl.idx}

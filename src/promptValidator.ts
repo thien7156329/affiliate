@@ -2,9 +2,7 @@ import { callAgy, isAgyEnabled } from "./agyClient.js";
 import {
   formatModelDisplayName,
   getValidatorModel,
-  GEMINI_NEON_MODEL,
-  GEMINI_CARBON_MODEL,
-  GEMINI_ARGON_MODEL,
+  GEMINI_FALLBACK_CHAIN,
 } from "./aiModelConfig.js";
 import { normalizeVisualStyle } from "./worldStyles.js";
 
@@ -124,6 +122,36 @@ export function sanitizePromptForVeoPolicy(
         label: "without tears → dry-eyed",
         pattern: /\(?\b(?:without|no)\s+tears\b\)?/gi,
         replacement: "(dry-eyed)",
+      },
+      {
+        label: "real human actors → fictional period-drama characters (prevents Gemini deepfake refusal)",
+        pattern: /\breal\s+human\s+actors?\b/gi,
+        replacement: "fictional period-drama characters",
+      },
+      {
+        label: "servants/master (folktale household) → household helpers/homeowner (avoids servitude safety false positive)",
+        pattern: /\bservants\b/gi,
+        replacement: "household helpers",
+      },
+      {
+        label: "servant (folktale household) → household helper",
+        pattern: /\bservant\b/gi,
+        replacement: "household helper",
+      },
+      {
+        label: "the/one/his/their master → homeowner",
+        pattern: /\b(the|one|his|their)\s+master\b/gi,
+        replacement: "$1 homeowner",
+      },
+      {
+        label: "master always → homeowner always",
+        pattern: /\bmaster\s+always\b/gi,
+        replacement: "homeowner always",
+      },
+      {
+        label: "tuổi tí → tuổi Tý (proper zodiac spelling, avoids multilingual safety false positive)",
+        pattern: /tuổi\s*[“”"']?tí[“”"']?/gi,
+        replacement: "tuổi Tý",
       },
       {
         label:
@@ -353,9 +381,7 @@ ${cleanPrompt}
       const validatorModel = getValidatorModel();
       const candidateModels = [
         validatorModel,
-        GEMINI_NEON_MODEL,
-        GEMINI_CARBON_MODEL,
-        GEMINI_ARGON_MODEL,
+        ...GEMINI_FALLBACK_CHAIN,
       ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
 
       let raw = "";
@@ -777,5 +803,160 @@ export async function validateAndRepairScenePrompts(
     repairedCount,
     totalScenes: sceneCount,
     outcomes,
+  };
+}
+
+/**
+ * Checks whether a Gemini Image / Veo / Google Flow error is likely caused by prompt wording
+ * (policy refusal, safety filter, ambiguous/complex phrasing) rather than quota, abort, or network outage.
+ */
+export function isPromptAutoFixableError(errMsg?: string): boolean {
+  const msg = String(errMsg || "");
+  if (!msg) return false;
+  if (
+    /QUOTA:|reached your limit|hết lượt|exceeded.*limit|flow_quota|429|Đã hủy|aborted|disconnected|Chrome|ECONNREFUSED|Failed to fetch/i.test(
+      msg,
+    )
+  ) {
+    return false;
+  }
+  return /từ chối|refusal|safety|third-party|chính sách|hard time fulfilling|can't make videos|cannot generate|encountering an error|báo lỗi|violat|blocked|inappropriate|policy|tạo nhầm hình ảnh/i.test(
+    msg,
+  );
+}
+
+const SYSTEM_AUTO_REWRITE_PROMPT = `You are an emergency prompt safety & clarity fixer for Google Gemini Image (Imagen 3) and Google Veo 3 / Google Flow video generation.
+The previous render was REJECTED or FAILED by Gemini/Veo. Your job is to rewrite ONLY the English visual scene description so Gemini/Veo accepts it immediately on retry.
+
+STRICT RULES:
+1. Eliminate ANY safety/policy triggers that caused the refusal:
+   - Never use phrases like "real human actors", "real people", "facial likeness", "authentic human skin pores", "adult likeness", or any negated safety terms ("no blood", "avoid knives", "never minor/child", "no jump-cuts").
+   - Frame characters clearly as fictional historical/folktale/cinema drama characters in everyday respectful scenes.
+   - Replace servitude/coercion/bribery/restraint/distress triggers with benign storytelling equivalents:
+     * "master / servant" → "wealthy homeowner / household helper"
+     * "kneeling / begging / secretively offering bribe" → "standing politely / respectfully presenting a wrapped gift"
+     * "rope / chain / whip / knife / sickle" → "hemp cord / ribbon / wooden prop / bare hands"
+     * "crying / sobbing / tears / terrified / screaming" → "looking solemn, worried, or startled (dry-eyed)"
+     * any underage/child cues → clearly adult characters
+   - Remove redundant Vietnamese parentheticals (like "Cast Lock: ... (người đàn ông...)").
+   - Keep purely positive, clear, concise cinematic English (≤ 190 words) so Gemini/Veo never gets confused.
+2. PRESERVE 100% of the scene's story beat, characters (names, costumes, colors), setting, camera movement, and visual style (live-action cinema vs 3D vs 2D stickman).
+3. Do NOT include or alter DUB_TIMELINE or spoken Vietnamese dialogue (those will be re-attached automatically).
+
+Return ONLY valid JSON:
+{
+  "rewritten_prompt": "clean safe English visual prompt without DUB_TIMELINE",
+  "reason_fixed": "1 câu ngắn tiếng Việt (<120 ký tự) giải thích đã sửa cụm nào để tránh lỗi"
+}`;
+
+/**
+ * Automatically rewrites a rejected scene prompt using Gemini (AGY) while preserving
+ * DUB_TIMELINE / Vietnamese spoken dialogue 100% verbatim.
+ */
+export async function autoRewriteRejectedPrompt(
+  prompt: string,
+  options: {
+    target: "image" | "video";
+    errorReason: string;
+    sceneIndex?: number;
+    visualStyle?: string;
+    dialogue?: string;
+  },
+): Promise<{ rewrittenPrompt: string; reasonFixed: string; changed: boolean }> {
+  const original = String(prompt || "").trim();
+  if (!original) {
+    return { rewrittenPrompt: original, reasonFixed: "", changed: false };
+  }
+
+  // Split out DUB_TIMELINE / THOẠI TIẾNG VIỆT so we re-attach them 100% verbatim
+  let visualPart = original;
+  let suffixPart = "";
+  const dubMatch = original.match(/(\n?\s*DUB_TIMELINE:[\s\S]*)$/i);
+  if (dubMatch && dubMatch.index !== undefined) {
+    visualPart = original.slice(0, dubMatch.index).trim();
+    suffixPart = dubMatch[1].trim();
+  } else {
+    const thoaiMatch = original.match(/(\n?\s*THOẠI TIẾNG VIỆT:[\s\S]*)$/i);
+    if (thoaiMatch && thoaiMatch.index !== undefined) {
+      visualPart = original.slice(0, thoaiMatch.index).trim();
+      suffixPart = thoaiMatch[1].trim();
+    }
+  }
+
+  const vStyle = normalizeVisualStyle(options.visualStyle);
+  const deterministicFix = sanitizePromptForVeoPolicy(visualPart, vStyle);
+
+  const reattach = (cleanVisual: string) => {
+    const trimmed = cleanVisual
+      .replace(/DUB_TIMELINE:[\s\S]*$/i, "")
+      .replace(/\s*Cast Lock:[\s\S]*$/i, "")
+      .trim();
+    const safeVisual = sanitizePromptForVeoPolicy(trimmed, vStyle).sanitized;
+    return suffixPart ? `${safeVisual}\n${suffixPart}` : safeVisual;
+  };
+
+  if (isAgyEnabled()) {
+    const userMsg = `Target: ${options.target === "image" ? "Gemini 2x3 Storyboard Image" : "Google Veo / Flow Video"}
+Scene: Part ${(options.sceneIndex ?? 0) + 1}
+Visual Style: ${vStyle}
+Gemini/Veo Error: "${String(options.errorReason || "").slice(0, 350)}"
+${options.dialogue ? `Spoken Vietnamese Dialogue (context only — do NOT put in rewritten_prompt): "${options.dialogue.slice(0, 260)}"\n` : ""}
+REJECTED ENGLISH VISUAL PROMPT:
+"""
+${visualPart}
+"""`;
+
+    const candidateModels = [
+      getValidatorModel(),
+      ...GEMINI_FALLBACK_CHAIN,
+    ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
+
+    for (const candidate of candidateModels) {
+      try {
+        const raw = await callAgy(
+          SYSTEM_AUTO_REWRITE_PROMPT,
+          userMsg,
+          true,
+          candidate,
+          90_000,
+        );
+        if (!raw || !raw.trim()) continue;
+        let clean = raw.trim();
+        if (clean.startsWith("```")) {
+          clean = clean
+            .replace(/^```json\s*/i, "")
+            .replace(/```$/, "")
+            .trim();
+        }
+        const parsed = JSON.parse(clean);
+        const aiVisual = String(parsed.rewritten_prompt || "").trim();
+        const reasonFixed = String(
+          parsed.reason_fixed || "AI đã rút gọn & làm mềm từ khóa nhạy cảm",
+        ).trim();
+        if (aiVisual.length >= 30) {
+          const finalPrompt = reattach(aiVisual);
+          return {
+            rewrittenPrompt: finalPrompt,
+            reasonFixed,
+            changed: finalPrompt !== original,
+          };
+        }
+      } catch (err: any) {
+        console.warn(
+          `⚠️ [AutoFixPrompt] ${formatModelDisplayName(candidate)} failed (${err?.message || err}), trying next...`,
+        );
+      }
+    }
+  }
+
+  // Fallback: deterministic sanitizer + strip Vietnamese Cast Lock parentheticals
+  const fallbackPrompt = reattach(deterministicFix.sanitized);
+  return {
+    rewrittenPrompt: fallbackPrompt,
+    reasonFixed:
+      deterministicFix.fixes.length > 0
+        ? `Tự lọc từ khóa: ${deterministicFix.fixes.slice(0, 2).join(", ")}`
+        : "Đã làm gọn prompt an toàn",
+    changed: fallbackPrompt !== original,
   };
 }

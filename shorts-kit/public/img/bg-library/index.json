@@ -10689,5 +10689,26 @@
   "checked": true,
   "rejected": false,
   "floor": 0.82
+ },
+ {
+  "id": "928c225fe55e",
+  "file": "img/bg-library/t-928c225fe55e.jpg",
+  "prompt": "Open-plan office at warm sunset, eye level, two desks against the back windows, one cluttered with soda bottles, the other with a water bottle, a smartphone glowing with a share icon on a desk, empty tile floor in the lower third, friendly mood",
+  "tags": [
+   "office",
+   "sunset",
+   "soda bottles",
+   "water bottle",
+   "smartphone",
+   "friendly"
+  ],
+  "aspect": "9:16",
+  "tone": "default",
+  "uses": 1,
+  "createdAt": "2026-12-22T18:53:52.187Z",
+  "v": 2,
+  "checked": true,
+  "rejected": false,
+  "floor": 0.8
  }
 ]

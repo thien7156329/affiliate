@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-export const AGY_DEFAULT_MODEL = process.env.AGY_MODEL || "gemini-4-neon-low";
+export const AGY_DEFAULT_MODEL = process.env.AGY_MODEL || "gemini-4-neon-high";
 
 type AgyJsonOutput = {
   status?: string;
@@ -36,10 +36,10 @@ export function resolveAgyExecutable(): string {
 }
 
 /**
- * AGY's model list changes (2026-12-11 it dropped Neon / Carbon / Argon / Claude and only offered
- * "Gemini 4 Hydrogen (Low|Medium|High|XHigh)"). When a Gemini id is refused, pick the offered model
- * with the same effort, remember it, and retry — instead of every call failing. Claude ids are not
- * remapped: a Claude request must never silently run on Gemini.
+ * AGY's model list changes (2026-12-11: only Hydrogen; 2026-12-24: Neon, Carbon, Helium, Hydrogen and
+ * Claude, no Argon). When a Gemini id is refused, pick an offered Gemini model with the same effort,
+ * remember it, and retry — instead of every call failing. Claude ids are not remapped: a Claude
+ * request must never silently run on Gemini.
  */
 const agyModelAlias = new Map<string, string>();
 
@@ -47,13 +47,14 @@ function pickOfferedModel(requested: string, errorText: string): string | null {
   if (/claude|opus|sonnet|haiku/i.test(requested)) return null;
   const listPart = errorText.split(/Available models:/i)[1];
   if (!listPart) return null;
-  const offered = listPart.split(/\n/).map(l => l.trim()).filter(l => /\(.+\)$/.test(l));
+  const offered = listPart.split(/\n/).map(l => l.trim()).filter(l => /^gemini .*\(.+\)$/i.test(l));
   if (!offered.length) return null;
   const effort = (requested.match(/-(low|medium|high|xhigh)$/i)?.[1] || "low").toLowerCase();
-  const byEffort = offered.find(l => l.toLowerCase().endsWith(`(${effort})`));
-  const chosen = byEffort || offered.find(l => /\(low\)$/i.test(l)) || offered[0];
-  // "Gemini 4 Hydrogen (Low)" → "gemini-4-hydrogen-low" (AGY accepts both forms)
-  return chosen.toLowerCase().replace(/[()]/g, "").trim().replace(/\s+/g, "-");
+  const family = requested.toLowerCase().match(/neon|carbon|helium|hydrogen/)?.[0];
+  const sameEffort = offered.filter(l => l.toLowerCase().endsWith(`(${effort})`));
+  // The offered name itself ("Gemini Helium (High)") is always accepted; a made-up id such as
+  // "gemini-neon-high" is not.
+  return sameEffort.find(l => family && l.toLowerCase().includes(family)) || sameEffort[0] || offered[0];
 }
 
 /** Model AGY really ran for `model` (after any alias), for honest labels. */
@@ -98,17 +99,23 @@ async function callAgyOnce(
   const executable = resolveAgyExecutable();
   const lowerModel = model.toLowerCase();
   const isNeon = lowerModel.includes("neon");
-  const isArgon = lowerModel.includes("argon");
+  const isHelium = lowerModel.includes("helium");
   const isCarbon = lowerModel.includes("carbon");
   const isOpus = lowerModel.includes("opus");
-  const defaultTimeout = isOpus
+  const isXHigh = lowerModel.endsWith("-xhigh") || lowerModel.includes("(xhigh)");
+  const isHigh = !isXHigh && (lowerModel.endsWith("-high") || lowerModel.includes("(high)"));
+  const defaultTimeout = isXHigh
+    ? Number(process.env.AGY_XHIGH_TIMEOUT_MS || 600_000) // 10 phút cho Extra High
+    : isHigh
+    ? Number(process.env.AGY_HIGH_TIMEOUT_MS || 360_000) // 6 phút cho High effort (Neon/Carbon/Helium/Hydrogen High)
+    : isOpus
     ? Number(process.env.OPUS_TIMEOUT_MS || 300_000) // 5 phút cho Opus
     : isNeon
     ? Number(process.env.NEON_TIMEOUT_MS || 300_000) // 5 phút cho Neon
     : isCarbon
     ? Number(process.env.CARBON_TIMEOUT_MS || 270_000) // 4.5 phút cho Carbon
-    : isArgon
-    ? Number(process.env.ARGON_TIMEOUT_MS || 240_000) // 4 phút cho Argon
+    : isHelium
+    ? Number(process.env.HELIUM_TIMEOUT_MS || 270_000) // 4.5 phút cho Helium
     : Number(process.env.AGY_TIMEOUT_MS || 240_000); // 4 phút cho các model khác
   const timeoutMs = timeoutMsOverride || defaultTimeout;
 

@@ -30,11 +30,20 @@ interface YouTubePublishModalProps {
   onSuccess?: (result: any) => void;
 }
 
+export function isSpiritVideoHint(textHint: string = ''): boolean {
+  return /(tâm\s*linh|truyện\s*ma|chuyện\s*ma|giải\s*mã\s*tâm\s*linh|bóng\s*ma|oan\s*hồn|âm\s*phủ|vong\s*hồn|\bspirit\b)/i.test(
+    textHint
+  );
+}
+
 export function inferDefaultYoutubePlaylist(
   textHint: string = '',
   format: 'short' | 'long' = 'short'
 ): string {
   const tag = format === 'long' ? '[Video Dài]' : '[Shorts]';
+  if (isSpiritVideoHint(textHint)) {
+    return `🕯️ ${tag} Giải Mã Tâm Linh`;
+  }
   const lower = textHint.toLowerCase();
   if (/(thuế|luật|nghị định|phạt|bảo hiểm|bhxh|quyền lợi|pháp lý|truy thu)/i.test(lower)) {
     return `⚖️ ${tag} Luật Pháp & Quyền Lợi Sát Sườn`;
@@ -956,7 +965,7 @@ export const YouTubePublishModal: React.FC<YouTubePublishModalProps> = memo(({
                 return true;
               });
               return (
-                <div style={{ display: 'grid', gridTemplateColumns: compatiblePlaylists.length > 0 ? '1fr 1.2fr auto' : '1fr auto', gap: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: compatiblePlaylists.length > 0 ? 'minmax(0, 1fr) minmax(0, 1.2fr) auto' : 'minmax(0, 1fr) auto', gap: '8px' }}>
                   {compatiblePlaylists.length > 0 && (
                     <select
                       value={selectedPlaylistId}

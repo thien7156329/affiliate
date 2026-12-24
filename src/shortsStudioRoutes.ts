@@ -385,7 +385,7 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
     };
   };
 
-  const syncVideo = async (id: string, payload: { title?: string; caption?: string; tags?: string[]; forceS3Upload?: boolean } = {}) => {
+  const syncVideo = async (id: string, payload: { title?: string; caption?: string; tags?: string[]; forceS3Upload?: boolean; playlist_name?: string; style?: string } = {}) => {
     const nar = readNarration(id);
     if (!nar) {
       // Remote-only video synced via DB + S3 from another machine: update metadata directly without requiring local MP4
@@ -428,6 +428,19 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
     entry.tags = payload.tags?.length ? payload.tags : entry.tags?.length ? entry.tags : parsed.tags;
     entry.aspect_ratio = aspect;
     entry.video_format = aspect === "16:9" ? "long" : "short";
+    if (payload.playlist_name && String(payload.playlist_name).trim()) {
+      entry.playlist_name = String(payload.playlist_name).trim();
+    } else if (!entry.playlist_name) {
+      const styleHint = String(payload.style || entry.style || "").toLowerCase();
+      const textHint = `${entry.title || ""} ${caption || ""}`;
+      const isSpirit =
+        styleHint === "spirit" ||
+        /(tâm\s*linh|truyện\s*ma|chuyện\s*ma|giải\s*mã\s*tâm\s*linh|bóng\s*ma|oan\s*hồn|vong\s*hồn)/i.test(textHint);
+      if (isSpirit) {
+        entry.style = "spirit";
+        entry.playlist_name = `🕯️ ${entry.video_format === "long" ? "[Video Dài]" : "[Shorts]"} Giải Mã Tâm Linh`;
+      }
+    }
     entry.source = "shorts-studio";
     entry.shorts_id = id;
     entry.local_path = mp4;

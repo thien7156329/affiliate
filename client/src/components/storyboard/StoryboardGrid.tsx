@@ -29,8 +29,22 @@ interface StoryboardGridProps {
   onBatchRevisePrompts: (selectedIndices: number[], feedback: string, attachedImg?: string) => Promise<void>;
   onBatchRenderImages: (selectedIndices: number[], refSource: number, feedback: string) => Promise<void>;
   onBatchRenderVideos: (selectedIndices: number[]) => Promise<void>;
-  videoRenderMode?: string;
-  onChangeVideoRenderMode?: (mode: any) => void;
+  videoRenderMode?: 'browser' | 'google_flow' | string;
+  onChangeVideoRenderMode?: (mode: 'browser' | 'google_flow') => void;
+  flowModel?: 'veo-3.1-lite' | 'omni-flash';
+  onChangeFlowModel?: (model: 'veo-3.1-lite' | 'omni-flash') => void;
+  flowQuota?: {
+    month: string;
+    used: number;
+    limit: number;
+    remaining: number;
+    percent: number;
+    blocked: boolean;
+    resetDate: string;
+    accountBalance?: number | null;
+    renderCount?: number;
+  } | null;
+  onRefreshFlowQuota?: () => void;
   includePrevFrame?: boolean | string;
   onChangeIncludePrevFrame?: (val: boolean | string) => void;
   autoReviewVideo?: boolean;
@@ -68,6 +82,10 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
   revisingTargetParts = [],
   videoRenderMode = 'browser',
   onChangeVideoRenderMode,
+  flowModel = 'veo-3.1-lite',
+  onChangeFlowModel,
+  flowQuota = null,
+  onRefreshFlowQuota,
   includePrevFrame = true,
   onChangeIncludePrevFrame,
   autoReviewVideo = false,
@@ -111,6 +129,56 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
   const [batchRefSource, setBatchRefSource] = useState<number>(-99);
   const [localBatchFeedback, setLocalBatchFeedback] = useState('');
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
+  const [flowVoiceRefName, setFlowVoiceRefName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (videoRenderMode !== 'google_flow' || flowModel !== 'omni-flash' || !productName?.trim()) return;
+    fetch(`/api/flow/voice-ref?product_name=${encodeURIComponent(productName.trim())}`)
+      .then((r) => r.json())
+      .then((d) => setFlowVoiceRefName(d?.hasVoiceRef ? d.filename : null))
+      .catch(() => {});
+  }, [videoRenderMode, flowModel, productName]);
+
+  const handleUploadFlowVoiceRef = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !productName?.trim()) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      try {
+        const res = await fetch('/api/flow/voice-ref', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            product_name: productName.trim(),
+            filename: file.name,
+            data_base64: String(ev.target?.result || ''),
+          }),
+        });
+        const d = await res.json();
+        if (d?.success) {
+          setFlowVoiceRefName(d.filename);
+          showToast(`🎙️ Đã lưu giọng mẫu (${file.name}) cho Google Flow Omni Flash!`);
+        } else {
+          showToast(`❌ Lỗi lưu giọng mẫu: ${d?.error || 'không rõ'}`);
+        }
+      } catch (err: any) {
+        showToast(`❌ Lỗi upload giọng mẫu: ${err?.message || err}`);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleDeleteFlowVoiceRef = async () => {
+    if (!productName?.trim()) return;
+    try {
+      await fetch(`/api/flow/voice-ref?product_name=${encodeURIComponent(productName.trim())}`, {
+        method: 'DELETE',
+      });
+      setFlowVoiceRefName(null);
+      showToast('🗑️ Đã gỡ giọng mẫu Google Flow.');
+    } catch {}
+  };
 
   useEffect(() => {
     setSelectedParts(prev => {
@@ -365,25 +433,174 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', background: 'var(--bg3)', padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', background: 'var(--bg3)', padding: '8px 12px', borderRadius: '8px', border: videoRenderMode === 'google_flow' && flowQuota?.blocked ? '1px solid rgba(239,68,68,0.65)' : videoRenderMode === 'google_flow' ? '1px solid rgba(16,185,129,0.45)' : '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '11px', fontWeight: 600, color: '#ec4899', background: 'rgba(236,72,153,0.12)', border: '1px solid rgba(236,72,153,0.3)', padding: '3px 8px', borderRadius: '6px' }}>
-              🎨 Vẽ ảnh: <b>Trình duyệt (Gemini Web • Imagen 3 sắc nét)</b>
+              🎨 Vẽ ảnh: <b>Gemini Web</b>
             </span>
-            <span style={{ fontSize: '11px', fontWeight: 600, color: '#3b82f6', background: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.3)', padding: '3px 8px', borderRadius: '6px' }}>
-              🎬 Tạo Video: <b>Trình duyệt Chrome (Gemini Web • Veo 3 Miễn Phí)</b>
-            </span>
+
+            {/* Switcher: Gemini Web <-> Google Flow */}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'var(--bg2)', padding: '2px', borderRadius: '7px', border: '1px solid var(--border)' }}>
+              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--muted)', padding: '0 6px' }}>🎬 Tạo Video:</span>
+              <button
+                type="button"
+                id="btnModeGeminiWeb"
+                onClick={() => onChangeVideoRenderMode?.('browser')}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: '5px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  border: videoRenderMode !== 'google_flow' ? '1px solid rgba(59,130,246,0.65)' : '1px solid transparent',
+                  background: videoRenderMode !== 'google_flow' ? 'rgba(59,130,246,0.22)' : 'transparent',
+                  color: videoRenderMode !== 'google_flow' ? '#60a5fa' : 'var(--muted)',
+                }}
+              >
+                🌐 Gemini Web (Veo 3)
+              </button>
+              <button
+                type="button"
+                id="btnModeGoogleFlow"
+                onClick={() => onChangeVideoRenderMode?.('google_flow')}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: '5px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  border: videoRenderMode === 'google_flow' ? '1px solid rgba(16,185,129,0.65)' : '1px solid transparent',
+                  background: videoRenderMode === 'google_flow' ? 'rgba(16,185,129,0.22)' : 'transparent',
+                  color: videoRenderMode === 'google_flow' ? '#34d399' : 'var(--muted)',
+                }}
+              >
+                ⚡ Google Flow
+              </button>
+            </div>
+
+            {videoRenderMode === 'google_flow' && (
+              <select
+                id="selectGoogleFlowModel"
+                value={flowModel}
+                onChange={(e) => onChangeFlowModel?.(e.target.value as 'veo-3.1-lite' | 'omni-flash')}
+                style={{
+                  background: 'var(--bg2)',
+                  border: '1px solid rgba(16,185,129,0.45)',
+                  color: '#34d399',
+                  padding: '4px 8px',
+                  borderRadius: '6px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  outline: 'none',
+                  cursor: 'pointer',
+                }}
+                title="Chọn model tạo video trên Google Flow"
+              >
+                <option value="veo-3.1-lite">⚡ Veo 3.1 Lite (8s • ~5 cr Ultra)</option>
+                <option value="omni-flash">✨ Gemini Omni Flash (10s • ~30 cr)</option>
+              </select>
+            )}
+
+            {videoRenderMode === 'google_flow' && flowModel === 'omni-flash' && (
+              flowVoiceRefName ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10.5px', fontWeight: 700, color: '#38bdf8', background: 'rgba(56,189,248,0.14)', border: '1px solid rgba(56,189,248,0.45)', padding: '3px 8px', borderRadius: '6px' }} title="File giọng mẫu sẽ được tự động đính kèm khi render bằng Gemini Omni Flash">
+                  🎙️ {flowVoiceRefName}
+                  <button type="button" onClick={handleDeleteFlowVoiceRef} style={{ background: 'transparent', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: '11px', fontWeight: 700, padding: '0 2px' }} title="Gỡ giọng mẫu">×</button>
+                </span>
+              ) : (
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10.5px', fontWeight: 600, color: '#93c5fd', background: 'rgba(59,130,246,0.12)', border: '1px dashed rgba(59,130,246,0.45)', padding: '3px 8px', borderRadius: '6px', cursor: 'pointer' }} title="Tải file audio mẫu (.mp3/.wav) để giữ giọng nhân vật xuyên suốt trên Gemini Omni Flash">
+                  🎙️ + Giọng mẫu
+                  <input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg" style={{ display: 'none' }} onChange={handleUploadFlowVoiceRef} />
+                </label>
+              )
+            )}
           </div>
-          <span style={{ fontSize: '10.5px', color: '#60a5fa', fontWeight: 600 }}>
-            ✓ Tự động hóa qua Chrome & Gemini Web (100% Miễn Phí)
-          </span>
+
+          {/* Monthly Google Flow Credit Meter (Cap 6,000/month, auto-reset next month) */}
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              background: flowQuota?.blocked
+                ? 'rgba(239,68,68,0.16)'
+                : (flowQuota?.percent || 0) >= 80
+                  ? 'rgba(245,158,11,0.15)'
+                  : 'rgba(16,185,129,0.12)',
+              border: flowQuota?.blocked
+                ? '1px solid rgba(239,68,68,0.6)'
+                : (flowQuota?.percent || 0) >= 80
+                  ? '1px solid rgba(245,158,11,0.5)'
+                  : '1px solid rgba(16,185,129,0.35)',
+              padding: '4px 10px',
+              borderRadius: '7px',
+              fontSize: '11px',
+            }}
+            title={
+              flowQuota
+                ? `Tháng ${flowQuota.month}: Đã dùng ${flowQuota.used.toLocaleString('vi-VN')} / ${flowQuota.limit.toLocaleString('vi-VN')} credits (${flowQuota.renderCount || 0} lượt). Tự động reset vào ${flowQuota.resetDate}.${flowQuota.accountBalance != null ? ` Số dư tài khoản Flow: ${flowQuota.accountBalance.toLocaleString('vi-VN')}.` : ''}`
+                : 'Đang tải hạn mức Google Flow tháng này...'
+            }
+          >
+            <span style={{ fontWeight: 700, color: flowQuota?.blocked ? '#f87171' : (flowQuota?.percent || 0) >= 80 ? '#fbbf24' : '#34d399' }}>
+              {flowQuota?.blocked ? '🚫' : '⚡'} Flow tháng {flowQuota?.month || '--'}:{' '}
+              <b>{(flowQuota?.used ?? 0).toLocaleString('vi-VN')}</b> / {(flowQuota?.limit ?? 6000).toLocaleString('vi-VN')}
+            </span>
+            <div style={{ width: '56px', height: '6px', background: 'rgba(255,255,255,0.12)', borderRadius: '4px', overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${Math.min(100, flowQuota?.percent ?? 0)}%`,
+                  height: '100%',
+                  background: flowQuota?.blocked ? '#ef4444' : (flowQuota?.percent || 0) >= 80 ? '#f59e0b' : '#10b981',
+                  transition: 'width 0.3s ease',
+                }}
+              />
+            </div>
+            <span style={{ fontSize: '10px', color: flowQuota?.blocked ? '#fca5a5' : 'var(--muted)' }}>
+              {flowQuota?.blocked
+                ? `Hết quota • Reset ${flowQuota.resetDate}`
+                : `Reset ${flowQuota?.resetDate || 'đầu tháng'}`}
+            </span>
+            {onRefreshFlowQuota && (
+              <button
+                type="button"
+                onClick={onRefreshFlowQuota}
+                style={{ background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: '11px', padding: '0 2px' }}
+                title="Làm mới hạn mức Google Flow"
+              >
+                ↻
+              </button>
+            )}
+          </div>
         </div>
 
         <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="button" onClick={triggerReviseClick} disabled={isPipelineRunning || isRevisingPrompts} id="btnBatchRevisePrompt" style={{ background: isRevisingPrompts ? 'linear-gradient(135deg, #7c3aed 0%, #db2777 100%)' : '#6d28d9', color: '#fff', border: isRevisingPrompts ? '1px solid #f472b6' : 'none', padding: isRevisingPrompts ? '6px 13px' : '6px 11px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, cursor: isPipelineRunning || isRevisingPrompts ? 'not-allowed' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: isRevisingPrompts ? '0 0 12px rgba(236,72,153,0.45)' : 'none', transition: 'all 0.25s ease' }}>{isRevisingPrompts ? <><span style={{ display: 'inline-block', width: '11px', height: '11px', border: '2px solid rgba(255,255,255,0.35)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /><span>⏳ AI Đang Sửa Kịch Bản... ({formatTimer(revisingElapsedSec)})</span></> : <>🤖 AI Sửa Kịch Bản</>}</button>
           <button type="button" onClick={triggerRenderImagesClick} disabled={isPipelineRunning} id="btnBatchRenderImages" style={{ background: '#db2777', color: '#fff', border: 'none', padding: '6px 11px', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: isPipelineRunning ? 'not-allowed' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>🎨 Vẽ lại Ảnh</button>
-          <button type="button" onClick={triggerRenderVideosClick} disabled={isPipelineRunning} id="btnBatchRenderVideos" style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '6px 11px', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: isPipelineRunning ? 'not-allowed' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            🌐 Render lại Video (Trình duyệt)
+          <button
+            type="button"
+            onClick={triggerRenderVideosClick}
+            disabled={isPipelineRunning || (videoRenderMode === 'google_flow' && !!flowQuota?.blocked)}
+            id="btnBatchRenderVideos"
+            style={{
+              background: videoRenderMode === 'google_flow' ? (flowQuota?.blocked ? '#6b7280' : '#059669') : '#2563eb',
+              color: '#fff',
+              border: 'none',
+              padding: '6px 11px',
+              borderRadius: '6px',
+              fontSize: '11px',
+              fontWeight: 600,
+              cursor: isPipelineRunning || (videoRenderMode === 'google_flow' && !!flowQuota?.blocked) ? 'not-allowed' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              opacity: videoRenderMode === 'google_flow' && flowQuota?.blocked ? 0.65 : 1,
+            }}
+            title={videoRenderMode === 'google_flow' && flowQuota?.blocked ? 'Đã đạt giới hạn 6.000 credits Google Flow tháng này — hãy chuyển sang Gemini Web' : undefined}
+          >
+            {videoRenderMode === 'google_flow'
+              ? (flowQuota?.blocked ? '🚫 Flow Hết Quota Tháng (6k)' : '⚡ Render Video (Google Flow)')
+              : '🌐 Render lại Video (Gemini Web)'}
           </button>
           <button type="button" onClick={() => onRunAllFlow(batchFeedback, batchRefSource)} disabled={isPipelineRunning} id="btnBatchFullPipeline" style={{ background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #3b82f6 100%)', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '11.5px', fontWeight: 700, cursor: isPipelineRunning ? 'not-allowed' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', boxShadow: '0 2px 8px rgba(139,92,246,0.35)' }}>🚀 Run All Flow Tạo Video (Full {partNumbers.length} Part)</button>
           {(isPipelineRunning || isRevisingPrompts || drawingParts.some(Boolean) || renderingParts.some(Boolean)) && <button type="button" onClick={onStopPipeline} id="btnBatchStopPipeline" style={{ background: 'rgba(239,68,68,0.18)', border: '1px solid rgba(239,68,68,0.55)', color: '#f87171', padding: '6px 12px', borderRadius: '7px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }} title="Dừng / Hủy ngay lập tức tiến trình đang chạy">⛔ Hủy / Dừng Quy Trình</button>}
@@ -396,7 +613,7 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
         </div>}
       </div>
 
-      <div id="storyboardGrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+      <div id="storyboardGrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 270px), 1fr))', gap: '10px' }}>
         {partNumbers.map((partNum) => {
           const idx = partNum - 1;
           const prompt = promptsObj[`prompt${partNum}`] || (partNum === 1 ? promptsObj.prompt : '') || '';

@@ -5,26 +5,48 @@
  * The same place key always gets the same set and colours.
  */
 import {createHash} from "node:crypto";
-import {INDOOR_SETS, INSERTS, PROPS, SETS, type DrawnSpec, type InsertKind, type PropKind, type SetKind} from "../../src/shared/figures/scenery/types";
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs";
+import {join, resolve} from "node:path";
+import {DRAWN_FEET, DRAWN_H, DRAWN_W, INDOOR_SETS, INSERTS, PROPS, SETS, type DrawnSpec, type InsertKind, type PropKind, type SetKind} from "../../src/shared/figures/scenery/types";
+import {sanitizeInlineSvg} from "../../src/shared/figures/sanitizeSvg";
 import type {Beat, Storyboard} from "./story_beats";
+import {detectStoryWorld, hasWord, markedWords, plainWords, type StoryEra, type StoryWorldInfo} from "./story_world";
+
+const REPO = resolve(import.meta.dir, "../..");
+const CUSTOM_SETS_DIR = join(REPO, "public", "img", "custom-sets");
+const CUSTOM_SETS_INDEX = join(CUSTOM_SETS_DIR, "index.json");
+
+/** Specific venues that are poorly represented by generic rooms (old_room/main_room/office/house_front/back_yard/village_road) → auto-draw custom SVG! */
+const DISTINCT_CUSTOM_VENUE_PAT =
+  "xuong|nha may|cong truong|nha ga|ga tau|ben xe|ben pha|ben cang|don cong an|phong hoi cung|phong giam|nha tu|toa an|tram kiem lam|chot kiem lam|don bien phong|nha tho|lop hoc|truong hoc|nha nghi|khach san|karaoke|quan bar|quan nhau|tiem vang|tiem tap hoa|ngan hang|sieu thi|san bay|tau hoa|phong mo|nha xac|phong tro|lo mo|lo gach|vuon cao su|thu vien|phong thi nghiem|nha kho lon|kho hang|chuong heo|chuong lon|chuong bo|chuong trau|chuong ga|trang trai|trai chan nuoi|trai hom|xuong go|xuong nhang|san dinh";
+const GENERIC_FALLBACK_SETS = new Set<SetKind>(["old_room", "main_room", "house_front", "office", "back_yard", "village_road", "cafe"]);
 
 export type DrawnItem = {line: number; src: null; scene: DrawnSpec};
 
-/** Vietnamese → plain lowercase words separated by single spaces, with a space at both ends for whole-word tests. */
-const plain = (s: string) => ` ${s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
-/** Lowercase with the accents kept: "mả" (grave) and "má" (mum) must not be confused. */
-const marked = (s: string) => ` ${s.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
-const has = (text: string, alts: string) => new RegExp(` (?:${alts})(?= )`, "u").test(text);
+const plain = plainWords;
+const marked = markedWords;
+const has = hasWord;
 
 // [set, words without accents (place keys, English hints)] — first match wins, so the specific ones come first
 const SET_WORDS: [SetKind, string][] = [
   ["vehicle_cab", "cabin|trong xe|trong buong lai|ghe lai|inside (?:the )?(?:car|van|truck|cab)|windshield|dashboard"],
-  ["hospital", "benh vien|phong kham|cap cuu|tram xa|nha xac|hospital|clinic|emergency"],
+  ["hospital", "benh vien|phong kham|phong benh|giuong benh|cap cuu|khoa cap cuu|phong mo|tram xa|nha xac|hospital|clinic|emergency|ward"],
   ["funeral_tent", "dam tang|rap tang|nha tang|le tang|funeral"],
+  ["ancient_altar", "tu duong|nha tho ho|ban tho nha giau|ban tho dia chu|nha dia chu|nha phu ong|cua vong|dinh dong|hac dong|ancestral hall|rich ancient altar"],
+  ["rustic_altar", "ban tho go moc|ban tho nha ngheo|ban tho don so|ban tho xua|ban tho que|ban tho co|rustic altar|poor altar|wooden altar"],
   ["altar_room", "ban tho|phong tho|gian tho|altar room|ancestor"],
   ["khmer_pagoda", "chua khmer|khmer|thap cot|chua co|pagoda"],
   ["swamp_shrine", "mieu am nuong|mieu hoang|giua bung|goc gon|cay gon"],
-  ["stilt_interior", "trong nha san|vach nua|mung rach|nha ong sau"],
+  ["rural_red_yard", "san gach do|san gach men do|san nha gach do|san lot gach do|san lot gach men do|san gach que|red tiled yard|red tile courtyard"],
+  ["rural_mud_yard", "nha tranh|nha dat|vach dat|san dat|san dat nen|nha la vach dat|cay rom|mud house|thatched house|earth yard"],
+  ["rural_mud_interior", "trong nha dat|trong nha tranh|trong vach dat|nen dat nen|mud interior"],
+  ["rural_tiled_house", "gach men|gach bong|nha gach que|nen gach men|nha cap bon|nha cap 4|nha que lot gach|tiled house"],
+  ["highland_interior", "trong nha san|bep lua nha san|bep lua giua nha|quanh bep lua|ben bep lua|nha gia lang|nha thay mo|nha ban lang|nha trinh tuong|gac bep|lan trai|choi rung|vach go vung cao|highland interior"],
+  ["mountain_cave", "hang da|cua hang|vach da|vach nui|hang nui|mieu da|cave|cliff|cavern"],
+  ["mountain_stream", "suoi da|thac nuoc|suoi rung|khe suoi|con suoi|dong suoi|suoi sau|dau nguon|bo suoi|mountain stream|waterfall|creek"],
+  ["deep_jungle", "rung gia|rung sau|rung thieng|rung ram|rung nguyen sinh|rung cam|rung ma|khu rung|bia rung|dai ngan|truong son|tim tram|do bau|rung nui|deep jungle|rainforest|ancient forest"],
+  ["mountain_village", "ban lang|ban vung cao|ban xa|vung cao|tay bac|tay nguyen|nha san nui|ruong bac thang|ban muong|ban thai|ban mong|ban dao|ban tay|ban nung|xom nui|suon nui|chan nui|trien nui|lang ban|mountain village|highland village"],
+  ["stilt_interior", "vach nua|mung rach|nha ong sau|trong nha san mien tay"],
   ["stilt_house", "nha san|ben rach|san nha san|mai la"],
   ["mekong_canal", "rach mung|luc binh|van khe|miet duoi|song nuoc|xuong|ghe"],
   ["graveyard", "nghia dia|nghia trang|khu mo|ngoi mo|go ma|graveyard|cemetery|tomb|graves?"],
@@ -34,7 +56,7 @@ const SET_WORDS: [SetKind, string][] = [
   ["hallway", "hanh lang|hallway|corridor"],
   ["kitchen", "bep|nha bep|gian bep|kitchen|stove"],
   ["bedroom", "buong ngu|phong ngu|buong trong|giuong|bedroom|mosquito net"],
-  ["office", "van phong|cong ty|lop hoc|truong hoc|phong hoc|office|classroom|school"],
+  ["office", "don cong an|cong an xa|cong an huyen|uy ban|tru so|phong hoi cung|phong lam viec|phong tiep dan|tram kiem lam|chot kiem lam|don bien phong|van phong|cong ty|lop hoc|truong hoc|phong hoc|police station|office|classroom|school"],
   ["cafe", "quan|tiem|cafe|coffee shop|restaurant|eatery|tea stall|shop"],
   ["market", "cho|phien cho|market"],
   ["beach", "bai bien|bo bien|beach|seaside|sea"],
@@ -50,11 +72,23 @@ const SET_WORDS: [SetKind, string][] = [
 // the same ideas as the line itself says them (accents kept)
 const LINE_WORDS: [SetKind, string][] = [
   ["vehicle_cab", "trong cabin|ôm vô lăng|cầm lái|kiếng chiếu hậu"],
-  ["hospital", "bệnh viện|phòng cấp cứu|trạm xá|nhà xác"],
+  ["hospital", "bệnh viện|phòng bệnh|phòng cấp cứu|phòng khám|giường bệnh|trạm xá|nhà xác"],
   ["funeral_tent", "đám tang|đám ma|rạp tang|nhà tang lễ"],
+  ["ancient_altar", "từ đường|nhà thờ họ|nhà địa chủ|nhà phú ông|bàn thờ nhà giàu|cửa võng|đỉnh đồng|hạc đồng|khám thờ"],
+  ["rustic_altar", "bàn thờ gỗ mộc|bàn thờ nhà nghèo|bàn thờ đơn sơ|bàn thờ quê|bàn thờ xưa|bàn thờ cổ|bài vị"],
   ["altar_room", "bàn thờ|phòng thờ|bát nhang|lư hương"],
   ["khmer_pagoda", "chùa khmer|sư cụ|tháp cốt|vườn chùa"],
   ["swamp_shrine", "miếu âm nương|miếu hoang|gốc gòn|cây gòn"],
+  ["rural_red_yard", "sân gạch đỏ|sân gạch men đỏ|sân nhà gạch đỏ|sân lót gạch đỏ|sân lót gạch men đỏ|sân nhà quê lót gạch"],
+  ["rural_mud_yard", "nhà tranh|nhà đất|vách đất|sân đất|sân đất nện|nhà lá vách đất|cây rơm"],
+  ["rural_mud_interior", "trong nhà đất|trong nhà tranh|trong vách đất|nền đất nện"],
+  ["rural_tiled_house", "gạch men|gạch bông|nền gạch men|nền gạch bông|nhà cấp bốn|nhà cấp 4|nhà quê lót gạch"],
+  ["highland_interior", "trong nhà sàn|bếp lửa nhà sàn|bếp lửa giữa nhà|quanh bếp lửa|nhà già làng|nhà thầy mo|vách nứa nhà sàn|nhà trình tường|gác bếp|lán trại|bên bếp lửa"],
+  ["mountain_cave", "hang đá|cửa hang|vách đá|vách núi|trong hang|miếu đá"],
+  ["mountain_stream", "suối đá|thác nước|suối rừng|khe suối|bờ suối|con suối|dòng suối"],
+  ["deep_jungle", "rừng già|rừng sâu|rừng thiêng|rừng rậm|rừng nguyên sinh|rừng cấm|rừng ma|khu rừng|bìa rừng|đại ngàn|trường sơn|tìm trầm|cây dó bầu|núi rừng|giữa rừng|vào rừng|lạc rừng"],
+  ["mountain_village", "bản làng|vùng cao|tây bắc|tây nguyên|ruộng bậc thang|dưới bản|đầu bản|cuối bản|trên bản|lên bản|xóm núi|sườn núi|nhà sàn vùng cao"],
+  ["office", "đồn công an|công an xã|ủy ban|uỷ ban|trụ sở|phòng hỏi cung|trạm kiểm lâm|chốt kiểm lâm|đồn biên phòng|văn phòng|phòng làm việc"],
   ["stilt_house", "nhà sàn|mép sàn|bến rạch|mái lá"],
   ["mekong_canal", "rạch mưng|lục bình|bè lục bình|vạn khê"],
   ["graveyard", "nghĩa địa|nghĩa trang|ngôi mộ|nấm mộ|gò mả"],
@@ -96,6 +130,18 @@ const PROP_PLAIN: [PropKind, string][] = [
   ["fog", "fog|foggy|mist|misty"],
   ["boxes", "boxes|cartons|packing"],
   ["bubbles", "bubbles"],
+  ["campfire", "campfire|bonfire|fire pit|dong lua|bep lua rung"],
+  ["bamboo_torch", "torch|torches|duoc tre|ngon duoc"],
+  ["spirit_totem", "totem|cot neu|bua vai do|tuong go|nha mo"],
+  ["agarwood_tree", "agarwood|do bau|tram huong|cay tram|goc co thu"],
+  ["gui_basket", "rattan basket|woven basket|gui may|chiec gui"],
+  ["pig", "pig|pigs|pigsty|boar|swine|con heo|dan heo|bay heo|chuong heo|nuoi heo|heo nai|heo con|con lon|dan lon|bay lon|chuong lon|lon nai|lon con"],
+  ["cow", "cow|cows|cattle|calf|ox|oxen|con bo|dan bo|bay bo|bo vang|bo sua|chuong bo|chan bo|con be"],
+  ["buffalo", "buffalo|water buffalo|con trau|dan trau|bay trau|chan trau|chuong trau|trau cay|lung trau|con nghe"],
+  ["dog", "dog|dogs|puppy|hound|barking|con cho|dan cho|bay cho|cho muc|cho vang|cho co|cho nha|cho con|cho sua|cho tru"],
+  ["cat", "cat|cats|kitten|meow|con meo|dan meo|bay meo|meo den|meo mun|meo muop|meo tam the|meo hoang|meo con"],
+  ["chicken", "chicken|chickens|rooster|hen|chicks|flock of chickens|con ga|dan ga|bay ga|ga trong|ga mai|ga con|chuong ga|ga gay"],
+  ["duck", "duck|ducks|duckling|flock of ducks|con vit|dan vit|bay vit|chan vit|lua vit|vit bau|vit co|vit con|ao vit"],
 ];
 const PROP_LINE: [PropKind, string][] = [
   ["van", "xe tang|xe cứu thương"],
@@ -118,6 +164,18 @@ const PROP_LINE: [PropKind, string][] = [
   ["blood_moon", "trăng máu|trăng đỏ|trăng ngả đỏ|đỏ như máu"],
   ["hyacinths", "lục bình|hoa lục bình|bè lục bình"],
   ["spirit_mirror", "gương âm|soi gương|khlok chnam|tấm gương|mảnh vỡ"],
+  ["campfire", "đống lửa|lửa trại|nhóm lửa|đốt lửa|bếp lửa rừng"],
+  ["bamboo_torch", "đuốc tre|ngọn đuốc|cầm đuốc|bó đuốc"],
+  ["spirit_totem", "cột nêu|tượng gỗ|nhà mồ|dải vải đỏ|bùa rừng"],
+  ["agarwood_tree", "cây dó bầu|trầm hương|tìm trầm|ngậm ngải|gốc dó"],
+  ["gui_basket", "chiếc gùi|cái gùi|gùi mây|đeo gùi"],
+  ["pig", "con heo|đàn heo|bầy heo|chuồng heo|nuôi heo|heo nái|heo con|heo kêu|con lợn|đàn lợn|bầy lợn|chuồng lợn|lợn nái|lợn con|lợn kêu"],
+  ["cow", "con bò|đàn bò|bầy bò|bò vàng|bò sữa|chuồng bò|chăn bò|con bê|bò rống"],
+  ["buffalo", "con trâu|đàn trâu|bầy trâu|chăn trâu|chuồng trâu|trâu cày|lưng trâu|con nghé|trâu đen|trâu mộng"],
+  ["dog", "con chó|đàn chó|bầy chó|chó mực|chó vàng|chó cỏ|chó nhà|chó con|chó sủa|tiếng chó|chó tru|chó gầm|cậu vàng"],
+  ["cat", "con mèo|đàn mèo|bầy mèo|mèo đen|mèo mun|mèo mướp|mèo tam thể|mèo hoang|mèo con|tiếng mèo|mèo kêu|mèo rừng"],
+  ["chicken", "con gà|đàn gà|bầy gà|gà trống|gà mái|gà con|chuồng gà|gà gáy|tiếng gà|mổ thóc"],
+  ["duck", "con vịt|đàn vịt|bầy vịt|chăn vịt|lùa vịt|vịt bầu|vịt cỏ|vịt con|ao vịt|vịt kêu"],
 ];
 
 const INSERT_LINE: [InsertKind, string][] = [
@@ -144,13 +202,60 @@ const INSERT_LINE: [InsertKind, string][] = [
 const seedOf = (key: string) => parseInt(createHash("sha1").update(key).digest("hex").slice(0, 6), 16);
 
 const matchSet = (words: [SetKind, string][], text: string): SetKind | null => words.find(([, alts]) => has(text, alts))?.[0] ?? null;
+const matchSetForIndoor = (words: [SetKind, string][], text: string, indoor: boolean): SetKind | null =>
+  words.find(([s, alts]) => INDOOR_SETS.has(s) === indoor && has(text, alts))?.[0] ?? null;
 
-/** Set of a place from the storyboard: AI pick → the place key → its description → what the picture must show → the line. */
-const setForBeat = (b: Beat, line: string, era: string): SetKind => {
-  if (b.set && (SETS as readonly string[]).includes(b.set)) return b.set as SetKind;
-  const found = matchSet(SET_WORDS, plain(b.place)) ?? matchSet(LINE_WORDS, marked(b.where)) ?? matchSet(SET_WORDS, plain(`${b.where} ${b.see ?? ""}`)) ?? matchSet(LINE_WORDS, marked(line));
-  const set: SetKind = found ?? (b.indoor ? "main_room" : "house_front");
-  return set === "main_room" && era === "xua" ? "old_room" : set;
+/** Adapt generic lowland/Mekong keyword matches when the whole story takes place in the highlands or Mekong. */
+const adaptSetToWorld = (set: SetKind, world: StoryWorldInfo["world"], wantIndoor: boolean): SetKind => {
+  if (world === "highland") {
+    if (set === "stilt_house") return wantIndoor ? "highland_interior" : "mountain_village";
+    if (set === "stilt_interior") return "highland_interior";
+    if (set === "water") return "mountain_stream";
+  }
+  if (world === "mekong") {
+    if (set === "highland_interior") return "stilt_interior";
+  }
+  return set;
+};
+
+/** Map a mismatched indoor/outdoor set to its closest natural counterpart (e.g. mountain_village ↔ highland_interior). */
+const flipIndoorOutdoor = (set: SetKind, wantIndoor: boolean, era: StoryEra, worldInfo: StoryWorldInfo): SetKind => {
+  const adapted = adaptSetToWorld(set, worldInfo.world, wantIndoor);
+  if (INDOOR_SETS.has(adapted) === wantIndoor) return adapted;
+  if (wantIndoor) {
+    if (adapted === "mountain_village" || adapted === "deep_jungle" || adapted === "mountain_stream" || adapted === "mountain_cave") return "highland_interior";
+    if (adapted === "rural_red_yard") return "rural_tiled_house";
+    if (adapted === "rural_mud_yard") return "rural_mud_interior";
+    if (adapted === "stilt_house" || adapted === "mekong_canal") return "stilt_interior";
+    if (adapted === "shrine" || adapted === "khmer_pagoda" || adapted === "swamp_shrine") return "altar_room";
+    return worldInfo.defaultIndoorSet(era);
+  }
+  if (adapted === "highland_interior") return "mountain_village";
+  if (adapted === "rural_tiled_house") return "rural_red_yard";
+  if (adapted === "rural_mud_interior") return "rural_mud_yard";
+  if (adapted === "stilt_interior") return "stilt_house";
+  if (adapted === "altar_room") return "shrine";
+  return worldInfo.defaultOutdoorSet(era);
+};
+
+/** Set of a place from the storyboard: respects indoor/outdoor polarity & story world so highland/Mekong stories NEVER drop to lowland defaults! */
+const setForBeat = (b: Beat, line: string, era: StoryEra, worldInfo: StoryWorldInfo): SetKind => {
+  const aiSet = b.set && (SETS as readonly string[]).includes(b.set) ? (b.set as SetKind) : null;
+  if (aiSet && INDOOR_SETS.has(aiSet) === b.indoor) return adaptSetToWorld(aiSet, worldInfo.world, b.indoor);
+  const foundStrict =
+    matchSetForIndoor(SET_WORDS, plain(b.place), b.indoor) ??
+    matchSetForIndoor(LINE_WORDS, marked(b.where), b.indoor) ??
+    matchSetForIndoor(SET_WORDS, plain(`${b.where} ${b.see ?? ""}`), b.indoor) ??
+    matchSetForIndoor(LINE_WORDS, marked(line), b.indoor);
+  if (foundStrict) return adaptSetToWorld(foundStrict, worldInfo.world, b.indoor);
+  if (aiSet) return flipIndoorOutdoor(aiSet, b.indoor, era, worldInfo);
+  const foundLoose =
+    matchSet(SET_WORDS, plain(b.place)) ??
+    matchSet(LINE_WORDS, marked(b.where)) ??
+    matchSet(SET_WORDS, plain(`${b.where} ${b.see ?? ""}`)) ??
+    matchSet(LINE_WORDS, marked(line));
+  if (foundLoose) return flipIndoorOutdoor(foundLoose, b.indoor, era, worldInfo);
+  return b.indoor ? worldInfo.defaultIndoorSet(era) : worldInfo.defaultOutdoorSet(era);
 };
 
 const propsFor = (see: string, line: string, picked: string[] | undefined): PropKind[] => {
@@ -178,10 +283,11 @@ const labelFor = (insert: InsertKind | undefined, line: string): string | undefi
  * One drawn scene per narration line (identical neighbours are merged). `sb` null (no storyboard): the place is read
  * from the lines themselves and kept until a line names another one.
  */
-export const planDrawnScenes = (lines: string[], sb: Storyboard | null): DrawnItem[] => {
-  const era = sb?.era ?? (/điện thoại|xe máy|bệnh viện|công ty/iu.test(lines.join(" ")) ? "nay" : "cu");
+export const planDrawnScenes = (lines: string[], sb: Storyboard | null, topic = ""): DrawnItem[] => {
+  const worldInfo = detectStoryWorld(topic, lines);
+  const era: StoryEra = sb?.era ?? (worldInfo.world === "modern_urban" || /điện thoại|xe máy|bệnh viện|công ty/iu.test(lines.join(" ")) ? "nay" : "cu");
   const placeSet = new Map<string, SetKind>();
-  let set: SetKind = era === "xua" ? "old_room" : "main_room";
+  let set: SetKind = worldInfo.defaultIndoorSet(era);
   let time: DrawnSpec["time"] = "night";
   let insertRun = 0;
   const out: DrawnItem[] = [];
@@ -192,11 +298,20 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null): DrawnIt
     let place: string;
     if (b) {
       place = b.place;
-      if (!placeSet.has(place)) placeSet.set(place, setForBeat(b, line, era));
-      set = placeSet.get(place)!;
+      // Separate indoor vs outdoor cache keys so "nha_gia_lang" inside & outside yard NEVER lock each other!
+      const placeKey = `${place}::${b.indoor ? "in" : "out"}`;
+      const explicitValid = b.set && (SETS as readonly string[]).includes(b.set) && INDOOR_SETS.has(b.set as SetKind) === b.indoor;
+      if (explicitValid) {
+        set = adaptSetToWorld(b.set as SetKind, worldInfo.world, b.indoor);
+        placeSet.set(placeKey, set);
+      } else {
+        if (!placeSet.has(placeKey)) placeSet.set(placeKey, setForBeat(b, line, era, worldInfo));
+        set = placeSet.get(placeKey)!;
+      }
       time = b.time;
     } else {
-      set = matchSet(LINE_WORDS, l) ?? set;
+      const matched = matchSet(LINE_WORDS, l);
+      set = matched ? adaptSetToWorld(matched, worldInfo.world, INDOOR_SETS.has(matched)) : set;
       place = set;
       if (has(l, "đêm|tối|khuya|nửa đêm")) time = "night";
       else if (has(l, "chiều|hoàng hôn|chạng vạng")) time = "dusk";
@@ -211,7 +326,7 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null): DrawnIt
     insertRun = insert ? insertRun + 1 : 0;
     const props = insert ? [] : propsFor(b?.see ?? "", line, b?.props);
     if (time === "night" && !INDOOR_SETS.has(set) && !insert && seedOf(place) % 3 === 0 && !props.includes("fog")) props.push("fog");
-    const lying = Boolean(b && Object.values(b.act).some((a) => a === "lie" || a === "wake"));
+    const lying = Boolean(b && Object.values(b.act).some((a) => a === "lie" || a === "wake" || (a === "corpse" && b.indoor && /(giuong|buong_ngu|phong_ngu|benh_vien|bedroom|hospital)/i.test(`${b.place} ${b.where}`))));
     const label = labelFor(insert, line);
     const scene: DrawnSpec = {
       set,
@@ -231,24 +346,183 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null): DrawnIt
 };
 
 /**
+ * Auto-draw bespoke 1920×1080 2D vector scenery SVGs for any story place that doesn't match the 35 built-in sets
+ * (either explicitly marked set="custom" by the storyboard AI, or a distinct venue like xưởng nhang / đồn công an /
+ * công trường / phòng trọ / nhà ga that fell back to a generic room). Cached in public/img/custom-sets/index.json.
+ */
+export const synthesizeCustomDrawnScenes = async (
+  items: DrawnItem[],
+  sb: Storyboard | null,
+  topic: string,
+  run: (prompt: string, timeoutSec: number) => Promise<string | null>,
+  log?: (s: string) => void,
+  forceCustomNote?: string,
+): Promise<DrawnItem[]> => {
+  if (!items.length || !sb?.beats?.length) return items;
+  type CustomReq = {
+    cacheKey: string;
+    placeKey: string;
+    where: string;
+    see: string;
+    indoor: boolean;
+    time: DrawnSpec["time"];
+    era: StoryEra;
+    itemIndices: number[];
+  };
+  const byPlace = new Map<string, CustomReq>();
+  items.forEach((it, idx) => {
+    if (it.scene.insert) return;
+    const b = sb.beats[it.line];
+    if (!b) return;
+    const explicitCustom = b.set === "custom";
+    const distinctVenue =
+      GENERIC_FALLBACK_SETS.has(it.scene.set) &&
+      has(plain(`${b.place} ${b.where} ${forceCustomNote ?? ""}`), DISTINCT_CUSTOM_VENUE_PAT);
+    if (!explicitCustom && !distinctVenue) return;
+    const where = (b.where || forceCustomNote || b.place).trim().slice(0, 120);
+    const placeKey = `${b.place}::${b.indoor ? "in" : "out"}::${it.scene.time}`;
+    // Scope custom-set cache by story topic + specific place + visual details so each distinct story draws its own bespoke layout!
+    const cacheKey = createHash("sha1")
+      .update(`${plain(topic).slice(0, 80)}|${plain(where)}|${plain(b.see || "").slice(0, 80)}|${b.indoor ? "in" : "out"}|${it.scene.time}|${it.scene.era}`)
+      .digest("hex")
+      .slice(0, 14);
+    const prev = byPlace.get(placeKey);
+    if (prev) {
+      prev.itemIndices.push(idx);
+      if (b.see && !prev.see.includes(b.see)) prev.see = `${prev.see}; ${b.see}`.slice(0, 180);
+    } else if (byPlace.size < 12) {
+      byPlace.set(placeKey, {
+        cacheKey,
+        placeKey,
+        where,
+        see: (b.see || "").slice(0, 180),
+        indoor: b.indoor,
+        time: it.scene.time,
+        era: it.scene.era,
+        itemIndices: [idx],
+      });
+    }
+  });
+  if (!byPlace.size) return items;
+
+  // Read local reusable custom-set cache
+  let cache: Record<string, {label: string; svg: string; createdAt: string}> = {};
+  try {
+    if (existsSync(CUSTOM_SETS_INDEX)) cache = JSON.parse(readFileSync(CUSTOM_SETS_INDEX, "utf8"));
+  } catch {
+    cache = {};
+  }
+
+  const todo: CustomReq[] = [];
+  let reused = 0;
+  for (const req of byPlace.values()) {
+    const hit = cache[req.cacheKey];
+    if (hit?.svg && sanitizeInlineSvg(hit.svg, 18000)) {
+      for (const idx of req.itemIndices) {
+        items[idx] = {
+          ...items[idx],
+          scene: {...items[idx].scene, customSvg: hit.svg, customLabel: hit.label || req.where},
+        };
+      }
+      reused++;
+    } else {
+      todo.push(req);
+    }
+  }
+
+  if (todo.length) {
+    const worldInfo = detectStoryWorld(topic, todo.map((r) => `${r.where} ${r.see}`));
+    const prompt = `Bạn là họa sĩ bối cảnh 2D vector (Remotion SVG) cho phim hoạt hình người que Việt Nam (${DRAWN_W}×${DRAWN_H}).
+${worldInfo.promptSummaryVi}
+Hệ thống không có sẵn preset khớp cho ${todo.length} địa điểm đặc thù dưới đây — hãy TỰ VẼ mới hoàn toàn SVG nền 2D cho từng địa điểm để KHỚP 100% bối cảnh câu chuyện!
+
+QUY TẮC BẮT BUỘC (để nhân vật đứng vững và đẹp mắt):
+1. Khung tọa độ: viewBox 0 0 ${DRAWN_W} ${DRAWN_H}.
+2. ĐƯỜNG CHÂN ĐẤT, SÀN TRỐNG & TỈ LỆ HÀI HÒA: mặt sàn / đường đi nằm từ y=760 đến y=${DRAWN_H} (chân nhân vật đứng cố định ở y=${DRAWN_FEET}, chiều cao người lớn = ~416px từ y=513 đến y=929). MỌI ĐỒ VẬT & KIẾN TRÚC PHẢI ĐÚNG TỈ LỆ SO VỚI NGƯỜI CAO 416px (cửa đi cao ~480–540px, bàn/quầy cao ~135–160px, ghế cao ~95px, bậu cửa sổ cao ~460px, không vẽ đồ vật khổng lồ hoặc tí hon lệch tỉ lệ!). Dải y=760..1040 ở khoảng giữa x=280..1640 PHẢI là mặt sàn/đất phẳng thoáng để nhân vật đứng, KHÔNG vẽ bàn/tủ/vật cản lớn che chính giữa tiền cảnh.
+3. KIẾN TRÚC & ĐẠO CỤ BỐI CẢNH: vẽ chi tiết đặc trưng của địa điểm ở hậu cảnh / tường sau / hai bên (y=0..760 và hai mép trái/phải x<280, x>1640): ví dụ xưởng nhang thì có giàn phơi nhang, máy trộn bột, kệ gỗ, khói nhẹ; đồn công an thì có bảng trực ban, quốc huy giản lược, cửa gỗ, bàn làm việc sát tường sau; phòng trọ thì có tường gạch cũ, quạt treo tường, gác xép; công trường thì có giàn giáo, cần cẩu, gạch cát…
+4. PHONG CÁCH: hoạt hình 2D nét rõ (stroke='#111827' stroke-width='3' hoặc '4'), màu sắc phù hợp thời điểm (night = tối lạnh/đèn vàng ấm, dusk = cam tím chiều tà, day = sáng dịu). TUYỆT ĐỐI KHÔNG vẽ người/nhân vật, KHÔNG chữ to/watermark.
+5. NHÁY ĐƠN TRONG SVG: bên trong chuỗi "svg" CHỈ dùng dấu nháy đơn '...' cho thuộc tính XML (vd <rect x='0' y='0' width='1920' height='760' fill='#1e293b'/>), KHÔNG dùng dấu nháy kép "...", KHÔNG bọc thẻ <svg>. Độ dài gọn ~15–35 thẻ SVG sắc nét cho mỗi cảnh.
+
+DANH SÁCH CẦN VẼ:
+${todo.map((r, i) => `${i}. key="${r.placeKey}" | nơi: "${r.where}" | ${r.indoor ? "TRONG NHÀ" : "NGOÀI TRỜI"} | giờ: ${r.time} | thời đại: ${r.era}${r.see ? ` | chi tiết: ${r.see}` : ""}`).join("\n")}
+
+Trả về DUY NHẤT JSON: [{"key": "...", "svg": "<g>...</g>"}]`;
+
+    const raw = await run(prompt, 240).catch(() => null);
+    let arr: any[] = [];
+    if (raw) {
+      const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+      const m = cleaned.match(/\[[\s\S]*\]/);
+      if (m) {
+        try {
+          arr = JSON.parse(m[0]);
+        } catch {
+          try {
+            const repaired = m[0].replace(/<[^>]+>/g, (tag) => tag.replace(/\\?"/g, "'"));
+            arr = JSON.parse(repaired);
+          } catch {
+            arr = [];
+          }
+        }
+      }
+    }
+    let drawn = 0;
+    for (const req of todo) {
+      const hit = arr.find((x) => x?.key === req.placeKey) ?? arr[todo.indexOf(req)];
+      const svg = sanitizeInlineSvg(hit?.svg, 18000);
+      if (!svg) continue;
+      for (const idx of req.itemIndices) {
+        items[idx] = {
+          ...items[idx],
+          scene: {...items[idx].scene, customSvg: svg, customLabel: req.where},
+        };
+      }
+      cache[req.cacheKey] = {label: req.where, svg, createdAt: new Date().toISOString()};
+      drawn++;
+    }
+    if (drawn) {
+      try {
+        mkdirSync(CUSTOM_SETS_DIR, {recursive: true});
+        writeFileSync(CUSTOM_SETS_INDEX, `${JSON.stringify(cache, null, 1)}\n`);
+      } catch {
+        /* ignore cache write failure */
+      }
+    }
+    if (drawn || reused) {
+      log?.(`[Cảnh tự vẽ riêng] ${drawn} cảnh vẽ SVG mới, ${reused} cảnh lấy từ cache (${todo.map((r) => r.where).join(", ")})`);
+    }
+  } else if (reused) {
+    log?.(`[Cảnh tự vẽ riêng] tái sử dụng ${reused} bối cảnh SVG đã vẽ sẵn`);
+  }
+  return items;
+};
+
+/**
  * Fix of a finished video: the AI picks set / props / close-up again for the chosen lines, following the viewer's note.
- * Anything it leaves out falls back to the keyword rules.
+ * Supports "set": "custom" (auto-draws a bespoke 1920×1080 SVG backdrop if no preset matches the viewer's request).
  */
 export const redrawScenes = async (
   lines: string[],
   sb: Storyboard | null,
   note: string,
   run: (prompt: string, timeoutSec: number) => Promise<string | null>,
+  log?: (s: string) => void,
 ): Promise<DrawnItem[]> => {
+  const worldInfo = detectStoryWorld(note, lines);
   const prompt = `Bạn chọn bối cảnh vẽ sẵn cho một đoạn phim hoạt hình kể chuyện. Người xem yêu cầu sửa: "${note.slice(0, 600)}"
+${worldInfo.promptSummaryVi}
 Với từng câu, chọn:
-- "set": CHỈ trong: ${SETS.join(", ")}
+- "set": chọn trong: ${SETS.join(", ")} HOẶC ghi "custom" nếu yêu cầu của người xem là bối cảnh đặc thù KHÔNG CÓ trong danh sách (hệ thống sẽ TỰ VẼ SVG 1920×1080 mới khớp 100%!)
+  • Trong nhà: main_room, old_room, rural_tiled_house (nhà quê lót gạch men/gạch bông), rural_mud_interior (trong nhà tranh vách đất nền đất nện), highland_interior (nhà sàn dân tộc/bếp lửa), stilt_interior (nhà sàn miền Tây), rustic_altar (bàn thờ gỗ mộc đơn sơ nhà nghèo / nhà nông bình thường ngày xưa), ancient_altar (từ đường / nhà thờ họ / bàn thờ cổ nhà giàu địa chủ có cột gỗ lim, cửa võng, đỉnh đồng hạc chầu), altar_room (phòng thờ/bàn thờ hiện đại), bedroom, kitchen, hallway, stairs, cellar, hospital (bệnh viện/trạm xá), cafe, office (văn phòng/đồn công an/ủy ban), vehicle_cab.
+  • Ngoài trời: rural_red_yard (sân nhà quê lót gạch men đỏ), rural_mud_yard (sân đất nện trước nhà tranh vách đất có cây rơm), mountain_village (bản làng vùng cao/sườn núi), deep_jungle (rừng già/tìm trầm), mountain_stream (suối/thác rừng), mountain_cave (hang đá/vách núi), house_front, back_yard, village_road, forest_road, city_street, bridge, field, water, graveyard, shrine, funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine.
+- "where" (tuỳ chọn, khi set="custom"): mô tả ngắn tiếng Việt bối cảnh cần vẽ
+- "indoor": true (trong nhà) | false (ngoài trời)
 - "time": day | dusk | night
-- "props": 0–3 thứ trong: ${PROPS.join(", ")}
+- "props": 0–4 thứ trong: ${PROPS.join(", ")} (động vật làng quê: pig=heo, cow=bò vàng, buffalo=trâu, dog=chó, cat=mèo, chicken=đàn gà, duck=cặp vịt)
 - "insert": chỉ khi cần quay cận một đồ vật, trong: ${INSERTS.join(", ")}; còn lại null
 CÁC CÂU:
 ${lines.map((l, i) => `${i}. ${l}${sb?.beats[i] ? ` [nơi: ${sb.beats[i].where}; ${sb.beats[i].time}]` : ""}`).join("\n")}
-Trả về DUY NHẤT JSON: [{"i":0,"set":"...","time":"...","props":[],"insert":null}]`;
+Trả về DUY NHẤT JSON: [{"i":0,"set":"...","where":"...","indoor":true,"time":"...","props":[],"insert":null}]`;
   const raw = await run(prompt, 240).catch(() => null);
   let picks: any[] = [];
   try {
@@ -257,21 +531,27 @@ Trả về DUY NHẤT JSON: [{"i":0,"set":"...","time":"...","props":[],"insert"
     picks = [];
   }
   const beats: Beat[] = lines.map((_, i) => {
-    const old: Beat = sb?.beats[i] ?? {i, place: "doan_sua", where: "", time: "night", indoor: true, present: [], act: {}, mood: {}};
+    const old: Beat = sb?.beats[i] ?? {i, place: "doan_sua", where: note.slice(0, 80), time: "night", indoor: true, present: [], act: {}, mood: {}};
     const p = picks.find((x) => Number(x?.i) === i) ?? {};
-    const set = (SETS as readonly string[]).includes(p.set) ? (p.set as string) : old.set;
+    const isCustom = p.set === "custom";
+    const set = isCustom ? "custom" : (SETS as readonly string[]).includes(p.set) ? (p.set as SetKind) : (old.set as SetKind | undefined);
+    const indoor = typeof p.indoor === "boolean" ? p.indoor : set && set !== "custom" ? INDOOR_SETS.has(set as SetKind) : old.indoor;
     return {
       ...old,
-      // a new place key per chosen set, so the pick is not overridden by the old place's set
+      // a new place key per chosen set + synced indoor polarity so planDrawnScenes NEVER flips the viewer's fix back!
       place: set ? `${old.place}_${set}` : old.place,
+      where: typeof p.where === "string" && p.where.trim() ? p.where.trim().slice(0, 100) : isCustom ? note.slice(0, 100) : old.where,
       set,
+      indoor,
       time: p.time === "day" || p.time === "dusk" || p.time === "night" ? p.time : old.time,
       props: Array.isArray(p.props) ? p.props : old.props,
       insert: p.insert ?? old.insert,
       empty: Boolean(p.insert) || old.empty,
     };
   });
-  return planDrawnScenes(lines, {era: sb?.era ?? "cu", cast: sb?.cast ?? [], beats});
+  const syntheticSb: Storyboard = {era: sb?.era ?? "cu", world: sb?.world ?? worldInfo.world, cast: sb?.cast ?? [], beats};
+  const planned = planDrawnScenes(lines, syntheticSb, note);
+  return synthesizeCustomDrawnScenes(planned, syntheticSb, note, run, log, note);
 };
 
 /** Replace lines from..to with the fresh scenes; the line after the stretch gets its old scene back. */

@@ -127,7 +127,10 @@ export const AppContent: React.FC = () => {
     loadVideos(1);
     loadProducts(1);
     loadPipelineStatus();
-    const interval = setInterval(loadPipelineStatus, 5000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      loadPipelineStatus();
+    }, 15000);
     return () => clearInterval(interval);
   }, []);
 

@@ -15,21 +15,21 @@ export interface ActiveAiModelsState {
 
 export const DEFAULT_AI_MODELS: ActiveAiModelsState = {
   ai1: {
-    id: 'claude-opus-5-5-medium',
-    name: 'AI 1 (Claude Opus 5.5 Med)',
-    label: 'Claude Opus 5.5 Med',
+    id: 'claude-opus-5-5-high',
+    name: 'AI 1 (Claude Opus 5.5 High)',
+    label: 'Claude Opus 5.5 High',
     role: 'Sáng tác kịch bản 3D',
   },
   ai2: {
-    id: 'gemini-4-neon-low',
-    name: 'AI 2 (Gemini 4 Neon Low)',
-    label: 'Gemini 4 Neon Low',
+    id: 'gemini-4-neon-high',
+    name: 'AI 2 (Gemini 4 Neon High)',
+    label: 'Gemini 4 Neon High',
     role: 'Kiểm định tiêu chí & bố cục',
   },
   validator: {
-    id: 'gemini-4-neon-low',
-    name: 'Hệ Thống Kiểm Định (Gemini 4 Neon Low)',
-    label: 'Gemini 4 Neon Low',
+    id: 'gemini-4-neon-high',
+    name: 'Hệ Thống Kiểm Định (Gemini 4 Neon High)',
+    label: 'Gemini 4 Neon High',
     role: 'Kiểm định an toàn Veo 3',
   },
 };

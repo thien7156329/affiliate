@@ -5,6 +5,7 @@ import {Fog, Rain} from "./kit";
 import {Insert, SceneProp} from "./props";
 import {SET_ART} from "./sets";
 import {DRAWN_H, DRAWN_W, INDOOR_SETS, type DrawnSpec} from "./types";
+import {sanitizeInlineSvg} from "../sanitizeSvg";
 
 export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number}> = ({spec, frame}) => {
   const now = useCurrentFrame();
@@ -12,12 +13,36 @@ export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number}> = ({spec, f
   const uid = `d${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const Art = SET_ART[spec.set] ?? SET_ART.main_room;
   const indoor = INDOOR_SETS.has(spec.set);
+  const customBg = !spec.insert ? sanitizeInlineSvg(spec.customSvg, 18000) : "";
   const props = spec.props ?? [];
   const shade = spec.time === "night" ? (indoor ? {c: "#1a2040", o: 0.18} : {c: "#2a3a78", o: 0.08}) : spec.time === "dusk" ? {c: "#6a2c14", o: 0.14} : null;
+  const fallbackSky =
+    spec.time === "night"
+      ? indoor
+        ? "#1C1F2B"
+        : "#0B1226"
+      : spec.time === "dusk"
+        ? indoor
+          ? "#342724"
+          : "#4A2724"
+        : indoor
+          ? "#D6CFC2"
+          : "#7AB3D9";
+  const fallbackFloor =
+    spec.time === "night" ? "#262834" : spec.time === "dusk" ? "#453732" : indoor ? "#8D7F6E" : "#6E735A";
   return (
     <svg width="100%" height="100%" viewBox={`0 0 ${DRAWN_W} ${DRAWN_H}`} preserveAspectRatio="xMidYMid slice" style={{position: "absolute", inset: 0}}>
       {spec.insert ? (
         <Insert kind={spec.insert} spec={spec} frame={f} uid={uid} />
+      ) : customBg ? (
+        <>
+          {/* Clean atmospheric fallback base underneath custom AI-drawn 1920×1080 vector scenery (walkable floor y=760..1080, feet at y=929) */}
+          <rect x={0} y={0} width={DRAWN_W} height={765} fill={fallbackSky} />
+          <rect x={0} y={760} width={DRAWN_W} height={DRAWN_H - 760} fill={fallbackFloor} />
+          <line x1={0} y1={760} x2={DRAWN_W} y2={760} stroke="#111827" strokeWidth={3} opacity={0.35} />
+          <g dangerouslySetInnerHTML={{__html: customBg}} />
+          {props.map((p) => <SceneProp key={p} kind={p} spec={spec} frame={f} uid={`${uid}${p}`} />)}
+        </>
       ) : (
         <>
           <Art spec={spec} frame={f} uid={uid} />

@@ -38,6 +38,7 @@ import { createRequire } from "module";
 import path from "path";
 import { fileURLToPath } from "url";
 import { randomUUID } from "crypto";
+import { gzip } from "zlib";
 
 const require = createRequire(import.meta.url);
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -60,6 +61,7 @@ import {
   generatePromptsWithAiConsensus,
   sendSessionFeedback,
 } from "./promptGenerator.js";
+import { getActiveAiInfo } from "./aiModelConfig.js";
 import {
   generateVeoVideo,
   ensureChromeRunning,
@@ -114,7 +116,14 @@ import {
 } from "./shortsStudioRoutes.js";
 import { registerStoryAssetRoutes } from "./storyAssetRoutes.js";
 import { registerDbSyncRoutes, scheduleDbPush } from "./dbSyncService.js";
-import { registerMediaSync, getRemoteJobFiles, readRemoteActiveVersions, hydrateJob } from "./mediaSyncService.js";
+import { registerMediaSync, getRemoteJobFiles, readRemoteActiveVersions, hydrateJob, deleteRemoteJobFile } from "./mediaSyncService.js";
+import {
+  initFlowQuotaSync,
+  getFlowQuotaStatus,
+  getFlowQuotaStatusSynced,
+  checkFlowQuotaAvailableSynced,
+  estimateFlowModelCost,
+} from "./flowQuotaService.js";
 
 // ─── Process Error Handlers (Prevents nodemon crashes on network ECONNRESET) ──
 process.on("uncaughtException", (err: any) => {
@@ -450,7 +459,10 @@ async function syncLocalDownloadsToMetadata(
         extractVideoThumbnailSync(mainVideo, thumbFullPath);
       }
       if (existsSync(thumbFullPath)) {
-        thumbUrl = "/downloads/" + path.relative(downloadsDir, thumbFullPath);
+        const rel = path.relative(downloadsDir, thumbFullPath).replace(/\\/g, "/");
+        if (rel && !rel.startsWith("..")) {
+          thumbUrl = "/downloads/" + rel;
+        }
       }
 
       const stat = statSync(mainVideo);
@@ -501,15 +513,17 @@ async function syncLocalDownloadsToMetadata(
           extractVideoThumbnailSync(candidateVideo, itemThumbPath);
         }
         if (existsSync(itemThumbPath)) {
-          const relativeThumb =
-            "/downloads/" + path.relative(downloadsDir, itemThumbPath);
-          item.thumbnail_url = relativeThumb;
-          if (!item.images || item.images.length === 0)
-            item.images = [relativeThumb];
-          modified = true;
-          console.log(
-            `🖼️ [SyncMetadata] Auto-extracted thumbnail for: ${item.title} -> ${relativeThumb}`,
-          );
+          const rel = path.relative(downloadsDir, itemThumbPath).replace(/\\/g, "/");
+          const relativeThumb = rel && !rel.startsWith("..") ? "/downloads/" + rel : "";
+          if (relativeThumb) {
+            item.thumbnail_url = relativeThumb;
+            if (!item.images || item.images.length === 0)
+              item.images = [relativeThumb];
+            modified = true;
+            console.log(
+              `🖼️ [SyncMetadata] Auto-extracted thumbnail for: ${item.title} -> ${relativeThumb}`,
+            );
+          }
         }
       }
     }
@@ -1150,6 +1164,35 @@ function createMcpServer() {
 // ─── Express App ──────────────────────────────────────────────────────────────
 const app = express();
 
+// Safe Gzip compression for JSON responses (>1KB) — skips SSE, streams, downloads, and keepAlive
+app.use((req: any, res: any, next: any) => {
+  const accept = String(req.headers["accept-encoding"] || "");
+  if (!accept.includes("gzip")) return next();
+  const origJson = res.json.bind(res);
+  res.json = (body: any) => {
+    if (res.headersSent) return origJson(body);
+    try {
+      const jsonStr = JSON.stringify(body);
+      if (!jsonStr || jsonStr.length < 1024) return origJson(body);
+      gzip(Buffer.from(jsonStr, "utf-8"), (err, compressed) => {
+        if (err || res.headersSent) {
+          if (!res.headersSent) origJson(body);
+          return;
+        }
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.setHeader("Content-Encoding", "gzip");
+        res.setHeader("Vary", "Accept-Encoding");
+        res.setHeader("Content-Length", String(compressed.length));
+        res.end(compressed);
+      });
+      return res;
+    } catch {
+      return origJson(body);
+    }
+  };
+  next();
+});
+
 // Request logger for debugging Gemini requests
 app.use((req, _res, next) => {
   console.log(
@@ -1191,6 +1234,7 @@ registerShortsStudioRoutes(app, {
 
 // ── Online DB Auto-Sync (S3) between machines ─────────────────────────────────
 registerDbSyncRoutes(app, { s3Client, s3Bucket: S3_BUCKET });
+initFlowQuotaSync({ s3Client, s3Bucket: S3_BUCKET });
 registerMediaSync(app, {
   s3Client,
   s3Bucket: S3_BUCKET,
@@ -2228,9 +2272,12 @@ app.get("/api/videos", async (req: any, res: any) => {
           }
         }
 
-        // Normalize old database format compatibility
+        // Normalize old database format compatibility (omit heavy `prompt` blob in list view unless ?full=1)
+        const wantFull = req.query.full === "1";
+        const base: any = wantFull ? { ...v } : { ...v, prompt: undefined };
+        if (!wantFull) delete base.prompt;
         return {
-          ...v,
+          ...base,
           title: v.title || v.product_name || "Untitled",
           description: getCleanStorySummary(v),
           tags: v.tags || (v.category ? [`#${v.category}`] : []),
@@ -2242,7 +2289,6 @@ app.get("/api/videos", async (req: any, res: any) => {
     res.json({
       success: true,
       data: dataWithPresigned,
-      videos: dataWithPresigned,
       total: list.length,
       page,
       limit,
@@ -3050,17 +3096,60 @@ app.get("/api/products", async (req: any, res: any) => {
   try {
     const page = parseInt(req.query.page as string) || 1;
     const limit = parseInt(req.query.limit as string) || 20;
+    const wantFull = req.query.full === "1";
     const result = dbLoadProductsPaginated(page, limit);
+    // Strip heavy detail-only fields (debate_messages, promptsObj) from paginated list view;
+    // GenerateVideoModal fetches full details on demand via GET /api/products/:id.
+    const items = wantFull
+      ? result.products
+      : result.products.map((p: any) => {
+          const { debate_messages, promptsObj, ...rest } = p || {};
+          const savedCount = Number(promptsObj?._sceneCount);
+          const pKeys = promptsObj
+            ? Object.keys(promptsObj)
+                .map((k) => {
+                  const m = k.match(/^prompt(\d+)$/i);
+                  return m ? parseInt(m[1], 10) : 0;
+                })
+                .filter((n) => n > 0)
+            : [];
+          const scene_count =
+            Number.isFinite(savedCount) && savedCount > 0
+              ? savedCount
+              : pKeys.length > 0
+                ? Math.max(...pKeys)
+                : undefined;
+          return {
+            ...rest,
+            has_prompts: Boolean(promptsObj && Object.keys(promptsObj).length > 0),
+            ...(scene_count ? { scene_count } : {}),
+            ...(promptsObj?._visualStyle ? { visual_style: promptsObj._visualStyle } : {}),
+          };
+        });
     res.json({
       success: true,
-      data: result.products,
-      products: result.products,
+      data: items,
       total: result.total,
       page,
       limit,
       totalPages: result.totalPages,
       has_more: result.has_more,
     });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ── REST: Get single product with full details (promptsObj, debate_messages, episodes) ─
+app.get("/api/products/:id", (req: any, res: any, next: any) => {
+  // Never shadow static sub-routes like GET /api/products/image-proxy defined below
+  if (req.params.id === "image-proxy") return next();
+  try {
+    const product = dbFindProduct(req.params.id);
+    if (!product) {
+      return res.status(404).json({ success: false, error: "Product not found" });
+    }
+    res.json({ success: true, data: product });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -3147,6 +3236,8 @@ app.put("/api/products/:id", async (req: any, res: any) => {
       consensus_feedback,
       debate_messages,
       part_feedback,
+      episodes,
+      world_style,
     } = req.body;
 
     const existing = dbFindProduct(req.params.id);
@@ -3172,6 +3263,8 @@ app.put("/api/products/:id", async (req: any, res: any) => {
     if (debate_messages !== undefined)
       updates.debate_messages = debate_messages;
     if (part_feedback !== undefined) updates.part_feedback = part_feedback;
+    if (episodes !== undefined) updates.episodes = episodes;
+    if (world_style !== undefined) updates.world_style = world_style;
 
     if (image_url !== undefined) {
       let finalImageUrl = image_url;
@@ -5359,6 +5452,8 @@ app.post(
         job_folder: activeJobFolder,
         scene_image_path: result.imagePath,
         scene_image_url: webUrl,
+        repaired_prompt: result.repairedPrompt || null,
+        repair_note: result.repairNote || null,
         error: result.error,
         duration_ms: result.durationMs,
       };
@@ -5402,7 +5497,9 @@ async function findCharacterAnchors(
           .filter((n): n is string => !!n && !/^look for/i.test(n)),
       ),
     );
-    const here = `${prompt} ${dialogue}`.toLowerCase();
+    // Match characters against the visual scene description only (before DUB_TIMELINE),
+    // so characters merely mentioned in spoken dialogue (e.g. "Quan huyện nhà tôi...") don't pull unrelated anchor frames.
+    const here = String(prompt || "").split(/DUB_TIMELINE\s*:/i)[0].toLowerCase();
     const files = existsSync(jobDir) ? readdirSync(jobDir) : [];
     const hasVideo = (p: number) =>
       files.some((f) => f.endsWith(".mp4") && f.includes(`_part${p}_`) && !/_merged|_voiced|_longtieng|\.orig|\.bak/.test(f));
@@ -5430,7 +5527,96 @@ async function findCharacterAnchors(
   }
 }
 
-// ── REST: Tạo 1 video phân cảnh đơn lẻ qua Veo (Single Scene Veo Generation) ─
+// ── REST: Kiểm tra hạn mức Google Flow credits theo tháng (đồng bộ S3 giữa 2 máy, auto-reset đầu tháng) ─
+app.get("/api/flow/quota", async (_req: any, res: any) => {
+  try {
+    const status = await getFlowQuotaStatusSynced();
+    res.json({ success: true, ...status });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || "Không đọc được quota Google Flow" });
+  }
+});
+
+// ── REST: Quản lý file giọng mẫu (Audio Reference) cho Google Flow Omni Flash ─
+function resolveFlowVoiceRefSlug(productName: string): string {
+  return (
+    String(productName || "scene")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9\s-_]/g, "")
+      .replace(/[\s_]+/g, "-") || "scene"
+  );
+}
+
+function findFlowVoiceRefFile(dir: string): string | null {
+  if (!existsSync(dir)) return null;
+  try {
+    const f = readdirSync(dir).find((name) => /^flow_voice_ref\.(mp3|wav|m4a|ogg)$/i.test(name));
+    return f ? path.join(dir, f) : null;
+  } catch {
+    return null;
+  }
+}
+
+app.get("/api/flow/voice-ref", (req: any, res: any) => {
+  const slug = resolveFlowVoiceRefSlug(String(req.query?.product_name || "scene"));
+  const dir = path.resolve(__dirname, `../data/downloads/${slug}`);
+  const found = findFlowVoiceRefFile(dir);
+  res.json({
+    success: true,
+    hasVoiceRef: Boolean(found),
+    filename: found ? path.basename(found) : null,
+    url: found ? `/downloads/${slug}/${path.basename(found)}` : null,
+  });
+});
+
+app.post("/api/flow/voice-ref", async (req: any, res: any) => {
+  try {
+    const { product_name = "scene", filename = "voice.mp3", data_base64 } = req.body || {};
+    if (!data_base64 || typeof data_base64 !== "string") {
+      return res.status(400).json({ success: false, error: "Thiếu dữ liệu audio base64" });
+    }
+    const slug = resolveFlowVoiceRefSlug(product_name);
+    const dir = path.resolve(__dirname, `../data/downloads/${slug}`);
+    if (!existsSync(dir)) await fs.mkdir(dir, { recursive: true });
+    // Remove old voice ref if any
+    const old = findFlowVoiceRefFile(dir);
+    if (old) unlinkSync(old);
+
+    const extMatch = String(filename).toLowerCase().match(/\.(mp3|wav|m4a|ogg)$/);
+    const ext = extMatch ? extMatch[1] : "mp3";
+    const cleanB64 = data_base64.includes(",") ? data_base64.split(",").pop()! : data_base64;
+    const buf = Buffer.from(cleanB64, "base64");
+    if (buf.length < 1000 || buf.length > 15 * 1024 * 1024) {
+      return res.status(400).json({ success: false, error: "File audio không hợp lệ (cần 1KB–15MB)" });
+    }
+    const targetName = `flow_voice_ref.${ext}`;
+    const targetPath = path.join(dir, targetName);
+    await fs.writeFile(targetPath, buf);
+    res.json({
+      success: true,
+      hasVoiceRef: true,
+      filename: targetName,
+      url: `/downloads/${slug}/${targetName}`,
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || "Lỗi lưu giọng mẫu" });
+  }
+});
+
+app.delete("/api/flow/voice-ref", (req: any, res: any) => {
+  const slug = resolveFlowVoiceRefSlug(String(req.query?.product_name || req.body?.product_name || "scene"));
+  const dir = path.resolve(__dirname, `../data/downloads/${slug}`);
+  const found = findFlowVoiceRefFile(dir);
+  if (found && existsSync(found)) {
+    try { unlinkSync(found); } catch {}
+  }
+  res.json({ success: true, hasVoiceRef: false });
+});
+
+// ── REST: Tạo 1 video phân cảnh đơn lẻ qua Veo / Google Flow (Single Scene Generation) ─
 app.post(
   "/api/pipeline/generate-single-scene-video",
   async (req: any, res: any) => {
@@ -5447,6 +5633,7 @@ app.post(
         scene_image_path,
         job_folder,
         render_mode = "browser",
+        flow_model = "veo-3.1-lite",
         aspect_ratio = "9:16",
         duration_seconds = 10,
         auto_review = false,
@@ -5467,6 +5654,20 @@ app.post(
         return res
           .status(400)
           .json({ success: false, error: "prompt phân cảnh là bắt buộc" });
+      }
+
+      const isGoogleFlow = render_mode === "google_flow";
+      if (isGoogleFlow) {
+        const estCost = estimateFlowModelCost(flow_model, Number(duration_seconds) || 8);
+        const quota = await checkFlowQuotaAvailableSynced(estCost);
+        if (!quota.allowed) {
+          return res.status(429).json({
+            success: false,
+            flow_quota_exceeded: true,
+            flow_quota: quota.status,
+            error: quota.error,
+          });
+        }
       }
 
       keepAlive = startJsonKeepAlive(res);
@@ -5490,7 +5691,7 @@ app.post(
         await fs.mkdir(outputDir, { recursive: true });
 
       console.log(
-        `\n🌐 [API /generate-single-scene-video] Render Video Part ${scene_index + 1} bằng Trình duyệt Chrome...`,
+        `\n🌐 [API /generate-single-scene-video] Render Video Part ${scene_index + 1} bằng ${isGoogleFlow ? `Google Flow (${flow_model})` : "Trình duyệt Chrome (Gemini Web)"}...`,
       );
       const { generateSingleVeoSegment } = await import("./veoAutomation.js");
       // Everything the UI picked ("Frame step trước", "Hình gốc tham chiếu", original images) + automatic
@@ -5503,15 +5704,25 @@ app.post(
         console.log(`🧷 [CharacterAnchors] Part ${scene_index + 1}: ${anchors.map((a) => `${a.name} ← Part ${a.part}`).join(", ")}`);
       }
       const veoRefImages = Array.isArray(images) ? images.filter((s: any) => typeof s === "string" && s) : undefined;
+      const flowVoiceRefPath = isGoogleFlow ? findFlowVoiceRefFile(outputDir) : null;
       const veoOptions = {
         includePrevFrame: include_prev_frame,
         prevFrameParts: Array.isArray(prev_frame_parts) ? prev_frame_parts.map(Number) : undefined,
         refImagesMode: ref_images_mode,
         visualStyle: visual_style,
         characterAnchors: anchors,
+        renderMode: render_mode,
+        flowModel: flow_model,
+        aspectRatio: aspect_ratio,
+        durationSeconds: Number(duration_seconds) || 10,
+        flowVoiceRefPath,
       };
+      let activePrompt: string = prompt;
+      let autoRepairedPrompt: string | null = null;
+      let autoRepairNote: string | null = null;
+
       let result = await generateSingleVeoSegment(
-        prompt,
+        activePrompt,
         scene_index,
         image_url,
         productSlug,
@@ -5522,6 +5733,74 @@ app.post(
         veoOptions,
       );
 
+      // Auto-fix prompt & retry once when Gemini/Veo/Flow rejects or errors due to prompt wording
+      if (!result.success && !result.flowQuotaExceeded) {
+        const { isPromptAutoFixableError, autoRewriteRejectedPrompt } =
+          await import("./promptValidator.js");
+        const errText = String(result.error || "");
+        if (isPromptAutoFixableError(errText)) {
+          let canRetry = true;
+          if (isGoogleFlow) {
+            const retryQuota = await checkFlowQuotaAvailableSynced(
+              estimateFlowModelCost(flow_model, Number(duration_seconds) || 8),
+            );
+            if (!retryQuota.allowed) {
+              canRetry = false;
+              console.warn(
+                `⛔ [AutoFixVideo-Part ${scene_index + 1}] Hết hạn mức Google Flow — bỏ qua tự sửa & render lại.`,
+              );
+            }
+          }
+          if (canRetry) {
+            console.log(
+              `🛠️ [AutoFixVideo-Part ${scene_index + 1}] Render lỗi ("${errText.slice(0, 120)}") → Gọi AI tự sửa prompt an toàn và render lại...`,
+            );
+            const fix = await autoRewriteRejectedPrompt(activePrompt, {
+              target: "video",
+              errorReason: errText,
+              sceneIndex: scene_index,
+              visualStyle: visual_style,
+              dialogue,
+            });
+            if (fix.rewrittenPrompt && fix.rewrittenPrompt.trim()) {
+              console.log(
+                `🔁 [AutoFixVideo-Part ${scene_index + 1}] Đã sửa prompt (${fix.reasonFixed}) → Bắt đầu render lại...`,
+              );
+              const isRealPersonRefusal = /real\s+people\s+in\s+situations/i.test(
+                errText,
+              );
+              const retryVeoOptions = isRealPersonRefusal
+                ? { ...veoOptions, characterAnchors: [] }
+                : veoOptions;
+              const retryRes = await generateSingleVeoSegment(
+                fix.rewrittenPrompt,
+                scene_index,
+                image_url,
+                productSlug,
+                outputDir,
+                scene_image_path,
+                dialogue,
+                veoRefImages,
+                retryVeoOptions,
+              );
+              if (fix.changed) {
+                autoRepairedPrompt = fix.rewrittenPrompt;
+                autoRepairNote = fix.reasonFixed;
+              }
+              if (retryRes.success && retryRes.localPath) {
+                console.log(
+                  `✅ [AutoFixVideo-Part ${scene_index + 1}] Tự sửa prompt & render lại THÀNH CÔNG!`,
+                );
+                result = retryRes;
+                activePrompt = fix.rewrittenPrompt;
+              } else {
+                result = retryRes;
+              }
+            }
+          }
+        }
+      }
+
       // Optional (user ticks "AI tự kiểm tra video"): AI compares the render with the prompt; on clear errors it
       // rewrites the prompt and the part is rendered again, up to VIDEO_REVIEW_MAX_RETRIES times.
       let review: any = null;
@@ -5529,7 +5808,7 @@ app.post(
         const { reviewRenderedVideo, moveRejectedRender } = await import("./videoReviewAgent.js");
         const maxRetries = Math.max(0, Number(process.env.VIDEO_REVIEW_MAX_RETRIES ?? 2));
         const partNum = scene_index + 1;
-        let curPrompt: string = prompt;
+        let curPrompt: string = activePrompt;
         const attempts: any[] = [];
         for (let attempt = 0; ; attempt++) {
           console.log(`🔍 [VideoReview] Part ${partNum}: AI kiểm tra lần render ${attempt + 1}...`);
@@ -5550,6 +5829,22 @@ app.post(
           });
           console.log(`🔍 [VideoReview] Part ${partNum} lần ${attempt + 1}: ${r.skipped ? "bỏ qua" : r.passed ? "ĐẠT" : "LỖI"} (${r.reviewer})${r.issues.length ? " — " + r.issues.join("; ") : ""}`);
           if (r.passed || r.skipped || attempt >= maxRetries) break;
+          if (isGoogleFlow) {
+            const retryQuota = await checkFlowQuotaAvailableSynced(
+              estimateFlowModelCost(flow_model, Number(duration_seconds) || 8),
+            );
+            if (!retryQuota.allowed) {
+              attempts.push({
+                render: attempt + 2,
+                passed: false,
+                skipped: true,
+                reviewer: "quota",
+                issues: [],
+                note: retryQuota.error || "Đã hết hạn mức Google Flow tháng này — giữ video trước",
+              });
+              break;
+            }
+          }
           const nextPrompt = r.revised_prompt || curPrompt;
           console.log(`🔁 [VideoReview] Part ${partNum}: render lại với prompt đã sửa (lần ${attempt + 2}/${maxRetries + 1})...`);
           const next = await generateSingleVeoSegment(
@@ -5583,15 +5878,23 @@ app.post(
       }
 
       if (!result.success || !result.localPath) {
-        const failPayload = {
+        const failPayload: any = {
           success: false,
           error:
             result.error || `Tạo video phân cảnh ${scene_index + 1} thất bại`,
           scene_index,
           duration_ms: result.durationMs,
+          repaired_prompt: autoRepairedPrompt,
+          repair_note: autoRepairNote,
+          ...(isGoogleFlow
+            ? {
+                flow_quota_exceeded: !!result.flowQuotaExceeded,
+                flow_quota: result.flowQuota || getFlowQuotaStatus(),
+              }
+            : {}),
         };
         if (keepAlive) return keepAlive.send(failPayload);
-        return res.status(500).json(failPayload);
+        return res.status(result.flowQuotaExceeded ? 429 : 500).json(failPayload);
       }
 
       const filename = path.basename(result.localPath);
@@ -5607,11 +5910,16 @@ app.post(
         success: true,
         scene_index,
         job_folder: activeJobFolder,
-        video_path: result.localPath, // Bản gốc giữ 100% âm thanh & giọng gốc do Gemini tạo
+        video_path: result.localPath, // Bản gốc giữ 100% âm thanh & giọng gốc do Gemini / Google Flow tạo
         video_url: webUrl,
         voiced_path: result.voicedPath || null, // Bản lồng tiếng đi kèm
         voiced_url: voicedWebUrl,
         duration_ms: result.durationMs,
+        render_mode,
+        credits_used: result.creditsUsed ?? null,
+        flow_quota: isGoogleFlow ? (result.flowQuota || getFlowQuotaStatus()) : undefined,
+        repaired_prompt: autoRepairedPrompt,
+        repair_note: autoRepairNote,
         review,
       };
       if (keepAlive) keepAlive.send(okPayload);
@@ -6295,30 +6603,42 @@ app.post("/api/pipeline/delete-part-version", async (req: any, res: any) => {
     const activeJobFolder = job_folder || toProductJobSlug(product_name);
     const downloadsDir = path.resolve(__dirname, `../data/downloads/${activeJobFolder}`);
     const targetPath = path.join(downloadsDir, safeName);
+    const hadLocal = existsSync(targetPath);
 
-    if (!existsSync(targetPath)) {
-      return res.status(404).json({ success: false, error: `Không tìm thấy file ${safeName}` });
+    if (hadLocal) {
+      await fs.unlink(targetPath);
     }
+    // Also remove from S3 job-media, remote _manifest.json & local job_media.json so deleted video never reappears
+    await deleteRemoteJobFile(activeJobFolder, safeName);
 
-    await fs.unlink(targetPath);
     // Clean up any orig backup & extracted frame sidecars for this version
     const baseNoExt = safeName.replace(/\.mp4$/i, "");
     try {
-      const files = await fs.readdir(downloadsDir);
-      for (const f of files) {
-        if (f === `${safeName}.orig.mp4` || f.startsWith(`${baseNoExt}_frame`)) {
-          await fs.unlink(path.join(downloadsDir, f)).catch(() => {});
+      if (existsSync(downloadsDir)) {
+        const files = await fs.readdir(downloadsDir);
+        for (const f of files) {
+          if (f === `${safeName}.orig.mp4` || f.startsWith(`${baseNoExt}_frame`)) {
+            await fs.unlink(path.join(downloadsDir, f)).catch(() => {});
+          }
         }
       }
     } catch {}
 
     const activeMap = await readActiveVersionsMap(downloadsDir);
+    let activeChanged = false;
     if (activeMap[String(partNum)] === safeName) {
       delete activeMap[String(partNum)];
+      activeChanged = true;
+    }
+    if (activeMap[`part${partNum}`] === safeName) {
+      delete activeMap[`part${partNum}`];
+      activeChanged = true;
+    }
+    if (activeChanged) {
       await writeActiveVersionsMap(downloadsDir, activeMap);
     }
 
-    res.json({ success: true, deleted: safeName });
+    res.json({ success: true, deleted: safeName, deletedLocal: hadLocal, deletedRemote: true });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -6660,6 +6980,10 @@ app.post("/api/pipeline/run-all", async (req: any, res: any) => {
 // ── REST: Xem trạng thái pipeline ────────────────────────────────────────────
 app.get("/api/pipeline/status", (_req: any, res: any) => {
   res.json({ success: true, ...getPipelineStatus() });
+});
+
+app.get("/api/pipeline/ai-models", (_req: any, res: any) => {
+  res.json({ success: true, ...getActiveAiInfo() });
 });
 
 // ── REST: Dừng / Hủy Pipeline (Stop / Cancel Pipeline) ────────────────────────
@@ -7594,7 +7918,7 @@ app.get("/mcp", async (req: any, res: any) => {
       {
         name: "generate_prompt",
         description:
-          "Sinh Veo prompt bằng AGY Gemini 3.8, GLM-5 kiểm định ở chế độ consensus",
+          "Sinh Veo prompt: Claude viết, Gemini (AGY) kiểm định ở chế độ consensus",
       },
       {
         name: "generate_video",
@@ -7730,7 +8054,7 @@ async function main() {
       "║   → publish_tiktok     (publish lên TikTok)                ║",
     );
     console.log(
-      "║   → generate_prompt    (AGY 3.8 → GLM-5 audit → Veo)       ║",
+      "║   → generate_prompt    (Claude → Gemini audit → Veo)       ║",
     );
     console.log(
       "║   → generate_video     (Puppeteer → Gemini Web → MP4)      ║",

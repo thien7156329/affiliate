@@ -1,7 +1,17 @@
-import { google } from "googleapis";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { createRequire } from "module";
+
+const _require = createRequire(import.meta.url);
+let _googleCache: any = null;
+/** Lazy-load googleapis only when a YouTube action is called (saves ~700ms on every server startup). */
+function getGoogle(): any {
+  if (!_googleCache) {
+    _googleCache = _require("googleapis").google;
+  }
+  return _googleCache;
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -160,7 +170,7 @@ export function getOAuth2Client() {
     return null;
   }
 
-  const oauth2Client = new google.auth.OAuth2(
+  const oauth2Client = new (getGoogle().auth.OAuth2)(
     config.clientId,
     config.clientSecret,
     config.redirectUri
@@ -171,7 +181,7 @@ export function getOAuth2Client() {
     oauth2Client.setCredentials(tokens);
   }
 
-  oauth2Client.on("tokens", (newTokens) => {
+  oauth2Client.on("tokens", (newTokens: any) => {
     const existing = getStoredTokens() || {};
     const merged = { ...existing, ...newTokens };
     saveStoredTokens(merged);
@@ -238,7 +248,7 @@ export async function getYoutubeStatus(): Promise<YoutubeChannelStatus> {
     const oauth2Client = getOAuth2Client();
     if (!oauth2Client) throw new Error("Could not initialize OAuth client");
 
-    const youtube = google.youtube({ version: "v3", auth: oauth2Client });
+    const youtube = getGoogle().youtube({ version: "v3", auth: oauth2Client });
     const res = await youtube.channels.list({
       part: ["snippet"],
       mine: true,
@@ -335,7 +345,7 @@ export async function uploadVideoToYouTube(params: YoutubeUploadParams): Promise
   if (thumbnailPath) console.log(`   Thumbnail / Avatar: ${thumbnailPath}`);
   console.log(`   Privacy: ${privacyStatus} | Made for kids: ${madeForKids} | Category: ${categoryId}`);
 
-  const youtube = google.youtube({ version: "v3", auth: oauth2Client });
+  const youtube = getGoogle().youtube({ version: "v3", auth: oauth2Client });
 
   const response = await youtube.videos.insert({
     part: ["snippet", "status"],
@@ -435,20 +445,20 @@ export async function listYoutubePlaylists(): Promise<YoutubePlaylistItem[]> {
   if (!oauth2Client || !tokens) return [];
 
   try {
-    const youtube = google.youtube({ version: "v3", auth: oauth2Client });
+    const youtube = getGoogle().youtube({ version: "v3", auth: oauth2Client });
     const res = await youtube.playlists.list({
       part: ["snippet", "contentDetails", "status"],
       mine: true,
       maxResults: 50,
     });
-    return (res.data.items || []).map((item) => ({
+    return (res.data.items || []).map((item: any) => ({
       id: item.id || "",
       title: item.snippet?.title || "Playlist không tên",
       description: item.snippet?.description || "",
       itemCount: item.contentDetails?.itemCount ?? 0,
       privacyStatus: item.status?.privacyStatus || "public",
       thumbnailUrl: item.snippet?.thumbnails?.medium?.url || item.snippet?.thumbnails?.default?.url || undefined,
-    })).filter((p) => Boolean(p.id));
+    })).filter((p: any) => Boolean(p.id));
   } catch (err: any) {
     console.warn(`⚠️ [YouTube Playlist] Không thể tải danh sách playlist: ${err.message}`);
     return [];
@@ -476,7 +486,7 @@ export async function createYoutubePlaylist(
     return matched;
   }
 
-  const youtube = google.youtube({ version: "v3", auth: oauth2Client });
+  const youtube = getGoogle().youtube({ version: "v3", auth: oauth2Client });
   try {
     const res = await youtube.playlists.insert({
       part: ["snippet", "status"],
@@ -564,7 +574,7 @@ export async function ensureAndAddVideoToPlaylist(params: {
 
   if (!targetId) return {};
 
-  const youtube = google.youtube({ version: "v3", auth: oauth2Client });
+  const youtube = getGoogle().youtube({ version: "v3", auth: oauth2Client });
   try {
     await youtube.playlistItems.insert({
       part: ["snippet"],
@@ -599,7 +609,7 @@ export async function updateVideoThumbnail(videoId: string, thumbnailPath: strin
   }
   const oauth2Client = getOAuth2Client();
   if (!oauth2Client) throw new Error("Chưa cấu hình Google Client ID & Client Secret!");
-  const youtube = google.youtube({ version: "v3", auth: oauth2Client });
+  const youtube = getGoogle().youtube({ version: "v3", auth: oauth2Client });
   const ext = path.extname(thumbnailPath).toLowerCase();
   const mimeType = ext === ".png" ? "image/png" : "image/jpeg";
   await youtube.thumbnails.set({

@@ -1,0 +1,13 @@
+{
+  "watch": ["src"],
+  "ext": "ts",
+  "delay": "1000",
+  "ignore": [
+    "data/**",
+    "client/**",
+    "shorts-kit/**",
+    "build/**",
+    "node_modules/**",
+    "src/**/*.test.ts"
+  ]
+}

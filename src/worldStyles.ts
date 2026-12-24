@@ -15,6 +15,14 @@ export const WORLD_STYLES = {
     forbidden:
       "modern Western 3-valve brass trumpets, modern marching snare drums, T-shirts, crop tops, bare bellies, modern Western clothing, asphalt roads, concrete, electricity, neon, plastic, contemporary objects, brand-new glossy or freshly painted surfaces, saturated modern colour grading",
   },
+  vn_highland: {
+    label: "Vietnamese Ethnic Highland & Mountain Forest (Tây Bắc / Tây Nguyên / Trường Sơn)",
+    description:
+      "misty Northern & Central Highlands of Vietnam — towering layered limestone and jungle mountains, terraced hillsides, deep ancient rainforest with gnarled trees, hanging lianas, mossy mountain streams, waterfalls, rocky caves, and traditional wooden stilt houses (nhà sàn mái tranh vách nứa) with glowing indoor wood hearths and hanging dried corn; " +
+      "authentic ethnic highland attire: hand-dyed dark indigo tunics and pleated skirts trimmed with crimson-gold-teal brocade embroidery (thổ cẩm H'Mông / Dao / Thái / Tây Nguyên), silver neck torques (kiềng bạc), silver butterfly clasps, embroidered khăn piêu / Red Dao wrapped turbans, rugged forest-forager tunics with woven rattan back-baskets (gùi mây), bamboo torches, and tribal wooden spirit posts",
+    forbidden:
+      "modern urban buildings, asphalt highways, neon signs, Western suits, T-shirts, plastic items, contemporary electronics, overly glossy synthetic fabrics",
+  },
   medieval: {
     label: "Medieval",
     description: "stone castles and villages, timber interiors, torch and candle lighting, handcrafted tools, period fabrics, leather and aged metal",

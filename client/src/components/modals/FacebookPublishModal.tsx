@@ -1,6 +1,7 @@
 import React, { useState, useEffect, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { useToast } from '../../context/ToastContext';
+import { getDisplayImageUrl } from '../../utils/image';
 
 interface EpisodeOption {
   id: string;
@@ -793,10 +794,11 @@ export const FacebookPublishModal: React.FC<FacebookPublishModalProps> = memo(({
                 justifyContent: 'center',
               }}
             >
-              {customThumbnailUrl ? (
+              {getDisplayImageUrl(customThumbnailUrl) ? (
                 <img
-                  src={customThumbnailUrl}
+                  src={getDisplayImageUrl(customThumbnailUrl)}
                   alt="Facebook Cover"
+                  onError={() => setCustomThumbnailUrl('')}
                   style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                 />
               ) : (

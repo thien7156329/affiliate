@@ -1,5 +1,5 @@
 import { callAgy, isAgyEnabled } from "./agyClient.js";
-import { GEMINI_NEON_MODEL, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL } from "./aiModelConfig.js";
+import { GEMINI_FALLBACK_CHAIN } from "./aiModelConfig.js";
 import { callCodexSol, isCodexEnabled } from "./codexClient.js";
 
 export const ALLOWED_SCENE_COUNTS = [3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 24] as const;
@@ -244,7 +244,7 @@ ${description.trim()}
   try {
     let aiResponseStr = '';
     if (isAgyEnabled()) {
-      const candidateModels = [GEMINI_NEON_MODEL, GEMINI_CARBON_MODEL, GEMINI_ARGON_MODEL].filter(
+      const candidateModels = [...GEMINI_FALLBACK_CHAIN].filter(
         (m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx
       );
       let lastErr: any = null;

@@ -326,8 +326,8 @@ const AiStudioPanel = ({onCreated}: {onCreated?: () => void}) => {
       title={
         <span className="flex flex-wrap items-center gap-2">
           <span>✨ Tạo & Render Video Mới (AI Studio)</span>
-          <Badge size="sm" color="purple">Kịch bản: Claude Opus 5.5 (Fallback: Carbon 4.0 → Argon 4.0)</Badge>
-          <Badge size="sm" color="success">Đạo diễn & Đồ họa: Gemini 4.0 Argon</Badge>
+          <Badge size="sm" color="purple">Kịch bản: Gemini 4 Neon (dự phòng: Carbon → Helium → Hydrogen)</Badge>
+          <Badge size="sm" color="success">Đạo diễn & Đồ họa: Gemini 4 Neon</Badge>
         </span>
       }
     >

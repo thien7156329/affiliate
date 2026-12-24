@@ -1,28 +1,38 @@
 /**
- * A family meal set placed between the cast: "floor" = a round tray (mâm) of rice and dishes on a woven mat (chiếu),
- * people sit cross-legged around it; "table" = a wooden table with the same dishes, people sit on chairs (sit_eat).
- * Drawn in the stage frame: x = centre, y = the floor line the cast stands on, scale = the cast's scale.
+ * Foreground ritual & household set pieces placed between the cast on the floor line:
+ * - "meal_floor" / "meal_table": authentic Vietnamese family meal (clay rice pot, fish plate, vegetable soup bowl, dipping sauce, rice bowls & chopsticks)
+ * - "tea_floor" / "tea_table": terracotta teapot with curved spout, lid knob, bamboo tray, ceramic tea cups & gentle steam
+ * - "altar": finely proportioned Vietnamese ancestor cabinet with Bát Tràng porcelain incense bowl, red-footed sandalwood sticks,
+ *   brass candlesticks, miniature kerosene oil lamp, portrait frame & footed fruit platter.
+ * Drawn in the cast's coordinate frame (x = centre, y = floor line, scale = cast scale, e.g. 1.75 in 16:9 stories).
  */
 import React from "react";
 
-const OUT = "#111827";
+const OUT = "#1E1714";
 
 const Dishes: React.FC<{y: number; w: number}> = ({y, w}) => (
   <g>
-    {/* rice pot */}
-    <path d={`M ${-w * 0.62} ${y} Q ${-w * 0.62} ${y - 30} ${-w * 0.42} ${y - 32} Q ${-w * 0.22} ${y - 30} ${-w * 0.22} ${y} Z`} fill="#6B4226" stroke={OUT} strokeWidth={3} />
-    <ellipse cx={-w * 0.42} cy={y - 32} rx={w * 0.2} ry={6} fill="#F8F5EE" stroke={OUT} strokeWidth={2.6} />
-    {/* fish plate */}
-    <ellipse cx={0} cy={y - 4} rx={w * 0.22} ry={8} fill="#F3EFE6" stroke={OUT} strokeWidth={2.8} />
-    <path d={`M ${-w * 0.14} ${y - 8} Q 0 ${y - 20} ${w * 0.12} ${y - 8} L ${w * 0.18} ${y - 14} L ${w * 0.18} ${y - 2} L ${w * 0.12} ${y - 8} Q 0 ${y + 2} ${-w * 0.14} ${y - 8} Z`} fill="#D08C40" stroke={OUT} strokeWidth={2.2} />
-    {/* soup bowl + vegetables */}
-    <path d={`M ${w * 0.26} ${y - 14} Q ${w * 0.28} ${y + 2} ${w * 0.42} ${y + 2} Q ${w * 0.56} ${y + 2} ${w * 0.58} ${y - 14} Z`} fill="#E8E2D0" stroke={OUT} strokeWidth={2.8} />
-    <ellipse cx={w * 0.42} cy={y - 14} rx={w * 0.16} ry={5} fill="#7FA35B" stroke={OUT} strokeWidth={2.2} />
-    {/* small bowls + chopsticks */}
-    {[-0.16, 0.66].map((k) => (
+    {/* Clay rice pot (Nồi cơm đất) with steamed rice mound */}
+    <path d={`M ${-w * 0.64} ${y} C ${-w * 0.68} ${y - 16} ${-w * 0.62} ${y - 28} ${-w * 0.44} ${y - 30} C ${-w * 0.26} ${y - 28} ${-w * 0.2} ${y - 16} ${-w * 0.24} ${y} Z`} fill="#7A4426" stroke={OUT} strokeWidth={2.6} />
+    <ellipse cx={-w * 0.44} cy={y - 29} rx={w * 0.19} ry={5} fill="#FAF7F0" stroke={OUT} strokeWidth={2.2} />
+    <path d={`M ${-w * 0.56} ${y - 30} Q ${-w * 0.44} ${y - 38} ${-w * 0.32} ${y - 30}`} fill="#FAF7F0" stroke="#D6CEBC" strokeWidth={1.6} />
+    {/* Braised fish plate (Đĩa cá kho / cá chiên) */}
+    <ellipse cx={0} cy={y - 3} rx={w * 0.24} ry={7.5} fill="#F2EDE1" stroke={OUT} strokeWidth={2.4} />
+    <ellipse cx={0} cy={y - 3} rx={w * 0.19} ry={5} fill="none" stroke="#365E99" strokeWidth={1.4} opacity={0.75} />
+    <path d={`M ${-w * 0.14} ${y - 7} Q -2 ${y - 19} ${w * 0.11} ${y - 7} L ${w * 0.17} ${y - 13} L ${w * 0.17} ${y - 2} L ${w * 0.11} ${y - 7} Q -2 ${y + 2} ${-w * 0.14} ${y - 7} Z`} fill="#C97E34" stroke={OUT} strokeWidth={2} />
+    {/* Morning-glory / vegetable soup bowl (Tô canh rau) */}
+    <path d={`M ${w * 0.25} ${y - 15} C ${w * 0.26} ${y} ${w * 0.33} ${y + 2} ${w * 0.43} ${y + 2} C ${w * 0.53} ${y + 2} ${w * 0.6} ${y} ${w * 0.61} ${y - 15} Z`} fill="#EEE9DC" stroke={OUT} strokeWidth={2.5} />
+    <path d={`M ${w * 0.29} ${y - 7} Q ${w * 0.43} ${y - 3} ${w * 0.57} ${y - 7}`} fill="none" stroke="#365E99" strokeWidth={1.8} />
+    <ellipse cx={w * 0.43} cy={y - 15} rx={w * 0.18} ry={5} fill="#6F9A4B" stroke={OUT} strokeWidth={2} />
+    {/* Tiny chili fish-sauce dipping bowl (Chén nước mắm ớt) */}
+    <ellipse cx={-w * 0.16} cy={y + 3} rx={w * 0.08} ry={3.2} fill="#F4EFE4" stroke={OUT} strokeWidth={1.8} />
+    <ellipse cx={-w * 0.16} cy={y + 2.5} rx={w * 0.055} ry={2} fill="#B8531E" />
+    {/* Individual rice bowls & bamboo chopsticks */}
+    {[-0.24, 0.68].map((k) => (
       <g key={k}>
-        <path d={`M ${w * k - 10} ${y - 6} Q ${w * k - 9} ${y + 4} ${w * k} ${y + 4} Q ${w * k + 9} ${y + 4} ${w * k + 10} ${y - 6} Z`} fill="#F3EFE6" stroke={OUT} strokeWidth={2.4} />
-        <path d={`M ${w * k - 6} ${y - 10} L ${w * k + 16} ${y - 16}`} stroke="#8B5A2B" strokeWidth={2.4} />
+        <path d={`M ${w * k - 10} ${y - 6} Q ${w * k - 9} ${y + 4} ${w * k} ${y + 4} Q ${w * k + 9} ${y + 4} ${w * k + 10} ${y - 6} Z`} fill="#F4EFE4" stroke={OUT} strokeWidth={2.2} />
+        <path d={`M ${w * k - 8} ${y - 2} Q ${w * k} ${y + 1} ${w * k + 8} ${y - 2}`} fill="none" stroke="#365E99" strokeWidth={1.4} />
+        <path d={`M ${w * k - 6} ${y - 9} L ${w * k + 16} ${y - 15}`} stroke="#8B5A2B" strokeWidth={2.2} />
       </g>
     ))}
   </g>
@@ -31,78 +41,191 @@ const Dishes: React.FC<{y: number; w: number}> = ({y, w}) => (
 export type SetPieceKind = "meal_floor" | "meal_table" | "tea_floor" | "tea_table" | "altar";
 export const SET_PIECES: SetPieceKind[] = ["meal_floor", "meal_table", "tea_floor", "tea_table", "altar"];
 
-/** Ready-made props for common moments, placed between the cast on the floor line. */
+/** Ready-made foreground props placed between the cast on the floor line, calibrated 1:1 to standing/seated Stickman. */
 export const SetPiece: React.FC<{kind: SetPieceKind; x: number; y: number; scale: number; frame?: number}> = ({kind, x, y, scale, frame = 0}) => {
   if (kind === "meal_floor" || kind === "meal_table") return <MealSet kind={kind === "meal_floor" ? "floor" : "table"} x={x} y={y} scale={scale} />;
   return (
     <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale})`} strokeLinecap="round" strokeLinejoin="round">
       {kind === "tea_table" ? (
         <>
-          {/* rustic wooden tea table between seated characters: warm clay teapot, two small ceramic cups, gentle steam */}
+          {/* Rustic wooden village tea table with bamboo tray, clay teapot, ceramic cups & gentle steam */}
           <ellipse cx={0} cy={4} rx={88} ry={10} fill="rgba(15, 23, 42, 0.25)" stroke="none" />
-          <rect x={-72} y={-62} width={11} height={62} rx={2} fill="#5A3720" stroke={OUT} strokeWidth={3} />
-          <rect x={61} y={-62} width={11} height={62} rx={2} fill="#5A3720" stroke={OUT} strokeWidth={3} />
-          <rect x={-64} y={-24} width={128} height={8} rx={2} fill="#4E2F1B" stroke={OUT} strokeWidth={2.4} />
-          <rect x={-82} y={-76} width={164} height={15} rx={5} fill="#8B5A2B" stroke={OUT} strokeWidth={3.2} />
-          <path d="M -70 -68 H 70" stroke="#6B4226" strokeWidth={2.2} />
-          {/* tray + teapot */}
-          <rect x={-48} y={-84} width={96} height={8} rx={3} fill="#6B341C" stroke={OUT} strokeWidth={2.4} />
-          <path d="M -22 -84 Q -26 -108 -6 -110 Q 14 -108 10 -84 Z" fill="#8C4A32" stroke={OUT} strokeWidth={2.8} />
-          <path d="M 10 -95 Q 22 -99 24 -106" fill="none" stroke={OUT} strokeWidth={2.8} />
-          <path d="M -22 -99 Q -33 -99 -31 -90" fill="none" stroke={OUT} strokeWidth={2.8} />
-          <ellipse cx={-6} cy={-110} rx={8} ry={3} fill="#8C4A32" stroke={OUT} strokeWidth={2.2} />
-          {/* two ceramic teacups */}
+          <rect x={-72} y={-62} width={11} height={62} rx={2} fill="#5A3720" stroke={OUT} strokeWidth={2.8} />
+          <rect x={61} y={-62} width={11} height={62} rx={2} fill="#5A3720" stroke={OUT} strokeWidth={2.8} />
+          <rect x={-64} y={-24} width={128} height={8} rx={2} fill="#4E2F1B" stroke={OUT} strokeWidth={2.2} />
+          <rect x={-82} y={-76} width={164} height={15} rx={5} fill="#8B5A2B" stroke={OUT} strokeWidth={3} />
+          <path d="M -70 -68 H 70" stroke="#6B4226" strokeWidth={2} />
+          {/* Lacquered wooden tray */}
+          <path d="M -52 -84 H 52 L 46 -76 H -46 Z" fill="#63301A" stroke={OUT} strokeWidth={2.4} />
+          {/* Clay Bát Tràng teapot (Ấm trà đất nung) */}
+          <path d="M -20 -84 C -26 -96 -22 -110 -6 -111 C 10 -110 14 -96 8 -84 Z" fill="#9A4E33" stroke={OUT} strokeWidth={2.6} />
+          <path d="M -14 -102 Q -6 -106 2 -102" fill="none" stroke="#C77958" strokeWidth={2} opacity={0.75} />
+          <path d="M 9 -96 C 17 -98 22 -102 24 -108" fill="none" stroke={OUT} strokeWidth={4.2} />
+          <path d="M 9 -96 C 17 -98 22 -102 24 -108" fill="none" stroke="#9A4E33" strokeWidth={2} />
+          <path d="M -21 -102 C -32 -103 -32 -88 -20 -90" fill="none" stroke={OUT} strokeWidth={4} />
+          <path d="M -21 -102 C -32 -103 -32 -88 -20 -90" fill="none" stroke="#9A4E33" strokeWidth={1.8} />
+          <ellipse cx={-6} cy={-111} rx={9} ry={3} fill="#823F28" stroke={OUT} strokeWidth={2} />
+          <circle cx={-6} cy={-115} r={3} fill="#9A4E33" stroke={OUT} strokeWidth={1.8} />
+          {/* Two delicate porcelain teacups with green tea */}
           {[-38, 30].map((cx) => (
-            <path key={cx} d={`M ${cx - 6} -94 L ${cx - 4} -84 L ${cx + 4} -84 L ${cx + 6} -94 Z`} fill="#F3EFE6" stroke={OUT} strokeWidth={2.2} />
+            <g key={cx}>
+              <path d={`M ${cx - 7} -94 L ${cx - 5} -84 H ${cx + 5} L ${cx + 7} -94 Z`} fill="#F4F0E4" stroke={OUT} strokeWidth={2} />
+              <ellipse cx={cx} cy={-94} rx={6.5} ry={2} fill="#A3B96A" stroke={OUT} strokeWidth={1.4} />
+              <path d={`M ${cx - 5} -89 H ${cx + 5}`} stroke="#365E99" strokeWidth={1.3} />
+            </g>
           ))}
           {[0, 1].map((k) => (
-            <path key={k} d={`M ${-10 + k * 8} -114 q ${3 + Math.sin(frame * 0.06 + k) * 2.5} -10 0 -18`} fill="none" stroke="rgba(230,230,230,0.48)" strokeWidth={2} />
+            <path key={k} d={`M ${-9 + k * 7} -119 q ${3 + Math.sin(frame * 0.06 + k) * 2.5} -9 0 -17`} fill="none" stroke="rgba(235,235,235,0.52)" strokeWidth={1.8} />
           ))}
         </>
       ) : kind === "tea_floor" ? (
         <>
-          {/* mat + low tea tray: teapot and small cups */}
-          <path d="M -130 6 L -104 -12 L 104 -12 L 130 6 Z" fill="#D9B77A" stroke={OUT} strokeWidth={3} />
-          <path d="M -110 -2 H 110" stroke="#B8935A" strokeWidth={2} />
-          <rect x={-56} y={-28} width={112} height={14} rx={5} fill="#7A3B22" stroke={OUT} strokeWidth={3} />
-          <path d="M -26 -28 Q -30 -54 -8 -56 Q 14 -54 10 -28 Z" fill="#5B7F9E" stroke={OUT} strokeWidth={3} />
-          <path d="M 10 -40 Q 24 -44 26 -52" fill="none" stroke={OUT} strokeWidth={3} />
-          <path d="M -26 -44 Q -38 -44 -36 -34" fill="none" stroke={OUT} strokeWidth={3} />
-          <ellipse cx={-9} cy={-56} rx={8} ry={3} fill="#5B7F9E" stroke={OUT} strokeWidth={2.4} />
-          {[24, 40].map((cx) => (
-            <path key={cx} d={`M ${cx - 6} -38 L ${cx - 4} -28 L ${cx + 4} -28 L ${cx + 6} -38 Z`} fill="#F3EFE6" stroke={OUT} strokeWidth={2.2} />
+          {/* Woven sedge mat (Chiếu cói) + low tea tray with clay teapot & cups */}
+          <path d="M -130 6 L -104 -12 L 104 -12 L 130 6 Z" fill="#D9B77A" stroke={OUT} strokeWidth={2.8} />
+          <path d="M -112 -2 H 112" stroke="#B8935A" strokeWidth={2} />
+          <path d="M -56 -24 H 56 L 50 -14 H -50 Z" fill="#6B341C" stroke={OUT} strokeWidth={2.6} />
+          {/* Teapot */}
+          <path d="M -24 -24 C -30 -38 -25 -52 -9 -53 C 7 -52 12 -38 6 -24 Z" fill="#547999" stroke={OUT} strokeWidth={2.6} />
+          <path d="M 7 -37 C 16 -39 21 -44 23 -50" fill="none" stroke={OUT} strokeWidth={4.2} />
+          <path d="M 7 -37 C 16 -39 21 -44 23 -50" fill="none" stroke="#547999" strokeWidth={2} />
+          <path d="M -25 -42 C -36 -43 -36 -28 -24 -30" fill="none" stroke={OUT} strokeWidth={4} />
+          <path d="M -25 -42 C -36 -43 -36 -28 -24 -30" fill="none" stroke="#547999" strokeWidth={1.8} />
+          <ellipse cx={-9} cy={-53} rx={9} ry={3} fill="#466785" stroke={OUT} strokeWidth={2} />
+          <circle cx={-9} cy={-57} r={3} fill="#547999" stroke={OUT} strokeWidth={1.8} />
+          {[22, 39].map((cx) => (
+            <g key={cx}>
+              <path d={`M ${cx - 6.5} -34 L ${cx - 4.5} -24 H ${cx + 4.5} L ${cx + 6.5} -34 Z`} fill="#F4F0E4" stroke={OUT} strokeWidth={2} />
+              <ellipse cx={cx} cy={-34} rx={6} ry={1.8} fill="#A3B96A" stroke={OUT} strokeWidth={1.3} />
+            </g>
           ))}
           {[0, 1].map((k) => (
-            <path key={k} d={`M ${-14 + k * 8} -60 q ${4 + Math.sin(frame * 0.08 + k) * 3} -10 0 -20`} fill="none" stroke="rgba(230,230,230,0.6)" strokeWidth={2.4} />
+            <path key={k} d={`M ${-12 + k * 7} -61 q ${3.5 + Math.sin(frame * 0.08 + k) * 2.5} -10 0 -19`} fill="none" stroke="rgba(235,235,235,0.58)" strokeWidth={2} />
           ))}
         </>
       ) : (
         <>
-          {/* ancestor altar: tall wooden cabinet, portrait frame, incense bowl with smoke, two candles, fruit plate */}
-          <rect x={-90} y={-150} width={180} height={150} rx={6} fill="#6B2E1E" stroke={OUT} strokeWidth={3.4} />
-          <rect x={-100} y={-162} width={200} height={16} rx={5} fill="#8B3A22" stroke={OUT} strokeWidth={3.4} />
-          <path d="M -70 -40 H 70 M -70 -80 H 70" stroke="#4A1F14" strokeWidth={2.4} />
-          <rect x={-18} y={-232} width={36} height={46} rx={3} fill="#E8E2D0" stroke="#C9A646" strokeWidth={4} />
-          <circle cx={0} cy={-214} r={8} fill="#9CA3AF" stroke={OUT} strokeWidth={1.6} />
-          <path d="M -10 -194 Q 0 -202 10 -194" fill="#9CA3AF" stroke={OUT} strokeWidth={1.6} />
-          <path d="M -16 -162 Q -16 -176 0 -177 Q 16 -176 16 -162 Z" fill="#B88A3E" stroke={OUT} strokeWidth={2.8} />
-          {[-6, 0, 6].map((ix) => (
-            <g key={ix}>
-              <path d={`M ${ix} -176 L ${ix * 1.6} -200`} stroke="#9B2C2C" strokeWidth={2.2} />
-              <circle cx={ix * 1.6} cy={-201} r={2.4} fill="#FB923C" stroke="none" />
-              <path d={`M ${ix * 1.6} -204 q ${5 + Math.sin(frame * 0.07 + ix) * 4} -14 0 -28`} fill="none" stroke="rgba(220,220,220,0.5)" strokeWidth={2} />
+          {/* Ornate Vietnamese carved lacquer ancestor altar (Án gian thờ tiền cảnh) calibrated 1:1 to Stickman */}
+          <ellipse cx={0} cy={4} rx={108} ry={10} fill="rgba(15, 23, 42, 0.34)" stroke="none" />
+
+          {/* Lower stretcher shelf (Sàn dưới bàn thờ) */}
+          <rect x={-76} y={-28} width={152} height={9} rx={2} fill="#491610" stroke={OUT} strokeWidth={2.4} />
+
+          {/* Carved cabriole legs (Chân quỳ chạm khắc) */}
+          {[-90, 68].map((lx, li) => (
+            <g key={li}>
+              <path
+                d={`M ${lx} -136 H ${lx + 22} V -96 C ${lx + 22} -74 ${lx + 18} -24 ${lx + 17} -8 L ${lx + 21} 0 H ${lx + 1} L ${lx + 5} -8 C ${lx + 4} -24 ${lx} -74 ${lx} -96 Z`}
+                fill="#6B2118"
+                stroke={OUT}
+                strokeWidth={2.8}
+              />
+              <rect x={lx + 4} y={-128} width={14} height={26} rx={2.5} fill="#491610" stroke="#C49538" strokeWidth={1.5} />
+              <line x1={lx + 11} y1={-94} x2={lx + 11} y2={-14} stroke="#491610" strokeWidth={2.4} />
             </g>
           ))}
-          {[-68, 68].map((cx) => (
-            <g key={cx}>
-              <rect x={cx - 5} y={-196} width={10} height={34} fill="#F3E3C0" stroke={OUT} strokeWidth={2.4} />
-              <path d={`M ${cx} -198 q ${-4 + Math.sin(frame * 0.3 + cx) * 1.5} -8 0 -14 q 4 6 0 14 Z`} fill="#FBBF24" stroke="#F97316" strokeWidth={1.6} />
+
+          {/* Scalloped carved front apron (Yếm bàn thờ dạ cá chạm hoa sen thếp vàng) */}
+          <path
+            d="M -70 -132 H 70 V -72 C 52 -72 44 -82 28 -80 C 16 -78 10 -66 0 -64 C -10 -66 -16 -78 -28 -80 C -44 -82 -52 -72 -70 -72 Z"
+            fill="#6B2118"
+            stroke={OUT}
+            strokeWidth={2.8}
+          />
+          <path
+            d="M -62 -125 H 62 V -80 C 46 -80 34 -87 0 -72 C -34 -87 -46 -80 -62 -80 Z"
+            fill="#491610"
+            stroke="#B88A30"
+            strokeWidth={1.7}
+          />
+          {/* Central gilded lotus medallion + scroll filigree */}
+          <circle cx={0} cy={-102} r={14} fill="#571B14" stroke="#E3BC5B" strokeWidth={2} />
+          <path d="M 0 -111 Q 4.5 -103 0 -94 Q -4.5 -103 0 -111 Z" fill="#E3BC5B" stroke="none" />
+          <path d="M -1 -95 C -8 -98 -10 -104 -6 -108 C -3 -105 -2 -100 -1 -95 Z" fill="#E3BC5B" stroke="none" opacity={0.85} />
+          <path d="M 1 -95 C 8 -98 10 -104 6 -108 C 3 -105 2 -100 1 -95 Z" fill="#E3BC5B" stroke="none" opacity={0.85} />
+          {[-1, 1].map((sd) => (
+            <path key={sd} d={`M ${sd * 16} -104 C ${sd * 28} -112 ${sd * 42} -110 ${sd * 48} -100 C ${sd * 52} -94 ${sd * 44} -90 ${sd * 36} -94`} fill="none" stroke="#E3BC5B" strokeWidth={2} />
+          ))}
+
+          {/* Tiered gilded neck frieze (Cổ bàn hồi văn) */}
+          <rect x={-90} y={-144} width={180} height={14} rx={2} fill="#491610" stroke={OUT} strokeWidth={2.6} />
+          {[-64, -32, 0, 32, 64].map((fx) => (
+            <rect key={fx} x={fx - 9} y={-140} width={18} height={6} rx={1.5} fill="none" stroke="#E3BC5B" strokeWidth={1.3} opacity={0.85} />
+          ))}
+
+          {/* Upturned scrolled lacquered altar top (Mặt án gian tai cuốn thư) */}
+          <path
+            d="M -108 -162 C -110 -152 -104 -144 -92 -144 H 92 C 104 -144 110 -152 108 -162 Q 102 -166 96 -156 H -96 Q -102 -166 -108 -162 Z"
+            fill="#8C3023"
+            stroke={OUT}
+            strokeWidth={3}
+          />
+          <line x1={-90} y1={-150} x2={90} y2={-150} stroke="#E3BC5B" strokeWidth={1.6} opacity={0.8} />
+
+          {/* Dignified stepped portrait frame standing on carved pedestal (Di ảnh) */}
+          <path d="M -28 -156 L -22 -165 H 22 L 28 -156 Z" fill="#491610" stroke={OUT} strokeWidth={2} />
+          <rect x={-24} y={-230} width={48} height={65} rx={3} fill="#491610" stroke={OUT} strokeWidth={2.6} />
+          <rect x={-20} y={-226} width={40} height={57} rx={2} fill="#DDD3BC" stroke="#E3BC5B" strokeWidth={2.2} />
+          <ellipse cx={0} cy={-198} rx={15} ry={22} fill="#C6B99D" stroke="#9E8F72" strokeWidth={1.2} />
+          <circle cx={0} cy={-204} r={7.5} fill="#7C7262" stroke="none" />
+          <path d="M -11 -180 C -10 -191 -5 -194 0 -194 C 5 -194 10 -191 11 -180 Z" fill="#6F6556" stroke="none" />
+
+          {/* Authentic Bát Tràng porcelain incense bowl (Bát nhang hoa sen men lam + 3 nén nhang chân đỏ thân trầm) */}
+          <g transform="translate(0 -156)">
+            <ellipse cx={0} cy={-20} rx={17} ry={4} fill="#C8C2B4" stroke={OUT} strokeWidth={1.6} />
+            {[-6, 0, 6].map((ix, ii) => {
+              const bx = ix * 0.45;
+              const mx = bx + (ix - bx) * 0.32;
+              const ty = -54 + Math.abs(ix) * 0.35;
+              const ashY = -20 + (ty + 20) * 0.92;
+              const ashX = bx + (ix - bx) * 0.92;
+              return (
+                <g key={ix}>
+                  <line x1={bx} y1={-20} x2={mx} y2={-31} stroke="#D12D26" strokeWidth={1.8} />
+                  <line x1={mx} y1={-31} x2={ashX} y2={ashY} stroke="#B8844C" strokeWidth={2} />
+                  <line x1={ashX} y1={ashY} x2={ix} y2={ty} stroke="#C2BDB2" strokeWidth={1.7} />
+                  <circle cx={ashX} cy={ashY} r={1.8} fill="#FF661A" stroke="none" />
+                  <path d={`M ${ix} ${ty - 2} q ${4 + Math.sin(frame * 0.065 + ii * 1.6) * 3} -12 0 -24`} fill="none" stroke="rgba(226,232,240,0.48)" strokeWidth={1.6} />
+                </g>
+              );
+            })}
+            <path d="M -12 0 L -10 -4 H 10 L 12 0 Z" fill="#DCD6C8" stroke={OUT} strokeWidth={1.8} />
+            <path d="M -19 -21 C -20 -10 -15 -4 -10 -4 H 10 C 15 -4 20 -10 19 -21 Z" fill="#F0ECE0" stroke={OUT} strokeWidth={2.2} />
+            <path d="M -18 -17 Q 0 -13 18 -17" fill="none" stroke="#2F5791" strokeWidth={1.8} />
+            <path d="M 0 -15 Q 3 -11 0 -7 Q -3 -11 0 -15 Z" fill="#3A66A6" stroke="none" />
+            {/* 3 tiny water offering cups in front */}
+            {[-9, 0, 9].map((cx0) => (
+              <rect key={cx0} x={cx0 - 2.5} y={-5} width={5} height={5} rx={1} fill="#F4F0E4" stroke={OUT} strokeWidth={1.2} />
+            ))}
+          </g>
+
+          {/* Miniature kerosene oil lamp (Đèn dầu hột vịt) on left of incense bowl */}
+          <g transform="translate(-44 -156)">
+            <path d="M -9 0 Q -7 -4 0 -4 Q 7 -4 9 0 Z" fill="#9A7028" stroke={OUT} strokeWidth={1.8} />
+            <path d="M -5 -4 C -11 -7 -11 -16 -5 -19 H 5 C 11 -16 11 -7 5 -4 Z" fill="#DFEAE6" fillOpacity={0.7} stroke={OUT} strokeWidth={1.8} />
+            <path d="M -8 -10 H 8 C 8 -6 5 -4 0 -4 C -5 -4 -8 -6 -8 -10 Z" fill="#D99A32" />
+            <rect x={-5} y={-23} width={10} height={4} rx={1} fill="#C4953B" stroke={OUT} strokeWidth={1.6} />
+            <path d={`M 0 -24 q ${-3 + Math.sin(frame * 0.28) * 1.2} -7 0 -12 q 3 5 0 12 Z`} fill="#FF9D2E" stroke="#F97316" strokeWidth={1.2} />
+            <path d="M -5 -23 C -9 -28 -8 -36 -4 -40 L -4 -46 H 4 L 4 -40 C 8 -36 9 -28 5 -23 Z" fill="#EAF4F7" fillOpacity={0.35} stroke={OUT} strokeWidth={1.6} />
+          </g>
+
+          {/* Brass candlesticks on both ends */}
+          {[-78, 78].map((cx) => (
+            <g key={cx} transform={`translate(${cx} -156)`}>
+              <path d="M -8 0 L -5 -4 H 5 L 8 0 Z" fill="#9A7028" stroke={OUT} strokeWidth={1.8} />
+              <rect x={-2.5} y={-10} width={5} height={7} fill="#B88B36" stroke={OUT} strokeWidth={1.6} />
+              <rect x={-4.5} y={-32} width={9} height={22} rx={1.5} fill="#B92D26" stroke={OUT} strokeWidth={2} />
+              <path d={`M 0 -34 q ${-3.2 + Math.sin(frame * 0.3 + cx) * 1.2} -7 0 -12 q 3.2 5 0 12 Z`} fill="#FBBF24" stroke="#F97316" strokeWidth={1.4} />
             </g>
           ))}
-          <ellipse cx={42} cy={-164} rx={18} ry={5} fill="#E8E2D0" stroke={OUT} strokeWidth={2.4} />
-          {[34, 44, 50].map((fx, k) => (
-            <circle key={fx} cx={fx} cy={-172 - (k === 1 ? 6 : 0)} r={7} fill={["#F59E0B", "#84CC16", "#EF4444"][k]} stroke={OUT} strokeWidth={2} />
-          ))}
+
+          {/* Footed fruit offering platter (Đĩa bồng ngũ quả) on right */}
+          <g transform="translate(46 -156)">
+            <path d="M -8 0 L -5 -6 H 5 L 8 0 Z" fill="#491610" stroke={OUT} strokeWidth={1.8} />
+            <ellipse cx={0} cy={-7} rx={19} ry={4.2} fill="#8C3023" stroke={OUT} strokeWidth={2} />
+            <circle cx={-8} cy={-13} r={6.5} fill="#76A342" stroke={OUT} strokeWidth={1.8} />
+            <circle cx={8} cy={-13} r={6.2} fill="#E69D2E" stroke={OUT} strokeWidth={1.8} />
+            <circle cx={0} cy={-20} r={6.8} fill="#EAB308" stroke={OUT} strokeWidth={1.8} />
+          </g>
         </>
       )}
     </g>
@@ -113,20 +236,20 @@ export const MealSet: React.FC<{kind: "floor" | "table"; x: number; y: number; s
   <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale})`} strokeLinecap="round" strokeLinejoin="round">
     {kind === "floor" ? (
       <>
-        {/* woven mat */}
-        <path d="M -150 6 L -120 -14 L 120 -14 L 150 6 Z" fill="#D9B77A" stroke={OUT} strokeWidth={3} />
-        <path d="M -128 -4 H 128 M -96 -14 L -116 6 M -40 -14 L -46 6 M 40 -14 L 46 6 M 96 -14 L 116 6" stroke="#B8935A" strokeWidth={2} />
-        {/* low round tray (mâm) on short legs */}
-        <ellipse cx={0} cy={-18} rx={78} ry={11} fill="#7A3B22" stroke={OUT} strokeWidth={3} />
-        <ellipse cx={0} cy={-24} rx={78} ry={11} fill="#9C4A2A" stroke={OUT} strokeWidth={3} />
-        <Dishes y={-26} w={70} />
+        {/* Woven sedge mat (Chiếu cói) */}
+        <path d="M -150 6 L -120 -14 L 120 -14 L 150 6 Z" fill="#D9B77A" stroke={OUT} strokeWidth={2.8} />
+        <path d="M -128 -4 H 128 M -96 -14 L -116 6 M -40 -14 L -46 6 M 40 -14 L 46 6 M 96 -14 L 116 6" stroke="#B8935A" strokeWidth={1.8} />
+        {/* Round copper/aluminum family tray (Mâm cơm) */}
+        <ellipse cx={0} cy={-18} rx={78} ry={11} fill="#7A3B22" stroke={OUT} strokeWidth={2.8} />
+        <ellipse cx={0} cy={-23} rx={78} ry={11} fill="#9C4A2A" stroke={OUT} strokeWidth={2.8} />
+        <Dishes y={-25} w={70} />
       </>
     ) : (
       <>
-        {/* wooden table at the seated people's chest height */}
-        <rect x={-92} y={-76} width={184} height={14} rx={5} fill="#8B5A2B" stroke={OUT} strokeWidth={3.4} />
-        <rect x={-80} y={-62} width={12} height={62} fill="#6B4226" stroke={OUT} strokeWidth={3} />
-        <rect x={68} y={-62} width={12} height={62} fill="#6B4226" stroke={OUT} strokeWidth={3} />
+        {/* Wooden dining table at seated chest height */}
+        <rect x={-92} y={-76} width={184} height={14} rx={5} fill="#8B5A2B" stroke={OUT} strokeWidth={3.2} />
+        <rect x={-80} y={-62} width={12} height={62} fill="#6B4226" stroke={OUT} strokeWidth={2.8} />
+        <rect x={68} y={-62} width={12} height={62} fill="#6B4226" stroke={OUT} strokeWidth={2.8} />
         <Dishes y={-78} w={78} />
       </>
     )}

@@ -29,58 +29,217 @@ export const Glow: React.FC<{id: string; x: number; y: number; r: number; color?
   </>
 );
 
-export const Smoke: React.FC<{x: number; y: number; frame: number; h?: number; phase?: number; color?: string}> = ({x, y, frame, h = 120, phase = 0, color = "#e8e2d8"}) => {
-  const w = (k: number) => Math.sin(frame / 17 + phase + k) * 12 * k;
-  return <path d={`M ${x} ${y} C ${x + w(0.5)} ${y - h * 0.3}, ${x + w(1.3)} ${y - h * 0.6}, ${x + w(2)} ${y - h}`} fill="none" stroke={color} strokeWidth={4} strokeLinecap="round" opacity={0.35} />;
-};
-
-export const Flame: React.FC<{x: number; y: number; s?: number; frame: number; phase?: number}> = ({x, y, s = 1, frame, phase = 0}) => {
-  const k = 1 + 0.12 * Math.sin(frame / 3.1 + phase) + 0.07 * Math.sin(frame / 1.9 + phase * 2);
+export const Smoke: React.FC<{x: number; y: number; frame: number; h?: number; phase?: number; color?: string; sw?: number}> = ({x, y, frame, h = 115, phase = 0, color = "#e8e2d8", sw = 2.8}) => {
+  const w = (k: number) => Math.sin(frame / 19 + phase + k * 2.1) * 10 * k;
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <path d={`M 0 ${-44 * k} C 20 ${-18 * k}, 18 0, 0 2 C -18 0, -20 ${-18 * k}, 0 ${-44 * k} Z`} fill="#ff9d2e" />
-      <path d={`M 0 ${-24 * k} C 10 -9, 9 0, 0 0 C -9 0, -10 -9, 0 ${-24 * k} Z`} fill="#ffe38a" />
+    <g fill="none" strokeLinecap="round">
+      <path d={`M ${x} ${y} C ${x + w(0.45)} ${y - h * 0.3}, ${x - w(0.85)} ${y - h * 0.62}, ${x + w(1.4)} ${y - h}`} stroke={color} strokeWidth={sw} opacity={0.42} />
+      <path d={`M ${x} ${y - 4} C ${x - w(0.35)} ${y - h * 0.36}, ${x + w(0.95)} ${y - h * 0.68}, ${x - w(0.7)} ${y - h * 0.92}`} stroke={color} strokeWidth={sw * 0.65} opacity={0.22} />
     </g>
   );
 };
 
-export const Candle: React.FC<{x: number; y: number; frame: number; id: string}> = ({x, y, frame, id}) => (
-  <g>
-    <Glow id={id} x={x} y={y - 78} r={90} opacity={0.5} />
-    <Box x={x - 9} y={y - 58} w={18} h={58} fill="#b3342b" r={3} sw={3} />
-    <Flame x={x} y={y - 58} s={0.55} frame={frame} phase={x} />
+export const Flame: React.FC<{x: number; y: number; s?: number; frame: number; phase?: number}> = ({x, y, s = 1, frame, phase = 0}) => {
+  const k = 1 + 0.1 * Math.sin(frame / 3.4 + phase) + 0.05 * Math.sin(frame / 2.1 + phase * 2);
+  const lean = Math.sin(frame / 5.2 + phase) * 2.2;
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <path d={`M ${lean} ${-44 * k} C 16 ${-20 * k}, 15 -2, 0 2 C -15 -2, -16 ${-20 * k}, ${lean} ${-44 * k} Z`} fill="#ff841f" />
+      <path d={`M ${lean * 0.65} ${-30 * k} C 10 ${-14 * k}, 9 -1, 0 1 C -9 -1, -10 ${-14 * k}, ${lean * 0.65} ${-30 * k} Z`} fill="#ffd154" />
+      <path d={`M ${lean * 0.35} ${-16 * k} C 4.5 -7, 4.5 -1, 0 0 C -4.5 -1, -4.5 -7, ${lean * 0.35} ${-16 * k} Z`} fill="#fff8d6" />
+    </g>
+  );
+};
+
+/** Traditional brass candlestick + red altar wax candle with wax drip & layered flame. Anchor (x, y) = base center. */
+export const Candle: React.FC<{x: number; y: number; frame: number; id: string; s?: number}> = ({x, y, frame, id, s = 1}) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`}>
+    <Glow id={id} x={0} y={-86} r={88} color="#ffb84d" opacity={0.48} />
+    {/* Turned brass lotus candlestick holder (chân nến đồng) */}
+    <path d="M -18 0 L -13 -8 H 13 L 18 0 Z" fill="#9c732a" stroke={LINE} strokeWidth={2.4} strokeLinejoin="round" />
+    <rect x={-4.5} y={-22} width={9} height={15} rx={2} fill="#b88b36" stroke={LINE} strokeWidth={2.2} />
+    <path d="M -14 -24 Q 0 -17 14 -24 L 11 -20 H -11 Z" fill="#d4a648" stroke={LINE} strokeWidth={2.2} strokeLinejoin="round" />
+    {/* Red altar wax pillar with wax drips */}
+    <rect x={-7.5} y={-68} width={15} height={46} rx={2.5} fill="#b92d26" stroke={LINE} strokeWidth={2.4} />
+    <path d="M -6 -66 Q -2 -62 -3 -52 M 4 -66 Q 6 -60 5 -56" fill="none" stroke="#e05248" strokeWidth={2.6} strokeLinecap="round" opacity={0.85} />
+    <line x1={0} y1={-68} x2={0} y2={-74} stroke="#1f1714" strokeWidth={2} strokeLinecap="round" />
+    <Flame x={0} y={-73} s={0.46} frame={frame} phase={x} />
   </g>
 );
 
-/** Porcelain incense bowl with three burning sticks. */
-export const IncenseBowl: React.FC<{x: number; y: number; frame: number; s?: number}> = ({x, y, frame, s = 1}) => (
+/**
+ * Authentic Vietnamese kerosene oil lamp (Đèn dầu hột vịt / đèn hoa kỳ cổ):
+ * Turned brass foot, translucent glass oil belly showing warm amber kerosene & coiled cotton wick,
+ * brass burner collar + side thumb-wheel adjuster, curved glass chimney with crisp reflection & flickering flame.
+ * Anchor (x, y) = base center, local height ~114px (-114..0).
+ */
+export const OilLamp: React.FC<{x: number; y: number; frame: number; id: string; s?: number; on?: boolean}> = ({x, y, frame, id, s = 1, on = true}) => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>
-    {[-14, 0, 14].map((dx, i) => (
-      <g key={dx}>
-        <line x1={dx * 0.5} y1={-40} x2={dx} y2={-112} stroke="#8a5a32" strokeWidth={4} />
-        <circle cx={dx} cy={-113} r={3.5} fill="#ff7a30" />
-        <Smoke x={dx} y={-118} frame={frame} h={90} phase={i * 1.7 + x} />
-      </g>
-    ))}
-    <Path d="M -40 -44 L 40 -44 C 40 -10, 22 0, 0 0 C -22 0, -40 -10, -40 -44 Z" fill="#eae6da" />
-    <Path d="M -30 -28 Q 0 -16 30 -28" stroke="#4a6fa5" sw={4} />
+    {on && <Glow id={id} x={0} y={-74} r={105} color="#ffb94a" opacity={0.5} />}
+    {/* Turned antique brass foot & stem */}
+    <path d="M -22 0 Q -20 -8 -10 -10 H 10 Q 20 -8 22 0 Z" fill="#8f6726" stroke={LINE} strokeWidth={2.6} strokeLinejoin="round" />
+    <path d="M -9 -10 L -6 -19 H 6 L 9 -10 Z" fill="#b88935" stroke={LINE} strokeWidth={2.2} strokeLinejoin="round" />
+    {/* Bulbous glass kerosene reservoir (bầu đựng dầu thủy tinh) */}
+    <path d="M -11 -19 C -24 -22 -26 -42 -13 -50 H 13 C 26 -42 24 -22 11 -19 Z" fill="#dfeae6" fillOpacity={0.62} stroke={LINE} strokeWidth={2.6} strokeLinejoin="round" />
+    {/* Warm amber kerosene oil level inside belly */}
+    <path d="M -19 -33 Q 0 -30 19 -33 C 21 -25 16 -20 10 -20 H -10 C -16 -20 -21 -25 -19 -33 Z" fill="#d99a32" fillOpacity={0.78} />
+    <ellipse cx={0} cy={-33} rx={18.5} ry={3} fill="#f2c45a" fillOpacity={0.7} />
+    {/* Coiled white cotton wick dipping into the kerosene */}
+    <path d="M 0 -50 C -3 -38 4 -30 -4 -22" fill="none" stroke="#f3ede0" strokeWidth={3.2} strokeLinecap="round" opacity={0.9} />
+    {/* Subtle glass belly specular highlight */}
+    <path d="M -16 -41 Q -18 -33 -14 -26" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" opacity={0.7} />
+    {/* Brass burner collar + side thumb-wheel wick knob (núm vặn bấc) */}
+    <rect x={-13} y={-58} width={26} height={9} rx={2.5} fill="#c4953b" stroke={LINE} strokeWidth={2.4} />
+    <path d="M -15 -58 H 15 L 12 -63 H -12 Z" fill="#a17528" stroke={LINE} strokeWidth={2.2} strokeLinejoin="round" />
+    <line x1={13} y1={-53.5} x2={21} y2={-53.5} stroke={LINE} strokeWidth={2.4} />
+    <circle cx={22} cy={-53.5} r={3.6} fill="#d9aa46" stroke={LINE} strokeWidth={2} />
+    {/* Lit wick & warm flame inside chimney */}
+    <rect x={-2.5} y={-67} width={5} height={5} rx={1} fill="#261c17" />
+    {on && <Flame x={0} y={-66} s={0.44} frame={frame} phase={x * 0.7 + 1.3} />}
+    {/* Authentic curved glass chimney (ống khói thủy tinh phình bụng thắt cổ) */}
+    <path
+      d="M -12 -62 C -21 -72 -18 -90 -10 -100 L -9 -114 H 9 L 10 -100 C 18 -90 21 -72 12 -62 Z"
+      fill="#eaf4f7"
+      fillOpacity={on ? 0.3 : 0.42}
+      stroke={LINE}
+      strokeWidth={2.4}
+      strokeLinejoin="round"
+    />
+    <ellipse cx={0} cy={-114} rx={9} ry={2.2} fill="#fff" fillOpacity={0.35} stroke={LINE} strokeWidth={1.8} />
+    {/* Glass chimney vertical reflection arc */}
+    <path d="M -11 -70 C -14 -79 -12 -89 -7 -97 L -6 -109" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" opacity={0.68} />
   </g>
 );
+
+/**
+ * Authentic Vietnamese Bát Tràng blue-and-white porcelain incense bowl (Bát nhang men lam)
+ * with flared rim, pedestal foot, cobalt-blue cloud/lotus motif, ash mound, and 3 realistic slender
+ * incense sticks (red bamboo foot + warm sandalwood body + ash tip + glowing ember + delicate smoke).
+ * Anchor (x, y) = bottom center of pedestal foot; local bowl width ~82px, stick tips ~y=-114.
+ */
+export const IncenseBowl: React.FC<{x: number; y: number; frame: number; s?: number; sticks?: 1 | 3 | 5}> = ({x, y, frame, s = 1, sticks = 3}) => {
+  const offs = sticks === 1 ? [0] : sticks === 5 ? [-16, -8, 0, 8, 16] : [-12, 0, 12];
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      {/* Soft contact shadow under pedestal */}
+      <ellipse cx={0} cy={1.5} rx={30} ry={4.5} fill="#000" opacity={0.22} />
+
+      {/* Fine grey-tan incense ash mound inside bowl */}
+      <ellipse cx={0} cy={-43} rx={34} ry={8.5} fill="#c8c2b4" stroke={LINE} strokeWidth={2.2} />
+      <path d="M -22 -43 Q 0 -51 22 -43" fill="#dbd6ca" />
+
+      {/* Realistic slender Vietnamese incense sticks: red foot + sandalwood body + burnt ash tip + glowing orange ember */}
+      {offs.map((dx, i) => {
+        const bx = dx * 0.42;
+        const by = -45;
+        const mx = bx + (dx - bx) * 0.32;
+        const my = -66;
+        const tipX = dx;
+        const tipY = -112 + Math.abs(dx) * 0.35;
+        const ashX = bx + (tipX - bx) * 0.93;
+        const ashY = by + (tipY - by) * 0.93;
+        const emberPulse = 0.78 + 0.22 * Math.sin(frame / 7 + i * 1.9);
+        return (
+          <g key={dx}>
+            {/* Subtle dark outline behind stick so slender sandalwood body reads crisply against any background */}
+            <line x1={bx} y1={by} x2={tipX} y2={tipY} stroke={LINE} strokeWidth={3.6} strokeLinecap="round" opacity={0.42} />
+            {/* Lower red bamboo foot (chân nhang đỏ) */}
+            <line x1={bx} y1={by} x2={mx} y2={my} stroke="#d12d26" strokeWidth={2.4} strokeLinecap="round" />
+            {/* Upper sandalwood incense body (thân nhang trầm vàng nâu ấm) */}
+            <line x1={mx} y1={my} x2={ashX} y2={ashY} stroke="#b8844c" strokeWidth={2.5} strokeLinecap="round" />
+            {/* Burnt grey ash tip */}
+            <line x1={ashX} y1={ashY} x2={tipX} y2={tipY} stroke="#c2bdb2" strokeWidth={2.3} strokeLinecap="round" />
+            {/* Glowing orange-red ember dot */}
+            <circle cx={ashX} cy={ashY} r={4} fill="#ff7324" opacity={0.38 * emberPulse} />
+            <circle cx={ashX} cy={ashY} r={2} fill="#ff5e1a" />
+            <circle cx={ashX} cy={ashY} r={1} fill="#ffe08a" />
+            {/* Delicate curling incense smoke */}
+            <Smoke x={tipX} y={tipY - 3} frame={frame} h={76} phase={i * 1.9 + x * 0.1} sw={2.1} />
+          </g>
+        );
+      })}
+
+      {/* Pedestal ring foot (chân đế bát nhang) */}
+      <path d="M -25 0 L -21 -8 H 21 L 25 0 Z" fill="#dcd6c8" stroke={LINE} strokeWidth={2.6} strokeLinejoin="round" />
+      <line x1={-21} y1={-4} x2={21} y2={-4} stroke="#365c96" strokeWidth={2.2} />
+
+      {/* Glazed porcelain bowl body with authentic flared lip (bát nhang Bát Tràng men lam) */}
+      <path
+        d="M -39 -45 C -41 -22 -31 -8 -20 -8 H 20 C 31 -8 41 -22 39 -45 Z"
+        fill="#f0ece0"
+        stroke={LINE}
+        strokeWidth={3}
+        strokeLinejoin="round"
+      />
+      {/* Left porcelain glaze highlight & right gentle shade */}
+      <path d="M -32 -40 C -33 -25 -26 -14 -18 -12" fill="none" stroke="#fff" strokeWidth={3.5} strokeLinecap="round" opacity={0.68} />
+      <path d="M 32 -40 C 33 -24 26 -13 18 -11" fill="none" stroke="#c8c0ad" strokeWidth={4.5} strokeLinecap="round" opacity={0.55} />
+
+      {/* Classic cobalt-blue Bát Tràng rim/base bands & traditional lotus-cloud motif (hoa sen & mây lam cổ) */}
+      <path d="M -38 -39 Q 0 -33 38 -39" fill="none" stroke="#2f5791" strokeWidth={2.8} />
+      <path d="M -31 -14 Q 0 -9 31 -14" fill="none" stroke="#2f5791" strokeWidth={2.4} />
+      {/* Center upright lotus blossom (Hoa sen men lam 3 cánh + 2 lá uốn) */}
+      <path d="M 0 -33 Q 5 -26 0 -17 Q -5 -26 0 -33 Z" fill="#3a66a6" fillOpacity={0.22} stroke="#2f5791" strokeWidth={1.9} strokeLinejoin="round" />
+      <path d="M -1 -17 C -9 -20 -12 -27 -8 -31 C -5 -28 -3 -22 -1 -17 Z" fill="#3a66a6" fillOpacity={0.18} stroke="#2f5791" strokeWidth={1.8} strokeLinejoin="round" />
+      <path d="M 1 -17 C 9 -20 12 -27 8 -31 C 5 -28 3 -22 1 -17 Z" fill="#3a66a6" fillOpacity={0.18} stroke="#2f5791" strokeWidth={1.8} strokeLinejoin="round" />
+      {/* Open traditional scrolling cloud tendrils flanking the lotus */}
+      <path d="M -14 -20 Q -21 -21 -25 -27 Q -28 -31 -22 -31" fill="none" stroke="#365e99" strokeWidth={2} strokeLinecap="round" />
+      <path d="M 14 -20 Q 21 -21 25 -27 Q 28 -31 22 -31" fill="none" stroke="#365e99" strokeWidth={2} strokeLinecap="round" />
+      <circle cx={-19} cy={-26} r={1.4} fill="#365e99" />
+      <circle cx={19} cy={-26} r={1.4} fill="#365e99" />
+
+      {/* Flared top porcelain rim */}
+      <path d="M -42 -45 Q 0 -39 42 -45" fill="none" stroke={LINE} strokeWidth={3.2} strokeLinecap="round" />
+      <path d="M -41 -46 Q 0 -41 41 -46" fill="none" stroke="#f7f4eb" strokeWidth={1.8} strokeLinecap="round" />
+    </g>
+  );
+};
 
 export const Clock: React.FC<{x: number; y: number; r?: number; frame: number}> = ({x, y, r = 44, frame}) => (
   <g>
-    <circle cx={x} cy={y} r={r} fill="#f4efe2" stroke={LINE} strokeWidth={7} />
-    <line x1={x} y1={y} x2={x - r * 0.4} y2={y - r * 0.25} stroke={LINE} strokeWidth={6} strokeLinecap="round" />
-    <line x1={x} y1={y} x2={x + r * 0.15} y2={y - r * 0.68} stroke={LINE} strokeWidth={4} strokeLinecap="round" />
-    <line x1={x} y1={y} x2={x + Math.sin(frame / 30) * r * 0.7} y2={y - Math.cos(frame / 30) * r * 0.7} stroke="#b3342b" strokeWidth={2} />
+    {/* Wooden outer bezel + brass inner trim */}
+    <circle cx={x} cy={y} r={r + 5} fill="#5e3a22" stroke={LINE} strokeWidth={3.8} />
+    <circle cx={x} cy={y} r={r} fill="#f6f1e4" stroke="#b89242" strokeWidth={2.6} />
+    {/* 12 clock hour ticks */}
+    {Array.from({length: 12}, (_, i) => {
+      const a = (i / 12) * Math.PI * 2;
+      const major = i % 3 === 0;
+      const r0 = r * (major ? 0.72 : 0.8);
+      const r1 = r * 0.9;
+      return (
+        <line
+          key={i}
+          x1={x + Math.sin(a) * r0}
+          y1={y - Math.cos(a) * r0}
+          x2={x + Math.sin(a) * r1}
+          y2={y - Math.cos(a) * r1}
+          stroke={LINE}
+          strokeWidth={major ? 3.2 : 1.8}
+          strokeLinecap="round"
+        />
+      );
+    })}
+    {/* Hour, minute & ticking second hands */}
+    <line x1={x} y1={y} x2={x - r * 0.42} y2={y - r * 0.22} stroke={LINE} strokeWidth={4.8} strokeLinecap="round" />
+    <line x1={x} y1={y} x2={x + r * 0.16} y2={y - r * 0.66} stroke={LINE} strokeWidth={3.2} strokeLinecap="round" />
+    <line x1={x} y1={y} x2={x + Math.sin(frame / 30) * r * 0.72} y2={y - Math.cos(frame / 30) * r * 0.72} stroke="#b92d26" strokeWidth={1.8} strokeLinecap="round" />
+    <circle cx={x} cy={y} r={3.5} fill="#c4953b" stroke={LINE} strokeWidth={1.6} />
   </g>
 );
 
 export const Calendar: React.FC<{x: number; y: number; day: number; s?: number}> = ({x, y, day, s = 1}) => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>
-    <Box x={-46} y={0} w={92} h={116} fill="#f6f1e4" />
-    <Box x={-46} y={0} w={92} h={30} fill="#b3342b" r={4} />
-    <text x={0} y={90} textAnchor="middle" fontSize={52} fontWeight={800} fill={LINE} fontFamily="Be Vietnam Pro, serif">{day}</text>
+    {/* Classic Vietnamese red-gold tear-off calendar (Lịch bloc) */}
+    <circle cx={0} cy={-6} r={5} fill="none" stroke="#c4953b" strokeWidth={2.4} />
+    <Box x={-48} y={0} w={96} h={120} fill="#f8f3e6" r={5} sw={3.2} />
+    <Box x={-48} y={0} w={96} h={32} fill="#b82924" r={4} sw={3.2} />
+    <line x1={-38} y1={16} x2={38} y2={16} stroke="#e8c266" strokeWidth={2} opacity={0.8} />
+    {/* Two brass binder rivets */}
+    <circle cx={-26} cy={9} r={2.8} fill="#e8c266" stroke={LINE} strokeWidth={1.2} />
+    <circle cx={26} cy={9} r={2.8} fill="#e8c266" stroke={LINE} strokeWidth={1.2} />
+    <line x1={-44} y1={35} x2={44} y2={35} stroke="#c8bfa8" strokeWidth={1.6} strokeDasharray="4 3" />
+    <text x={0} y={89} textAnchor="middle" fontSize={48} fontWeight={800} fill={day % 7 === 0 ? "#b82924" : LINE} fontFamily="Be Vietnam Pro, serif">{day}</text>
+    <line x1={-28} y1={104} x2={28} y2={104} stroke="#9c9484" strokeWidth={2} opacity={0.65} />
   </g>
 );
 
@@ -88,10 +247,16 @@ export const HangLamp: React.FC<{x: number; y?: number; frame: number; id: strin
   const sway = Math.sin(frame / 55 + x) * 1.4;
   return (
     <g transform={`rotate(${sway} ${x} 0)`}>
-      <line x1={x} y1={0} x2={x} y2={y} stroke={LINE} strokeWidth={4} />
-      <Path d={`M ${x - 52} ${y + 36} L ${x - 24} ${y} L ${x + 24} ${y} L ${x + 52} ${y + 36} Z`} fill="#d9cfae" />
-      {on && <ellipse cx={x} cy={y + 42} rx={20} ry={9} fill="#ffe9ac" />}
-      {on && <Glow id={id} x={x} y={y + 90} r={420} opacity={0.34} />}
+      <line x1={x} y1={0} x2={x} y2={y - 6} stroke={LINE} strokeWidth={3.5} />
+      {/* Ceramic socket */}
+      <rect x={x - 10} y={y - 10} width={20} height={14} rx={3} fill="#e5dfd0" stroke={LINE} strokeWidth={2.6} />
+      {/* Classic Vietnamese enamel lampshade (Chao đèn tráng men) */}
+      <path d={`M ${x - 54} ${y + 30} Q ${x - 28} ${y + 4} ${x - 14} ${y + 2} H ${x + 14} Q ${x + 28} ${y + 4} ${x + 54} ${y + 30} Z`} fill="#3b5e4c" stroke={LINE} strokeWidth={3.2} strokeLinejoin="round" />
+      <ellipse cx={x} cy={y + 30} rx={54} ry={8} fill="#f2ecd8" stroke={LINE} strokeWidth={2.8} />
+      {/* Glass light bulb */}
+      <circle cx={x} cy={y + 34} r={12} fill={on ? "#fff0a6" : "#d8d4c8"} stroke={LINE} strokeWidth={2.4} />
+      {on && <circle cx={x} cy={y + 34} r={6} fill="#fffbe6" />}
+      {on && <Glow id={id} x={x} y={y + 88} r={420} color="#ffd98a" opacity={0.34} />}
     </g>
   );
 };
