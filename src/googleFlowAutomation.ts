@@ -14,6 +14,7 @@
  */
 
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 import axios from "axios";
@@ -25,7 +26,14 @@ import {
   type FlowModelId,
   type FlowQuotaStatus,
 } from "./flowQuotaService.js";
-import { toHostPath } from "./veoAutomation.js";
+import {
+  getFrontmostApp,
+  restoreUserFocus,
+  toHostPath,
+  isVeoTaskAborted,
+} from "./veoAutomation.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export interface GoogleFlowRunOptions {
   browser: any;
@@ -302,6 +310,13 @@ export async function prepareFlowVideo(
   return cost;
 }
 
+function looksLikeValidVideoBuffer(buf: Buffer): boolean {
+  if (!buf || buf.length < 200_000) return false;
+  const head = buf.slice(0, 64).toString("latin1").toLowerCase();
+  if (head.includes("<!doctype") || head.includes("<html") || head.startsWith("{")) return false;
+  return true;
+}
+
 /** Download video bytes using browser cookies or in-page fetch (handles blob: and signed Google URLs). */
 async function downloadFlowVideo(
   page: any,
@@ -314,8 +329,10 @@ async function downloadFlowVideo(
       try {
         const resp = await fetch(url, { credentials: "include" });
         if (!resp.ok) return null;
+        const ct = (resp.headers.get("content-type") || "").toLowerCase();
+        if (ct.includes("text/html") || ct.includes("application/json")) return null;
         const blob = await resp.blob();
-        if (!blob || blob.size < 20_000) return null;
+        if (!blob || blob.size < 200_000) return null;
         return await new Promise<string | null>((resolve) => {
           const reader = new FileReader();
           reader.onloadend = () => {
@@ -333,26 +350,45 @@ async function downloadFlowVideo(
 
     if (base64Data) {
       const buf = Buffer.from(base64Data, "base64");
-      if (buf.length >= 20_000) {
+      if (looksLikeValidVideoBuffer(buf)) {
         fs.writeFileSync(targetPath, buf);
         return true;
       }
     }
   } catch {}
 
-  // 2. Fallback: axios with Chrome cookies
+  // 2. Fallback: axios with ALL matching Chrome CDP cookies
   if (/^https?:\/\//i.test(videoUrl)) {
     try {
-      const cookies = await page.cookies(videoUrl).catch(() => []);
-      const cookieHeader = cookies.map((c: any) => `${c.name}=${c.value}`).join("; ");
+      let cookieHeader = "";
+      try {
+        const cdp = await page.createCDPSession();
+        const { cookies } = (await cdp.send("Network.getAllCookies")) as { cookies?: any[] };
+        await cdp.detach().catch(() => {});
+        const host = new URL(videoUrl).hostname.toLowerCase();
+        cookieHeader = (cookies || [])
+          .filter((c: any) => {
+            const d = String(c.domain || "").replace(/^\./, "").toLowerCase();
+            return d && (host === d || host.endsWith(`.${d}`));
+          })
+          .map((c: any) => `${c.name}=${c.value}`)
+          .join("; ");
+      } catch {
+        const cookies = await page.cookies(videoUrl).catch(() => []);
+        cookieHeader = cookies.map((c: any) => `${c.name}=${c.value}`).join("; ");
+      }
       const resp = await axios.get(videoUrl, {
         responseType: "arraybuffer",
         timeout: 120_000,
-        headers: cookieHeader ? { Cookie: cookieHeader } : undefined,
+        headers: {
+          Accept: "video/mp4,video/*;q=0.9,*/*;q=0.5",
+          Referer: "https://labs.google/",
+          ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+        },
       });
       const buf = Buffer.from(resp.data);
       const ct = String(resp.headers?.["content-type"] || "").toLowerCase();
-      if (buf.length >= 20_000 && !ct.includes("text/html")) {
+      if (!ct.includes("text/html") && looksLikeValidVideoBuffer(buf)) {
         fs.writeFileSync(targetPath, buf);
         return true;
       }
@@ -390,8 +426,10 @@ export async function runGoogleFlowAutomation(
   let page: any = null;
   let createdTab = false;
   let responseListener: ((resp: any) => void) | null = null;
+  const tempFilesToClean: string[] = [];
 
   try {
+    const prevApp = getFrontmostApp();
     const pages = await opts.browser.pages();
     page = pages.find((p: any) => isFlowUrl(p.url()));
 
@@ -400,6 +438,7 @@ export async function runGoogleFlowAutomation(
       createdTab = true;
     }
     await page.bringToFront().catch(() => {});
+    restoreUserFocus(prevApp);
     await openFlowProject(page);
 
     // Read balance before render (if visible)
@@ -426,15 +465,23 @@ export async function runGoogleFlowAutomation(
         if (!submitted) return;
         const url = resp.url() || "";
         if (/gstatic\.com|\/static\//i.test(url)) return;
-        const ct = String(resp.headers()?.["content-type"] || "").toLowerCase();
+        const headers = resp.headers() || {};
+        const ct = String(headers["content-type"] || "").toLowerCase();
         const isVideo =
           ct.includes("video/mp4") ||
           ct.includes("video/webm") ||
-          (/\.mp4(\?|$)/i.test(url) && !url.includes("preview_icon"));
-        if (isVideo && resp.status() >= 200 && resp.status() < 400 && !existingVideoUrls.has(url)) {
-          if (!interceptedVideoUrls.includes(url)) {
-            interceptedVideoUrls.push(url);
-          }
+          (/\.mp4(\?|$)/i.test(url) && !url.includes("preview_icon") && !url.includes("sample"));
+        if (!isVideo || resp.status() < 200 || resp.status() >= 400 || existingVideoUrls.has(url)) {
+          return;
+        }
+        // Skip tiny poster/probe chunks (< 150 KB unless 206 total content-range >= 150 KB)
+        const cl = Number(headers["content-length"] || 0);
+        const crMatch = String(headers["content-range"] || "").match(/\/(\d+)$/);
+        const totalSize = crMatch ? Number(crMatch[1]) : cl;
+        if (totalSize > 0 && totalSize < 150_000) return;
+
+        if (!interceptedVideoUrls.includes(url)) {
+          interceptedVideoUrls.push(url);
         }
       } catch {}
     };
@@ -464,6 +511,9 @@ export async function runGoogleFlowAutomation(
     let finalVideoUrl: string | null = null;
 
     while (Date.now() - pollStart < maxWaitMs) {
+      if (isVeoTaskAborted(startTime)) {
+        throw new Error("Đã hủy tiến trình render Google Flow theo yêu cầu");
+      }
       if (interceptedVideoUrls.length > 0) {
         finalVideoUrl = interceptedVideoUrls[interceptedVideoUrls.length - 1];
         break;
@@ -486,16 +536,18 @@ export async function runGoogleFlowAutomation(
         break;
       }
 
-      // Check for policy/error toast
+      // Check for policy/error toast or Material snackbar
       const pageError: string | null = await page.evaluate(() => {
         const alerts = Array.from(
-          document.querySelectorAll('[role="alert"], .error, [data-testid*="error"]'),
+          document.querySelectorAll(
+            '[role="alert"], [role="status"], .error, [data-testid*="error"], simple-snack-bar, .mat-mdc-snack-bar-label, .mdc-snackbar__label',
+          ),
         ) as HTMLElement[];
         for (const a of alerts) {
           const t = (a.innerText || "").trim();
           if (
             t &&
-            /policy|violat|unable to generate|failed|quota|credits|không thể tạo|lỗi/i.test(t)
+            /policy|violat|unable to generate|could not generate|failed|quota|credits|out of|không thể tạo|đã xảy ra lỗi|lỗi/i.test(t)
           ) {
             return t;
           }
@@ -522,8 +574,16 @@ export async function runGoogleFlowAutomation(
     const targetPath = path.join(opts.outputDir, targetFilename);
 
     const downloaded = await downloadFlowVideo(page, finalVideoUrl, targetPath);
-    if (!downloaded || !fs.existsSync(targetPath)) {
-      throw new Error(`Google Flow đã render xong nhưng không tải được file MP4 về máy (${sentNote}).`);
+    if (!downloaded || !fs.existsSync(targetPath) || fs.statSync(targetPath).size < 200_000) {
+      throw new Error(`Google Flow đã render xong nhưng không tải được file MP4 hợp lệ về máy (${sentNote}).`);
+    }
+
+    // Auto-trim idle tail on Flow video just like Gemini Web
+    try {
+      const { autoTrimSceneTail } = await import("./autoTrimScene.js");
+      await autoTrimSceneTail(targetPath, opts.prompt);
+    } catch (trimErr: any) {
+      console.warn(`⚠️  [GoogleFlow] Auto-trim skipped: ${trimErr?.message || trimErr}`);
     }
 
     // Read post-render balance for display only; record fixed per-model cost so other family members
@@ -555,6 +615,14 @@ export async function runGoogleFlowAutomation(
     };
   } catch (err: any) {
     console.error(`❌ [GoogleFlow] Error: ${err?.message}`);
+    if (page) {
+      try {
+        const ssDir = path.resolve(__dirname, "../data/debug");
+        if (!fs.existsSync(ssDir)) fs.mkdirSync(ssDir, { recursive: true });
+        const ssPath = path.join(ssDir, `flow_part${opts.sceneIndex + 1}_error.png`);
+        await page.screenshot({ path: ssPath, fullPage: false }).catch(() => {});
+      } catch {}
+    }
     return {
       success: false,
       error: err?.message || "Lỗi tạo video trên Google Flow",
@@ -562,6 +630,11 @@ export async function runGoogleFlowAutomation(
       durationMs: Date.now() - startTime,
     };
   } finally {
+    for (const tp of tempFilesToClean) {
+      try {
+        if (fs.existsSync(tp)) fs.unlinkSync(tp);
+      } catch {}
+    }
     if (page && responseListener) {
       try {
         page.off?.("response", responseListener);

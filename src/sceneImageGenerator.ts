@@ -338,6 +338,7 @@ export async function generateSingleSceneImage(
 ): Promise<SceneImageResult> {
   const startTime = Date.now();
   let page: any = null;
+  const tempCompactPaths: string[] = [];
 
   try {
     page = await createBackgroundPage(browser);
@@ -485,6 +486,7 @@ export async function generateSingleSceneImage(
                   .jpeg({ quality: 86 })
                   .toFile(compactPath);
                 uploadReadyPaths.push(compactPath);
+                tempCompactPaths.push(compactPath);
                 console.log(
                   `🗜️  [SceneImgGen-Scene ${sceneIndex + 1}] Compressed ${path.basename(p)} (${(stat.size / 1024 / 1024).toFixed(1)}MB -> ${(fs.statSync(compactPath).size / 1024).toFixed(0)}KB) for fast Gemini upload`,
                 );
@@ -495,7 +497,20 @@ export async function generateSingleSceneImage(
           }
 
           const hostPaths = uploadReadyPaths.map(toHostPath);
-          await (fileInput as any).uploadFile(...hostPaths);
+          const acceptsMany = await (fileInput as any)
+            .evaluate((el: HTMLInputElement) => Boolean(el?.multiple))
+            .catch(() => false);
+          if (hostPaths.length > 1 && !acceptsMany) {
+            console.warn(
+              `⚠️  [SceneImgGen-Scene ${sceneIndex + 1}] File input does not support multiple — uploading ${hostPaths.length} images one by one`,
+            );
+            for (const hp of hostPaths) {
+              await (fileInput as any).uploadFile(hp);
+              await new Promise((r) => setTimeout(r, 2000));
+            }
+          } else {
+            await (fileInput as any).uploadFile(...hostPaths);
+          }
           restoreUserFocus(prevApp);
           console.log(
             `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Attached ${uploadReadyPaths.length} image(s). Waiting for Gemini to finish the upload...`,
@@ -1197,7 +1212,7 @@ export async function generateSingleSceneImage(
     if (!imageSaved && targetImageSrc && /^https?:/.test(targetImageSrc)) {
       let helperTab: any = null;
       try {
-        helperTab = await page.browser().newPage();
+        helperTab = await createBackgroundPage(page.browser());
         const resp = await helperTab.goto(targetImageSrc, { timeout: 30000 });
         const buf = resp ? await resp.buffer() : null;
         if (buf && buf.length > 5000) {
@@ -1315,6 +1330,11 @@ export async function generateSingleSceneImage(
       durationMs,
     };
   } finally {
+    for (const tp of tempCompactPaths) {
+      try {
+        if (fs.existsSync(tp)) fs.unlinkSync(tp);
+      } catch {}
+    }
     if (page) await page.close().catch(() => {});
   }
 }

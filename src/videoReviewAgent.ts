@@ -12,6 +12,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, renameSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { callClaudeCode, isClaudeCodeEnabled } from "./claudeCodeClient.js";
 
@@ -25,6 +26,10 @@ export interface VideoReviewResult {
 }
 
 function ffmpegBin(): string {
+  try {
+    const p = createRequire(import.meta.url)("ffmpeg-static");
+    if (typeof p === "string" && existsSync(p)) return p;
+  } catch {}
   if (existsSync("/opt/homebrew/bin/ffmpeg")) return "/opt/homebrew/bin/ffmpeg";
   if (existsSync("/usr/local/bin/ffmpeg")) return "/usr/local/bin/ffmpeg";
   return "ffmpeg";
@@ -42,6 +47,15 @@ function videoDuration(videoPath: string): number {
       .toString().trim();
     return Number(out) || 8;
   } catch {
+    try {
+      execFileSync(ffmpegBin(), ["-hide_banner", "-i", videoPath], { timeout: 15000, stdio: "pipe" });
+    } catch (e: any) {
+      const m = String(e?.stderr || "").match(/Duration:\s*(\d+):(\d+):([\d.]+)/);
+      if (m) {
+        const d = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+        if (d > 0) return d;
+      }
+    }
     return 8;
   }
 }

@@ -525,11 +525,27 @@ export const GEMINI_QUOTA_PHRASES = [
   "hết lượt",
 ];
 
+// Serialize the interactive tab setup phase (open tab -> video mode -> upload -> type -> click Send)
+// so two concurrent Veo renders NEVER fight for active-tab focus inside ChromeAuto.
+let veoSetupQueue: Promise<any> = Promise.resolve();
+function withVeoSetupLock<T>(fn: () => Promise<T>): Promise<T> {
+  const next = veoSetupQueue.then(fn, fn);
+  veoSetupQueue = next.then(
+    () => {},
+    () => {},
+  );
+  return next;
+}
+
 /** Answers that mean "no video will come". Unknown wording used to wait for the full 7-minute timeout. */
 const GEMINI_VIDEO_REFUSAL_PHRASES = [
   "không thể tạo video",
+  "không thể tạo video này",
+  "không thể thực hiện",
   "i cannot generate video",
   "i can't generate video",
+  "i can't create",
+  "cannot create video",
   "i can't make that type of video",
   "i can't make videos",
   "i cannot make videos",
@@ -539,15 +555,23 @@ const GEMINI_VIDEO_REFUSAL_PHRASES = [
   "can i help you with something else?",
   "can't generate that video",
   "cannot generate that video",
+  "unable to generate",
+  "could not generate",
   "policy guidelines",
   "try describing another idea",
+  "try something else",
   "không thể tạo nội dung",
   "against our safety guidelines",
   "vi phạm chính sách",
   "third-party content",
   "interests of third-party",
   "having a hard time fulfilling",
+  "gặp khó khăn",
   "encountering an error",
+  "something went wrong",
+  "đã xảy ra lỗi",
+  "đang gặp lỗi",
+  "try again later",
 ];
 
 export async function generateVeoVideo(
@@ -2810,57 +2834,79 @@ async function runSingleVeoAutomation(
   const startTime = Date.now();
   let page: any = null;
   let tabDownloadDir: string | null = null;
+  let capturedVideoUrl: string | null = null;
+  let isPromptSubmitted = false;
+  let initialVideoCount = 0;
+  let initialDownloadCount = 0;
+  const pageRunId = Math.random().toString(36).substring(2, 10);
+
+  const looksLikeValidMp4Buffer = (buf: Buffer) => {
+    if (!buf || buf.length < 200_000) return false;
+    const head = buf.slice(0, 64).toString("latin1").toLowerCase();
+    if (head.includes("<!doctype") || head.includes("<html") || head.startsWith("{")) return false;
+    return true;
+  };
 
   try {
-    page = await createBackgroundPage(browser);
-    console.log(`📄 [VeoAuto-Tab ${index + 1}] Opened new tab`);
-
-    const client = await page.createCDPSession();
-    const pageRunId = Math.random().toString(36).substring(2, 10);
     tabDownloadDir = path.join(DOWNLOADS_DIR, `part_${index + 1}_${pageRunId}`);
     if (!fs.existsSync(tabDownloadDir))
       fs.mkdirSync(tabDownloadDir, { recursive: true });
 
-    await client
-      .send("Browser.setDownloadBehavior", {
-        behavior: "allow",
-        downloadPath: toHostPath(tabDownloadDir),
-      })
-      .catch(() => {});
+    // Run tab open -> video mode -> upload -> type -> verified Send inside setup lock
+    // so concurrent tabs never steal focus or interrupt each other's uploads.
+    await withVeoSetupLock(async () => {
+      page = await createBackgroundPage(browser);
+      console.log(`📄 [VeoAuto-Tab ${index + 1}] Opened new tab`);
 
-    // Intercept network responses to capture genuine video URL
-    let capturedVideoUrl: string | null = null;
-    let isPromptSubmitted = false;
-    page.on("response", async (response: any) => {
-      if (!isPromptSubmitted) return;
-      const url = response.url();
-      const contentType = (
-        response.headers()["content-type"] || ""
-      ).toLowerCase();
+      const client = await page.createCDPSession();
+      await client
+        .send("Browser.setDownloadBehavior", {
+          behavior: "allow",
+          downloadPath: toHostPath(tabDownloadDir!),
+        })
+        .catch(() => {});
 
-      // Strictly exclude Gemini chat API streaming endpoints, RPC, and upload artifacts
-      if (
-        url.includes("generativelanguage.googleapis.com") ||
-        url.includes("batchexecute") ||
-        url.includes("google.com/upload") ||
-        url.includes("aiusercontent.google.com/image")
-      ) {
-        return;
-      }
+      // Intercept network responses to capture genuine video URL (ignoring tiny probe/preview chunks)
+      page.on("response", async (response: any) => {
+        if (!isPromptSubmitted) return;
+        const url = response.url();
+        const headers = response.headers() || {};
+        const contentType = String(headers["content-type"] || "").toLowerCase();
 
-      const isVideo =
-        contentType.startsWith("video/") ||
-        url.includes(".mp4") ||
-        url.includes("videoplayback") ||
-        url.includes("video-downloads");
+        // Strictly exclude Gemini chat API streaming endpoints, RPC, and upload artifacts
+        if (
+          url.includes("generativelanguage.googleapis.com") ||
+          url.includes("batchexecute") ||
+          url.includes("google.com/upload") ||
+          url.includes("aiusercontent.google.com/image") ||
+          url.includes("preview_icon")
+        ) {
+          return;
+        }
 
-      if (isVideo && !capturedVideoUrl && !url.startsWith("blob:")) {
-        capturedVideoUrl = url;
-        console.log(
-          `🎯 [VeoAuto-Tab ${index + 1}] Captured genuine video URL: ${url.slice(0, 100)}`,
-        );
-      }
-    });
+        const isVideo =
+          contentType.startsWith("video/") ||
+          url.includes(".mp4") ||
+          url.includes("videoplayback") ||
+          url.includes("video-downloads");
+
+        if (!isVideo || url.startsWith("blob:")) return;
+        const status = response.status();
+        if (status < 200 || status >= 400) return;
+
+        // Skip tiny non-video responses (< 150 KB unless 206 total content-range >= 150 KB)
+        const cl = Number(headers["content-length"] || 0);
+        const crMatch = String(headers["content-range"] || "").match(/\/(\d+)$/);
+        const totalSize = crMatch ? Number(crMatch[1]) : cl;
+        if (totalSize > 0 && totalSize < 150_000) return;
+
+        if (!capturedVideoUrl) {
+          capturedVideoUrl = url;
+          console.log(
+            `🎯 [VeoAuto-Tab ${index + 1}] Captured genuine video URL: ${url.slice(0, 100)}`,
+          );
+        }
+      });
 
     // ── Navigate to Gemini Video section ─────────────────────────────────────
     console.log(
@@ -3294,10 +3340,10 @@ async function runSingleVeoAutomation(
     restoreUserFocus(prevAppTyping);
 
     // Count existing videos and download buttons on page before submitting prompt
-    const initialVideoCount = await page
+    initialVideoCount = await page
       .evaluate(() => document.querySelectorAll("video").length)
       .catch(() => 0);
-    const initialDownloadCount = await page
+    initialDownloadCount = await page
       .evaluate(
         () =>
           document.querySelectorAll(
@@ -3305,27 +3351,38 @@ async function runSingleVeoAutomation(
           ).length,
       )
       .catch(() => 0);
-    // ── Enable "Add sound" toggle if available ─────────────────────────────
+    // ── Enable "Add sound" toggle ONLY inside composer area (never click random page spans) ─
     console.log(
       `🔊 [VeoAuto-Tab ${index + 1}] Checking for 'Add sound' toggle...`,
     );
     try {
       const soundEnabled = await page.evaluate(() => {
-        // Strategy 1: Find toggle/checkbox/switch containing "Add sound" or "Thêm âm thanh" text
+        const composerRoot =
+          document.querySelector(
+            "input-area-v2, .input-area, .chat-input-container, input-container, chat-input, fieldset.input-area-container",
+          ) || null;
+        if (!composerRoot) return "not_found";
+
         const allLabels = Array.from(
-          document.querySelectorAll(
-            'label, [role="switch"], mat-slide-toggle, .toggle, span',
+          composerRoot.querySelectorAll(
+            'label, [role="switch"], mat-slide-toggle, .toggle, button',
           ),
         );
         const soundLabel = allLabels.find((el) => {
-          const text = (el.textContent || "").trim().toLowerCase();
+          const text = (
+            (el.textContent || "") +
+            " " +
+            (el.getAttribute("aria-label") || "")
+          )
+            .trim()
+            .toLowerCase();
           return (
             text === "add sound" ||
             text === "thêm âm thanh" ||
             text.includes("add sound") ||
-            text.includes("âm thanh")
+            text.includes("thêm âm thanh")
           );
-        }) as HTMLElement;
+        }) as HTMLElement | undefined;
 
         if (soundLabel) {
           const parent =
@@ -3357,54 +3414,17 @@ async function runSingleVeoAutomation(
               matToggle.click();
               return "clicked_mat_toggle";
             }
-            const isAlreadyOn =
-              parent.classList.contains("active") ||
-              parent.classList.contains("checked") ||
-              parent.getAttribute("aria-checked") === "true";
-            if (!isAlreadyOn) {
-              (parent as HTMLElement).click();
-              return "clicked_parent";
-            }
             return "already_on";
           }
           soundLabel.click();
           return "clicked_label";
-        }
-
-        // Strategy 2: Find any mat-slide-toggle or switch near sound-related aria labels
-        const switches = Array.from(
-          document.querySelectorAll('mat-slide-toggle, [role="switch"]'),
-        );
-        for (const sw of switches) {
-          const ariaLabel = (sw.getAttribute("aria-label") || "").toLowerCase();
-          const nearbyText = (
-            sw.parentElement?.textContent || ""
-          ).toLowerCase();
-          if (
-            nearbyText.includes("sound") ||
-            nearbyText.includes("âm thanh") ||
-            nearbyText.includes("audio")
-          ) {
-            const isChecked =
-              sw.getAttribute("aria-checked") === "true" ||
-              sw.classList.contains("mat-mdc-slide-toggle-checked");
-            if (!isChecked) {
-              (sw as HTMLElement).click();
-              return "toggled_on";
-            }
-            return "already_on";
-          }
         }
         return "not_found";
       });
       console.log(
         `🔊 [VeoAuto-Tab ${index + 1}] Sound toggle result: ${soundEnabled}`,
       );
-      if (
-        soundEnabled === "toggled_on" ||
-        soundEnabled === "clicked_toggle" ||
-        soundEnabled === "clicked_label"
-      ) {
+      if (soundEnabled !== "not_found" && soundEnabled !== "already_on") {
         await new Promise((r) => setTimeout(r, 500));
       }
     } catch (soundErr: any) {
@@ -3413,112 +3433,144 @@ async function runSingleVeoAutomation(
       );
     }
 
-    await new Promise((r) => setTimeout(r, 1000));
+    await new Promise((r) => setTimeout(r, 800));
 
-    // Submit prompt using DOM click on Generate/Send button
-    const submitted = await page.evaluate(() => {
-      // 1. Search strictly inside the input area container first
-      const inputArea = document.querySelector(
-        "input-area-v2, .input-area, .chat-input-container, input-container, fieldset.input-area-container",
-      );
-      if (inputArea) {
-        const areaSendBtn = inputArea.querySelector(
-          '.send-button button, .send-button-container button, gem-icon-button.send-button button, button[aria-label="Send message"], button[aria-label="Gửi tin nhắn"], button mat-icon[data-mat-icon-name="arrow_upward"], button mat-icon[fonticon="arrow_upward"]',
+    // Submit prompt using trusted CDP click + VERIFY it actually left the input box (fixes silent send drops while images upload!)
+    const readSubmitState = () =>
+      page.evaluate(() => {
+        const el = document.querySelector(
+          'rich-textarea [contenteditable="true"], textarea, [contenteditable="true"]',
         ) as HTMLElement | null;
-        if (areaSendBtn) {
-          const btn = (
-            areaSendBtn.tagName === "BUTTON"
-              ? areaSendBtn
-              : areaSendBtn.closest("button")
-          ) as HTMLButtonElement | null;
-          if (btn && !btn.disabled) {
-            btn.click();
-            return true;
-          }
-        }
-      }
-
-      // 2. High-priority dedicated Send button selectors (strictly excluding sidebar/history/menus)
-      const selectors = [
-        ".send-button button",
-        ".send-button-container button",
-        "gem-icon-button.send-button button",
-        'button[aria-label="Send message"]',
-        'button[aria-label="Gửi tin nhắn"]',
-        'button mat-icon[data-mat-icon-name="arrow_upward"]',
-        'button mat-icon[fonticon="arrow_upward"]',
-      ];
-      for (const sel of selectors) {
-        const target = document.querySelector(sel) as HTMLElement | null;
-        if (target) {
-          const btn = (
-            target.tagName === "BUTTON" ? target : target.closest("button")
-          ) as HTMLButtonElement | null;
-          if (
-            btn &&
-            !btn.disabled &&
-            !btn.closest(
-              'side-navigation-v2, bard-sidenav-container, bard-sidenav-content, mat-menu-panel, [role="navigation"], [role="menu"], aside, nav, .sidebar-list',
-            )
-          ) {
-            btn.click();
-            return true;
-          }
-        }
-      }
-
-      // 3. Fallback: Search buttons ONLY within main chat / input area (never sidebar)
-      const mainArea =
-        document.querySelector(
-          "chat-window, .main-content, main, .content-container",
-        ) || document;
-      const btns = Array.from(mainArea.querySelectorAll("button"));
-      const targetBtn = btns.find((b) => {
-        if (
-          b.closest(
-            'side-navigation-v2, bard-sidenav-container, bard-sidenav-content, mat-menu-panel, [role="navigation"], [role="menu"], aside, nav, .sidebar-list, .context-menu',
-          )
-        ) {
-          return false;
-        }
-
-        const aria = (b.getAttribute("aria-label") || "").toLowerCase();
-        const text = (b.textContent || "").toLowerCase();
-        const html = (b.innerHTML || "").toLowerCase();
-
-        return (
-          aria === "send message" ||
-          aria === "gửi tin nhắn" ||
-          aria === "send" ||
-          aria === "gửi" ||
-          text === "send" ||
-          text === "gửi" ||
-          html.includes('data-mat-icon-name="arrow_upward"') ||
-          html.includes('fonticon="arrow_upward"')
-        );
+        return {
+          inputLen: (
+            (el?.innerText ||
+              (el as HTMLTextAreaElement | null)?.value ||
+              "") as string
+          ).trim().length,
+          userQueries:
+            document.querySelectorAll("user-query").length +
+            document.querySelectorAll(
+              "section[aria-label='Bạn'], section[aria-label='You']",
+            ).length,
+        };
       });
-      if (targetBtn && !targetBtn.disabled) {
-        targetBtn.click();
-        return true;
-      }
-      return false;
-    });
+    const beforeSend = await readSubmitState();
+    {
+      const prevAppSend = getFrontmostApp();
+      await page.bringToFront().catch(() => {});
+      restoreUserFocus(prevAppSend);
+    }
 
-    if (submitted) {
-      console.log(
-        `📤 [VeoAuto-Tab ${index + 1}] Prompt submitted via Generate/Send button`,
-      );
-    } else {
-      console.log(
-        `⚠️  [VeoAuto-Tab ${index + 1}] Generate button not found, falling back to keyboard Enter`,
-      );
-      await page.focus(inputSelector).catch(() => {});
-      await page.keyboard.press("Enter");
-      console.log(
-        `📤 [VeoAuto-Tab ${index + 1}] Prompt submitted via keyboard Enter`,
+    let submitted = false;
+    const sendDeadline = Date.now() + 45_000;
+    let clickRound = 0;
+    while (!submitted && Date.now() < sendDeadline) {
+      if (isVeoTaskAborted(startTime)) {
+        throw new Error("Đã hủy tiến trình render video theo yêu cầu");
+      }
+      clickRound++;
+      let clicked = false;
+      try {
+        const sendHandle = await page.$(
+          'input-container .send-button button, .send-button button, button[aria-label="Gửi tin nhắn"], button[aria-label="Send message"]',
+        );
+        if (sendHandle) {
+          const enabled = await sendHandle.evaluate(
+            (b: any) =>
+              !b.disabled && b.getAttribute("aria-disabled") !== "true",
+          );
+          if (enabled) {
+            await sendHandle.click({ delay: 40 });
+            clicked = true;
+          }
+        }
+      } catch {}
+
+      if (!clicked) {
+        clicked = await page.evaluate(() => {
+          const inputArea = document.querySelector(
+            "input-area-v2, .input-area, .chat-input-container, input-container, fieldset.input-area-container",
+          );
+          if (inputArea) {
+            const areaSendBtn = inputArea.querySelector(
+              '.send-button button, .send-button-container button, gem-icon-button.send-button button, button[aria-label="Send message"], button[aria-label="Gửi tin nhắn"], button mat-icon[data-mat-icon-name="arrow_upward"], button mat-icon[fonticon="arrow_upward"]',
+            ) as HTMLElement | null;
+            if (areaSendBtn) {
+              const btn = (
+                areaSendBtn.tagName === "BUTTON"
+                  ? areaSendBtn
+                  : areaSendBtn.closest("button")
+              ) as HTMLButtonElement | null;
+              if (
+                btn &&
+                !btn.disabled &&
+                btn.getAttribute("aria-disabled") !== "true"
+              ) {
+                btn.click();
+                return true;
+              }
+            }
+          }
+          const selectors = [
+            ".send-button button",
+            ".send-button-container button",
+            "gem-icon-button.send-button button",
+            'button[aria-label="Send message"]',
+            'button[aria-label="Gửi tin nhắn"]',
+            'button mat-icon[data-mat-icon-name="arrow_upward"]',
+            'button mat-icon[fonticon="arrow_upward"]',
+          ];
+          for (const sel of selectors) {
+            const target = document.querySelector(sel) as HTMLElement | null;
+            if (target) {
+              const btn = (
+                target.tagName === "BUTTON" ? target : target.closest("button")
+              ) as HTMLButtonElement | null;
+              if (
+                btn &&
+                !btn.disabled &&
+                btn.getAttribute("aria-disabled") !== "true" &&
+                !btn.closest(
+                  'side-navigation-v2, bard-sidenav-container, bard-sidenav-content, mat-menu-panel, [role="navigation"], [role="menu"], aside, nav, .sidebar-list',
+                )
+              ) {
+                btn.click();
+                return true;
+              }
+            }
+          }
+          return false;
+        });
+      }
+
+      if (!clicked && clickRound % 3 === 0) {
+        await page.focus(inputSelector).catch(() => {});
+        await page.keyboard.press("Enter").catch(() => {});
+      }
+
+      await new Promise((r) => setTimeout(r, 2500));
+      const nowSend = await readSubmitState();
+      submitted =
+        nowSend.userQueries > beforeSend.userQueries ||
+        (beforeSend.inputLen > 0 && nowSend.inputLen === 0);
+      if (!submitted && clicked) {
+        console.log(
+          `⏳ [VeoAuto-Tab ${index + 1}] Send #${clickRound} chưa ăn (ảnh tham chiếu còn đang upload?) — thử bấm lại...`,
+        );
+      }
+    }
+
+    if (!submitted) {
+      throw new Error(
+        `Không gửi được prompt Veo lên Gemini sau 45s (ảnh tham chiếu upload bị kẹt hoặc nút Gửi bị khóa)`,
       );
     }
+
+    console.log(
+      `📤 [VeoAuto-Tab ${index + 1}] Prompt submitted & verified (sau ${clickRound} lần bấm)!`,
+    );
     isPromptSubmitted = true;
+    }); // End withVeoSetupLock — polling & downloading now run cleanly without blocking other tabs!
 
     // Poll for video generation
     const pollStart = Date.now();
@@ -3899,6 +3951,50 @@ async function runSingleVeoAutomation(
           `⚠️  [VeoAuto-Tab ${index + 1}] Gemini error: ${pageResult.errorText}`,
         );
       }
+
+      // Early exit if Gemini finished responding with plain text only (no video, no spinner, no generating banner) after >= 45s
+      if (elapsed >= 45 && !pageResult.videoReady && !pageResult.hasDownload) {
+        const textOnlyReply: string | null = await page
+          .evaluate(() => {
+            if (document.querySelector("video")) return null;
+            const bodyTxt = (document.body?.innerText || "").toLowerCase();
+            if (
+              bodyTxt.includes("i'm generating your video") ||
+              bodyTxt.includes("when your video is ready") ||
+              bodyTxt.includes("đang tạo video") ||
+              bodyTxt.includes("generating video")
+            ) {
+              return null;
+            }
+            const hasStop = Boolean(
+              document.querySelector(
+                'button[aria-label*="Stop"], button[aria-label*="Dừng phản hồi"], button[aria-label*="Dừng tạo"]',
+              ),
+            );
+            if (hasStop) return null;
+            const respEls = Array.from(
+              document.querySelectorAll(
+                "message-content, .model-response, model-response, .response-container",
+              ),
+            ).filter(
+              (el) =>
+                !el.closest(
+                  "user-query, .user-query, rich-textarea, input-area-v2, .input-area, .file-preview",
+                ),
+            );
+            if (!respEls.length) return null;
+            const txt = (respEls[respEls.length - 1].textContent || "")
+              .trim()
+              .replace(/\s+/g, " ");
+            return txt.length >= 15 ? txt.slice(0, 260) : null;
+          })
+          .catch(() => null);
+        if (textOnlyReply) {
+          throw new Error(
+            `Gemini trả về chữ thay vì tạo video (sau ${elapsed}s): "${textOnlyReply}"`,
+          );
+        }
+      }
     }
 
     if (!found && !capturedVideoUrl) {
@@ -3924,11 +4020,14 @@ async function runSingleVeoAutomation(
     }
 
     console.log(
-      `` +
-        `✅ [VeoAuto-Tab ${index + 1}] Video URL captured: ${capturedVideoUrl.slice(0, 60)}...`,
+      `✅ [VeoAuto-Tab ${index + 1}] Video source captured: ${capturedVideoUrl.slice(0, 80)}...`,
     );
 
-    // Download file
+    // Download file using a resilient 4-tier pipeline:
+    //   Tier 0: Already saved locally by Download button fallback (never pass a local path to goto/axios!)
+    //   Tier 1: In-page authenticated fetch(url, { credentials: "include" }) — works for BOTH blob: and Google https: URLs
+    //   Tier 2: Click Gemini's native Download Video button into tabDownloadDir (waits for .crdownload to finish)
+    //   Tier 3: Authenticated Axios download using CDP Network.getAllCookies (plus googleDownloadAuthPatch)
     const targetFilename = `${productSlug}_part${index + 1}_${pageRunId}.mp4`;
     const targetPath = path.join(
       customOutputDir || DOWNLOADS_DIR,
@@ -3937,92 +4036,210 @@ async function runSingleVeoAutomation(
 
     let downloadedFile: string | null = null;
 
-    if (capturedVideoUrl.startsWith("blob:")) {
+    // Tier 0: Local file already downloaded inside tabDownloadDir
+    if (
+      !/^(?:https?:|blob:)/i.test(capturedVideoUrl) &&
+      fs.existsSync(capturedVideoUrl) &&
+      fs.statSync(capturedVideoUrl).size >= 200_000
+    ) {
+      fs.renameSync(capturedVideoUrl, targetPath);
+      downloadedFile = targetPath;
       console.log(
-        `📦 [VeoAuto-Tab ${index + 1}] Detected blob URL. Downloading via page-context base64 conversion...`,
+        `✅ [VeoAuto-Tab ${index + 1}] Moved already-downloaded video to: ${targetPath}`,
+      );
+    }
+
+    // Tier 1: In-page authenticated fetch (works cleanly for blob: AND authenticated Google video URLs!)
+    if (!downloadedFile && /^(?:blob:|https?:)/i.test(capturedVideoUrl)) {
+      console.log(
+        `📦 [VeoAuto-Tab ${index + 1}] Trying in-page authenticated fetch...`,
       );
       try {
-        const base64Data = await page.evaluate(async (url: string) => {
-          const response = await fetch(url);
-          const blob = await response.blob();
-          return new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-              const result = reader.result as string;
-              const base64 = result.split(",")[1];
-              resolve(base64);
-            };
-            reader.onerror = reject;
-            reader.readAsDataURL(blob);
-          });
-        }, capturedVideoUrl);
-
-        const buffer = Buffer.from(base64Data, "base64");
-        fs.writeFileSync(targetPath, buffer);
-        downloadedFile = targetPath;
-        console.log(
-          `✅ [VeoAuto-Tab ${index + 1}] Blob video downloaded and saved to: ${targetPath}`,
+        const base64Data: string | null = await page.evaluate(
+          async (url: string) => {
+            try {
+              const response = await fetch(url, { credentials: "include" });
+              if (!response.ok) return null;
+              const ct = (response.headers.get("content-type") || "").toLowerCase();
+              if (ct.includes("text/html") || ct.includes("application/json")) return null;
+              const blob = await response.blob();
+              if (!blob || blob.size < 200_000) return null;
+              return await new Promise<string | null>((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                  const res = typeof reader.result === "string" ? reader.result : "";
+                  const comma = res.indexOf(",");
+                  resolve(comma >= 0 ? res.slice(comma + 1) : null);
+                };
+                reader.onerror = () => resolve(null);
+                reader.readAsDataURL(blob);
+              });
+            } catch {
+              return null;
+            }
+          },
+          capturedVideoUrl,
         );
-      } catch (blobErr: any) {
-        console.error(
-          `❌ [VeoAuto-Tab ${index + 1}] Failed to download blob video: ${blobErr.message}`,
+
+        if (base64Data) {
+          const buffer = Buffer.from(base64Data, "base64");
+          if (looksLikeValidMp4Buffer(buffer)) {
+            fs.writeFileSync(targetPath, buffer);
+            downloadedFile = targetPath;
+            console.log(
+              `✅ [VeoAuto-Tab ${index + 1}] Downloaded video via in-page fetch (${(buffer.length / 1024 / 1024).toFixed(2)} MB)`,
+            );
+          }
+        }
+      } catch (fetchErr: any) {
+        console.warn(
+          `⚠️  [VeoAuto-Tab ${index + 1}] In-page fetch skipped: ${fetchErr.message}`,
         );
       }
     }
 
+    // Tier 2: Click Gemini's native Download Video button (waits up to 45s while .crdownload completes)
     if (!downloadedFile) {
-      // Trigger tab-specific CDP download
-      const dlPage = await createBackgroundPage(browser);
-      const dlClient = await dlPage.createCDPSession();
-      await dlClient
-        .send("Browser.setDownloadBehavior", {
-          behavior: "allow",
-          downloadPath: toHostPath(tabDownloadDir!),
-        })
-        .catch(() => {});
+      try {
+        const dlClient = await page.createCDPSession();
+        await dlClient
+          .send("Browser.setDownloadBehavior", {
+            behavior: "allow",
+            downloadPath: toHostPath(tabDownloadDir!),
+          })
+          .catch(() => {});
+        await dlClient.detach().catch(() => {});
 
-      await dlPage
-        .goto(capturedVideoUrl, {
-          waitUntil: "domcontentloaded",
-          timeout: 30_000,
-        })
-        .catch(() => {});
+        const clickedNativeDl = downloadButtonClicked
+          ? true
+          : await page.evaluate(() => {
+              const allButtons = Array.from(
+                document.querySelectorAll(
+                  "button, a, [data-mat-icon-name='download']",
+                ),
+              );
+              const buttons = allButtons.filter((el) => {
+                const aria = (el.getAttribute("aria-label") || "").toLowerCase();
+                const title = (el.getAttribute("title") || "").toLowerCase();
+                const text = (el.textContent || "").toLowerCase();
+                if (
+                  aria.includes("tải lên") ||
+                  aria.includes("upload") ||
+                  text.includes("tải lên")
+                )
+                  return false;
+                return (
+                  aria.includes("tải video") ||
+                  aria.includes("tải xuống") ||
+                  aria.includes("tải về") ||
+                  aria.includes("download video") ||
+                  aria.includes("download") ||
+                  title.includes("tải xuống") ||
+                  title.includes("download") ||
+                  text.includes("tải video") ||
+                  text.includes("tải xuống") ||
+                  text.includes("tải về") ||
+                  el.hasAttribute("download") ||
+                  !!el.querySelector('[data-mat-icon-name="download"]')
+                );
+              });
+              if (buttons.length > 0) {
+                (buttons[buttons.length - 1] as HTMLElement).click();
+                return true;
+              }
+              return false;
+            });
 
-      // Wait for file in isolated folder
-      for (let k = 0; k < 30; k++) {
-        await new Promise((r) => setTimeout(r, 1000));
-        const files = fs
-          .readdirSync(tabDownloadDir!)
-          .filter(
-            (f) =>
-              (f.endsWith(".mp4") || f.endsWith(".webm")) &&
-              !f.endsWith(".crdownload"),
+        if (clickedNativeDl) {
+          console.log(
+            `⬇️  [VeoAuto-Tab ${index + 1}] Waiting for native Gemini Download button file...`,
           );
-        if (files.length > 0) {
-          const newest = files.sort((a, b) => {
-            const sa = fs.statSync(path.join(tabDownloadDir!, a));
-            const sb = fs.statSync(path.join(tabDownloadDir!, b));
-            return sb.mtimeMs - sa.mtimeMs;
-          })[0];
-          downloadedFile = path.join(tabDownloadDir!, newest);
-          break;
+          for (let k = 0; k < 45; k++) {
+            await new Promise((r) => setTimeout(r, 1000));
+            const allInDir = fs.readdirSync(tabDownloadDir!);
+            const hasPending = allInDir.some((f) => f.endsWith(".crdownload"));
+            const readyFiles = allInDir.filter(
+              (f) =>
+                (f.endsWith(".mp4") || f.endsWith(".webm")) &&
+                !f.endsWith(".crdownload"),
+            );
+            if (readyFiles.length > 0 && !hasPending) {
+              const newest = readyFiles.sort((a, b) => {
+                const sa = fs.statSync(path.join(tabDownloadDir!, a));
+                const sb = fs.statSync(path.join(tabDownloadDir!, b));
+                return sb.mtimeMs - sa.mtimeMs;
+              })[0];
+              const full = path.join(tabDownloadDir!, newest);
+              if (fs.statSync(full).size >= 200_000) {
+                fs.renameSync(full, targetPath);
+                downloadedFile = targetPath;
+                console.log(
+                  `✅ [VeoAuto-Tab ${index + 1}] Native Gemini download saved to: ${targetPath}`,
+                );
+                break;
+              }
+            }
+            if (k >= 12 && !hasPending && readyFiles.length === 0) break;
+          }
         }
-      }
-      await dlPage.close().catch(() => {});
-
-      if (!downloadedFile) {
+      } catch (nativeErr: any) {
         console.warn(
-          `⚠️  [VeoAuto-Tab ${index + 1}] CDP download failed. Trying Axios download...`,
+          `⚠️  [VeoAuto-Tab ${index + 1}] Native download button fallback failed: ${nativeErr.message}`,
         );
-        await downloadFile(capturedVideoUrl, targetPath);
-        downloadedFile = targetPath;
-      } else {
-        // Move downloaded file to targetPath
-        fs.renameSync(downloadedFile, targetPath);
-        downloadedFile = targetPath;
-        console.log(
-          `✅ [VeoAuto-Tab ${index + 1}] Video downloaded & renamed to: ${targetPath}`,
+      }
+    }
+
+    // Tier 3: Authenticated Axios download with live CDP cookies from this Gemini tab
+    if (!downloadedFile && /^https?:\/\//i.test(capturedVideoUrl)) {
+      console.warn(
+        `⚠️  [VeoAuto-Tab ${index + 1}] Falling back to authenticated Axios download...`,
+      );
+      try {
+        let cookieHeader = "";
+        try {
+          const cdp = await page.createCDPSession();
+          const { cookies } = (await cdp.send("Network.getAllCookies")) as {
+            cookies?: any[];
+          };
+          await cdp.detach().catch(() => {});
+          const host = new URL(capturedVideoUrl).hostname.toLowerCase();
+          cookieHeader = (cookies || [])
+            .filter((c: any) => {
+              const d = String(c.domain || "").replace(/^\./, "").toLowerCase();
+              return d && (host === d || host.endsWith(`.${d}`));
+            })
+            .map((c: any) => `${c.name}=${c.value}`)
+            .join("; ");
+        } catch {}
+
+        const resp = await axios.get(capturedVideoUrl, {
+          responseType: "arraybuffer",
+          timeout: 180_000,
+          headers: {
+            Accept: "video/mp4,video/*;q=0.9,*/*;q=0.5",
+            Referer: "https://gemini.google.com/",
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+          },
+        });
+        const buf = Buffer.from(resp.data);
+        const ct = String(resp.headers?.["content-type"] || "").toLowerCase();
+        if (!ct.includes("text/html") && looksLikeValidMp4Buffer(buf)) {
+          fs.writeFileSync(targetPath, buf);
+          downloadedFile = targetPath;
+          console.log(
+            `✅ [VeoAuto-Tab ${index + 1}] Downloaded video via authenticated Axios (${(buf.length / 1024 / 1024).toFixed(2)} MB)`,
+          );
+        }
+      } catch (axErr: any) {
+        console.warn(
+          `⚠️  [VeoAuto-Tab ${index + 1}] Authenticated Axios failed (${axErr.message}), trying plain downloadFile...`,
         );
+        await downloadFile(capturedVideoUrl, targetPath).catch(() => {});
+        if (fs.existsSync(targetPath) && fs.statSync(targetPath).size >= 200_000) {
+          downloadedFile = targetPath;
+        }
       }
     }
 
@@ -4033,15 +4250,31 @@ async function runSingleVeoAutomation(
       }
     } catch {}
 
-    // Strict validation: Video file MUST exist and be larger than 300KB (valid MP4)
-    if (
-      !downloadedFile ||
-      !fs.existsSync(targetPath) ||
-      fs.statSync(targetPath).size < 300_000
-    ) {
-      const size = fs.existsSync(targetPath) ? fs.statSync(targetPath).size : 0;
+    // Strict validation: Video file MUST exist, be >= 200KB, and NOT be an HTML login/error page
+    const finalSize = fs.existsSync(targetPath) ? fs.statSync(targetPath).size : 0;
+    const isValidSaved =
+      Boolean(downloadedFile) &&
+      finalSize >= 200_000 &&
+      (() => {
+        try {
+          const fd = fs.openSync(targetPath, "r");
+          const head = Buffer.alloc(64);
+          fs.readSync(fd, head, 0, 64, 0);
+          fs.closeSync(fd);
+          const s = head.toString("latin1").toLowerCase();
+          return !s.includes("<!doctype") && !s.includes("<html");
+        } catch {
+          return false;
+        }
+      })();
+    if (!isValidSaved) {
+      if (fs.existsSync(targetPath)) {
+        try {
+          fs.unlinkSync(targetPath);
+        } catch {}
+      }
       throw new Error(
-        `File video Part ${index + 1} không hợp lệ hoặc chưa tải xong (${size} bytes). Gemini chưa hoàn tất render video!`,
+        `File video Part ${index + 1} không hợp lệ hoặc chưa tải xong (${finalSize} bytes). Gemini chưa hoàn tất render hoặc phiên tải bị chặn!`,
       );
     }
 
@@ -4066,6 +4299,20 @@ async function runSingleVeoAutomation(
   } catch (err: any) {
     const durationMs = Date.now() - startTime;
     console.error(`❌ [VeoAuto-Tab ${index + 1}] Error: ${err.message}`);
+
+    // Save a final diagnostic screenshot on failure so errors are always inspectable
+    if (page) {
+      try {
+        const ssDir = path.resolve(__dirname, "../data/debug");
+        if (!fs.existsSync(ssDir)) fs.mkdirSync(ssDir, { recursive: true });
+        await page
+          .screenshot({
+            path: path.join(ssDir, `veo_tab${index + 1}_error.png`),
+            fullPage: false,
+          })
+          .catch(() => {});
+      } catch {}
+    }
 
     // Clean up temporary tab download directory on error
     try {
@@ -4139,7 +4386,7 @@ export async function generateSingleVeoSegment(
   const refMode = options?.refImagesMode || "all";
   const isFlow = options?.renderMode === "google_flow";
 
-  // 1. Resolve scene image of the current step (nếu không phải mode 'none')
+  // 1. Resolve scene image of the current step (normalize /downloads/... web URLs & ?t= cache busters)
   let currentSceneImage: string | null = null;
   if (refMode !== "none") {
     const directScenePng = path.join(
@@ -4153,10 +4400,18 @@ export async function generateSingleVeoSegment(
       `scene_${sceneIndex + 1}.jpg`,
     );
 
-    if (sceneImagePath && fs.existsSync(sceneImagePath)) {
-      currentSceneImage = path.resolve(sceneImagePath);
+    let normalizedScenePath = sceneImagePath ? sceneImagePath.split("?")[0].trim() : "";
+    if (normalizedScenePath.startsWith("/downloads/")) {
+      normalizedScenePath = path.resolve(
+        DOWNLOADS_DIR,
+        normalizedScenePath.replace(/^\/downloads\//, ""),
+      );
+    }
+
+    if (normalizedScenePath && fs.existsSync(normalizedScenePath)) {
+      currentSceneImage = path.resolve(normalizedScenePath);
       console.log(
-        `📸 [VeoAuto-Single] Using specified scene keyframe for Part ${sceneIndex + 1}: ${path.basename(sceneImagePath)}`,
+        `📸 [VeoAuto-Single] Using specified scene keyframe for Part ${sceneIndex + 1}: ${path.basename(currentSceneImage)}`,
       );
     } else if (fs.existsSync(directScenePng)) {
       currentSceneImage = directScenePng;

@@ -25,15 +25,22 @@ function isGoogleProtectedDownload(rawUrl: unknown): rawUrl is string {
   try {
     const url = new URL(rawUrl);
     const host = url.hostname.toLowerCase();
-    const isGoogleUserContent =
+    const isGoogleMediaHost =
       host === "contribution.usercontent.google.com" ||
       host.endsWith(".usercontent.google.com") ||
-      host.endsWith(".googleusercontent.com");
+      host.endsWith(".googleusercontent.com") ||
+      host.endsWith(".aiusercontent.google.com") ||
+      host === "aiusercontent.google.com" ||
+      host.endsWith(".googlevideo.com");
 
-    return isGoogleUserContent && (
+    return isGoogleMediaHost && (
       url.pathname.includes("download") ||
       url.pathname.includes("videoplayback") ||
-      url.searchParams.has("filename")
+      url.pathname.includes("video") ||
+      url.pathname.includes("/gg/") ||
+      url.pathname.includes("/rd-gg-dl/") ||
+      url.searchParams.has("filename") ||
+      host.endsWith(".googlevideo.com")
     );
   } catch {
     return false;
