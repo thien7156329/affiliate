@@ -20,11 +20,14 @@ export const SETS = [
   "hospital",
   "cafe", // tea stall, eatery, shop
   "office", // office, classroom
+  "village_hall", // nhà văn hóa thôn / phòng họp xã có phông đỏ sao vàng & bàn họp
   "vehicle_cab", // seen from inside, through the windscreen
   // outdoors
   "house_front", // country house with a yard
   "rural_red_yard", // sân trước ngôi nhà làng quê Việt Nam lót gạch men đỏ bóng, mái ngói, hàng hiên, hàng cau & giàn hoa giấy
   "rural_mud_yard", // sân đất nện trước ngôi nhà tranh vách đất làng quê xưa có cây rơm, rào tre, cửa chống nạng & lu nước
+  "school_yard", // sân trường làng quê Bắc Bộ: dãy lớp tường vàng mái ngói đỏ, cột cờ, cây bàng
+  "longan_crossroads", // ngã tư đường đê bê tông cạnh ruộng lúa với cây nhãn cổ thụ 50 năm tuổi không quả đứng sừng sững
   "back_yard",
   "city_street", // town houses and an iron gate
   "village_road",
@@ -53,7 +56,7 @@ export const SETS = [
 export type SetKind = (typeof SETS)[number];
 
 export const INDOOR_SETS: ReadonlySet<SetKind> = new Set<SetKind>([
-  "main_room", "old_room", "rural_tiled_house", "rural_mud_interior", "altar_room", "rustic_altar", "ancient_altar", "bedroom", "kitchen", "hallway", "stairs", "cellar", "hospital", "cafe", "office", "vehicle_cab", "stilt_interior", "highland_interior",
+  "main_room", "old_room", "rural_tiled_house", "rural_mud_interior", "altar_room", "rustic_altar", "ancient_altar", "bedroom", "kitchen", "hallway", "stairs", "cellar", "hospital", "cafe", "office", "village_hall", "vehicle_cab", "stilt_interior", "highland_interior",
 ]);
 
 /** Close-up of one thing, shown instead of the set (a line about an object, nobody on stage). */

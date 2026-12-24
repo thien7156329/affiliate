@@ -1,7 +1,7 @@
 import React from "react";
 import {AiBackdrop, type AiBackdropItem} from "./AiBackdrop";
 import {DrawnScene} from "./scenery/DrawnScene";
-import type {DrawnSpec} from "./scenery/types";
+import {INDOOR_SETS, type DrawnSpec} from "./scenery/types";
 import {blendKeys, groundKey, LOW_END_MOTIONS, LOW_START_MOTIONS, rigFromMotion, sampleMotion, standKey} from "./motion";
 import {MOTIONS} from "./motionLibrary";
 import {useCurrentFrame, useVideoConfig} from "remotion";
@@ -4212,11 +4212,33 @@ export const StickmanStage: React.FC<{
     (activeAct?.mode === "crowd" ||
       /(cả dãy|đám đông|xếp hàng|tấp nập|nhiều khách|mọi người xung quanh)/i.test(sentenceContext));
 
-  // story mode: per-line crowd override beats act-level crowd; never let regex heuristics spawn random crowds in story mode
+  // story mode: per-line crowd override beats act-level crowd; for storyboard-driven acts, NEVER let act.crowd leak onto
+  // non-crowd lines (fixes random lifeless villagers standing on both edges of indoor living rooms / bedrooms / solo shots!).
+  const activeBackdropSetEarly = [...(backdrops ?? [])].reverse().find((b) => b.line <= Math.max(0, voice.lines.indexOf(sceneLines[sceneLineIdx])))?.scene?.set;
+  const isIndoorBackdropEarly = Boolean(activeBackdropSetEarly && INDOOR_SETS.has(activeBackdropSetEarly));
+  const isPrivateIndoorSet = Boolean(
+    activeBackdropSetEarly &&
+      isIndoorBackdropEarly &&
+      activeBackdropSetEarly !== "village_hall" &&
+      activeBackdropSetEarly !== "cafe" &&
+      activeBackdropSetEarly !== "altar_room" &&
+      activeBackdropSetEarly !== "rustic_altar" &&
+      activeBackdropSetEarly !== "ancient_altar",
+  );
+  const allCastHiddenNow = Boolean(
+    minimalUi &&
+      lineBeat?.left?.hidden &&
+      (isSolo || !lineBeat?.right || lineBeat?.right?.hidden) &&
+      (!lineBeat?.third || lineBeat?.third?.hidden),
+  );
   const rawCrowdKind: CrowdKind | undefined = minimalUi
     ? lineBeat?.crowd === "none"
       ? undefined
-      : (lineBeat?.crowd ?? activeAct?.crowd)
+      : lineBeat?.crowd
+        ? lineBeat.crowd
+        : (activeAct as any)?.fromStoryboard || isPrivateIndoorSet || allCastHiddenNow
+          ? undefined
+          : activeAct?.crowd
     : activeAct?.crowd;
   // Render-time crowd age-group safety guard: even on already-generated scripts, a crowd of young friends / students /
   // youths NEVER shows grey-haired elders, and a crowd of elders/kids NEVER mixes in mismatched ages!
@@ -6654,6 +6676,7 @@ export const StickmanStage: React.FC<{
               ageGroup={crowdAgeGroup}
               era={activeBackdropScene?.era ?? (minimalUi ? "cu" : "nay")}
               highland={isHighlandBackdropNow}
+              indoor={Boolean(activeBackdropScene && INDOOR_SETS.has(activeBackdropScene.set))}
               count={(lineBeat as any)?.crowdCount ?? activeAct?.crowdCount ?? (minimalUi ? 6 : 12)}
               width={lw}
               floorY={floorY - 6}
@@ -6669,17 +6692,21 @@ export const StickmanStage: React.FC<{
           )}
           {(() => {
             const isChairPose = (p?: StickPose) => p === "sit" || p === "sit_eat" || p === "sit_type";
+            const setNow = activeBackdropScene?.set;
+            const allowsTeaTable =
+              !setNow ||
+              ["main_room", "old_room", "rural_tiled_house", "rural_mud_interior", "cafe", "house_front", "rural_red_yard", "rural_mud_yard", "stilt_interior", "highland_interior"].includes(setNow);
             const leftVisNow = !leftInBed && !lineBeat?.left?.hidden;
             const rightVisNow = !rightInBed && showRightInStory && !lineBeat?.right?.hidden;
             const thirdVisNow = showThirdInStory && !lineBeat?.third?.hidden;
             const leftSit = leftVisNow && isChairPose(activeLeftPose);
             const rightSit = rightVisNow && isChairPose(activeRightPose);
             const thirdSit = thirdVisNow && isChairPose(finalThirdPose);
+            const someoneHoldsThermos = wideLeftProp === "thermos" || wideRightProp === "thermos" || thirdProp === "thermos";
             if (setPieceNow) {
-              return <SetPiece kind={setPieceNow} x={(wideLeftX + wideRightX) / 2} y={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} />;
+              return <SetPiece kind={setPieceNow} x={(wideLeftX + wideRightX) / 2} y={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} hideThermos={someoneHoldsThermos} />;
             }
-            // Whenever ANY character sits on a chair in story mode, ALWAYS place a grounded wooden tea table in front of them (never floating on an empty chair!)
-            if (minimalUi && (leftSit || rightSit || thirdSit)) {
+            if (minimalUi && allowsTeaTable && (leftSit || rightSit || thirdSit)) {
               const tableX =
                 leftSit && rightSit
                   ? (wideLeftX + wideRightX) / 2
@@ -6692,7 +6719,7 @@ export const StickmanStage: React.FC<{
                         ? (wideLeftX + wideRightX) / 2
                         : wideRightX + (rightFaceFlip ? -205 : 205)
                       : wideThirdX + (lineBeat?.third?.face === "left" ? -195 : 195);
-              return <SetPiece kind="tea_table" x={Math.max(220, Math.min(lw - 220, tableX))} y={floorY - 6} scale={1.75} frame={f} />;
+              return <SetPiece kind="tea_table" x={Math.max(220, Math.min(lw - 220, tableX))} y={floorY - 6} scale={1.75} frame={f} hideThermos={someoneHoldsThermos} />;
             }
             return null;
           })()}

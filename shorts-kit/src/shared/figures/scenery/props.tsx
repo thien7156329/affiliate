@@ -336,7 +336,7 @@ export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, ui
         </g>
       );
     case "altar":
-      return spec.set === "altar_room" || spec.set === "rustic_altar" || spec.set === "ancient_altar" || spec.set === "funeral_tent" ? null : <g transform={`translate(${left ? 90 : 1400} 0)`}><Altar x={0} w={420} frame={frame} uid={`${uid}pa`} /></g>;
+      return !indoor || spec.set === "altar_room" || spec.set === "rustic_altar" || spec.set === "ancient_altar" || spec.set === "funeral_tent" ? null : <g transform={`translate(${left ? 90 : 1400} 0)`}><Altar x={0} w={420} frame={frame} uid={`${uid}pa`} /></g>;
     case "boat":
       return (
         <g transform={`translate(${left ? 520 : 1390} ${706 + Math.sin(frame / 24) * 5})`}>

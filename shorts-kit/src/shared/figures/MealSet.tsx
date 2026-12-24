@@ -42,7 +42,7 @@ export type SetPieceKind = "meal_floor" | "meal_table" | "tea_floor" | "tea_tabl
 export const SET_PIECES: SetPieceKind[] = ["meal_floor", "meal_table", "tea_floor", "tea_table", "altar"];
 
 /** Ready-made foreground props placed between the cast on the floor line, calibrated 1:1 to standing/seated Stickman. */
-export const SetPiece: React.FC<{kind: SetPieceKind; x: number; y: number; scale: number; frame?: number}> = ({kind, x, y, scale, frame = 0}) => {
+export const SetPiece: React.FC<{kind: SetPieceKind; x: number; y: number; scale: number; frame?: number; hideThermos?: boolean}> = ({kind, x, y, scale, frame = 0, hideThermos = false}) => {
   if (kind === "meal_floor" || kind === "meal_table") return <MealSet kind={kind === "meal_floor" ? "floor" : "table"} x={x} y={y} scale={scale} />;
   return (
     <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale})`} strokeLinecap="round" strokeLinejoin="round">
@@ -55,8 +55,21 @@ export const SetPiece: React.FC<{kind: SetPieceKind; x: number; y: number; scale
           <rect x={-64} y={-24} width={128} height={8} rx={2} fill="#4E2F1B" stroke={OUT} strokeWidth={2.2} />
           <rect x={-82} y={-76} width={164} height={15} rx={5} fill="#8B5A2B" stroke={OUT} strokeWidth={3} />
           <path d="M -70 -68 H 70" stroke="#6B4226" strokeWidth={2} />
+          {/* Iconic Vietnamese Rạng Đông red vacuum thermos (Phích nước Rạng Đông) on left side of tea table */}
+          {!hideThermos && (
+            <g transform="translate(-67 -76)">
+              <rect x={-9} y={-32} width={18} height={32} rx={3} fill="#B83228" stroke={OUT} strokeWidth={2.2} />
+              <rect x={-8} y={-22} width={16} height={8} fill="#E6BE5A" opacity={0.9} />
+              <circle cx={0} cy={-18} r={2} fill="#C94532" />
+              <path d="M -8 -32 L -6 -36 H 6 L 8 -32 Z" fill="#D4C7AE" stroke={OUT} strokeWidth={1.8} />
+              <rect x={-6.5} y={-43} width={13} height={7} rx={2} fill="#EFE7D5" stroke={OUT} strokeWidth={2} />
+              <path d="M 9 -29 C 16 -26 16 -10 9 -8" fill="none" stroke={OUT} strokeWidth={3.6} />
+              <path d="M 9 -29 C 16 -26 16 -10 9 -8" fill="none" stroke="#EDE4D0" strokeWidth={1.8} />
+              <rect x={-9} y={-4} width={18} height={4} rx={1.5} fill="#E8DEC8" stroke={OUT} strokeWidth={1.8} />
+            </g>
+          )}
           {/* Lacquered wooden tray */}
-          <path d="M -52 -84 H 52 L 46 -76 H -46 Z" fill="#63301A" stroke={OUT} strokeWidth={2.4} />
+          <path d="M -44 -84 H 56 L 50 -76 H -38 Z" fill="#63301A" stroke={OUT} strokeWidth={2.4} />
           {/* Clay Bát Tràng teapot (Ấm trà đất nung) */}
           <path d="M -20 -84 C -26 -96 -22 -110 -6 -111 C 10 -110 14 -96 8 -84 Z" fill="#9A4E33" stroke={OUT} strokeWidth={2.6} />
           <path d="M -14 -102 Q -6 -106 2 -102" fill="none" stroke="#C77958" strokeWidth={2} opacity={0.75} />
@@ -80,9 +93,18 @@ export const SetPiece: React.FC<{kind: SetPieceKind; x: number; y: number; scale
         </>
       ) : kind === "tea_floor" ? (
         <>
-          {/* Woven sedge mat (Chiếu cói) + low tea tray with clay teapot & cups */}
+          {/* Woven sedge mat (Chiếu cói) + low tea tray with clay teapot, Rạng Đông thermos & cups */}
           <path d="M -130 6 L -104 -12 L 104 -12 L 130 6 Z" fill="#D9B77A" stroke={OUT} strokeWidth={2.8} />
           <path d="M -112 -2 H 112" stroke="#B8935A" strokeWidth={2} />
+          {/* Rạng Đông vacuum thermos standing on the mat beside the tray */}
+          <g transform="translate(-78 -10)">
+            <rect x={-9} y={-32} width={18} height={32} rx={3} fill="#B83228" stroke={OUT} strokeWidth={2.2} />
+            <rect x={-8} y={-22} width={16} height={8} fill="#E6BE5A" opacity={0.9} />
+            <rect x={-6.5} y={-42} width={13} height={9} rx={2} fill="#EFE7D5" stroke={OUT} strokeWidth={2} />
+            <path d="M 9 -28 C 16 -25 16 -10 9 -8" fill="none" stroke={OUT} strokeWidth={3.6} />
+            <path d="M 9 -28 C 16 -25 16 -10 9 -8" fill="none" stroke="#EDE4D0" strokeWidth={1.8} />
+            <rect x={-9} y={-4} width={18} height={4} rx={1.5} fill="#E8DEC8" stroke={OUT} strokeWidth={1.8} />
+          </g>
           <path d="M -56 -24 H 56 L 50 -14 H -50 Z" fill="#6B341C" stroke={OUT} strokeWidth={2.6} />
           {/* Teapot */}
           <path d="M -24 -24 C -30 -38 -25 -52 -9 -53 C 7 -52 12 -38 6 -24 Z" fill="#547999" stroke={OUT} strokeWidth={2.6} />

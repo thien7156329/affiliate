@@ -4184,6 +4184,374 @@ const RuralMudInterior: SetFC = ({spec, frame, uid}) => {
   );
 };
 
+/**
+ * Northern Vietnamese commune village meeting hall (Nhà văn hóa thôn):
+ * ochre limewash wall, glazed wainscot, crimson conference banner with gold star,
+ * green-cloth chairman's table with Rạng Đông thermos & ceramic teapot, wooden benches,
+ * spinning ceiling fan, and barred windows overlooking green village trees.
+ */
+const VillageHall: SetFC = ({spec, frame, uid}) => {
+  const night = spec.time === "night";
+  const dusk = spec.time === "dusk";
+  const lit = lampOn(spec);
+  const wall = night ? "#7a6f56" : dusk ? "#b59d76" : "#dfd3b2";
+  const wainscot = night ? "#35494a" : dusk ? "#4c6a6a" : "#567d7b";
+  const floor = night ? "#47403a" : "#7c7268";
+  const wood = "#5e3b24";
+  const woodHi = "#7c5032";
+  const fanRot = (frame * 7) % 360;
+  return (
+    <g>
+      <Room wall={wall} low={wainscot} floor={floor} tiles />
+      {/* Flanking tall barred wooden windows looking onto village foliage */}
+      <Window x={120} y={180} w={250} h={320} time={spec.time} frame={frame} bars />
+      <Window x={1550} y={180} w={250} h={320} time={spec.time} frame={frame} bars />
+      {/* Classic crimson velvet conference backdrop curtain (Phông nhung đỏ Nhà văn hóa thôn) */}
+      <Box x={450} y={96} w={1020} h={430} fill="#7e1e1a" r={4} sw={4} />
+      {[510, 610, 710, 810, 910, 1010, 1110, 1210, 1310, 1410].map((fx) => (
+        <line key={fx} x1={fx} y1={102} x2={fx} y2={520} stroke="#5d1310" strokeWidth={3} opacity={0.45} />
+      ))}
+      <Box x={442} y={88} w={1036} h={22} fill="#5a341d" r={3} />
+      {/* Gold star & slogan banner */}
+      <polygon
+        points="610,164 622,198 658,198 629,219 640,253 610,232 580,253 591,219 562,198 598,198"
+        fill="#f2c94c"
+        stroke={LINE}
+        strokeWidth={2.5}
+      />
+      <text x={1015} y={208} textAnchor="middle" fontSize={36} fontWeight={900} fill="#f8dfa0" fontFamily="Be Vietnam Pro, sans-serif">
+        NHÀ VĂN HÓA THÔN
+      </text>
+      <text x={1015} y={258} textAnchor="middle" fontSize={26} fontWeight={700} fill="#f4d07c" fontFamily="Be Vietnam Pro, sans-serif" opacity={0.9}>
+        HỘI NGHỊ NHÂN DÂN
+      </text>
+      <line x1={715} y1={284} x2={1315} y2={284} stroke="#e2bd62" strokeWidth={3} opacity={0.75} />
+      {/* Chairman's meeting table draped in classic green baize cloth with Rạng Đông thermos & tea set */}
+      <g transform={`translate(960 ${BASE})`}>
+        <Box x={-320} y={-154} w={640} h={154} fill="#256649" r={4} />
+        <Box x={-326} y={-166} w={652} h={22} fill="#2e7a58" r={4} />
+        <line x1={-312} y1={-144} x2={312} y2={-144} stroke="#1a4a35" strokeWidth={3} />
+        {/* Rạng Đông red vacuum thermos + ceramic teapot & cups */}
+        <Box x={-230} y={-230} w={28} h={64} fill="#b83228" r={5} sw={3} />
+        <rect x={-228} y={-212} width={24} height={14} fill="#e5c060" opacity={0.85} />
+        <Box x={-226} y={-244} w={20} h={14} fill="#efe9da" r={3} sw={2.5} />
+        <ellipse cx={-166} cy={-180} rx={20} ry={14} fill="#ebe6d8" stroke={LINE} strokeWidth={2.8} />
+        <Box x={-130} y={-180} w={14} h={14} fill="#f4f0e4" r={2} sw={2} />
+        <Box x={-110} y={-180} w={14} h={14} fill="#f4f0e4" r={2} sw={2} />
+        {/* Stack of commune meeting folders & vase of flowers */}
+        <Box x={135} y={-180} w={92} h={14} fill="#d6c69e" r={2} sw={2.2} />
+        <Box x={145} y={-194} w={78} h={14} fill="#b85a44" r={2} sw={2.2} />
+      </g>
+      {/* Long wooden villager benches on left and right edges */}
+      {[120, 1460].map((bx) => (
+        <g key={bx}>
+          <Box x={bx} y={BASE - 106} w={340} h={22} fill={woodHi} r={4} />
+          <Box x={bx + 24} y={BASE - 84} w={24} h={84} fill={wood} />
+          <Box x={bx + 292} y={BASE - 84} w={24} h={84} fill={wood} />
+        </g>
+      ))}
+      {/* Spinning ceiling fan + hanging hall lamp */}
+      <g transform="translate(960 56)">
+        <line x1={0} y1={-56} x2={0} y2={0} stroke={LINE} strokeWidth={8} />
+        <ellipse cx={0} cy={6} rx={Math.max(18, Math.abs(Math.cos((fanRot * Math.PI) / 180)) * 180)} ry={10} fill="#467a78" stroke={LINE} strokeWidth={3} />
+        <ellipse cx={0} cy={6} rx={24} ry={12} fill="#365c5b" stroke={LINE} strokeWidth={3} />
+      </g>
+      <Clock x={370} y={136} r={34} frame={frame} />
+      <HangLamp x={520} y={48} frame={frame} id={`${uid}vhl1`} on={lit} />
+      <HangLamp x={1400} y={48} frame={frame} id={`${uid}vhl2`} on={lit} />
+    </g>
+  );
+};
+
+/**
+ * Northern Vietnamese countryside middle school yard (Sân trường THCS làng quê):
+ * yellow-plastered tiled classroom block, brick courtyard, flagpole with Vietnamese flag,
+ * lush bàng/phượng shade tree, and stone benches.
+ */
+const BambooCluster: React.FC<{x: number; y: number; s?: number; frame: number; color?: string}> = ({x, y, s = 1, frame, color = "#3a7038"}) => {
+  const sw = Math.sin(frame / 30 + x) * 5;
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      {[-34, -12, 12, 34].map((dx, i) => (
+        <g key={dx}>
+          <path d={`M ${dx} 0 Q ${dx + sw * 0.5} -95 ${dx + sw + (i - 1.5) * 8} -185`} fill="none" stroke={color} strokeWidth={7} strokeLinecap="round" />
+          <ellipse cx={dx + sw + (i - 1.5) * 10} cy={-172 - (i % 2) * 18} rx={36} ry={18} fill={color} stroke={LINE} strokeWidth={2.5} />
+        </g>
+      ))}
+    </g>
+  );
+};
+
+const GrassPatch: React.FC<{x: number; y: number; s?: number; color?: string}> = ({x, y, s = 1, color = "#4e8037"}) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} stroke={color} strokeWidth={4} strokeLinecap="round" fill="none">
+    <path d="M -14 0 Q -20 -16 -28 -24 M -4 0 Q -6 -20 -10 -30 M 6 0 Q 8 -18 14 -28 M 14 0 Q 22 -14 28 -20" />
+  </g>
+);
+
+const SchoolYard: SetFC = ({spec, frame, uid}) => {
+  const night = spec.time === "night";
+  const dusk = spec.time === "dusk";
+  const wall = night ? "#665f44" : dusk ? "#c9a566" : "#ebd07a";
+  const roof = night ? "#3a2220" : dusk ? "#7c3224" : "#a83c2a";
+  const trim = night ? "#4a4435" : "#8b5c34";
+  const yard = night ? "#3f3a36" : dusk ? "#8b7262" : "#b89f88";
+  const winC = night ? "#1b2438" : "#9dc2d4";
+  const wave = Math.sin(frame / 10) * 8;
+  return (
+    <g>
+      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}sy`} />
+      <Hills y={580} color={night ? "#152336" : "#6c9966"} seed={spec.seed} k="syh" />
+      <Ground y={640} fill={night ? "#1e3226" : "#6b8f48"} />
+      {/* Background village trees & bamboo behind school */}
+      <BambooCluster x={120} y={660} s={0.95} frame={frame} color={night ? "#143025" : "#44783e"} />
+      <Tree x={1780} y={685} s={1.15} frame={frame} leaf={night ? "#183329" : "#3f7a3c"} />
+      {/* Yellow tiled-roof school classroom building */}
+      <g transform="translate(260 0)">
+        <Box x={0} y={356} w={1180} h={340} fill={wall} />
+        <Path d="M -38 362 L 42 238 H 1138 L 1218 362 Z" fill={roof} />
+        {/* Front hallway arcade + sign */}
+        <Box x={0} y={664} w={1180} h={34} fill="#8a7f74" />
+        {[18, 290, 562, 834, 1132].map((cx) => (
+          <Box key={cx} x={cx} y={362} w={28} h={304} fill={night ? "#5c5540" : "#dcc270"} />
+        ))}
+        {/* Classroom windows & double green wooden doors */}
+        {[90, 632, 912].map((wx) => (
+          <g key={wx}>
+            <Box x={wx} y={420} w={144} h={132} fill={winC} />
+            <line x1={wx + 72} y1={420} x2={wx + 72} y2={552} stroke={trim} strokeWidth={5} />
+            <line x1={wx} y1={486} x2={wx + 144} y2={486} stroke={trim} strokeWidth={5} />
+          </g>
+        ))}
+        <Box x={368} y={426} w={128} h={238} fill="#2e6b4f" />
+        <line x1={432} y1={426} x2={432} y2={664} stroke={LINE} strokeWidth={4} />
+        {/* School nameplate */}
+        <Box x={360} y={294} w={460} h={52} fill="#1f5c3e" stroke="#f0d98c" sw={3} r={4} />
+        <text x={590} y={329} textAnchor="middle" fontSize={26} fontWeight={900} fill="#f9e6a0" fontFamily="Be Vietnam Pro, sans-serif">
+          TRƯỜNG THCS XÃ
+        </text>
+      </g>
+      {/* Brick-paved school courtyard */}
+      <rect x={-60} y={696} width={2040} height={420} fill={yard} />
+      <line x1={-60} y1={696} x2={1980} y2={696} stroke={LINE} strokeWidth={4} />
+      {[756, 822, 896, 978].map((gy) => (
+        <line key={gy} x1={-60} y1={gy} x2={1980} y2={gy} stroke={LINE} strokeWidth={2} opacity={0.18} />
+      ))}
+      {/* Flagpole with fluttering red flag & gold star */}
+      <g transform="translate(1545 724)">
+        <Box x={-36} y={-28} w={72} h={30} fill="#b8b2a6" />
+        <Box x={-22} y={-50} w={44} h={24} fill="#ccc6ba" />
+        <line x1={0} y1={-50} x2={0} y2={-470} stroke="#e6e2d8" strokeWidth={10} />
+        <line x1={0} y1={-50} x2={0} y2={-470} stroke={LINE} strokeWidth={2.5} />
+        <path
+          d={`M 4 -462 Q 52 ${-472 + wave} 104 ${-458 - wave * 0.6} V ${-392 - wave * 0.6} Q 52 ${-406 + wave} 4 -396 Z`}
+          fill="#c82824"
+          stroke={LINE}
+          strokeWidth={3}
+        />
+        <polygon points="54,-444 59,-430 74,-430 62,-421 67,-407 54,-416 41,-407 46,-421 34,-430 49,-430" fill="#f7d24c" />
+      </g>
+      {/* Classic stone bench on left side */}
+      <g transform={`translate(170 ${BASE - 12})`}>
+        <Box x={0} y={-64} w={210} h={18} fill="#b4b0a8" r={4} />
+        <Box x={18} y={-46} w={26} h={48} fill="#96928a" />
+        <Box x={166} y={-46} w={26} h={48} fill="#96928a" />
+      </g>
+    </g>
+  );
+};
+
+/**
+ * Iconic 50-year-old ancient barren longan tree at the 4-way concrete dike crossroads
+ * beside wide Northern Vietnamese rice fields & village bamboo groves (Cây nhãn cổ thụ giữa ngã tư đường đê).
+ * Massive gnarled trunk sits cleanly on the right berm (x=1510) with an overarching ghostly branch
+ * spanning above the crossroads so center characters (640..1280) stand fully clear on the concrete intersection.
+ */
+const LonganCrossroads: SetFC = ({spec, frame, uid}) => {
+  const night = spec.time === "night";
+  const dusk = spec.time === "dusk";
+  const fieldC = night ? "#18281f" : dusk ? "#4e602e" : "#7ca845";
+  const fieldDark = night ? "#111f19" : dusk ? "#3b4c22" : "#5e8b32";
+  const roadC = night ? "#4a4e58" : dusk ? "#8b857b" : "#b9b4aa";
+  const roadEdge = night ? "#30343c" : dusk ? "#69635a" : "#8f8a80";
+  const trunkC = night ? "#2b1e16" : dusk ? "#422b1e" : "#563a27";
+  const barkHi = night ? "#3c2a1f" : "#6e4b33";
+  const leafDark = night ? "#0e221b" : dusk ? "#1f4226" : "#25572c";
+  const leafMid = night ? "#153226" : dusk ? "#2d5a32" : "#347238";
+  const sway = Math.sin(frame / 34) * 5;
+  return (
+    <g>
+      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}lc`} />
+      <Hills y={550} color={night ? "#131f33" : dusk ? "#596a5d" : "#7ba678"} seed={spec.seed} k="lch" />
+      {/* Vast Northern Vietnamese rice paddies on both sides of the dike */}
+      <Ground y={592} fill={fieldC} />
+      {[622, 658, 698, 742].map((fy, i) => (
+        <line key={fy} x1={-60} y1={fy} x2={1980} y2={fy} stroke={fieldDark} strokeWidth={3} opacity={0.45 + i * 0.08} />
+      ))}
+      {/* Distant bamboo groves (Lũy tre làng Bắc Bộ) & small tiled village roofs on the horizon */}
+      <BambooCluster x={165} y={620} s={1.05} frame={frame} color={night ? "#112820" : "#3a7038"} />
+      <BambooCluster x={460} y={610} s={0.82} frame={frame} color={night ? "#132c22" : "#447c3f"} />
+      {/* Proportionate distant countryside tiled house silhouette across the rice paddies */}
+      <g transform="translate(650 612)">
+        <Box x={0} y={-56} w={156} h={56} fill={night ? "#36332e" : "#d8c7a0"} sw={3} r={2} />
+        <Path d="M -14 -54 L 18 -96 H 138 L 170 -54 Z" fill={night ? "#261b1c" : "#9c4632"} sw={3} />
+        <Box x={24} y={-40} w={26} h={22} fill={night ? "#e8c468" : "#6c8a96"} sw={2} r={2} />
+        <Box x={64} y={-42} w={28} h={42} fill={night ? "#241914" : "#6b472c"} sw={2} r={2} />
+        <Box x={106} y={-40} w={26} h={22} fill={night ? "#e8c468" : "#6c8a96"} sw={2} r={2} />
+      </g>
+      <BambooCluster x={1080} y={606} s={0.78} frame={frame} color={night ? "#112820" : "#3f743c"} />
+      {/* 4-way concrete dike crossroads (Ngã tư đường đê bê tông chia 4 hướng) */}
+      {/* North-South vertical lane receding into the fields */}
+      <Path d="M 855 594 L 1065 594 L 1270 792 L 650 792 Z" fill={roadC} sw={4} />
+      <line x1={960} y1={604} x2={960} y2={786} stroke={roadEdge} strokeWidth={3} strokeDasharray="18 18" opacity={0.45} />
+      {/* East-West main concrete dike road spanning full foreground walkable ground */}
+      <rect x={-60} y={766} width={2040} height={350} fill={roadC} />
+      <line x1={-60} y1={766} x2={680} y2={766} stroke={LINE} strokeWidth={4} />
+      <line x1={1240} y1={766} x2={1980} y2={766} stroke={LINE} strokeWidth={4} />
+      {/* Concrete expansion joints & weathered dike edges */}
+      {[210, 590, 960, 1330, 1710].map((jx) => (
+        <line key={jx} x1={jx} y1={768} x2={jx + (jx - 960) * 0.14} y2={1080} stroke={roadEdge} strokeWidth={2.5} opacity={0.4} />
+      ))}
+      {/* Grass tufts & roadside weeds along the dike edge */}
+      {[120, 320, 520, 1280, 1790].map((gx, i) => (
+        <GrassPatch key={gx} x={gx} y={774} s={0.9 + (i % 2) * 0.25} color={night ? "#1a3529" : "#4e8037"} />
+      ))}
+      {/* Raised earthen mound + authentic 50-year-old gnarled Vietnamese LONGAN TREE (Cây nhãn cổ thụ) */}
+      <g transform="translate(1520 792)">
+        {/* Weathered soil berm with exposed creeping surface roots */}
+        <ellipse cx={0} cy={14} rx={196} ry={34} fill={night ? "#19231a" : dusk ? "#5d5034" : "#7c6745"} stroke={LINE} strokeWidth={3.5} />
+        <ellipse cx={0} cy={10} rx={148} ry={22} fill={night ? "#232d21" : dusk ? "#6d5c3c" : "#8f7852"} stroke="none" />
+        {/* Deep back canopy foliage clusters (layered longan leaf sprays behind branches, sky peeks through) */}
+        <g transform={`translate(${(sway * 0.7).toFixed(2)} 0)`}>
+          {[
+            [-760, -560, 150, 74],
+            [-530, -610, 195, 92],
+            [-280, -640, 215, 102],
+            [-30, -670, 225, 108],
+            [215, -605, 195, 92],
+            [-640, -495, 130, 62],
+            [-145, -540, 165, 76],
+            [290, -495, 145, 68],
+          ].map(([cx, cy, rx, ry], ci) => (
+            <path
+              key={`bc${ci}`}
+              d={`M ${cx - rx} ${cy + 8} Q ${cx - rx * 0.72} ${cy - ry * 0.9} ${cx - rx * 0.25} ${cy - ry * 0.75} Q ${cx} ${cy - ry * 1.15} ${cx + rx * 0.32} ${cy - ry * 0.78} Q ${cx + rx * 0.82} ${cy - ry * 0.85} ${cx + rx} ${cy + 4} Q ${cx + rx * 0.65} ${cy + ry * 0.75} ${cx} ${cy + ry * 0.52} Q ${cx - rx * 0.68} ${cy + ry * 0.72} ${cx - rx} ${cy + 8} Z`}
+              fill={leafDark}
+              stroke={LINE}
+              strokeWidth={4}
+            />
+          ))}
+        </g>
+        {/* Massive rough-barked longan trunk with flared buttress roots (rễ bạnh xù xì) */}
+        <Path
+          d="M -146 18 C -98 -6 -76 -48 -68 -136 C -62 -228 -72 -320 -52 -425 C -46 -465 -54 -525 -42 -585 L 22 -585 C 34 -520 26 -460 44 -415 C 62 -322 58 -225 70 -132 C 82 -44 106 -4 152 18 Q 92 26 56 2 Q 28 24 0 4 Q -30 26 -62 2 Q -98 26 -146 18 Z"
+          fill={trunkC}
+          sw={4.8}
+        />
+        {/* Rough fissured bark grooves, gnarled knots & aged hollow */}
+        <path
+          d="M -42 -12 C -34 -95 -46 -210 -32 -345 M -10 -18 C -4 -120 -18 -245 -6 -410 M 24 -14 C 32 -105 20 -230 34 -370 M -78 8 C -56 -22 -48 -68 -46 -115 M 82 8 C 60 -24 52 -66 50 -110"
+          fill="none"
+          stroke={barkHi}
+          strokeWidth={5.5}
+          strokeLinecap="round"
+          opacity={0.72}
+        />
+        <ellipse cx={-12} cy={-168} rx={15} ry={30} fill="#18100b" stroke={LINE} strokeWidth={3.2} />
+        {/* Spreading multi-forked gnarled longan boughs (cành nhãn cổ thụ tỏa rộng ngoằn ngoèo) */}
+        {/* Main overarching left bough reaching far over the crossroads (hanging branch) */}
+        <Path
+          d="M -48 -360 C -145 -398 -255 -448 -395 -434 C -530 -420 -665 -452 -835 -498 L -825 -524 C -660 -482 -528 -454 -392 -468 C -246 -482 -140 -436 -38 -406 Z"
+          fill={trunkC}
+          sw={4.5}
+        />
+        {/* Secondary gnarled left-upper fork */}
+        <Path
+          d="M -290 -454 C -365 -520 -448 -572 -548 -620 L -536 -640 C -434 -590 -350 -538 -272 -474 Z"
+          fill={trunkC}
+          sw={4}
+        />
+        {/* Secondary low twisting twig branch off the main left limb */}
+        <Path
+          d="M -520 -442 C -585 -492 -642 -542 -715 -578 L -706 -594 C -632 -558 -574 -508 -508 -458 Z"
+          fill={trunkC}
+          sw={3.6}
+        />
+        {/* Upper center gnarled crown forks */}
+        <Path
+          d="M -40 -470 C -110 -535 -182 -592 -268 -646 L -254 -664 C -166 -608 -94 -550 -24 -492 Z"
+          fill={trunkC}
+          sw={4.2}
+        />
+        <Path
+          d="M 16 -465 C 76 -534 128 -590 185 -658 L 204 -644 C 146 -574 96 -518 36 -446 Z"
+          fill={trunkC}
+          sw={4.2}
+        />
+        {/* Spreading right gnarled bough */}
+        <Path
+          d="M 40 -372 C 138 -418 228 -446 346 -496 L 336 -522 C 216 -474 124 -448 26 -406 Z"
+          fill={trunkC}
+          sw={4.4}
+        />
+        {/* Foreground clustered pinnate longan leaf sprays (lá nhãn thuôn dài mọc thành từng tán, ZERO fruit) */}
+        <g transform={`translate(${sway.toFixed(2)} 0)`}>
+          {[
+            [-805, -518, 128, 58],
+            [-625, -562, 152, 68],
+            [-435, -595, 168, 76],
+            [-235, -622, 178, 82],
+            [-20, -636, 185, 86],
+            [175, -588, 166, 76],
+            [310, -526, 134, 62],
+            [-365, -470, 118, 52],
+            [-710, -455, 108, 48],
+            [115, -492, 128, 56],
+          ].map(([cx, cy, rx, ry], ci) => (
+            <g key={`fc${ci}`}>
+              <path
+                d={`M ${cx - rx} ${cy + 6} Q ${cx - rx * 0.72} ${cy - ry * 0.85} ${cx - rx * 0.28} ${cy - ry * 0.62} Q ${cx} ${cy - ry * 1.12} ${cx + rx * 0.3} ${cy - ry * 0.66} Q ${cx + rx * 0.78} ${cy - ry * 0.82} ${cx + rx} ${cy + 4} Q ${cx + rx * 0.62} ${cy + ry * 0.72} ${cx} ${cy + ry * 0.45} Q ${cx - rx * 0.64} ${cy + ry * 0.7} ${cx - rx} ${cy + 6} Z`}
+                fill={ci % 2 === 0 ? leafMid : leafDark}
+                stroke={LINE}
+                strokeWidth={3.6}
+              />
+              {/* Pointed hanging longan leaflet tips along the canopy edge */}
+              {[-0.55, -0.18, 0.22, 0.56].map((k, li) => {
+                const lx = cx + rx * k;
+                const ly = cy + ry * 0.36;
+                return (
+                  <path
+                    key={li}
+                    d={`M ${lx} ${ly} q ${li % 2 ? 10 : -10} 20 ${li % 2 ? 4 : -4} 34 q ${li % 2 ? -10 : 10} -14 ${li % 2 ? -4 : 4} -34 Z`}
+                    fill={leafMid}
+                    stroke={LINE}
+                    strokeWidth={2}
+                  />
+                );
+              })}
+            </g>
+          ))}
+        </g>
+        {/* Subtle night fireflies / eerie drifting wisps around the ancient longan tree */}
+        {night &&
+          [0, 1, 2, 3, 4].map((fi) => {
+            const fx = -520 + fi * 155 + Math.sin(frame / 20 + fi * 1.9) * 28;
+            const fy = -210 - (fi % 3) * 85 + Math.cos(frame / 24 + fi) * 22;
+            const op = 0.25 + 0.55 * Math.abs(Math.sin(frame / 18 + fi * 1.3));
+            return <circle key={fi} cx={fx} cy={fy} r={4.5} fill="#d8f09c" opacity={op} />;
+          })}
+      </g>
+      {/* Distant concrete power pole along the country road when modern */}
+      {spec.era !== "xua" && (
+        <g opacity={0.82}>
+          <line x1={230} y1={766} x2={230} y2={220} stroke="#5c564f" strokeWidth={12} />
+          <line x1={186} y1={254} x2={274} y2={254} stroke="#5c564f" strokeWidth={8} />
+          <path d="M 186 254 Q 62 320 -60 280 M 274 254 Q 620 356 960 296" fill="none" stroke={LINE} strokeWidth={2.5} opacity={0.65} />
+        </g>
+      )}
+    </g>
+  );
+};
+
 export const SET_ART: Record<SetKind, SetFC> = {
   main_room: MainRoom,
   old_room: OldRoom,
@@ -4200,10 +4568,13 @@ export const SET_ART: Record<SetKind, SetFC> = {
   hospital: Hospital,
   cafe: Cafe,
   office: Office,
+  village_hall: VillageHall,
   vehicle_cab: VehicleCab,
   house_front: HouseFront,
   rural_red_yard: RuralRedYard,
   rural_mud_yard: RuralMudYard,
+  school_yard: SchoolYard,
+  longan_crossroads: LonganCrossroads,
   back_yard: BackYard,
   city_street: CityStreet,
   village_road: VillageRoad,

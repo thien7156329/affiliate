@@ -31,6 +31,9 @@ const has = hasWord;
 const SET_WORDS: [SetKind, string][] = [
   ["vehicle_cab", "cabin|trong xe|trong buong lai|ghe lai|inside (?:the )?(?:car|van|truck|cab)|windshield|dashboard"],
   ["hospital", "benh vien|phong kham|phong benh|giuong benh|cap cuu|khoa cap cuu|phong mo|tram xa|nha xac|hospital|clinic|emergency|ward"],
+  ["village_hall", "nha van hoa|hoi truong thon|hop thon|hop dan|nha van hoa thon|village hall"],
+  ["school_yard", "san truong|cong truong|truong thcs|truong cap|school yard|schoolyard"],
+  ["longan_crossroads", "cay nhan|goc nhan|nga tu cay nhan|nga tu goc nhan|duong de cay nhan|longan"],
   ["funeral_tent", "dam tang|rap tang|nha tang|le tang|funeral"],
   ["ancient_altar", "tu duong|nha tho ho|ban tho nha giau|ban tho dia chu|nha dia chu|nha phu ong|cua vong|dinh dong|hac dong|ancestral hall|rich ancient altar"],
   ["rustic_altar", "ban tho go moc|ban tho nha ngheo|ban tho don so|ban tho xua|ban tho que|ban tho co|rustic altar|poor altar|wooden altar"],

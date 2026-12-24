@@ -228,6 +228,8 @@ export const StickCrowd: React.FC<{
   era?: "xua" | "cu" | "nay";
   /** True on mountain/ethnic backdrops so friends/elders/kids adapt to highland attire automatically. */
   highland?: boolean;
+  /** True on indoor sets: strips outdoor conical hats (nón lá / mũ cối / khăn rằn) so nobody wears rain/sun hats indoors. */
+  indoor?: boolean;
   /** how many people total (capped cleanly so bystanders never crowd/clutter the frame) */
   count?: number;
   /** stage width and the main cast's floor line; all crowd feet stay grounded strictly on the walkable strip */
@@ -246,6 +248,7 @@ export const StickCrowd: React.FC<{
   ageGroup = "mixed",
   era = "cu",
   highland = false,
+  indoor = false,
   count = 6,
   width,
   floorY,
@@ -322,15 +325,19 @@ export const StickCrowd: React.FC<{
     <g>
       {slots.map((sl) => {
         const rawP = cast[sl.idx % cast.length];
-        const p = resolveCrowdExtra(rawP, sl.idx, kind, ageGroup, era, highland);
+        const p0 = resolveCrowdExtra(rawP, sl.idx, kind, ageGroup, era, highland);
+        const p =
+          indoor && (p0.hat === "non_la" || p0.hat === "mu_coi" || p0.hat === "khan_ran_rung")
+            ? {...p0, hat: "none" as StickHat}
+            : p0;
         const j = hash(`${kind}-${ageGroup}-g-${sl.idx}`);
-        const crowdPoses = ["think", "stand", "slump", "stand"] as const;
+        const crowdPoses = ["stand", "stand", "stand", "stand"] as const;
         const crowdMoods =
           kind === "funeral"
             ? (["sad", "sad", "serious"] as const)
             : kind === "friends" || kind === "kids"
               ? (["serious", "confused", "shock", "serious"] as const)
-              : (["sad", "confused", "serious", "shock"] as const);
+              : (["serious", "confused", "serious", "serious"] as const);
         return (
           <Stickman
             key={sl.idx}
