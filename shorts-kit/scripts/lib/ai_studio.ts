@@ -3619,10 +3619,36 @@ export const startCreateAndRender = (opts: {
         try {
           const st = await fetchStoryFromUrl(storyUrl, (l) => job.logs.push(l));
           storyPartial = st.partial;
-          const half = Math.ceil(st.chapters.length / (part?.of ?? 1));
+          // Split multi-chapter stories by balanced cumulative word count (not raw chapter count)
+          // so a story with a huge middle chapter (e.g. Ch 6 = 7,500 words) splits evenly into ~50/50 episodes.
+          let splitAt = Math.ceil(st.chapters.length / (part?.of ?? 1));
+          if (part?.of === 2 && st.chapters.length >= 2) {
+            const counts = st.chapters.map((c) => c.text.trim().split(/\s+/).filter(Boolean).length);
+            const totalW = counts.reduce((a, b) => a + b, 0);
+            const targetW = totalW / 2;
+            let bestIdx = 1;
+            let bestDiff = Infinity;
+            let cum = 0;
+            for (let ci = 0; ci < counts.length - 1; ci++) {
+              cum += counts[ci];
+              const diff = Math.abs(cum - targetW);
+              if (diff < bestDiff) {
+                bestDiff = diff;
+                bestIdx = ci + 1;
+              }
+            }
+            splitAt = bestIdx;
+          }
           job.logs.push(`[Truyện] "${st.title}": ${st.chapters.length} chương, ${st.words} chữ`);
-          const mine = part ? st.chapters.slice((part.n - 1) * half, part.n * half) : st.chapters;
-          if (part) job.logs.push(`[Chia tập] Phần ${part.n}/${part.of}: chương ${(part.n - 1) * half + 1}–${(part.n - 1) * half + mine.length}`);
+          const mine = !part
+            ? st.chapters
+            : part.of === 2
+              ? part.n === 1
+                ? st.chapters.slice(0, splitAt)
+                : st.chapters.slice(splitAt)
+              : st.chapters.slice((part.n - 1) * splitAt, part.n * splitAt);
+          const chStart = !part ? 1 : part.of === 2 ? (part.n === 1 ? 1 : splitAt + 1) : (part.n - 1) * splitAt + 1;
+          if (part) job.logs.push(`[Chia tập] Phần ${part.n}/${part.of}: chương ${chStart}–${chStart + mine.length - 1} (${mine.reduce((a, c) => a + c.text.trim().split(/\s+/).length, 0)} chữ)`);
           const material = mine.map((c) => c.text).join("\n\n");
           const firstPara = (mine[0]?.text ?? "").split(/\n+/).find((x) => x.trim().length > 40)?.trim().slice(0, 700) ?? "";
           const openRule =

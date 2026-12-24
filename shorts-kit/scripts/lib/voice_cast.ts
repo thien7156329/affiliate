@@ -76,9 +76,9 @@ const ROLE_POOLS_NAM: Record<Gender, Record<Age, string[]>> = {
   },
   f: {
     elder: ["Bà Ngoại Trầm Ấm", "Cụ Bà Trầm Sâu", "Kim Thanh", "Bích Ngọc"],
-    adult: ["Bích Ngọc", "Lan Anh", "Thục Đoan", "Minh Thư", "Mỹ Duyên"],
-    young: ["Minh Thư", "Lan Anh", "Mỹ Duyên", "Bích Ngọc"],
-    child: ["Mai Bé Phương", "Thùy Dung", "Minh Thư"],
+    adult: ["Bích Ngọc", "Lan Anh", "Thục Đoan", "Mỹ Duyên", "Ngọc Hà"],
+    young: ["Bích Ngọc", "Lan Anh", "Mỹ Duyên", "Ngọc Hà", "Thanh Thảo"],
+    child: ["Mai Bé Phương", "Thùy Dung", "Bích Ngọc"],
   },
 };
 
