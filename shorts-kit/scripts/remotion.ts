@@ -6,6 +6,9 @@
  *   render <id> [options]            out/<id>/<id>.mp4
  *     Long videos (>= 6 min) automatically render in ~5-minute chunks snapped to narration
  *     line boundaries (out-long/<id>/chunks/part-01.mp4 ...) and stitch via ffmpeg concat.
+ *     Uses single-pass Webpack bundling + a shared Chromium instance across ALL chunks,
+ *     GPU compositing (ANGLE/Metal/D3D), tuned concurrency, and hardware H.264 encoding
+ *     (Apple Media Engine VideoToolbox / NVIDIA NVENC → libx264 fallback) with BT.709 tags.
  *     - --list-chunks                print the 5-minute chunk table and exit
  *     - --part=3 / --parts=2,4       re-render ONLY those part(s), reuse the rest, re-stitch
  *     - --from-line=A --to-line=B    re-render ONLY chunk(s) covering lines A..B (0-based)
@@ -21,11 +24,14 @@
 import {createHash} from "node:crypto";
 import {existsSync, readFileSync, statSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
+import {bundle} from "@remotion/bundler";
+import {openBrowser, renderMedia, selectComposition} from "@remotion/renderer";
 import {FPS} from "../src/shared/theme";
 import {spokenEndSeconds, type Voice} from "../src/shared/timings";
+import {detectHwH264Encoder, enhanceRemotionFfmpegArgs, optimalConcurrency, preferredGlRenderer} from "./lib/hw_encode";
 import {loadNarration, voiceHash} from "./lib/narration";
 import {die, ensureDir, flag, outDir, p, videoDir} from "./lib/paths";
-import {duration, must, run} from "./lib/proc";
+import {duration, must, run, tool} from "./lib/proc";
 
 const [mode, id] = process.argv.slice(2).filter((a) => !a.startsWith("-"));
 const MODES = ["dev", "still", "render", "cover", "chapter"];
@@ -70,6 +76,123 @@ const mustExist = (file: string, since: number) => {
   if (!existsSync(file) || statSync(file).mtimeMs < since || statSync(file).size === 0) {
     die(`${file} was not written (exit 0 is not proof). Re-run the renderer directly on a few frames to see the error.`);
   }
+};
+
+/**
+ * Shared programmatic Remotion session: bundles ONCE and reuses ONE Chromium instance
+ * across all chunks with hardware H.264 encoding (Media Engine / NVENC) + ANGLE GPU + tuned concurrency.
+ */
+const createRenderSession = async (entryAbsPath: string, inputProps: Record<string, unknown>) => {
+  const concurrency = optimalConcurrency();
+  const gl = preferredGlRenderer();
+  const useHw = (process.env.HW_ENCODER || "auto").trim().toLowerCase() !== "cpu";
+  const hwInfo = detectHwH264Encoder(tool("ffmpeg"));
+
+  const t0 = Date.now();
+  console.log(
+    `[Render Engine] Bundling once | encoder: ${useHw ? hwInfo.label : "CPU (libx264)"} | GPU: ${gl ?? "default"} | concurrency: ${concurrency}`,
+  );
+  const serveUrl = await bundle({
+    entryPoint: entryAbsPath,
+    publicDir: p("public"),
+    enableCaching: true,
+  });
+  console.log(`[Render Engine] Bundle ready in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+
+  let chromiumOptions: {gl?: ReturnType<typeof preferredGlRenderer>} = gl ? {gl} : {};
+  let browser;
+  try {
+    browser = await openBrowser("chrome", {chromiumOptions});
+  } catch (err: any) {
+    if (gl) {
+      console.warn(`! [Render Engine] Browser with gl=${gl} failed (${err?.message || err}); retrying with default GL`);
+      chromiumOptions = {};
+      browser = await openBrowser("chrome", {chromiumOptions});
+    } else {
+      throw err;
+    }
+  }
+
+  const cleanup = async () => {
+    try {
+      await browser.close({silent: true});
+    } catch {}
+  };
+  const onSig = () => {
+    void cleanup().finally(() => process.exit(130));
+  };
+  process.once("SIGINT", onSig);
+  process.once("SIGTERM", onSig);
+
+  const composition = await selectComposition({
+    serveUrl,
+    id: "Video",
+    inputProps,
+    puppeteerInstance: browser,
+    chromiumOptions,
+  });
+
+  const renderRange = async (opts: {
+    outputLocation: string;
+    frameRange?: [number, number];
+    scale?: number;
+    crf?: number;
+    label: string;
+  }) => {
+    const startMs = Date.now();
+    const total = opts.frameRange ? opts.frameRange[1] - opts.frameRange[0] + 1 : composition.durationInFrames;
+    let lastPct = -10;
+    let lastLogMs = 0;
+
+    // Remotion disables hardware acceleration if explicit `crf` is passed; only pass `crf` when caller forces CPU crf.
+    const explicitCrf = opts.crf !== undefined && Number.isFinite(opts.crf) ? opts.crf : undefined;
+    const hwAccel = useHw && explicitCrf === undefined ? "if-possible" : "disable";
+
+    await renderMedia({
+      composition,
+      serveUrl,
+      codec: "h264",
+      pixelFormat: "yuv420p",
+      imageFormat: "jpeg",
+      jpegQuality: 90,
+      colorSpace: "bt709",
+      overwrite: true,
+      inputProps,
+      outputLocation: opts.outputLocation,
+      puppeteerInstance: browser,
+      chromiumOptions,
+      concurrency,
+      hardwareAcceleration: hwAccel,
+      ...(explicitCrf !== undefined ? {crf: explicitCrf} : {}),
+      ...(opts.scale && opts.scale !== 1 ? {scale: opts.scale} : {}),
+      ...(opts.frameRange ? {frameRange: opts.frameRange} : {}),
+      ffmpegOverride: enhanceRemotionFfmpegArgs,
+      onProgress: ({renderedFrames, encodedFrames, progress}) => {
+        const pct = Math.floor(progress * 100);
+        const now = Date.now();
+        if (pct >= lastPct + 10 || (now - lastLogMs >= 8000 && pct > lastPct)) {
+          lastPct = pct;
+          lastLogMs = now;
+          const elapsed = Math.max(0.1, (now - startMs) / 1000);
+          const fpsNow = renderedFrames / elapsed;
+          const remSec = fpsNow > 0.1 ? Math.max(0, (total - renderedFrames) / fpsNow) : 0;
+          console.log(
+            `    ${opts.label}: ${String(pct).padStart(3)}% | rendered ${renderedFrames}/${total} (encoded ${encodedFrames}) | ${fpsNow.toFixed(1)} fps | ETA ${fmtMMSS(remSec)}`,
+          );
+        }
+      },
+    });
+    const secs = (Date.now() - startMs) / 1000;
+    console.log(`    ${opts.label}: done ${total} frames in ${secs.toFixed(1)}s (${(total / Math.max(0.1, secs)).toFixed(1)} fps avg)`);
+  };
+
+  const close = async () => {
+    process.off("SIGINT", onSig);
+    process.off("SIGTERM", onSig);
+    await cleanup();
+  };
+
+  return {renderRange, close};
 };
 
 type ChunkDef = {
@@ -160,7 +283,8 @@ const planChunks = (v: Voice, chunkMin: number): ChunkDef[] => {
 
 const out = ensureDir(outDir(id));
 const started = Date.now() - 1000;
-const props = JSON.stringify({safe});
+const inputProps = {safe};
+const props = JSON.stringify(inputProps);
 
 if (mode === "dev") {
   const r = await runRemotion(["studio", relEntry], {inherit: true, timeoutMs: 24 * 60 * MIN});
@@ -191,7 +315,7 @@ if (mode === "render") {
   if (listOnly) {
     if (!voice) die(`voice.json not found for ${id}`);
     const chunksDir = join(out, "chunks");
-    const chunks = planChunks(voice, chunkMin);
+    const chunks = planChunks(voice!, chunkMin);
     console.log(`Chunks for ${id} (${fmtMMSS(totalSec)}, ${chunks.length} parts × ~${chunkMin} min):`);
     for (const c of chunks) {
       const pFile = join(chunksDir, c.file);
@@ -205,7 +329,12 @@ if (mode === "render") {
   }
 
   if (!useChunked) {
-    await remotion(["render", relEntry, "Video", file, "--codec=h264", `--props=${props}`], 180 * MIN);
+    const session = await createRenderSession(entry, inputProps);
+    try {
+      await session.renderRange({outputLocation: file, label: `[Render ${id}]`});
+    } finally {
+      await session.close();
+    }
     mustExist(file, started);
   } else {
     const chunksDir = ensureDir(join(out, "chunks"));
@@ -291,77 +420,87 @@ if (mode === "render") {
       }`,
     );
 
+    const hw = detectHwH264Encoder(tool("ffmpeg"));
+    let session: Awaited<ReturnType<typeof createRenderSession>> | null = null;
     const manifestEntries: ChunkManifest["chunks"] = [];
-    for (const c of planned) {
-      const partPath = join(chunksDir, c.file);
-      const prev = prevMap.get(c.part);
-      const fileOk = existsSync(partPath) && statSync(partPath).size > 0;
-      const boundsMatch = Boolean(prev && prev.fromFrame === c.fromFrame && prev.toFrame === c.toFrame);
+    try {
+      for (const c of planned) {
+        const partPath = join(chunksDir, c.file);
+        const prev = prevMap.get(c.part);
+        const fileOk = existsSync(partPath) && statSync(partPath).size > 0;
+        const boundsMatch = Boolean(prev && prev.fromFrame === c.fromFrame && prev.toFrame === c.toFrame);
 
-      let shouldRender = false;
-      if (forceAll) {
-        shouldRender = true;
-      } else if (hasExplicitTarget) {
-        if (explicitParts.has(c.part)) {
+        let shouldRender = false;
+        if (forceAll) {
           shouldRender = true;
-        } else if (!fileOk || !boundsMatch) {
-          if (canBootstrapFromFull) {
-            // Fast-slice untouched part from existing full MP4 instead of re-rendering in Chrome
-            console.log(`  [Slice] ${c.file} (${fmtMMSS(c.fromSec)}–${fmtMMSS(c.toSec)}) from existing ${id}.mp4…`);
-            const segDur = (c.toFrame - c.fromFrame + 1) / FPS;
-            await must(
-              "ffmpeg",
-              [
-                "-hide_banner", "-loglevel", "error", "-y",
-                "-ss", c.fromSec.toFixed(6), "-i", file, "-t", segDur.toFixed(6),
-                "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-r", String(FPS), "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-                partPath,
-              ],
-              {timeoutMs: 10 * MIN},
-            );
-            shouldRender = false;
-          } else {
+        } else if (hasExplicitTarget) {
+          if (explicitParts.has(c.part)) {
             shouldRender = true;
+          } else if (!fileOk || !boundsMatch) {
+            if (canBootstrapFromFull) {
+              // Fast-slice untouched part from existing full MP4 using hardware encoder instead of re-rendering in Chrome
+              console.log(`  [Slice] ${c.file} (${fmtMMSS(c.fromSec)}–${fmtMMSS(c.toSec)}) from existing ${id}.mp4 (${hw.label})…`);
+              const segDur = (c.toFrame - c.fromFrame + 1) / FPS;
+              await must(
+                "ffmpeg",
+                [
+                  "-hide_banner", "-loglevel", "error", "-y",
+                  "-ss", c.fromSec.toFixed(6), "-i", file, "-t", segDur.toFixed(6),
+                  ...hw.videoArgs({quality: "high", preset: "fast"}),
+                  "-r", String(FPS), "-pix_fmt", "yuv420p",
+                  "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                  "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+                  partPath,
+                ],
+                {timeoutMs: 10 * MIN},
+              );
+              shouldRender = false;
+            } else {
+              shouldRender = true;
+            }
           }
+        } else {
+          // Default `bun run render <id>`: skip valid cached chunks (auto-resume on crash);
+          // re-render all if visual files changed unless --resume is specified.
+          shouldRender = !fileOk || !boundsMatch || (visualsChanged && !resumeOnly);
         }
-      } else {
-        // Default `bun run render <id>`: skip valid cached chunks (auto-resume on crash);
-        // re-render all if visual files changed unless --resume is specified.
-        shouldRender = !fileOk || !boundsMatch || (visualsChanged && !resumeOnly);
+
+        if (shouldRender) {
+          if (!session) session = await createRenderSession(entry, inputProps);
+          const partStart = Date.now() - 1000;
+          console.log(
+            `  [Render ${c.part}/${planned.length}] ${c.file} (${fmtMMSS(c.fromSec)}–${fmtMMSS(c.toSec)} | lines ${c.fromLine}..${c.toLine} | frames ${c.fromFrame}-${c.toFrame})`,
+          );
+          await session.renderRange({
+            outputLocation: partPath,
+            frameRange: [c.fromFrame, c.toFrame],
+            label: `Part ${c.part}/${planned.length}`,
+          });
+          mustExist(partPath, partStart);
+        } else {
+          console.log(`  [Cached ${c.part}/${planned.length}] ${c.file} (${fmtMMSS(c.fromSec)}–${fmtMMSS(c.toSec)} | skipped)`);
+        }
+
+        manifestEntries.push({
+          ...c,
+          renderedAt: shouldRender ? new Date().toISOString() : (prev?.renderedAt ?? new Date().toISOString()),
+          bytes: statSync(partPath).size,
+        });
+
+        // Persist manifest after every part so a crash/stop never loses completed progress!
+        const partialManifest: ChunkManifest = {
+          version: 1,
+          fps: FPS,
+          totalFrames,
+          voiceHash: vHash,
+          visualHash: visHash,
+          chunkMin,
+          chunks: manifestEntries,
+        };
+        writeFileSync(manifestPath, JSON.stringify(partialManifest, null, 2) + "\n");
       }
-
-      if (shouldRender) {
-        const partStart = Date.now() - 1000;
-        console.log(
-          `  [Render ${c.part}/${planned.length}] ${c.file} (${fmtMMSS(c.fromSec)}–${fmtMMSS(c.toSec)} | lines ${c.fromLine}..${c.toLine} | frames ${c.fromFrame}-${c.toFrame})`,
-        );
-        await remotion(
-          ["render", relEntry, "Video", partPath, "--codec=h264", `--frames=${c.fromFrame}-${c.toFrame}`, `--props=${props}`],
-          60 * MIN,
-        );
-        mustExist(partPath, partStart);
-      } else {
-        console.log(`  [Cached ${c.part}/${planned.length}] ${c.file} (${fmtMMSS(c.fromSec)}–${fmtMMSS(c.toSec)} | skipped)`);
-      }
-
-      manifestEntries.push({
-        ...c,
-        renderedAt: shouldRender ? new Date().toISOString() : (prev?.renderedAt ?? new Date().toISOString()),
-        bytes: statSync(partPath).size,
-      });
-
-      // Persist manifest after every part so a crash/stop never loses completed progress!
-      const partialManifest: ChunkManifest = {
-        version: 1,
-        fps: FPS,
-        totalFrames,
-        voiceHash: vHash,
-        visualHash: visHash,
-        chunkMin,
-        chunks: manifestEntries,
-      };
-      writeFileSync(manifestPath, JSON.stringify(partialManifest, null, 2) + "\n");
+    } finally {
+      if (session) await session.close();
     }
 
     // Stitch all parts with instant video stream-copy (-c:v copy) + clean gapless AAC audio track
@@ -392,7 +531,7 @@ if (mode === "render") {
 }
 
 if (mode === "chapter") {
-  // bun run chapter <id> --from=<sec> --to=<sec> --n=<k>: half-size draft of one time range → <out>/chapters/ch<k>.mp4 (for review)
+  // bun run chapter <id> --from=<sec> --to=<sec> --n=<k>: draft of one time range → <out>/chapters/ch<k>.mp4 (for review)
   const fromS = Number(flag("from") ?? 0);
   const toS = Number(flag("to") ?? 0);
   const n = String(flag("n") ?? "1").padStart(2, "0");
@@ -403,7 +542,21 @@ if (mode === "chapter") {
   // never past the last frame of the composition (the final chapter ends at the voice end)
   const lastFrame = voice ? Math.ceil(spokenEndSeconds(voice) * FPS) - 1 : Infinity;
   const f1 = Math.min(Math.ceil(toS * FPS) - 1, lastFrame);
-  await remotion(["render", relEntry, "Video", file, "--codec=h264", `--scale=${process.env.CHAPTER_SCALE || 1}`, `--crf=${process.env.CHAPTER_CRF || 20}`, `--frames=${f0}-${f1}`, `--props=${props}`], 60 * MIN);
+  const scaleRaw = Number(process.env.CHAPTER_SCALE || 1);
+  const scale = Number.isFinite(scaleRaw) && scaleRaw > 0 ? scaleRaw : 1;
+  const crfEnv = process.env.CHAPTER_CRF ? Number(process.env.CHAPTER_CRF) : undefined;
+  const session = await createRenderSession(entry, inputProps);
+  try {
+    await session.renderRange({
+      outputLocation: file,
+      frameRange: [f0, f1],
+      scale,
+      crf: crfEnv,
+      label: `[Chapter ch${n}]`,
+    });
+  } finally {
+    await session.close();
+  }
   mustExist(file, started);
   console.log(`+ ${file}  frames ${f0}-${f1} (review copy)`);
 }

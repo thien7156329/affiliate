@@ -1,5 +1,5 @@
 /** One code-drawn background: the set (or a close-up), the story's props, then light and weather for the time of day. */
-import React, {useId} from "react";
+import React, {useId, useMemo} from "react";
 import {useCurrentFrame} from "remotion";
 import {Fog, Rain} from "./kit";
 import {Insert, SceneProp} from "./props";
@@ -13,9 +13,10 @@ export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First fr
   const uid = `d${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const Art = SET_ART[spec.set] ?? SET_ART.main_room;
   const indoor = INDOOR_SETS.has(spec.set);
-  const customBg = !spec.insert ? sanitizeInlineSvg(spec.customSvg, 18000) : "";
+  const customBg = useMemo(() => (!spec.insert ? sanitizeInlineSvg(spec.customSvg, 18000) : ""), [spec.insert, spec.customSvg]);
   const props = spec.props ?? [];
-  const shade = spec.time === "night" ? (indoor ? {c: "#1a2040", o: 0.18} : {c: "#2a3a78", o: 0.08}) : spec.time === "dusk" ? {c: "#6a2c14", o: 0.14} : null;
+  // Calibrated standard alpha tint (replaces CPU-heavy full-frame mixBlendMode="multiply" with equivalent look)
+  const shade = spec.time === "night" ? (indoor ? {c: "#0d1226", o: 0.22} : {c: "#111b3d", o: 0.12}) : spec.time === "dusk" ? {c: "#4f200e", o: 0.16} : null;
   const fallbackSky =
     spec.time === "night"
       ? indoor
@@ -49,7 +50,7 @@ export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First fr
           {props.map((p) => <SceneProp key={p} kind={p} spec={spec} frame={p === "torch_drop" ? f - start : f} uid={`${uid}${p}`} />)}
         </>
       )}
-      {shade && !spec.insert && <rect x={0} y={0} width={DRAWN_W} height={DRAWN_H} fill={shade.c} opacity={shade.o} style={{mixBlendMode: "multiply"}} />}
+      {shade && !spec.insert && <rect x={0} y={0} width={DRAWN_W} height={DRAWN_H} fill={shade.c} opacity={shade.o} />}
       {props.includes("fog") && <Fog frame={f} id={`${uid}fog`} />}
       {props.includes("rain") && !indoor && <Rain frame={f} seed={spec.seed} />}
       <radialGradient id={`${uid}vg`} cx="50%" cy="52%" r="70%">

@@ -10,8 +10,9 @@
  */
 import {existsSync, openSync, readSync, closeSync, statSync} from "node:fs";
 import {join} from "node:path";
+import {detectHwH264Encoder} from "./lib/hw_encode";
 import {die, isLongVideo, outDir, videoArg} from "./lib/paths";
-import {decodePcm, ffprobeJson, loudness, must} from "./lib/proc";
+import {decodePcm, ffprobeJson, loudness, must, tool} from "./lib/proc";
 import {loadThresholds} from "./lib/thresholds";
 
 const id = videoArg("bun run encode <id>");
@@ -29,26 +30,71 @@ if (!existsSync(loud)) {
 const rate = String(T.audioSampleRate ?? 48000);
 const srcProbe = await ffprobeJson(src);
 const srcSeconds = Number(srcProbe.format.duration) || 0;
+const srcV = srcProbe.streams.find((s) => s.codec_type === "video") ?? {};
+const srcA = srcProbe.streams.find((s) => s.codec_type === "audio") ?? {};
 const preset = process.env.ENCODE_PRESET || (isLongVideo(id) ? "veryfast" : "medium");
 
-await must(
-  "ffmpeg",
-  [
+const alreadyCompliantVideo =
+  process.env.ENCODE_FORCE_REENCODE !== "1" &&
+  srcV.codec_name === "h264" &&
+  srcV.pix_fmt === "yuv420p" &&
+  srcV.color_range === "tv" &&
+  srcV.color_primaries === "bt709" &&
+  srcV.color_transfer === "bt709" &&
+  srcV.color_space === "bt709";
+const alreadyCompliantAudio =
+  srcA.codec_name === "aac" &&
+  String(srcA.sample_rate) === rate &&
+  Number(srcA.channels) === 2;
+
+const tEnc = Date.now();
+if (alreadyCompliantVideo) {
+  // Source from upgraded Remotion render already satisfies H.264 High + yuv420p + BT.709 limited range:
+  // instant stream-copy avoids a redundant 2nd-generation transcode (0 quality loss, ~1-2s total!).
+  console.log(`[Encode] Source already compliant BT.709 H.264 → instant stream-copy (-c:v copy, zero quality loss)`);
+  await must(
+    "ffmpeg",
+    [
+      "-hide_banner", "-loglevel", "error", "-y", "-i", src,
+      "-map", "0:v:0", "-map", "0:a:0",
+      "-c:v", "copy",
+      ...(alreadyCompliantAudio ? ["-c:a", "copy"] : ["-c:a", "aac", "-b:a", "192k", "-ar", rate, "-ac", "2"]),
+      "-movflags", "+faststart",
+      dst,
+    ],
+    {timeoutMs: 1_800_000},
+  );
+} else {
+  const hw = detectHwH264Encoder(tool("ffmpeg"));
+  console.log(`[Encode] Transcoding to BT.709 H.264 using ${hw.label}…`);
+  const vf =
+    "scale=in_range=full:out_range=tv:in_color_matrix=bt709:out_color_matrix=bt709,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709";
+  const buildArgs = (videoFlags: string[]) => [
     "-hide_banner", "-loglevel", "error", "-y", "-i", src,
     "-map", "0:v:0", "-map", "0:a:0",
-    // setparams retags the FRAMES: Remotion's iec61966-2-1 transfer otherwise rides through the filter graph and
-    // wins over -color_trc in the output stream (seen with ffmpeg 8: color_transfer stayed iec61966-2-1).
-    "-vf", "scale=in_range=full:out_range=tv:in_color_matrix=bt709:out_color_matrix=bt709,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
-    "-c:v", "libx264", "-profile:v", "high", "-preset", preset, "-crf", "18",
+    "-vf", vf,
+    ...videoFlags,
     "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-    // ffmpeg's -color_* flags do not all reach the H.264 VUI; tell x264 directly
-    "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709:fullrange=off",
     "-c:a", "aac", "-b:a", "192k", "-ar", rate, "-ac", "2",
     "-movflags", "+faststart",
     dst,
-  ],
-  {timeoutMs: 5_400_000},
-);
+  ];
+  try {
+    await must("ffmpeg", buildArgs(hw.videoArgs({quality: "high", preset})), {timeoutMs: 5_400_000});
+  } catch (err: any) {
+    if (!hw.isHardware) throw err;
+    console.warn(`! [Encode] ${hw.label} failed (${err?.message?.slice(0, 160) || err}); falling back to CPU libx264`);
+    await must(
+      "ffmpeg",
+      buildArgs([
+        "-c:v", "libx264", "-profile:v", "high", "-preset", preset, "-crf", "18",
+        "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709:fullrange=off",
+      ]),
+      {timeoutMs: 5_400_000},
+    );
+  }
+}
+console.log(`[Encode] Finished in ${((Date.now() - tEnc) / 1000).toFixed(1)}s`);
 
 // ---------------------------------------------------------------- verify
 const probe = await ffprobeJson(dst);

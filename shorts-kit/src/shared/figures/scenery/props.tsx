@@ -73,13 +73,28 @@ const Coffin: React.FC<{x: number; y: number}> = ({x, y}) => (
   </g>
 );
 
-/** Subtle ethereal mist figure (replaces cartoonish black cutout with white dot eyes). */
-export const Shade: React.FC<{x: number; y: number; s?: number; frame: number; phase?: number}> = ({x, y, s = 1, frame, phase = 0}) => (
-  <g transform={`translate(${x} ${y + Math.sin(frame / 42 + phase) * 3}) scale(${s})`} opacity={0.26 + 0.06 * Math.sin(frame / 30 + phase)}>
-    <ellipse cx={0} cy={-150} rx={58} ry={145} fill="#0c111b" style={{filter: "blur(14px)"}} />
-    <ellipse cx={0} cy={-245} rx={34} ry={40} fill="#141c2b" style={{filter: "blur(6px)"}} />
-  </g>
-);
+/** Subtle ethereal mist figure (soft SVG radialGradient feathers instead of CPU-heavy CSS blur filters). */
+export const Shade: React.FC<{x: number; y: number; s?: number; frame: number; phase?: number}> = ({x, y, s = 1, frame, phase = 0}) => {
+  const gid = `sh${React.useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  return (
+    <g transform={`translate(${x} ${y + Math.sin(frame / 42 + phase) * 3}) scale(${s})`} opacity={0.34 + 0.06 * Math.sin(frame / 30 + phase)}>
+      <defs>
+        <radialGradient id={`${gid}b`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#0c111b" stopOpacity={0.95} />
+          <stop offset="58%" stopColor="#0c111b" stopOpacity={0.68} />
+          <stop offset="100%" stopColor="#0c111b" stopOpacity={0} />
+        </radialGradient>
+        <radialGradient id={`${gid}h`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#141c2b" stopOpacity={0.95} />
+          <stop offset="62%" stopColor="#141c2b" stopOpacity={0.65} />
+          <stop offset="100%" stopColor="#141c2b" stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      <ellipse cx={0} cy={-150} rx={72} ry={160} fill={`url(#${gid}b)`} />
+      <ellipse cx={0} cy={-245} rx={42} ry={48} fill={`url(#${gid}h)`} />
+    </g>
+  );
+};
 
 const Lantern: React.FC<{x: number; y: number; frame: number; uid: string}> = ({x, y, frame, uid}) => (
   <g transform={`rotate(${Math.sin(frame / 30 + x) * 4} ${x} ${y - 80})`}>
@@ -357,7 +372,7 @@ export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, ui
           <circle cx={360} cy={175} r={76} fill="#b82424" stroke="#ff7a7a" strokeWidth={4} opacity={0.94} />
           <circle cx={340} cy={160} r={18} fill="#8a1818" opacity={0.45} />
           <circle cx={386} cy={196} r={12} fill="#8a1818" opacity={0.4} />
-          <rect x={-60} y={-60} width={2040} height={1200} fill="#7a1014" opacity={0.14} style={{mixBlendMode: "multiply"}} />
+          <rect x={-60} y={-60} width={2040} height={1200} fill="#5e0b0f" opacity={0.14} />
         </g>
       );
     case "hyacinths":

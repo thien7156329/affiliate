@@ -3838,13 +3838,26 @@ export const Stickman: React.FC<{
       {renderSleeveCuff(rElbow, rHand, SLEEVE_CUFF)}
     </>
   );
+  const ghostAuraId = ghost ? `ga-${seed}-${Math.round(x)}-${Math.round(y)}` : "";
   return (
     <g
       transform={`translate(${Math.round(x)} ${Math.round(y - (ghost ? 14 + Math.sin(f * 0.05 + seed) * 5 : 0))}) scale(${scale * (look ? AGE_SCALE[age] : 1)})`}
       opacity={(opacity ?? 1) * (ghost ? 0.62 : 1)}
-      style={ghost ? {filter: "drop-shadow(0 0 10px rgba(190,215,255,0.85)) drop-shadow(0 0 26px rgba(150,185,235,0.5))"} : undefined}
       textRendering="geometricPrecision"
     >
+      {/* Ethereal ghost halo (SVG radialGradient instead of double-pass CPU CSS drop-shadow) */}
+      {ghost && (
+        <>
+          <defs>
+            <radialGradient id={ghostAuraId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#d4e6ff" stopOpacity={0.72} />
+              <stop offset="48%" stopColor="#9ec2f5" stopOpacity={0.34} />
+              <stop offset="100%" stopColor="#96b9eb" stopOpacity={0} />
+            </radialGradient>
+          </defs>
+          <ellipse cx={(dir * hipX).toFixed(1)} cy={(hipY - 46).toFixed(1)} rx={74} ry={118} fill={`url(#${ghostAuraId})`} />
+        </>
+      )}
       {/* Dynamic Ground Contact Shadow (follows `hipX` & shrinks organically during airborne Run Suspended / Jump flight!) */}
       <ellipse cx={(dir * hipX).toFixed(1)} cy={5} rx={(44 * shadowScale).toFixed(1)} ry={(9 * shadowScale).toFixed(1)} fill={`rgba(22, 14, 10, ${shadowOpacity.toFixed(2)})`} />
 

@@ -73,6 +73,8 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
     });
   }, [items, voice, fps, durationInFrames]);
 
+  const hasDrawnScene = React.useMemo(() => items.some((i) => i.scene), [items]);
+
   return (
     <AbsoluteFill style={{overflow: "hidden"}}>
       {timed.map((b) => {
@@ -121,7 +123,7 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
       <AbsoluteFill
         style={{
           // drawn scenes carry their own light: only a soft band under the captions
-          background: items.some((i) => i.scene)
+          background: hasDrawnScene
             ? "linear-gradient(180deg, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0) 82%, rgba(0,0,0,0.45) 100%)"
             : `linear-gradient(180deg, rgba(0,0,0,${dim + 0.15}) 0%, rgba(0,0,0,${dim * 0.5}) 35%, rgba(0,0,0,${dim * 0.6}) 70%, rgba(0,0,0,${dim + 0.2}) 100%)`,
         }}
