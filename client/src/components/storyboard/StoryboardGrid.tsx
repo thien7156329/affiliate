@@ -4,6 +4,7 @@ import { useToast } from '../../context/ToastContext';
 import { EpisodeDefinition } from '../../types';
 import { ActiveAiModelsState, DEFAULT_AI_MODELS, fetchActiveAiModels } from '../../utils/aiModels';
 import { compressImageFile } from '../../utils/imageCompressor';
+import { parsePartNumbers } from '../../utils/partSelection';
 
 interface StoryboardGridProps {
   productName: string;
@@ -26,9 +27,10 @@ interface StoryboardGridProps {
   onOpenPartEditor: (partNum: number, initialPrompt?: string, initialDialogue?: string) => void;
   onRedrawSingleImage: (partNum: number, refSource: number, notes?: string, promptOverride?: string, dialogueOverride?: string) => Promise<boolean | void>;
   onRenderSingleVideo: (partNum: number, promptOverride?: string, dialogueOverride?: string) => Promise<boolean | void>;
-  onBatchRevisePrompts: (selectedIndices: number[], feedback: string, attachedImg?: string) => Promise<void>;
-  onBatchRenderImages: (selectedIndices: number[], refSource: number, feedback: string) => Promise<void>;
-  onBatchRenderVideos: (selectedIndices: number[]) => Promise<void>;
+  /** These three answer true only when every chosen part was done */
+  onBatchRevisePrompts: (selectedIndices: number[], feedback: string, attachedImg?: string, sharedSetting?: boolean) => Promise<boolean>;
+  onBatchRenderImages: (selectedIndices: number[], refSource: number, feedback: string, followFirst?: boolean) => Promise<boolean>;
+  onBatchRenderVideos: (selectedIndices: number[]) => Promise<boolean>;
   videoRenderMode?: 'browser' | 'google_flow' | string;
   onChangeVideoRenderMode?: (mode: 'browser' | 'google_flow') => void;
   flowModel?: 'veo-3.1-lite' | 'omni-flash';
@@ -49,6 +51,8 @@ interface StoryboardGridProps {
   onChangeIncludePrevFrame?: (val: boolean | string) => void;
   autoReviewVideo?: boolean;
   onChangeAutoReviewVideo?: (val: boolean) => void;
+  autoFixImage?: boolean;
+  onChangeAutoFixImage?: (val: boolean) => void;
   refImagesMode?: string;
   onChangeRefImagesMode?: (mode: string) => void;
   visualStyle?: 'real' | '3d' | 'stickman';
@@ -90,6 +94,8 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
   onChangeIncludePrevFrame,
   autoReviewVideo = false,
   onChangeAutoReviewVideo,
+  autoFixImage = false,
+  onChangeAutoFixImage,
   refImagesMode = 'all',
   onChangeRefImagesMode,
   visualStyle = 'real',
@@ -127,6 +133,9 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
     fetchActiveAiModels().then(setInternalAiModels);
   }, []);
   const [batchRefSource, setBatchRefSource] = useState<number>(-99);
+  const [partNumbersText, setPartNumbersText] = useState('');
+  const [sharedSetting, setSharedSetting] = useState(false);
+  const [renderAfterRevise, setRenderAfterRevise] = useState(false);
   const [localBatchFeedback, setLocalBatchFeedback] = useState('');
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [flowVoiceRefName, setFlowVoiceRefName] = useState<string | null>(null);
@@ -233,16 +242,25 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
   }, [showToast]);
 
   const handleTogglePart = (partNum: number) => {
-    const idx = partNum - 1;
-    setSelectedParts((prev) => {
-      const copy = [...prev];
-      copy[idx] = !copy[idx];
-      return copy;
-    });
+    const next = Array.from({ length: maxPart }, (_, i) => (i === partNum - 1 ? !selectedParts[i] : !!selectedParts[i]));
+    setSelectedParts(next);
+    setPartNumbersText(next.map((on, i) => (on ? i + 1 : 0)).filter(Boolean).join(' '));
   };
 
   const handleSelectAll = (select: boolean) => {
     setSelectedParts(new Array(maxPart).fill(select));
+    setPartNumbersText(select ? `1-${maxPart}` : '');
+  };
+
+  const handlePartNumbersChange = (text: string) => {
+    setPartNumbersText(text);
+    const { parts } = parsePartNumbers(text, maxPart);
+    setSelectedParts(Array.from({ length: maxPart }, (_, i) => parts.includes(i + 1)));
+  };
+
+  const handlePartNumbersBlur = () => {
+    const { outOfRange } = parsePartNumbers(partNumbersText, maxPart);
+    if (outOfRange.length) showToast(`⚠️ Truyện chỉ có ${maxPart} cảnh, bỏ qua số: ${outOfRange.slice(0, 6).join(', ')}`);
   };
 
   const getSelectedIndices = () => {
@@ -269,7 +287,7 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
     }
   };
 
-  const triggerReviseClick = () => {
+  const triggerReviseClick = async () => {
     const indices = getSelectedIndices();
     if (indices.length === 0) {
       showToast('⚠️ Vui lòng tick chọn ít nhất 1 Part cần sửa (VD: Part 3, Part 6)!');
@@ -279,7 +297,11 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
       showToast('⚠️ Vui lòng nhập nội dung chỉ đạo/góp ý hoặc đính kèm ảnh để AI biết cần sửa những gì!');
       return;
     }
-    onBatchRevisePrompts(indices, batchFeedback.trim(), attachedImage || undefined);
+    const merged = sharedSetting && indices.length > 1;
+    const revised = await onBatchRevisePrompts(indices, batchFeedback.trim(), attachedImage || undefined, merged);
+    if (!revised || !renderAfterRevise) return;
+    // A wrong or missing picture would only waste a video turn: stop there
+    if (await onBatchRenderImages(indices, batchRefSource, batchFeedback.trim(), merged)) await onBatchRenderVideos(indices);
   };
 
   const triggerRenderImagesClick = () => {
@@ -288,7 +310,7 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
       showToast('⚠️ Vui lòng tick chọn ít nhất 1 Part để vẽ lại ảnh!');
       return;
     }
-    onBatchRenderImages(indices, batchRefSource, batchFeedback.trim());
+    onBatchRenderImages(indices, batchRefSource, batchFeedback.trim(), sharedSetting && indices.length > 1);
   };
 
   const triggerRenderVideosClick = () => {
@@ -321,6 +343,33 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
           {partNumbers.map((num) => <label key={num} style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', cursor: 'pointer', background: 'var(--bg3)', padding: '3px 8px', borderRadius: '6px', border: '1px solid var(--border)' }}><input type="checkbox" className="part-select-chk" checked={selectedParts[num - 1] ?? false} onChange={() => handleTogglePart(num)} style={{ accentColor: '#8b5cf6' }} /><span>Part {num}</span></label>)}
           <button type="button" onClick={() => handleSelectAll(true)} style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', cursor: 'pointer' }}>Chọn tất cả</button>
           <button type="button" onClick={() => handleSelectAll(false)} style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', cursor: 'pointer' }}>Bỏ chọn</button>
+          <input
+            id="inputPartNumbers"
+            type="text"
+            value={partNumbersText}
+            onChange={(e) => handlePartNumbersChange(e.target.value)}
+            onBlur={handlePartNumbersBlur}
+            placeholder="Gõ số cảnh: 1 4 6 hoặc 2-5"
+            title="Gõ số cảnh cần sửa, app tự tick các Part tương ứng"
+            style={{ width: '180px', background: 'var(--bg3)', border: '1px solid rgba(139,92,246,0.45)', color: 'var(--text)', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', outline: 'none' }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', fontSize: '11px' }}>
+          <label
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: '#c4b5fd', fontWeight: 700 }}
+            title="Bật khi chọn từ 2 Part: AI viết MỘT đoạn bối cảnh và mọi Part được chọn dùng y nguyên đoạn đó. Thoại giữ nguyên, các Part khác không đổi. Khi vẽ lại ảnh, các Part sau lấy ảnh của Part đầu tiên được chọn làm mẫu."
+          >
+            <input id="checkboxSharedSetting" type="checkbox" checked={sharedSetting} onChange={(e) => setSharedSetting(e.target.checked)} style={{ cursor: 'pointer' }} />
+            🏠 Gộp chung 1 bối cảnh cho các Part đã chọn (giữ nguyên thoại)
+          </label>
+          <label
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: '#f9a8d4', fontWeight: 700 }}
+            title="Bật: sửa kịch bản xong thì vẽ lại ảnh rồi render lại video cho đúng các Part đã chọn, lần lượt từng Part. Ảnh lỗi thì dừng, không render video. Tốn lượt tạo ảnh và video."
+          >
+            <input id="checkboxRenderAfterRevise" type="checkbox" checked={renderAfterRevise} onChange={(e) => setRenderAfterRevise(e.target.checked)} style={{ cursor: 'pointer' }} />
+            ▶️ Sửa xong vẽ lại ảnh + render video các Part này luôn
+          </label>
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexDirection: 'column' }}>
@@ -374,7 +423,7 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
                 style={{ background: 'var(--bg2)', border: '1px solid rgba(96, 165, 250, 0.45)', color: 'var(--text)', padding: '4px 8px', borderRadius: '5px', fontSize: '11px', fontWeight: 600, outline: 'none', cursor: 'pointer' }}
                 title="Chọn hình/frame trích từ video của các phân cảnh trước để nối chuyển động liền mạch"
               >
-                <option value="yes">✓ Có lấy hình từ step trước (Nối cảnh)</option>
+                <option value="yes">✓ Tự động: lấy step trước nếu có chung nhân vật</option>
                 <option value="no">✕ Không lấy hình từ step trước (Độc lập)</option>
                 <option value="all_prev">📚 Lấy hình từ video TẤT CẢ các phân cảnh trước</option>
                 <optgroup label="── Chọn hình từ Video của từng phân cảnh ──">
@@ -387,10 +436,23 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
               </select>
             </div>
 
-            {/* Mode: AI tự kiểm tra video sau render */}
+            {/* Mode: AI tự kiểm tra ảnh storyboard / video, sai hoặc lỗi thì tự sửa và gọi lại */}
+            <label
+              style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: '#fbbf24', fontWeight: 700, fontSize: '11px' }}
+              title="Bật: vẽ xong mỗi ảnh, AI so với prompt và ảnh mẫu nhân vật. Mất nhân vật, sai mặt/áo, dư người, sai kiểu vẽ... hoặc lỗi upload/timeout thì tự sửa và vẽ lại, tối đa 2 lần; vẫn lỗi thì giữ bản ít lỗi nhất. Mỗi lần vẽ lại tốn 1 lượt tạo ảnh Gemini."
+            >
+              <input
+                id="checkboxAutoFixImage"
+                type="checkbox"
+                checked={!!autoFixImage}
+                onChange={(e) => onChangeAutoFixImage?.(e.target.checked)}
+                style={{ cursor: 'pointer' }}
+              />
+              🎨 AI tự kiểm tra ẢNH (sai/lỗi thì tự sửa & vẽ lại)
+            </label>
             <label
               style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: '#34d399', fontWeight: 700, fontSize: '11px' }}
-              title="Bật: sau khi render mỗi Part, AI xem các khung hình của video, so với prompt. Nếu có lỗi rõ (đi lùi, quay lưng, sai áo, sai tỷ lệ, méo hình...) thì AI sửa prompt và render lại (tối đa 2 lần). Tắt: không kiểm tra."
+              title="Bật: render xong mỗi Part, AI xem các khung hình và so với prompt. Mất nhân vật, sai áo, đi lùi, quay lưng, sai tỷ lệ, méo hình... thì AI sửa prompt và render lại, tối đa 2 lần. Lỗi kỹ thuật trước khi gửi (upload thiếu ảnh...) thì tự gọi lại 1 lần. Mỗi lần render lại tốn 1 lượt video Gemini hoặc credits Google Flow."
             >
               <input
                 id="checkboxAutoReviewVideo"
@@ -399,7 +461,7 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
                 onChange={(e) => onChangeAutoReviewVideo?.(e.target.checked)}
                 style={{ cursor: 'pointer' }}
               />
-              🔍 AI tự kiểm tra video sau render (lỗi thì sửa prompt & render lại)
+              🔍 AI tự kiểm tra VIDEO (sai/lỗi thì tự sửa & render lại)
             </label>
 
             {/* Mode 2: Hình gốc tham chiếu */}
@@ -412,7 +474,7 @@ export const StoryboardGrid: React.FC<StoryboardGridProps> = ({
                 style={{ background: 'var(--bg2)', border: '1px solid rgba(56, 189, 248, 0.45)', color: 'var(--text)', padding: '4px 8px', borderRadius: '5px', fontSize: '11px', fontWeight: 600, outline: 'none', cursor: 'pointer' }}
                 title="Chọn mức độ đính kèm hình gốc / ảnh phân cảnh / hình từ video các phân cảnh trước khi gửi prompt vào Veo"
               >
-                <option value="all">📦 Lấy tất cả hình gốc liên quan (Đầy đủ)</option>
+                <option value="all">📦 Tự động: mỗi nhân vật 1 hình đúng (tối đa 4 tấm)</option>
                 <option value="current_only">🎯 Chỉ lấy hình gốc / cảnh hiện tại (1 tấm)</option>
                 <option value="prev_videos">🎬 Lấy hình từ Video của các phân cảnh trước</option>
                 <option value="prev_scenes">🖼️ Lấy ảnh Storyboard của các phân cảnh trước</option>

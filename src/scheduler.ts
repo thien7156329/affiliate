@@ -24,6 +24,7 @@ import {
 } from "./database.js";
 import { buildWorldStyleDirective, normalizeWorldStyle, withWorldStyle } from "./worldStyles.js";
 import { checkContentSafety } from "./contentSafety.js";
+import { adoptNewRender, pinnedVersion, readVersionMap } from "./partVersions.js";
 import { formatModelDisplayName, getScriptwriterModel, getAuditorModel } from "./aiModelConfig.js";
 
 export type { Product };
@@ -640,6 +641,8 @@ export async function runPipelineForProduct(
       throw new Error(`Thiếu prompt cho phân cảnh ${missingScenes.join(", ")}; cần đúng ${dynamicCount} phân cảnh liên tục.`);
     }
     const prompts = promptSlots;
+    const visualStyle = String(promptsObj?._visualStyle || "real");
+    const characterBible = promptsObj?.character_bible;
     activeSceneImages = activeSceneImages.slice(0, dynamicCount);
 
     const productSlug = slugify(product.name) || "video";
@@ -746,7 +749,9 @@ RULES:
           originalProductImages,
           productSlug,
           scenesDir,
-          dialogues
+          dialogues,
+          visualStyle,
+          characterBible
         );
         if (sceneGenRes.success && sceneGenRes.sceneImagePaths.length > 0) {
           activeSceneImages = sceneGenRes.sceneImagePaths;
@@ -760,6 +765,7 @@ RULES:
     // Step 3: Generate video segments sequentially using Puppeteer + Veo (using generated scene images)
     console.log(`\n🎬 [Pipeline 3/4] Generating ${prompts.length} Veo video segments sequentially using scene images & prompts...`);
     const { generateVeoVideoParallel } = await import("./veoAutomation.js");
+    const { resolveStoryCast } = await import("./castDetect.js");
     const { unlinkSync } = await import("fs");
 
     const parallelRes = await generateVeoVideoParallel(
@@ -769,9 +775,14 @@ RULES:
       downloadsDir,
       activeSceneImages,
       dialogues,
-      originalProductImages
+      originalProductImages,
+      { visualStyle, cast: await resolveStoryCast({ prompts, dialogues, bible: characterBible }, scenesDir) }
     );
     segmentFiles = parallelRes.localPaths;
+    for (const f of segmentFiles) {
+      const part = Number(path.basename(f).match(/_part(\d+)_/)?.[1]);
+      if (part) adoptNewRender(downloadsDir, part, path.basename(f));
+    }
 
     if (segmentFiles.length === 0) {
       throw new Error(`All video segments failed to generate. Errors: ${parallelRes.errors.join("; ")}`);
@@ -1157,13 +1168,7 @@ export async function mergeJobVideoSegments(
   const partMap: Map<number, { filename: string; fullPath: string; mtimeMs: number }> = new Map();
   const voicedPartMap: Map<number, { filename: string; fullPath: string; mtimeMs: number }> = new Map();
 
-  let activeVersions: Record<string, string> = {};
-  const activeVersionsFile = path.join(downloadsDir, "active_versions.json");
-  if (existsSync(activeVersionsFile)) {
-    try {
-      activeVersions = JSON.parse(await fs.readFile(activeVersionsFile, "utf-8"));
-    } catch {}
-  }
+  const activeVersions = readVersionMap(downloadsDir);
 
   for (const file of allFiles) {
     if (!file.endsWith(".mp4") || file.includes("_merged") || file.includes(".orig") || file.includes(".bak")) continue;
@@ -1179,7 +1184,7 @@ export async function mergeJobVideoSegments(
         voicedPartMap.set(partNum, { filename: file, fullPath, mtimeMs: stat.mtimeMs });
       }
     } else {
-      const explicitFile = activeVersions[`part${partNum}`];
+      const explicitFile = pinnedVersion(activeVersions, partNum);
       if (explicitFile && explicitFile === file) {
         // Chosen explicitly by user: highest priority
         partMap.set(partNum, { filename: file, fullPath, mtimeMs: Infinity });

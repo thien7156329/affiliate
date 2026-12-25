@@ -1488,7 +1488,7 @@ export const PartEditorModal: React.FC<PartEditorModalProps> = ({
                   onChange={(e) => setLocalRefImagesMode(e.target.value)}
                   style={{ ...fieldStyle, width: '100%', padding: '6px 10px', fontSize: '11px', fontWeight: 600 }}
                 >
-                  <option value="all">📦 Lấy tất cả hình gốc liên quan</option>
+                  <option value="all">📦 Tự động: mỗi nhân vật 1 hình đúng (tối đa 4 tấm)</option>
                   <option value="current_only">🎯 Chỉ lấy hình gốc / cảnh hiện tại</option>
                   {partNum > 1 && (
                     <option value="prev_videos">

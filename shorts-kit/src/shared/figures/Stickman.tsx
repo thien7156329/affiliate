@@ -2,6 +2,7 @@ import React from "react";
 import {useCurrentFrame} from "remotion";
 import {autoHair, hairBack, hairColours, hairFront, isExtraHair, type ExtraHair} from "./hairStyles";
 import {sanitizeHexColor, sanitizeInlineSvg} from "./sanitizeSvg";
+import {ARM_FORE, ARM_UPPER, shoulderRoots} from "./motion";
 
 export type StickPose =
   | "stand"
@@ -145,8 +146,6 @@ export type StickHat =
   | "chef_hat"
   | "headband"
   | "three_tuft"
-  /** Small conical hat tipped back on the crown, with a chin strap (Thầy Lá) */
-  | "non_la_back"
   /** Men's traditional wrapped turban (khăn đóng), old times */
   | "khan_dong"
   /** Highland ethnic brocade turban with red/gold trim & side tassels (khăn piêu / khăn vấn thổ cẩm) */
@@ -246,8 +245,12 @@ export interface StickCustomRig {
   rElbow?: [number, number];
   lKnee?: [number, number];
   rKnee?: [number, number];
-  /** elbows/knees are joints the limb passes through (converted to bezier controls) */
+  /** elbows/knees are joints the limb passes through */
   joints?: boolean;
+  /** optional horizontal root travel offset (local +x forward, -x backward) from motion clips */
+  rootDx?: number;
+  /** optional closed-eyes override (e.g. unconscious at the end of collapse-faint) */
+  eyesClosed?: boolean;
   /** moves the back arm's shoulder (side view): joined palms put both arms side by side instead of crossing */
   lArmShift?: [number, number];
   customOutfitNode?: React.ReactNode;
@@ -662,7 +665,7 @@ export const Stickman: React.FC<{
   gender: genderProp,
   eerie = false,
   bleedingEyes = false,
-  storyLook = false,
+  storyLook = true,
   colorKey,
   moodFx = true,
   color = "#FFFFFF",
@@ -690,7 +693,11 @@ export const Stickman: React.FC<{
   // eerie: loud cartoon moods (cool/celebrate/idea/scheming) read wrong in a ghost story → serious; allow explicit "happy" for peaceful epilogues
   // In eerie horror mode, avoid goofy modern sunglasses/lightbulb moods, while keeping expressive human drama (angry, cry, scheming, shock, sad, etc.)
   if (eerie && (mood === "cool" || mood === "idea")) mood = "serious";
-  const look = eerie || storyLook;
+  // Unified Vietnamese storybook body across all flows (deprecated white-circle wireframe body removed per user approval 2026-12-25)
+  const look = true;
+  // Guard legacy saved data: normalize retired crooked "non_la_back" → proper centered "non_la" and lumpy "spiky" → "short_crop"
+  if ((hat as string) === "non_la_back") hat = "non_la";
+  if ((hair as string) === "spiky") hair = "short_crop";
   // Warm Vietnamese storybook skin tone for living characters in story mode (never cold grey-white plaster!); ghosts & corpses stay pale/ashen
   if (look && color === "#FFFFFF") color = mood === "dead" ? "#CFD6DF" : eerie ? "#EED6BE" : "#F5DFC8";
   // bowing reads clearly only in profile with the palms pressed together
@@ -739,22 +746,22 @@ export const Stickman: React.FC<{
         : [sh[0] + (!isFrontalFloor && talking && !floorEat ? 4 : isFrontalFloor ? 0 : 2), shY - 44],
       headTiltDeg: floorEat ? 8 - eat * 6 : isSadKneeHug ? 14 : talking ? Math.sin(f * 0.08 + seed) * 2.2 : 0,
       lElbow: floorEat
-        ? [sh[0] - 4, sh[1] + 36]
+        ? [sh[0] + 18, sh[1] + 38]
         : isSadKneeHug
-          ? [sh[0] + 16, sh[1] + 28]
+          ? [sh[0] + 22, sh[1] + 36]
           : isFrontalFloor
             ? [-32, sh[1] + 36]
-            : [sh[0] - 6, sh[1] + 36],
-      lHand: floorEat ? bowl : isSadKneeHug ? [25, -40] : isFrontalFloor ? [-25, -18] : [sh[0] + 18, -19],
+            : [sh[0] + 18, sh[1] + 40],
+      lHand: floorEat ? bowl : isSadKneeHug ? [34, -40] : isFrontalFloor ? [-25, -18] : [sh[0] + 30, -19],
       rElbow: floorEat
-        ? [sh[0] + 20, sh[1] + 34 - eat * 18]
+        ? [sh[0] + 10, sh[1] + 36 - eat * 14]
         : isSadKneeHug
-          ? [sh[0] + 23, sh[1] + 30]
+          ? [sh[0] + 8, sh[1] + 38]
           : isFrontalFloor
             ? [32, sh[1] + 36]
             : talking
-              ? [sh[0] + 24, sh[1] + 26]
-              : [sh[0] + 18, sh[1] + 36],
+              ? [sh[0] + 12, sh[1] + 34]
+              : [sh[0] + 6, sh[1] + 40],
       rHand: rHandP,
       // Authentic floor-sit poses (Image 4 Row 2/5 & Image 7 Top-center / Row 3):
       // - Sad non-talking side: hugging tucked knees with bowed head (ngồi bó gối buồn)
@@ -772,53 +779,59 @@ export const Stickman: React.FC<{
     pose = "stand";
   }
   // Sprawled backward onto the ground in shock/fall (Image 2 F-10..F-12 & Image 5 OOPS!):
-  // Torso leaned sharply back, rear palm braced on dirt, knees bent up & front foot kicked slightly off the ground!
+  // Torso leaned sharply back (exact 74u spine), rear palm braced on dirt, knees bent up & front foot kicked off the ground!
   const isFallSit = pose === "fall_sit";
   if (isFallSit) {
     const tremor = Math.sin(f * 0.35 + seed) * 1.4;
     const hipY = -16;
-    const shY = -80;
-    const leanBack = -24;
+    const leanBack = -26;
+    const shY = -85;
+    const [fsL, fsR] = shoulderRoots(hipY, leanBack, shY);
+    const lArm = enforceRigidLimb(fsL, [fsL[0] - 12, fsL[1] + 28], [leanBack - 16, -12], ARM_UPPER, ARM_FORE, true, 1);
+    const rArm = enforceRigidLimb(fsR, [fsR[0] + 16, fsR[1] + 24], [leanBack + 30, shY + 18 + tremor], ARM_UPPER, ARM_FORE, true, 1);
     customRig = {
       ...customRig,
       joints: true,
       leanX: leanBack,
       hipY,
       shY,
-      head: [leanBack - 6, shY - 40],
+      head: [leanBack - 8, shY - 40],
       headTiltDeg: -10 + tremor * 0.8,
-      lElbow: [leanBack - 16, shY + 36],
-      lHand: [leanBack - 24, -4],
-      rElbow: [leanBack + 28, shY + 20],
-      rHand: [leanBack + 56, shY + 4 + tremor],
-      lKnee: [24, -30],
+      lElbow: lArm.joint,
+      lHand: lArm.end,
+      rElbow: rArm.joint,
+      rHand: rArm.end,
+      lKnee: [22, -28],
       lFoot: [48, -4],
-      rKnee: [14, -42],
+      rKnee: [14, -40],
       rFoot: [40, -14 + tremor * 0.6],
     };
     pose = "stand";
   }
-  // Stumbling / tripping forward headlong (Ref Falling Sheet Row 2 Col 1-2 & Row 3 Col 3):
+  // Stumbling / tripping forward headlong (exact 74u spine + exact 33/31 bent bracing arms — never overlong!)
   const isTrip = pose === "trip";
   if (isTrip) {
     const jolt = Math.sin(f * 0.45 + seed) * 2.0;
-    const hipY = -42;
-    const shY = -92;
-    const leanFwd = 34;
+    const hipY = -44;
+    const leanFwd = 48;
+    const shY = -100;
+    const [trL, trR] = shoulderRoots(hipY, leanFwd, shY);
+    const lArm = enforceRigidLimb(trL, [trL[0] + 10, trL[1] + 30], [trL[0] + 34, trL[1] + 44 + jolt], ARM_UPPER, ARM_FORE, true, 1);
+    const rArm = enforceRigidLimb(trR, [trR[0] + 8, trR[1] + 30], [trR[0] + 28, trR[1] + 46 - jolt], ARM_UPPER, ARM_FORE, true, 1);
     customRig = {
       ...customRig,
       joints: true,
       leanX: leanFwd,
       hipY,
       shY,
-      head: [leanFwd + 14, shY - 34],
+      head: [leanFwd + 20, shY - 32],
       headTiltDeg: 22 + jolt,
-      lElbow: [leanFwd + 14, shY + 26],
-      lHand: [leanFwd + 36, -18 + jolt],
-      rElbow: [leanFwd + 24, shY + 28],
-      rHand: [leanFwd + 46, -12 - jolt],
-      lKnee: [-24, -36],
-      lFoot: [-52, -26 + jolt],
+      lElbow: lArm.joint,
+      lHand: lArm.end,
+      rElbow: rArm.joint,
+      rHand: rArm.end,
+      lKnee: [-24, -34],
+      lFoot: [-54, -22 + jolt],
       rKnee: [18, -22],
       rFoot: [6, -2],
     };
@@ -957,7 +970,7 @@ export const Stickman: React.FC<{
   const bottom: "trousers" | "shorts" | "skirt" | "long_skirt" =
     outfit === "ao_yem" || outfit === "ao_cham_nu" || (outfit === "ao_tho_cam" && gender === "f")
       ? "long_skirt"
-      : outfit === "ao_di_rung" || outfit === "ao_can_bo" || outfit === "ao_cong_an" || outfit === "ao_dai_can" || !colorKey || ROBES.has(outfit) || outfit === "suit" || outfit === "doctor_coat"
+      : outfit === "ao_ba_ba" || outfit === "ao_di_rung" || outfit === "ao_can_bo" || outfit === "ao_cong_an" || outfit === "ao_dai_can" || !colorKey || ROBES.has(outfit) || outfit === "suit" || outfit === "doctor_coat"
       ? "trousers"
       : gender === "f"
         ? age === "elder"
@@ -1032,12 +1045,19 @@ export const Stickman: React.FC<{
       : (isSadWalk ? 2.4 : 3.6) * Math.sin(2 * walkRad)
     : 0;
 
-  // Celebratory joyful mid-air hop on `jump` when NOT eerie (Poppy: Jumping for Joy, Image 10 top-right!);
-  // `cheer` stays grounded with wide raised V-arms!
+  // True 4-phase Squash → Takeoff → Parabolic Airborne Flight → Cushioned Landing jump cycle (grounded, never permanently floating!)
   const isAirJump = pose === "jump" && !eerie;
-  const jumpArc = isAirJump ? Math.abs(Math.sin(f * 0.16 + seed)) : 0;
+  const jumpCyc = isAirJump ? (((f * 0.032 + seed * 0.17) % 1) + 1) % 1 : 0;
+  const jumpSquash = isAirJump
+    ? jumpCyc < 0.22
+      ? Math.sin((jumpCyc / 0.22) * Math.PI) * 14
+      : jumpCyc >= 0.72 && jumpCyc < 0.9
+        ? Math.sin(((jumpCyc - 0.72) / 0.18) * Math.PI) * 12
+        : 0
+    : 0;
+  const jumpLift = isAirJump && jumpCyc >= 0.22 && jumpCyc < 0.72 ? 4 * ((jumpCyc - 0.22) / 0.5) * (1 - (jumpCyc - 0.22) / 0.5) * 44 : 0;
   const bounce = isAirJump
-    ? -18 - jumpArc * 16
+    ? jumpSquash - jumpLift
     : isJump || isDance
       ? breathe
       : isKick
@@ -1049,7 +1069,7 @@ export const Stickman: React.FC<{
               : pose === "drive"
                 ? Math.sin(f * 0.35) * 1.6
                 : pose === "carry" || pose === "lift_weight"
-                  ? Math.abs(Math.sin(f * 0.18)) * 4.2
+                  ? Math.sin(f * 0.28 + seed) * 3.2
                   : breathe - Math.abs(talkCadence) * 0.6;
 
   // Synchronized whole-body action kinematics (body steps/leans/shifts weight INTO actions instead of stretching limbs!)
@@ -1182,7 +1202,7 @@ export const Stickman: React.FC<{
                         : pose === "sit" || pose === "sit_eat"
                           ? (mood === "sad" && !talking ? 12 : talking ? 9 : 4) + Math.sin(f * 0.035 + seed) * 0.9
                           : pose === "carry" || pose === "lift_weight"
-                            ? -8
+                            ? -8 + Math.sin(f * 0.14 + seed) * 3.5
                             : isLocomotion
                               ? (isRunPose ? 16 : isSadWalk ? 11 : 4.5) + (isRunPose ? 2.8 : 1.0) * Math.sin(2 * walkRad)
                               : pose === "explain" || pose === "point"
@@ -1267,6 +1287,7 @@ export const Stickman: React.FC<{
               : talking
                 ? 2 + Math.sin(f * 0.08 + seed) * 1.2 + neckFollowX * 0.5
                 : 1 + neckFollowX);
+  const headFollowY = isLocomotion ? Math.sin(2 * walkRad - 0.6) * (isRunPose ? 2.2 : 1.0) : 0;
   const headY =
     customRig?.head?.[1] ??
     shY -
@@ -1274,7 +1295,7 @@ export const Stickman: React.FC<{
       ? 38
       : pose === "read_book" || pose === "write_note" || pose === "check_phone" || pose === "crouch_inspect"
         ? 40
-        : 44);
+        : 44) + headFollowY;
 
   // Expressive Head Tilt (in degrees) around the chin — includes subtle follow-through tilt while walking/running!
   const headTiltDeg =
@@ -1359,7 +1380,7 @@ export const Stickman: React.FC<{
   const rawLFootX =
     customRig?.lFoot?.[0] ??
     (isKneel
-      ? -34
+      ? -29
       : isSeated
       ? 25
       : pose === "crouch_inspect"
@@ -1396,7 +1417,7 @@ export const Stickman: React.FC<{
   const rawRFootX =
     customRig?.rFoot?.[0] ??
     (isKneel
-      ? -24
+      ? -19
       : isSeated
       ? 32
       : pose === "crouch_inspect"
@@ -1433,13 +1454,13 @@ export const Stickman: React.FC<{
   const rawLFootY =
     customRig?.lFoot?.[1] ??
     (isKneel
-      ? -6
+      ? -8
       : isSeated
       ? -3
       : pose === "crouch_inspect" || pose === "wash"
         ? -3
         : isAirJump
-          ? -14 - jumpArc * 16
+          ? -jumpLift * 0.85
           : isKick
             ? 0
             : isClimb
@@ -1450,13 +1471,13 @@ export const Stickman: React.FC<{
   const rawRFootY =
     customRig?.rFoot?.[1] ??
     (isKneel
-      ? -5
+      ? -8
       : isSeated
       ? 0
       : pose === "wash"
         ? 0
         : isAirJump
-          ? -24 - jumpArc * 18
+          ? -jumpLift
           : isMartialKick
             ? -mkChamber * 36 - mkThrust * 58
             : pose === "recoil_hit"
@@ -1492,20 +1513,46 @@ export const Stickman: React.FC<{
       pose === "martial_kick" ||
       pose === "dodge_low" ||
       pose === "recoil_hit");
+  // In side-profile locomotion, chores, combat, sitting, bowing & ALL motion clips (`customRig.joints`),
+  // the FAR arm (`backArm`) renders BEHIND the torso from the spine-rotated forward shoulder (`+7`),
+  // while the NEAR arm (`frontArm`) renders IN FRONT from the near shoulder (`-4`) — ZERO X-crossed arms!
+  const isTrueSideProfile =
+    view === "side" &&
+    (isLocomotion ||
+      isSideActionPose ||
+      Boolean(customRig?.joints) ||
+      pose === "sit" ||
+      pose === "sit_eat" ||
+      pose === "sit_type" ||
+      pose === "drive" ||
+      pose === "carry" ||
+      pose === "cook_toss" ||
+      pose === "read_book" ||
+      pose === "write_note" ||
+      pose === "step_back" ||
+      pose === "crouch_inspect" ||
+      pose === "bow_respect" ||
+      pose === "kneel_pray" ||
+      pose === "despair");
+  const [rotShL, rotShR] = shoulderRoots(hipY, shX - hipX, shY);
   const armRootL: [number, number] = frontal
     ? [shX - 24, shY + 10]
-    : isSideActionPose
-      ? [shX + 8, shY + 10]
+    : customRig?.joints
+      ? [hipX + rotShL[0], rotShL[1]]
       : isLocomotion
-        ? [shX - 6, shY + 10]
-        : [shX - 14 + lShift[0], shY + 8 + lShift[1]];
+        ? [shX + 4, shY + 10]
+        : isTrueSideProfile
+          ? [shX + 8, shY + 10]
+          : [shX - 14 + lShift[0], shY + 8 + lShift[1]];
   const armRootR: [number, number] = frontal
     ? [shX + 24, shY + 10]
-    : isSideActionPose
-      ? [shX - 4, shY + 10]
+    : customRig?.joints
+      ? [hipX + rotShR[0], rotShR[1]]
       : isLocomotion
-        ? [shX + 6, shY + 10]
-        : [shX + 12, shY + 10];
+        ? [shX - 2, shY + 10]
+        : isTrueSideProfile
+          ? [shX - 4, shY + 10]
+          : [shX + 12, shY + 10];
   const legRootL: [number, number] = frontal ? [hipX - 11, hipY + 4] : walkLegRootL;
   const legRootR: [number, number] = frontal ? [hipX + 11, hipY + 4] : walkLegRootR;
 
@@ -1535,12 +1582,12 @@ export const Stickman: React.FC<{
     isKick;
   // a quadratic limb passes through its midpoint at (start + 2·control + end) / 4 → control = 2·joint − (start + end) / 2
   const ctrl = (j: [number, number], a: [number, number], b: [number, number]): [number, number] => [2 * j[0] - (a[0] + b[0]) / 2, 2 * j[1] - (a[1] + b[1]) / 2];
-  const lKneeRig = customRig?.lKnee && customRig.joints ? ctrl(customRig.lKnee, legRootL, [lFootX, lFootY]) : customRig?.lKnee;
-  const rKneeRig = customRig?.rKnee && customRig.joints ? ctrl(customRig.rKnee, legRootR, [rFootX, rFootY]) : customRig?.rKnee;
+  const lKneeRig = customRig?.lKnee;
+  const rKneeRig = customRig?.rKnee;
   const lKneeX = lKneeRig
     ? lKneeRig[0]
     : isKneel
-      ? 7
+      ? 6
       : isSeated
         ? 24
         : pose === "crouch_inspect"
@@ -1553,7 +1600,7 @@ export const Stickman: React.FC<{
   const rKneeX = rKneeRig
     ? rKneeRig[0]
     : isKneel
-      ? 15
+      ? 16
       : isSeated
         ? 31
         : pose === "crouch_inspect"
@@ -1566,7 +1613,7 @@ export const Stickman: React.FC<{
   const lKneeY = lKneeRig
     ? lKneeRig[1]
     : isKneel
-      ? -6
+      ? -9
       : isSeated
         ? -44
         : pose === "crouch_inspect"
@@ -1579,7 +1626,7 @@ export const Stickman: React.FC<{
   const rKneeY = rKneeRig
     ? rKneeRig[1]
     : isKneel
-      ? -5
+      ? -9
       : isSeated
         ? -42
         : pose === "crouch_inspect"
@@ -1616,48 +1663,46 @@ export const Stickman: React.FC<{
     rGesture = "grip";
     rHandAngle = -20;
   } else if (pose === "sit") {
-    // Seated naturally (NO stiff chin-resting!): relaxed hands on lap/knees, conversational hand when speaking, natural recoil on shock
+    // Seated naturally (NO stiff chin-resting, ZERO torso arm-crossing!):
+    // Far arm (`lArm`, behind torso from `shX+8`) rests on far knee; near arm (`rArm`, in front from `shX-4`) rests on near knee or gestures cleanly!
     const gentleMove = Math.sin(f * 0.055 + seed) * 2.4;
-    lElbow = [shX - 14, shY + 28];
-    lHand = [shX + 14, shY + 46 + gentleMove * 0.25];
+    lElbow = [shX + 18, shY + 38];
+    lHand = [shX + 34, shY + 46 + gentleMove * 0.25];
     lGesture = "open";
     lHandAngle = 14;
     if (talking) {
-      rElbow = [shX + 24, shY + 24];
-      rHand = [shX + 46 + gentleMove, shY + 18 - gentleMove * 0.45];
+      rElbow = [shX + 14, shY + 34];
+      rHand = [shX + 44 + gentleMove, shY + 20 - gentleMove * 0.45];
       rGesture = prop !== "none" ? "grip" : "open";
       rHandAngle = -12;
     } else if (mood === "shock") {
-      rElbow = [shX + 24, shY + 22];
-      rHand = [shX + 42, shY + 14 + gentleMove * 0.25];
+      rElbow = [shX + 14, shY + 32];
+      rHand = [shX + 40, shY + 14 + gentleMove * 0.25];
       rGesture = "open";
       rHandAngle = -20;
     } else if (mood === "sad") {
-      // Quietly resting hands folded gently toward lap/knees
-      lElbow = [shX - 12, shY + 30];
-      lHand = [shX + 12, shY + 50 + gentleMove * 0.15];
-      rElbow = [shX + 20, shY + 30];
-      rHand = [shX + 30, shY + 50 + gentleMove * 0.15];
+      lElbow = [shX + 16, shY + 38];
+      lHand = [shX + 32, shY + 48 + gentleMove * 0.15];
+      rElbow = [shX + 6, shY + 38];
+      rHand = [shX + 24, shY + 48 + gentleMove * 0.15];
       rGesture = "open";
       rHandAngle = 18;
     } else {
-      // Relaxed seated listening: hands resting comfortably on knees/lap
-      rElbow = [shX + 22, shY + 28];
-      rHand = [shX + 36 + gentleMove * 0.3, shY + 44 - gentleMove * 0.15];
+      rElbow = [shX + 8, shY + 38];
+      rHand = [shX + 26 + gentleMove * 0.3, shY + 46 - gentleMove * 0.15];
       rGesture = "open";
       rHandAngle = 12;
     }
   } else if (pose === "sit_eat") {
-    // Seated eating actual food (peach / seafood bowl): brings food right to mouth (headX + 20, headY + 22)
-    lElbow = [shX - 16, shY + 28];
-    lHand = [shX + 18, shY + 38];
+    // Seated eating actual food: far arm behind torso holds bowl, near arm in front lifts chopsticks
+    lElbow = [shX + 20, shY + 36];
+    lHand = [shX + 38, shY + 38];
     lGesture = "open";
     lHandAngle = 10;
-    rElbow = [shX + 28, shY + 22 - eatCycle * 12];
+    rElbow = [shX + 12, shY + 36 - eatCycle * 12];
     {
-      // rest above the bowl with the chopsticks in it, a quick scoop, then up to the mouth
-      const rest: [number, number] = [shX + 32, shY + 16 + biteDip(f + seed * 23) * 6];
-      rHand = [rest[0] + (headX + 40 - rest[0]) * eatCycle, rest[1] + (headY + 54 - rest[1]) * eatCycle];
+      const rest: [number, number] = [shX + 32, shY + 18 + biteDip(f + seed * 23) * 6];
+      rHand = [rest[0] + (headX + 38 - rest[0]) * eatCycle, rest[1] + (headY + 54 - rest[1]) * eatCycle];
     }
     rGesture = "grip";
     rHandAngle = -20 - eatCycle * 25;
@@ -1695,14 +1740,14 @@ export const Stickman: React.FC<{
     rGesture = "grip";
     rHandAngle = -15;
   } else if (pose === "carry") {
-    // Straining while carrying heavy gold bars / crate with both hands
+    // Straining while carrying heavy crate with both hands (far arm behind torso, near arm in front — parallel & uncrossed!)
     const strain = Math.sin(f * 0.25) * 3;
-    lElbow = [shX + 6, shY + 28];
-    lHand = [shX + 38, shY + 18 + strain];
+    lElbow = [shX + 24, shY + 34];
+    lHand = [shX + 54, shY + 20 + strain];
     lGesture = "grip";
     lHandAngle = -20;
-    rElbow = [shX + 18, shY + 30];
-    rHand = [shX + 48, shY + 22 + strain];
+    rElbow = [shX + 12, shY + 36];
+    rHand = [shX + 44, shY + 26 + strain];
     rGesture = "grip";
     rHandAngle = -25;
   } else if (pose === "read_book") {
@@ -1811,13 +1856,13 @@ export const Stickman: React.FC<{
     rGesture = prop !== "none" || Boolean(customPropSvg) ? "grip" : "open";
     rHandAngle = 15;
   } else if (pose === "step_back") {
-    // Startled defensive recoil (Image 2 R-03/R-10 & Image 5 EEP!/WAH!): both palms thrown up defensively while stepping back
-    lElbow = [shX - 8, shY + 22];
-    lHand = [shX + 18, shY + 6];
+    // Startled defensive recoil: both palms thrown up defensively in parallel (far arm behind torso, near arm in front)
+    lElbow = [shX + 22, shY + 30];
+    lHand = [shX + 50, shY + 2];
     lGesture = "open";
     lHandAngle = -20;
-    rElbow = [shX + 20, shY + 22];
-    rHand = [shX + 48, shY + 4];
+    rElbow = [shX + 10, shY + 32];
+    rHand = [shX + 40, shY + 8];
     rGesture = prop !== "none" || Boolean(customPropSvg) ? "grip" : "open";
     rHandAngle = -24;
   } else if (pose === "panic") {
@@ -2001,22 +2046,21 @@ export const Stickman: React.FC<{
     rGesture = "grip";
     rHandAngle = 16;
   } else if (pose === "bow_respect") {
-    // Vái: dignified elbows comfortably forward, both palms pressed neatly at chest height holding incense clear of the face
+    // Vái: parallel clasped palms at chest height holding 3 incense sticks clear of the face (far arm behind torso, zero crossing!)
     const nod = Math.sin(f * 0.035 + seed) * 1.4;
-    rElbow = [shX + 16, shY + 32];
-    rHand = [shX + 44, shY + 18 + nod];
-    // the back arm is a copy of the front one, slightly behind and above (parallel, never crossing)
-    lElbow = joinedHands ? [rElbow[0] - 5, rElbow[1] - 2] : [shX + 4, shY + 32];
-    lHand = joinedHands ? [rHand[0] - 3, rHand[1] - 2] : [shX + 40, shY + 16 + nod];
+    rElbow = [shX + 14, shY + 36];
+    rHand = [shX + 42, shY + 18 + nod];
+    lElbow = [shX + 22, shY + 34];
+    lHand = [shX + 47, shY + 15 + nod];
     lGesture = "chest";
     rGesture = "chest";
   } else if (isBow) {
-    // Kneeling prayer: calm, reverent clasped palms at chest height holding incense cleanly clear of face
+    // Kneeling prayer: parallel clasped palms at chest height holding incense cleanly clear of face
     const nod = Math.sin(f * 0.035 + seed) * 1.2;
-    rElbow = [shX + 16, shY + 30];
-    rHand = [shX + 44, shY + 16 + nod];
-    lElbow = joinedHands ? [rElbow[0] - 5, rElbow[1] - 2] : [shX + 6, shY + 30];
-    lHand = joinedHands ? [rHand[0] - 3, rHand[1] - 2] : [shX + 40, shY + 14 + nod];
+    rElbow = [shX + 14, shY + 34];
+    rHand = [shX + 42, shY + 16 + nod];
+    lElbow = [shX + 22, shY + 32];
+    lHand = [shX + 47, shY + 13 + nod];
     lGesture = "chest";
     rGesture = "chest";
   } else if (pose === "phone_call") {
@@ -2291,8 +2335,8 @@ export const Stickman: React.FC<{
 
   if (customRig?.lHand) lHand = customRig.lHand;
   if (customRig?.rHand) rHand = customRig.rHand;
-  if (customRig?.lElbow) lElbow = customRig.joints ? ctrl(customRig.lElbow, armRootL, lHand) : customRig.lElbow;
-  if (customRig?.rElbow) rElbow = customRig.joints ? ctrl(customRig.rElbow, armRootR, rHand) : customRig.rElbow;
+  if (customRig?.lElbow) lElbow = customRig.lElbow;
+  if (customRig?.rElbow) rElbow = customRig.rElbow;
   // seen from behind while sitting (eating, at a table / tray): both forearms reach forward IN FRONT of the body —
   // the hands, bowl and chopsticks are hidden by the back, only the elbows show out at the sides
   const armsInFront = view === "back" && (pose === "sit" || pose === "sit_eat" || pose === "sit_type" || floorSit);
@@ -2305,13 +2349,14 @@ export const Stickman: React.FC<{
   }
 
   // UNIVERSAL RIGID-BONE ARM CONSTRAINT:
-  // Guarantees ZERO rubber-hose arm stretching on EVERY pose (`UPPER_ARM=29, FOREARM=28 -> max reach 56.4u`)!
-  // On dynamic action/combat/chore poses, solves exact Law-of-Cosines 2-bone elbow so arm segments stay 100% constant length!
+  // Guarantees 100% consistent anatomical arm length across EVERY pose (`ARM_UPPER=33, ARM_FORE=31 -> max 63.4u`)
+  // matching motion clips seamlessly — ZERO rubber-hose stretching or T-Rex shrinking ever!
   const useRigidArmIK =
     !customRig?.joints &&
     !armsInFront &&
     (isCombatLunge ||
       isWorkStance ||
+      isTrueSideProfile && !isLocomotion ||
       pose === "wash" ||
       isMartialKick ||
       isDodgeLow ||
@@ -2324,12 +2369,23 @@ export const Stickman: React.FC<{
   if (!customRig?.joints && !armsInFront) {
     // Side view: both human arms face +X → elbow ALWAYS bends +1 (bicep flexion, never broken backwards!).
     // Front/back view: left arm mirrors (-1), right arm (+1) for natural symmetry!
-    const lRig = enforceRigidLimb(armRootL, lElbow, lHand, 29, 28, useRigidArmIK, frontal ? -1 : 1);
+    const lRig = enforceRigidLimb(armRootL, lElbow, lHand, ARM_UPPER, ARM_FORE, useRigidArmIK, frontal ? -1 : 1);
     lElbow = lRig.joint;
     lHand = lRig.end;
-    const rRig = enforceRigidLimb(armRootR, rElbow, rHand, 29, 28, useRigidArmIK, 1);
+    const rRig = enforceRigidLimb(armRootR, rElbow, rHand, ARM_UPPER, ARM_FORE, useRigidArmIK, 1);
     rElbow = rRig.joint;
     rHand = rRig.end;
+  } else if (customRig?.joints && !armsInFront) {
+    // Safety clamp on ALL customRig poses (motion clips, sit_floor, fall_sit, trip, frontal sit):
+    // preserves each pose's exact elbow direction while guaranteeing ZERO arm segment ever stretches past 33/31!
+    const clampSeg = (a: P2, b: P2, len: number): P2 => {
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return d > len && d > 0.001 ? [a[0] + ((b[0] - a[0]) / d) * len, a[1] + ((b[1] - a[1]) / d) * len] : b;
+    };
+    lElbow = clampSeg(armRootL, lElbow, ARM_UPPER);
+    lHand = clampSeg(lElbow, lHand, ARM_FORE);
+    rElbow = clampSeg(armRootR, rElbow, ARM_UPPER);
+    rHand = clampSeg(rElbow, rHand, ARM_FORE);
   }
 
   const dir = flip ? -1 : 1;
@@ -2417,56 +2473,506 @@ export const Stickman: React.FC<{
   const showUnderEyeBags = !look && (mood === "shock" || mood === "sad" || mood === "confused" || pose === "tired" || pose === "think");
 
   if (pose === "hanging") {
-    // Stylized 2D horror hanging silhouette/figure: taut braided rope from high beam/window,
-    // gentle pendulum sway, body suspended well above the floor, slumped pale head, limp limbs.
+    // Stylized 2D horror hanging figure with full context-aware outfits (never flat 1-color!),
+    // taut braided rope from high beam/window, gentle pendulum sway, slumped pale head & character hair.
     const swayDeg = Math.sin(f * 0.042 + seed) * 3.2;
     const ageK = look ? AGE_SCALE[age] : 1;
     const paleSkin = "#C7D0DC";
-    const hairFill = age === "elder" ? "#D1D5DB" : "#1F1713";
+    const paleShade = "#A6B3C4";
+    const isElder = age === "elder";
+    const hairFill = isElder ? "#DDD7CC" : gender === "f" ? "#281B15" : "#1D1817";
+    const hairStrand = isElder ? "#B4ACA0" : "#44342C";
     const liftY = -125; // feet dangle ~125px above floor line
     const anchorY = -580; // rope anchor high near window lintel / ceiling beam
-    const limb = (d: string, fill: string, wOut = 18, wIn = 12) => (
+    const topY = liftY - 208;
+    const hemY = liftY - 100;
+    const hangClipId = `hang-torso-${seed}-${Math.round(x)}-${Math.round(y)}`;
+
+    // Preserve authentic contextual outfit colours (moody nocturnal mute in eerie mode, NEVER 82% monochrome washout!)
+    const rawHShirt = cleanCustomOutfitColor
+      ? cleanCustomOutfitColor
+      : colorKey && (outfit === "office_shirt" || outfit === "hoodie" || outfit === "none")
+        ? SHIRT_PALETTE[colorSlot !== undefined ? (colorSlot * 3) % SHIRT_PALETTE.length : colorSeed % SHIRT_PALETTE.length]
+        : outfitFill(outfit, colorSeed, color);
+    const rawHPants =
+      outfit === "ao_dai" ? "#EDE9E0"
+      : outfit === "ao_tang" ? "#D9D2C3"
+      : outfit === "ao_nau_song" ? "#5E4630"
+      : outfit === "ao_thay_cung" ? "#1F2933"
+      : outfit === "ao_yem" ? "#342825"
+      : outfit === "ao_tho_cam" ? "#1C2330"
+      : outfit === "ao_cham_nu" ? "#1E2634"
+      : outfit === "ao_thay_mo" ? "#181D26"
+      : outfit === "ao_di_rung" ? "#2C2A25"
+      : outfit === "ao_can_bo" ? "#343F2D"
+      : outfit === "ao_cong_an" ? "#263B2B"
+      : outfit === "ao_dai_can" ? "#2A323D"
+      : outfit === "doctor_coat" ? "#2C4A5A"
+      : colorKey ? PANTS_PALETTE[colorSlot !== undefined ? (colorSlot * 5 + 2) % PANTS_PALETTE.length : Math.floor(colorSeed / 97) % PANTS_PALETTE.length] : PANTS;
+    const hTone = (c: string) => (isRedGhost ? "#A61C1C" : eerie ? mixHex(c, "#252B3B", 0.2) : c);
+    const hShirt = hTone(rawHShirt);
+    const hShirtBack = mixHex(hShirt, "#140E0C", 0.16);
+    const hCuff = mixHex(hShirt, "#140E0C", 0.28);
+    const hPants = hTone(rawHPants);
+    const hPantsBack = mixHex(hPants, "#140E0C", 0.16);
+    const bareArms = outfit === "ao_yem" || outfit === "gym_tank";
+    const hArmL = bareArms ? paleShade : hShirtBack;
+    const hArmR = bareArms ? paleSkin : hShirt;
+
+    const isLongRobe =
+      outfit === "ao_dai" ||
+      outfit === "ao_the" ||
+      outfit === "ao_nau_song" ||
+      outfit === "ao_tang" ||
+      outfit === "ao_thay_cung" ||
+      outfit === "ao_thay_mo" ||
+      outfit === "royal_robe" ||
+      outfit === "doctor_coat";
+    const isLongSkirt = outfit === "ao_yem" || outfit === "ao_cham_nu" || (outfit === "ao_tho_cam" && gender === "f");
+    const isKneeSkirt = !isLongRobe && !isLongSkirt && bottom === "skirt";
+    const isSandal =
+      outfit === "ao_ba_ba" ||
+      outfit === "ao_va" ||
+      outfit === "ao_nau_song" ||
+      outfit === "ao_yem" ||
+      outfit === "ao_tang" ||
+      outfit === "ao_tho_cam" ||
+      outfit === "ao_cham_nu" ||
+      outfit === "ao_thay_mo" ||
+      outfit === "ao_di_rung";
+    const hasLongHair = gender === "f" && !isElder && extraHair !== "bun_top" && extraHair !== "bun_low" && extraHair !== "mai_ngo" && extraHair !== "space_buns" && extraHair !== "top_tuft";
+
+    const limb = (d: string, fill: string, wOut = 17, wIn = 11.5) => (
       <>
-        <path d={d} fill="none" stroke={LIMB_OUTLINE} strokeWidth={wOut} />
+        <path d={d} fill="none" stroke={INK} strokeWidth={wOut} />
         <path d={d} fill="none" stroke={fill} strokeWidth={wIn} />
       </>
     );
+    const renderHangFoot = (fx: number, fy: number, rot: number, isBack: boolean) => (
+      <g transform={`translate(${fx} ${fy}) rotate(${rot})`}>
+        <ellipse cx={0} cy={0} rx={11.5} ry={5.5} fill={isSandal ? (isBack ? paleShade : paleSkin) : isBack ? "#231E24" : "#322C33"} stroke={INK} strokeWidth={2.8} />
+        {isSandal ? (
+          <>
+            <path d="M -3 -4 Q 2 -1 4 3" fill="none" stroke="#6E4830" strokeWidth={2.4} strokeLinecap="round" />
+            <rect x={-11} y={2.5} width={22} height={3} rx={1.5} fill="#4F3220" stroke={INK} strokeWidth={1.4} />
+          </>
+        ) : (
+          <path d="M -9 3 Q 0 5 9 3" fill="none" stroke="#5A525C" strokeWidth={1.6} />
+        )}
+      </g>
+    );
+    const torsoPath = isLongRobe
+      ? outfit === "ao_dai"
+        ? `M -26 ${topY} Q 0 ${topY - 9} 26 ${topY} L 22 ${hemY - 4} L 26 ${liftY - 26} Q 0 ${liftY - 21} -26 ${liftY - 26} L -22 ${hemY - 4} Z`
+        : `M -27 ${topY} Q 0 ${topY - 9} 27 ${topY} L 29 ${liftY - 34} Q 0 ${liftY - 29} -29 ${liftY - 34} Z`
+      : `M -27 ${topY} Q 0 ${topY - 9} 27 ${topY} L 24 ${hemY} Q 0 ${hemY + 5} -24 ${hemY} Z`;
+
     return (
-      <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale * ageK})`} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" stroke={LIMB_OUTLINE}>
+      <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale * ageK})`} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" stroke={INK}>
         {/* Soft dark drop shadow far below the dangling feet */}
         <ellipse cx={Math.sin(f * 0.042 + seed) * 10} cy={4} rx={44} ry={10} fill="rgba(10, 14, 24, 0.42)" stroke="none" />
         <g transform={`rotate(${swayDeg.toFixed(2)} 0 ${anchorY})`}>
           {/* Taut hemp rope descending from overhead beam/window frame */}
-          <line x1={0} y1={anchorY} x2={0} y2={liftY - 224} stroke="#9E7B4F" strokeWidth={8} />
-          <line x1={0} y1={anchorY} x2={0} y2={liftY - 224} stroke="#5C4226" strokeWidth={3} strokeDasharray="8 6" />
+          <line x1={0} y1={anchorY} x2={0} y2={liftY - 220} stroke="#9E7B4F" strokeWidth={8} />
+          <line x1={0} y1={anchorY} x2={0} y2={liftY - 220} stroke="#5C4226" strokeWidth={3} strokeDasharray="8 6" />
+
+          {/* Back bamboo basket (gùi mây) for highland forest foragers */}
+          {outfit === "ao_di_rung" && (
+            <g>
+              <path d={`M -34 ${topY + 14} L 34 ${topY + 14} L 26 ${hemY - 12} L -26 ${hemY - 12} Z`} fill="#8C643B" stroke={INK} strokeWidth={3} />
+              <path d={`M -31 ${topY + 32} H 31 M -29 ${topY + 52} H 29 M -27 ${topY + 72} H 27`} stroke="#5C3D20" strokeWidth={2} />
+            </g>
+          )}
+
+          {/* Back cascading hair for women */}
+          {hasLongHair && (
+            <path
+              d={`M -38 ${liftY - 236} C -50 ${liftY - 196}, -48 ${liftY - 154}, -32 ${liftY - 132} L 28 ${liftY - 144} C 38 ${liftY - 172}, 34 ${liftY - 210}, 20 ${liftY - 242} Z`}
+              fill={hairFill}
+              stroke={INK}
+              strokeWidth={3.2}
+            />
+          )}
+
           {/* Limp dangling legs (feet pointing downwards, suspended in air) */}
-          {limb(`M -12 ${liftY - 102} Q -20 ${liftY - 52} -14 ${liftY - 2}`, PANTS_C)}
-          {limb(`M 12 ${liftY - 102} Q 18 ${liftY - 50} 10 ${liftY + 4}`, PANTS_C)}
-          {/* Dangling shoes/feet */}
-          <ellipse cx={-16} cy={liftY + 6} rx={12} ry={6} fill="#2B2D36" strokeWidth={3} transform={`rotate(22 -16 ${liftY + 6})`} />
-          <ellipse cx={12} cy={liftY + 12} rx={12} ry={6} fill="#2B2D36" strokeWidth={3} transform={`rotate(18 12 ${liftY + 12})`} />
-          {/* Limp hanging torso */}
-          <path d={`M -28 ${liftY - 208} Q 0 ${liftY - 218} 28 ${liftY - 208} L 22 ${liftY - 98} L -22 ${liftY - 98} Z`} fill={SLEEVE} strokeWidth={4} />
-          {/* Limp drooping arms hanging straight down at the sides */}
-          {limb(`M -26 ${liftY - 202} Q -38 ${liftY - 148} -30 ${liftY - 96}`, SLEEVE, 16, 10)}
-          {limb(`M 26 ${liftY - 202} Q 38 ${liftY - 148} 30 ${liftY - 94}`, SLEEVE, 16, 10)}
-          <circle cx={-30} cy={liftY - 92} r={8} fill={paleSkin} strokeWidth={3} />
-          <circle cx={30} cy={liftY - 90} r={8} fill={paleSkin} strokeWidth={3} />
+          {limb(`M -11 ${hemY - 2} Q -18 ${liftY - 50} -13 ${liftY - 2}`, hPantsBack)}
+          {limb(`M 11 ${hemY - 2} Q 17 ${liftY - 48} 10 ${liftY + 4}`, hPants)}
+          {renderHangFoot(-15, liftY + 6, 24, true)}
+          {renderHangFoot(12, liftY + 11, 20, false)}
+
+          {/* Long draped skirt (áo yếm / áo chàm nữ / thổ cẩm nữ) */}
+          {isLongSkirt && (
+            <g>
+              <path
+                d={`M -23 ${hemY - 6} L 23 ${hemY - 6} L 31 ${liftY - 14} Q 0 ${liftY - 8} -31 ${liftY - 14} Z`}
+                fill={hPants}
+                stroke={INK}
+                strokeWidth={3.6}
+              />
+              <path d={`M 6 ${hemY - 5} L 23 ${hemY - 5} L 30 ${liftY - 14} L 12 ${liftY - 11} Z`} fill="rgba(16,10,8,0.22)" stroke="none" />
+              <path d={`M -11 ${hemY + 4} L -15 ${liftY - 16} M 3 ${hemY + 4} L 5 ${liftY - 15}`} stroke="rgba(16,10,8,0.28)" strokeWidth={2} />
+              {(outfit === "ao_cham_nu" || outfit === "ao_tho_cam") && (
+                <>
+                  <path d={`M -29 ${liftY - 23} Q 0 ${liftY - 18} 29 ${liftY - 23}`} fill="none" stroke="#B83232" strokeWidth={6} />
+                  <path d={`M -29 ${liftY - 23} Q 0 ${liftY - 18} 29 ${liftY - 23}`} fill="none" stroke="#E2AC3E" strokeWidth={2} strokeDasharray="4 4" />
+                </>
+              )}
+            </g>
+          )}
+
+          {/* Modern knee skirt */}
+          {isKneeSkirt && (
+            <g>
+              <path d={`M -23 ${hemY - 4} L 23 ${hemY - 4} L 28 ${liftY - 48} Q 0 ${liftY - 43} -28 ${liftY - 48} Z`} fill={hPants} stroke={INK} strokeWidth={3.4} />
+              <path d={`M 7 ${hemY - 4} L 23 ${hemY - 4} L 27 ${liftY - 48} L 12 ${liftY - 46} Z`} fill="rgba(16,10,8,0.2)" stroke="none" />
+            </g>
+          )}
+
+          {/* Limp hanging torso / continuous one-piece robe */}
+          <defs>
+            <clipPath id={hangClipId}>
+              <path d={torsoPath} />
+            </clipPath>
+          </defs>
+          <path d={torsoPath} fill={outfit === "ao_yem" ? paleSkin : hShirt} stroke={INK} strokeWidth={3.8} />
+
+          {/* Context-aware outfit details clipped inside torso/robe */}
+          <g clipPath={`url(#${hangClipId})`}>
+            {/* Subtle cel-shaded right-edge fabric volume */}
+            <path d={`M 9 ${topY - 8} L 34 ${topY - 8} L 34 ${liftY - 18} L 12 ${liftY - 18} Z`} fill="rgba(16, 10, 8, 0.2)" stroke="none" />
+
+            {(outfit === "ao_ba_ba" || outfit === "ao_the") && (
+              <g>
+                {outfit === "ao_the" ? (
+                  <rect x={-13} y={topY - 3} width={26} height={9} rx={3} fill="rgba(0,0,0,0.32)" stroke={INK} strokeWidth={1.6} />
+                ) : (
+                  <path d={`M -12 ${topY} Q 0 ${topY + 12} 12 ${topY}`} fill="none" stroke="rgba(18,12,8,0.55)" strokeWidth={2.8} />
+                )}
+                <line x1={0} y1={topY + 8} x2={0} y2={hemY + 4} stroke="rgba(18,12,8,0.38)" strokeWidth={2} />
+                {[24, 46, 68].map((dy) => (
+                  <g key={dy}>
+                    <line x1={-4} y1={topY + dy} x2={4} y2={topY + dy} stroke="rgba(255,245,228,0.45)" strokeWidth={1.6} />
+                    <circle cx={0} cy={topY + dy} r={2.2} fill="#E7DEC8" stroke={INK} strokeWidth={1.1} />
+                  </g>
+                ))}
+                {outfit === "ao_ba_ba" && (
+                  <>
+                    <rect x={-19} y={hemY - 22} width={13} height={13} rx={2} fill="rgba(18,12,8,0.14)" stroke="rgba(18,12,8,0.45)" strokeWidth={1.5} />
+                    <rect x={6} y={hemY - 22} width={13} height={13} rx={2} fill="rgba(18,12,8,0.14)" stroke="rgba(18,12,8,0.45)" strokeWidth={1.5} />
+                  </>
+                )}
+              </g>
+            )}
+
+            {outfit === "ao_dai" && (
+              <g>
+                <rect x={-12} y={topY - 3} width={24} height={9} rx={3} fill="rgba(0,0,0,0.28)" stroke={INK} strokeWidth={1.6} />
+                <path d={`M 2 ${topY + 8} Q 14 ${topY + 18} 17 ${topY + 40} L 17 ${hemY + 4}`} fill="none" stroke="rgba(255,245,228,0.5)" strokeWidth={1.8} />
+                <path d={`M -16 ${hemY + 4} L -19 ${liftY - 26} M 16 ${hemY + 4} L 19 ${liftY - 26}`} stroke="rgba(16,10,8,0.28)" strokeWidth={1.6} />
+              </g>
+            )}
+
+            {outfit === "ao_nau_song" && (
+              <g>
+                <path d={`M -12 ${topY} Q 4 ${topY + 22} 20 ${topY + 42}`} fill="none" stroke="rgba(18,12,8,0.52)" strokeWidth={3} />
+                <path d={`M 14 ${topY} Q 6 ${topY + 12} 2 ${topY + 22}`} fill="none" stroke="rgba(18,12,8,0.44)" strokeWidth={2.6} />
+                <circle cx={16} cy={topY + 38} r={2.3} fill="#D8CBB8" stroke={INK} strokeWidth={1.1} />
+              </g>
+            )}
+
+            {outfit === "ao_va" && (
+              <g>
+                <rect x={-18} y={topY + 22} width={15} height={14} rx={2} fill="#A89A7C" stroke="#3F3A33" strokeWidth={1.5} strokeDasharray="3 2" transform={`rotate(-7 -10 ${topY + 29})`} />
+                <rect x={3} y={hemY - 30} width={16} height={13} rx={2} fill="#5E6B5A" stroke="#3F3A33" strokeWidth={1.5} strokeDasharray="3 2" transform={`rotate(6 11 ${hemY - 23})`} />
+                <path d={`M -12 ${topY} Q 0 ${topY + 11} 12 ${topY}`} fill="none" stroke="rgba(0,0,0,0.45)" strokeWidth={2.4} />
+              </g>
+            )}
+
+            {outfit === "ao_yem" && (
+              <g>
+                <path d={`M -12 ${topY + 1} L 12 ${topY + 1}`} stroke="#8E2F2F" strokeWidth={2.6} />
+                <path d={`M 0 ${topY + 4} L 22 ${topY + 36} L 0 ${hemY - 2} L -22 ${topY + 36} Z`} fill={hTone("#B5485A")} stroke={INK} strokeWidth={2.4} />
+              </g>
+            )}
+
+            {outfit === "ao_tang" && (
+              <g>
+                <path d={`M -13 ${topY} L 10 ${topY + 34} M 14 ${topY} L 2 ${topY + 20}`} stroke="rgba(0,0,0,0.3)" strokeWidth={2.2} fill="none" />
+                <path d={`M -28 ${hemY - 6} Q 0 ${hemY + 1} 28 ${hemY - 6}`} stroke="#B5A172" strokeWidth={5} fill="none" />
+                <path d={`M 6 ${hemY - 3} l -3 22 M 10 ${hemY - 3} l 4 20`} stroke="#B5A172" strokeWidth={3} />
+              </g>
+            )}
+
+            {outfit === "ao_thay_cung" && (
+              <g>
+                <path d={`M -13 ${topY} L 0 ${topY + 38} L 13 ${topY}`} fill="none" stroke="#C9A646" strokeWidth={4.5} />
+                <rect x={-28} y={hemY - 12} width={56} height={9} fill="#C9A646" stroke={INK} strokeWidth={1.4} />
+              </g>
+            )}
+
+            {outfit === "ao_tho_cam" && (
+              <g>
+                <path d={`M -14 ${topY + 4} Q 0 ${topY + 15} 14 ${topY + 4}`} fill="none" stroke="#E2E8F0" strokeWidth={3.4} />
+                <path d={`M -11 ${topY + 9} L 0 ${topY + 42} L 11 ${topY + 9}`} fill="none" stroke="#C93A3A" strokeWidth={5} />
+                <path d={`M -8 ${topY + 11} L 0 ${topY + 38} L 8 ${topY + 11}`} fill="none" stroke="#E2AC3E" strokeWidth={2} strokeDasharray="3 3" />
+                <rect x={-26} y={hemY - 20} width={52} height={11} fill="#B83232" stroke={INK} strokeWidth={1.4} />
+                {[-16, -5, 6, 17].map((dx) => (
+                  <polygon key={dx} points={`${dx},${hemY - 18} ${dx + 3.5},${hemY - 14.5} ${dx},${hemY - 11} ${dx - 3.5},${hemY - 14.5}`} fill="#E8B84B" stroke="none" />
+                ))}
+              </g>
+            )}
+
+            {outfit === "ao_cham_nu" && (
+              <g>
+                <path d={`M -12 ${topY + 2} L 0 ${topY + 26} L 12 ${topY + 2}`} fill="none" stroke="#D9423E" strokeWidth={4.2} />
+                <path d={`M -14 ${topY + 4} Q 0 ${topY + 13} 14 ${topY + 4}`} fill="none" stroke="#E2E8F0" strokeWidth={2.6} />
+                {[28, 39, 50, 61].map((dy) => (
+                  <g key={dy}>
+                    <circle cx={-3} cy={topY + dy} r={2.2} fill="#E2E8F0" stroke={INK} strokeWidth={0.9} />
+                    <circle cx={3} cy={topY + dy} r={2.2} fill="#E2E8F0" stroke={INK} strokeWidth={0.9} />
+                  </g>
+                ))}
+                <path d={`M -26 ${hemY - 10} Q 0 ${hemY - 4} 26 ${hemY - 10}`} fill="none" stroke="#2F8F83" strokeWidth={6} />
+                <path d={`M -25 ${hemY - 10} Q 0 ${hemY - 4} 25 ${hemY - 10}`} fill="none" stroke="#E8B84B" strokeWidth={1.8} strokeDasharray="4 4" />
+              </g>
+            )}
+
+            {outfit === "ao_thay_mo" && (
+              <g>
+                <path d={`M -13 ${topY + 2} L 14 ${topY + 52} M 14 ${topY + 2} L 0 ${topY + 24}`} fill="none" stroke="#C93A3A" strokeWidth={5} />
+                <path d={`M -13 ${topY + 2} L 14 ${topY + 52}`} fill="none" stroke="#E2AC3E" strokeWidth={2} strokeDasharray="4 3" />
+                <path d={`M -12 ${topY + 6} Q 0 ${topY + 38} 12 ${topY + 6}`} fill="none" stroke="#8A5A32" strokeWidth={4.2} strokeDasharray="1 5" />
+                <rect x={-28} y={hemY - 14} width={56} height={10} fill="#A82A2A" stroke={INK} strokeWidth={1.4} />
+                <line x1={-26} y1={hemY - 9} x2={26} y2={hemY - 9} stroke="#E2AC3E" strokeWidth={2} strokeDasharray="5 4" />
+              </g>
+            )}
+
+            {outfit === "ao_di_rung" && (
+              <g>
+                <path d={`M -11 ${topY} L 0 ${topY + 16} L 11 ${topY}`} fill="none" stroke="rgba(0,0,0,0.48)" strokeWidth={2.5} />
+                <path d={`M -18 ${topY + 4} L 20 ${hemY - 4}`} fill="none" stroke="#8C6239" strokeWidth={6.5} />
+                <path d={`M -18 ${topY + 4} L 20 ${hemY - 4}`} fill="none" stroke="#C99A5B" strokeWidth={2} strokeDasharray="4 4" />
+                <rect x={5} y={topY + 24} width={13} height={8} rx={1.5} fill="#A6342F" stroke={INK} strokeWidth={1.2} />
+              </g>
+            )}
+
+            {outfit === "ao_cong_an" && (
+              <g>
+                <polygon points={`-11,${topY} 0,${topY + 20} 11,${topY}`} fill="#35523A" stroke={INK} strokeWidth={1.6} />
+                <polygon points={`-2,${topY + 8} 2,${topY + 8} 4,${topY + 46} 0,${topY + 52} -4,${topY + 46}`} fill="#1F3624" stroke={INK} strokeWidth={1.3} />
+                <rect x={-24} y={topY + 1} width={12} height={6} rx={1.5} fill="#C62828" stroke="#F5C542" strokeWidth={1.2} />
+                <rect x={12} y={topY + 1} width={12} height={6} rx={1.5} fill="#C62828" stroke="#F5C542" strokeWidth={1.2} />
+                <rect x={7} y={topY + 22} width={12} height={11} rx={1.5} fill="rgba(0,0,0,0.18)" stroke={INK} strokeWidth={1.3} />
+                <rect x={8} y={topY + 16} width={10} height={4} rx={1} fill="#B91C1C" stroke="#FACC15" strokeWidth={0.9} />
+                <rect x={-25} y={hemY - 12} width={50} height={7} fill="#2A1F17" stroke={INK} strokeWidth={1.3} />
+                <rect x={-4} y={hemY - 13} width={8} height={9} rx={1.2} fill="#F5C542" stroke={INK} strokeWidth={1.2} />
+              </g>
+            )}
+
+            {outfit === "ao_can_bo" && (
+              <g>
+                <polygon points={`-11,${topY} -4,${topY + 13} 0,${topY + 7} 4,${topY + 13} 11,${topY}`} fill="#3D5234" stroke={INK} strokeWidth={1.6} />
+                <rect x={-24} y={topY + 2} width={11} height={5} rx={1.5} fill="#364A2E" stroke="#D4AF37" strokeWidth={1.1} />
+                <rect x={13} y={topY + 2} width={11} height={5} rx={1.5} fill="#364A2E" stroke="#D4AF37" strokeWidth={1.1} />
+                <line x1={0} y1={topY + 9} x2={0} y2={hemY} stroke="rgba(0,0,0,0.36)" strokeWidth={1.8} />
+                {[24, 42, 60].map((dy) => <circle key={dy} cx={0} cy={topY + dy} r={1.8} fill="#E2C05B" stroke={INK} strokeWidth={0.9} />)}
+                <rect x={7} y={topY + 22} width={12} height={11} rx={1.5} fill="rgba(0,0,0,0.16)" stroke={INK} strokeWidth={1.3} />
+                <rect x={-18} y={topY + 23} width={10} height={6} rx={1} fill="#B92A2A" stroke="#F5C542" strokeWidth={0.9} />
+                <rect x={-25} y={hemY - 12} width={50} height={7} fill="#4A321F" stroke={INK} strokeWidth={1.3} />
+                <rect x={-4} y={hemY - 13} width={8} height={9} rx={1.2} fill="#E2C05B" stroke={INK} strokeWidth={1.2} />
+              </g>
+            )}
+
+            {outfit === "ao_dai_can" && (
+              <g>
+                <rect x={-13} y={topY - 2} width={26} height={8} rx={2} fill="rgba(0,0,0,0.24)" stroke={INK} strokeWidth={1.5} />
+                <line x1={0} y1={topY + 6} x2={0} y2={hemY + 2} stroke="rgba(0,0,0,0.36)" strokeWidth={1.8} />
+                {[20, 36, 52, 68].map((dy) => <circle key={dy} cx={0} cy={topY + dy} r={1.8} fill="#CBD5E1" stroke={INK} strokeWidth={0.9} />)}
+                <rect x={7} y={topY + 22} width={12} height={11} rx={1.5} fill="rgba(0,0,0,0.15)" stroke={INK} strokeWidth={1.2} />
+                <line x1={11} y1={topY + 16} x2={11} y2={topY + 26} stroke="#DC2626" strokeWidth={2.2} />
+                <circle cx={-10} cy={topY + 20} r={3} fill="#C62828" stroke="#F5C542" strokeWidth={1.1} />
+                <rect x={-19} y={hemY - 22} width={12} height={11} rx={1.5} fill="rgba(0,0,0,0.15)" stroke={INK} strokeWidth={1.2} />
+                <rect x={7} y={hemY - 22} width={12} height={11} rx={1.5} fill="rgba(0,0,0,0.15)" stroke={INK} strokeWidth={1.2} />
+              </g>
+            )}
+
+            {outfit === "doctor_coat" && (
+              <g>
+                <polygon points={`-11,${topY} 0,${topY + 32} 11,${topY}`} fill="#2D8A8A" stroke={INK} strokeWidth={1.8} />
+                <line x1={0} y1={topY + 32} x2={0} y2={liftY - 34} stroke="#94A3B8" strokeWidth={1.8} />
+                <rect x={7} y={topY + 28} width={13} height={12} rx={2} fill="#FFFFFF" stroke="#64748B" strokeWidth={1.3} />
+                <path d={`M 13.5 ${topY + 31} V ${topY + 37} M 10.5 ${topY + 34} H 16.5`} stroke="#DC2626" strokeWidth={2} />
+                <path d={`M -12 ${topY + 4} C -15 ${topY + 22}, -11 ${topY + 36}, -3 ${topY + 38} C 6 ${topY + 40}, 12 ${topY + 24}, 13 ${topY + 4}`} fill="none" stroke="#1E293B" strokeWidth={2.8} />
+                <circle cx={-5} cy={topY + 50} r={4} fill="#CBD5E1" stroke="#1E293B" strokeWidth={1.6} />
+              </g>
+            )}
+
+            {outfit === "office_shirt" && (
+              <g>
+                <polygon points={`-12,${topY} -4,${topY + 14} 0,${topY + 7} 4,${topY + 14} 12,${topY}`} fill="#FFFFFF" stroke={INK} strokeWidth={2} />
+                <line x1={0} y1={topY + 9} x2={0} y2={hemY + 2} stroke="rgba(18,12,8,0.28)" strokeWidth={1.8} />
+                {[24, 46, 68].map((dy) => <circle key={dy} cx={0} cy={topY + dy} r={1.9} fill="#FFFFFF" stroke={INK} strokeWidth={1.1} />)}
+                <rect x={8} y={topY + 22} width={11} height={12} rx={2} fill="rgba(0,0,0,0.14)" stroke={INK} strokeWidth={1.4} />
+              </g>
+            )}
+
+            {outfit === "hoodie" && (
+              <g>
+                <path d={`M -13 ${topY + 4} Q 0 ${topY + 17} 13 ${topY + 4}`} fill="none" stroke={INK} strokeWidth={3} />
+                <line x1={-4} y1={topY + 12} x2={-5} y2={topY + 32} stroke="#F8FAFC" strokeWidth={2.4} />
+                <line x1={4} y1={topY + 12} x2={5} y2={topY + 30} stroke="#F8FAFC" strokeWidth={2.4} />
+                <polygon points={`-16,${hemY - 8} -11,${hemY - 28} 11,${hemY - 28} 16,${hemY - 8}`} fill="rgba(15,23,42,0.18)" stroke={INK} strokeWidth={2} />
+              </g>
+            )}
+
+            {outfit === "suit" && (
+              <g>
+                <polygon points={`-11,${topY} 0,${topY + 34} 11,${topY}`} fill="#F8FAFC" stroke={INK} strokeWidth={1.8} />
+                <polygon points={`-2,${topY + 6} 2,${topY + 6} 4,${topY + 34} 0,${topY + 40} -4,${topY + 34}`} fill="#B91C1C" stroke={INK} strokeWidth={1.2} />
+                <circle cx={0} cy={topY + 54} r={2.2} fill="#CBD5E1" stroke={INK} strokeWidth={1} />
+                <circle cx={0} cy={topY + 70} r={2.2} fill="#CBD5E1" stroke={INK} strokeWidth={1} />
+              </g>
+            )}
+
+            {outfit === "teacher_shirt" && (
+              <g>
+                <polygon points={`-12,${topY} -4,${topY + 14} 0,${topY + 7} 4,${topY + 14} 12,${topY}`} fill="#E0E7FF" stroke={INK} strokeWidth={2} />
+                <line x1={0} y1={topY + 9} x2={0} y2={hemY} stroke="#3730A3" strokeWidth={2.4} />
+                <rect x={10} y={topY + 20} width={5} height={13} rx={1.5} fill="#EF4444" stroke={INK} strokeWidth={1.2} />
+                <rect x={7} y={topY + 26} width={11} height={11} rx={2} fill="#4338CA" stroke={INK} strokeWidth={1.5} />
+              </g>
+            )}
+
+            {outfit === "vendor_apron" && (
+              <g>
+                <line x1={-11} y1={topY} x2={-11} y2={topY + 20} stroke="#DC2626" strokeWidth={4} />
+                <line x1={11} y1={topY} x2={11} y2={topY + 20} stroke="#DC2626" strokeWidth={4} />
+                <rect x={-20} y={topY + 18} width={40} height={82} rx={3} fill="#A8544A" stroke={INK} strokeWidth={2.4} />
+                <rect x={-11} y={hemY - 30} width={22} height={16} rx={3} fill="#EFE3C2" stroke={INK} strokeWidth={2} />
+              </g>
+            )}
+
+            {outfit === "chef_coat" && (
+              <g>
+                <polygon points={`-12,${topY} 12,${topY} 0,${topY + 18}`} fill="#EF4444" stroke={INK} strokeWidth={1.8} />
+                {[28, 46, 64].map((dy) => (
+                  <g key={dy}>
+                    <circle cx={-6} cy={topY + dy} r={2.3} fill={INK} stroke="none" />
+                    <circle cx={6} cy={topY + dy} r={2.3} fill={INK} stroke="none" />
+                  </g>
+                ))}
+              </g>
+            )}
+
+            {outfit === "uniform" && (
+              <g>
+                <polygon points={`-12,${topY} -4,${topY + 12} 0,${topY + 6} 4,${topY + 12} 12,${topY}`} fill="#EF4444" stroke={INK} strokeWidth={1.8} />
+                <circle cx={10} cy={topY + 26} r={5} fill="#FACC15" stroke={INK} strokeWidth={1.6} />
+              </g>
+            )}
+
+            {outfit === "royal_robe" && (
+              <g>
+                <path d={`M -13 ${topY} L 0 ${topY + 30} L 13 ${topY} M 0 ${topY + 30} L 0 ${hemY + 6}`} fill="none" stroke="#FACC15" strokeWidth={4.5} />
+                <rect x={-28} y={hemY - 14} width={56} height={10} fill="#F59E0B" stroke="#FEF08A" strokeWidth={1.8} />
+              </g>
+            )}
+
+            {outfit === "martial_gi" && (
+              <g>
+                <path d={`M -13 ${topY} L 0 ${topY + 36} L 13 ${topY}`} fill="none" stroke={INK} strokeWidth={3.6} />
+                <rect x={-26} y={hemY - 16} width={52} height={10} fill="#111827" stroke="#FACC15" strokeWidth={1.5} />
+              </g>
+            )}
+
+            {outfit === "soccer_jersey" && (
+              <g>
+                <path d={`M -12 ${topY} Q 0 ${topY + 13} 12 ${topY}`} fill="none" stroke="#FACC15" strokeWidth={4} />
+                <text x={0} y={topY + 54} textAnchor="middle" fontSize={22} fontWeight={900} fill="#FACC15" stroke={INK} strokeWidth={2.4} paintOrder="stroke">10</text>
+              </g>
+            )}
+
+            {outfit === "gym_tank" && (
+              <rect x={-24} y={topY + 32} width={48} height={9} fill="#FACC15" stroke="none" opacity={0.88} />
+            )}
+
+            {/* AI-drawn custom costume overlay when present */}
+            {cleanCustomOutfitSvg && (
+              <g transform={`translate(0 ${topY + 52}) scale(0.95)`} dangerouslySetInnerHTML={{__html: cleanCustomOutfitSvg}} />
+            )}
+          </g>
+          {/* Re-stroke torso outline cleanly over clipped details */}
+          <path d={torsoPath} fill="none" stroke={INK} strokeWidth={3.6} />
+
+          {/* Limp drooping arms hanging straight down at the sides + cuffs + sculpted hands */}
+          {limb(`M -25 ${topY + 6} Q -37 ${liftY - 148} -29 ${hemY + 2}`, hArmL, 15.5, 10)}
+          {limb(`M 25 ${topY + 6} Q 37 ${liftY - 148} 29 ${hemY + 4}`, hArmR, 15.5, 10)}
+          {!bareArms && (
+            <>
+              <rect x={-35} y={hemY - 5} width={12} height={5} rx={2} fill={hCuff} stroke={INK} strokeWidth={1.6} transform={`rotate(8 -29 ${hemY - 2})`} />
+              <rect x={23} y={hemY - 3} width={12} height={5} rx={2} fill={hCuff} stroke={INK} strokeWidth={1.6} transform={`rotate(-8 29 ${hemY})`} />
+            </>
+          )}
+          <ellipse cx={-29} cy={hemY + 8} rx={7} ry={8} fill={paleShade} stroke={INK} strokeWidth={2.6} />
+          <ellipse cx={29} cy={hemY + 10} rx={7} ry={8} fill={paleSkin} stroke={INK} strokeWidth={2.6} />
+
           {/* Rope knot around collar */}
           <ellipse cx={0} cy={liftY - 214} rx={15} ry={6} fill="#8C673D" stroke="#3B2816" strokeWidth={3} />
           <circle cx={11} cy={liftY - 216} r={6} fill="#A37C4E" stroke="#3B2816" strokeWidth={2.5} />
-          {/* Slumped head tilted sharply to one side, pale face, disheveled hair */}
-          <g transform={`translate(-12 ${liftY - 246}) rotate(-28)`}>
-            <circle cx={0} cy={0} r={34} fill={paleSkin} strokeWidth={4} />
-            {/* Disheveled messy hair falling over forehead */}
-            <path d="M -34 -6 Q -32 -38 0 -38 Q 32 -38 34 -4 Q 20 -18 10 -6 Q 0 -22 -12 -4 Q -24 -18 -34 -6 Z" fill={hairFill} strokeWidth={3} />
-            <path d="M -28 -16 L -38 4 M -10 -24 L -18 2 M 16 -22 L 24 0" stroke={hairFill} strokeWidth={3.5} />
+
+          {/* Slumped head tilted sharply to one side, pale face, character-accurate hair & age cues */}
+          <g transform={`translate(-10 ${liftY - 246}) rotate(-24)`}>
+            {/* Elder grandma low bun */}
+            {isElder && gender === "f" && (
+              <g>
+                <ellipse cx={-34} cy={10} rx={11} ry={12} fill={hairFill} stroke={INK} strokeWidth={2.4} />
+                <path d="M -42 -2 L -25 22" stroke="#5C3824" strokeWidth={2.8} />
+              </g>
+            )}
+            <circle cx={0} cy={0} r={34} fill={paleSkin} stroke={INK} strokeWidth={3.8} />
+            <path d="M 10 -31 A 34 34 0 0 1 10 31 A 26 32 0 0 0 10 -31 Z" fill={paleShade} stroke="none" opacity={0.55} />
+
+            {/* Age & gender matching hair */}
+            {isElder && gender !== "f" ? (
+              <g>
+                <path d="M -34 2 C -38 -8, -36 -20, -24 -25 C -19 -20, -21 -10, -26 -2 Z" fill={hairFill} stroke={INK} strokeWidth={2.2} />
+                <path d="M 34 2 C 38 -8, 36 -20, 24 -25 C 19 -20, 21 -10, 26 -2 Z" fill={hairFill} stroke={INK} strokeWidth={2.2} />
+              </g>
+            ) : hasLongHair ? (
+              <g>
+                <path d="M -35 4 C -39 -32, -18 -38, 0 -38 C 18 -38, 39 -32, 35 4 L 31 -10 Q 18 -20, 4 -22 L 0 -10 Q -12 -22, -24 -16 Z" fill={hairFill} stroke={INK} strokeWidth={2.6} />
+                <path d="M -34 -2 C -42 14, -40 34, -30 46 M 34 -2 C 40 14, 38 30, 28 42" fill="none" stroke={hairFill} strokeWidth={6} strokeLinecap="round" />
+                <path d="M -22 -24 Q -4 -31 14 -27" fill="none" stroke={hairStrand} strokeWidth={1.8} />
+              </g>
+            ) : (
+              <g>
+                <path d="M -34 -4 C -36 -34, -18 -38, 0 -38 C 18 -38, 36 -34, 34 -4 Q 22 -18, 10 -12 Q 0 -22, -12 -10 Q -24 -18, -34 -4 Z" fill={hairFill} stroke={INK} strokeWidth={2.6} />
+                <path d="M -20 -24 Q 0 -31 18 -25" fill="none" stroke={hairStrand} strokeWidth={1.8} />
+              </g>
+            )}
+
+            {/* White mourning headband (khăn tang) if wearing ao_tang */}
+            {outfit === "ao_tang" && (
+              <g>
+                <path d="M -33 -12 Q 0 -20 33 -12 L 32 -4 Q 0 -11 -32 -4 Z" fill="#F1ECE1" stroke={INK} strokeWidth={2.2} />
+                <path d="M -31 -8 L -42 18 M -27 -6 L -34 22" stroke="#E7DFCE" strokeWidth={4.5} />
+              </g>
+            )}
+
             {/* Hollow eerie eyes + pale slack mouth */}
-            <ellipse cx={-11} cy={2} rx={5.5} ry={4} fill="#1F2430" stroke="none" />
-            <ellipse cx={11} cy={2} rx={5.5} ry={4} fill="#1F2430" stroke="none" />
+            <ellipse cx={-11} cy={2} rx={5.5} ry={4.2} fill="#1F2430" stroke="none" />
+            <ellipse cx={11} cy={2} rx={5.5} ry={4.2} fill="#1F2430" stroke="none" />
             <circle cx={-11} cy={1} r={1.6} fill="#CBD5E1" stroke="none" />
             <circle cx={11} cy={1} r={1.6} fill="#CBD5E1" stroke="none" />
-            <ellipse cx={0} cy={16} rx={6} ry={7} fill="#3B1F2B" stroke="#1E1B24" strokeWidth={2.5} />
+            <ellipse cx={0} cy={16} rx={6} ry={7} fill="#3B1F2B" stroke="#1E1B24" strokeWidth={2.4} />
+
+            {/* Elder grandpa white mustache & goatee */}
+            {isElder && gender !== "f" && (
+              <g>
+                <path d="M -13 11 Q -6 7 0 10 Q 6 7 13 11" fill="none" stroke={hairFill} strokeWidth={3.5} />
+                <path d="M -6 24 L 0 36 L 6 24 Z" fill={hairFill} stroke={INK} strokeWidth={1.8} />
+              </g>
+            )}
           </g>
         </g>
       </g>
@@ -2749,9 +3255,63 @@ export const Stickman: React.FC<{
           {renderLieFoot(84, -8, -12, true)}
           {limb("M 18 -16 L 54 -13 L 86 -6", PANTS_C, 18, 13.5)}
           {renderLieFoot(93, -8, -74, false)}
-          {/* Slumped flat torso (60u long, 32u thick — matches standing bean torso + warm cel-shading!) */}
+          {/* Slumped flat torso (60u long, 32u thick — matches standing bean torso + warm cel-shading + context outfit details!) */}
           <path d="M -38 -39 Q -8 -45 22 -34 Q 27 -22 20 -9 Q -8 -4 -38 -9 Q -44 -23 -38 -39 Z" fill={SLEEVE} stroke={INK} strokeWidth={3.5} />
           <path d="M -37 -18 Q -8 -14 21 -18 Q 22 -12 20 -9 Q -8 -4 -38 -9 Q -41 -14 -37 -18 Z" fill="rgba(22, 12, 8, 0.18)" stroke="none" />
+          {/* Supine outfit markings so corpses on the ground reflect their real story attire */}
+          <g>
+            {(outfit === "ao_ba_ba" || outfit === "ao_the" || outfit === "office_shirt") && (
+              <>
+                <line x1={-34} y1={-25} x2={18} y2={-22} stroke="rgba(18,12,8,0.36)" strokeWidth={1.8} />
+                {[-20, -6, 8].map((bx) => (
+                  <circle key={bx} cx={bx} cy={-24} r={2} fill={outfit === "office_shirt" ? "#FFFFFF" : "#E7DEC8"} stroke={INK} strokeWidth={1} />
+                ))}
+              </>
+            )}
+            {outfit === "ao_va" && (
+              <>
+                <rect x={-26} y={-34} width={13} height={10} rx={1.5} fill="#A89A7C" stroke="#3F3A33" strokeWidth={1.3} strokeDasharray="3 2" />
+                <rect x={2} y={-24} width={13} height={10} rx={1.5} fill="#5E6B5A" stroke="#3F3A33" strokeWidth={1.3} strokeDasharray="3 2" />
+              </>
+            )}
+            {outfit === "ao_tang" && <line x1={12} y1={-37} x2={10} y2={-8} stroke="#B8A57A" strokeWidth={4} />}
+            {(outfit === "ao_tho_cam" || outfit === "ao_cham_nu" || outfit === "ao_thay_mo") && (
+              <>
+                <path d="M -34 -33 Q -22 -24 -34 -14" fill="none" stroke="#C93A3A" strokeWidth={4} />
+                <path d="M -33 -32 Q -24 -24 -33 -15" fill="none" stroke="#E2E8F0" strokeWidth={2} />
+                <line x1={12} y1={-36} x2={10} y2={-9} stroke="#B83232" strokeWidth={6} />
+                <line x1={12} y1={-36} x2={10} y2={-9} stroke="#E2AC3E" strokeWidth={2} strokeDasharray="3 3" />
+              </>
+            )}
+            {outfit === "ao_di_rung" && (
+              <>
+                <line x1={-32} y1={-35} x2={16} y2={-11} stroke="#8C6239" strokeWidth={5.5} />
+                <line x1={-32} y1={-35} x2={16} y2={-11} stroke="#C99A5B" strokeWidth={1.8} strokeDasharray="4 4" />
+              </>
+            )}
+            {outfit === "ao_cong_an" && (
+              <>
+                <rect x={-35} y={-38} width={10} height={5} rx={1} fill="#C62828" stroke="#F5C542" strokeWidth={1.1} />
+                <line x1={14} y1={-36} x2={12} y2={-9} stroke="#2A1F17" strokeWidth={5} />
+                <rect x={10} y={-26} width={6} height={7} rx={1} fill="#F5C542" stroke={INK} strokeWidth={1} />
+              </>
+            )}
+            {outfit === "ao_can_bo" && (
+              <>
+                <rect x={-35} y={-38} width={10} height={5} rx={1} fill="#364A2E" stroke="#D4AF37" strokeWidth={1.1} />
+                <line x1={14} y1={-36} x2={12} y2={-9} stroke="#4A321F" strokeWidth={5} />
+              </>
+            )}
+            {outfit === "doctor_coat" && (
+              <>
+                <path d="M -37 -32 L -20 -24 L -37 -16 Z" fill="#2D8A8A" stroke={INK} strokeWidth={1.5} />
+                <path d="M -10 -33 V -27 M -13 -30 H -7" stroke="#DC2626" strokeWidth={2} />
+              </>
+            )}
+            {outfit === "suit" && (
+              <polygon points="-36,-30 -12,-24 -36,-18" fill="#B91C1C" stroke={INK} strokeWidth={1.2} />
+            )}
+          </g>
           {/* Near arm collapsed limply along the flank onto the ground */}
           {limb("M -24 -28 Q -4 -8 24 -4", SLEEVE)}
           {renderLieCuff(18, -5, 10, SLEEVE_CUFF)}
@@ -2880,7 +3440,7 @@ export const Stickman: React.FC<{
           <path d="M -42 -12 Q -44 -48 0 -50 Q 44 -48 42 -12 Q 0 -4 -42 -12 Z" fill="#1F2430" stroke={INK} strokeWidth={3.4} />
           <path d="M -40 -22 Q 0 -14 40 -22 M -38 -33 Q 0 -26 38 -33 M -30 -43 Q 0 -38 30 -43" fill="none" stroke="#3A4152" strokeWidth={2.4} />
         </g>
-      ) : hat === "non_la" || hat === "non_la_back" ? (
+      ) : hat === "non_la" ? (
         <g transform={`translate(0 ${headY}) scale(${headR / 42})`}>
           <path d="M -70 -6 L 0 -70 L 70 -6 Q 0 6 -70 -6 Z" fill="#E8C77A" stroke={INK} strokeWidth={3.4} />
           <path d="M -40 -30 L 40 -30 M -20 -50 L 20 -50" stroke="#C9A24E" strokeWidth={2.4} />
@@ -2964,7 +3524,7 @@ export const Stickman: React.FC<{
     const dx = fx - knee[0];
     const dy = fy - knee[1];
     const l = Math.hypot(dx, dy) || 1;
-    if (knee[1] > -14 && dx < 0) return {cx: fx - 4, cy: fy - 3, rot: 0, flat: true}; // kneeling: instep down, behind
+    if (knee[1] > -16 && dx < -4) return {cx: fx - 3, cy: fy + 2.5, rot: 0, flat: true}; // kneeling/prone: tucked foot flat behind ankle
     let ang = (Math.atan2(-dx / l, dy / l) * 180) / Math.PI; // 0 = level, toes forward
     ang = Math.max(-35, Math.min(35, ang));
     const r = (ang * Math.PI) / 180;
@@ -3049,13 +3609,17 @@ export const Stickman: React.FC<{
   const spineLen = Math.hypot(shX - hipX, shY - hipY);
   const torsoRot = customRig?.joints ? (Math.atan2(shX - hipX, hipY - shY) * 180) / Math.PI : 0;
   const torsoUp: [number, number] = customRig?.joints ? [0, hipY - spineLen] : [shX - hipX, shY];
-  // bowing deeply (motion clips): the head tucks onto the shoulders, and a front arm drawn over it would cross the
-  // face like a hand over the mouth — draw that arm under the head instead
-  const armUnderHead = !!customRig?.joints && Math.abs(torsoRot) > 22;
-  // Kneeling / bowing / sitting on the floor (motion clips): a robe or long skirt is ONE piece — it leaves the waist
-  // along the leaning back and falls over the folded legs to the floor, instead of hanging as if standing.
+  // bowing deeply or raising arms high near the head (motion clips): draw `frontArm` under the head so it never covers the eyes/face
+  const armUnderHead =
+    !!customRig?.joints &&
+    (Math.abs(torsoRot) > 22 || (rHand[1] < shY - 36 && rHand[0] < shX + 18 && rHand[0] > shX - 44));
+  // Dynamic ground contact shadow: shrinks & softens automatically whenever BOTH feet lift into airborne flight
+  const minFootLift = Math.max(0, Math.min(-lFootY, -rFootY));
+  // Kneeling / bowing / sitting on the floor (motion clips): ONLY for grounded floor-length robes & long skirts
+  // (NEVER when airborne in leaps/jumps, NEVER for short knee skirts, and NEVER when knocked flat on back!).
   const drape = (() => {
-    if (!customRig?.joints || !(Math.abs(torsoRot) > 12 || hipY > -62)) return null;
+    const isFloorLengthGarment = ROBES.has(outfit) || bottom === "long_skirt";
+    if (!customRig?.joints || !isFloorLengthGarment || minFootLift > 6 || hipY < -62 || torsoRot < -35) return null;
     const len = Math.hypot(shX, shY - hipY) || 1;
     const u: [number, number] = [shX / len, (shY - hipY) / len]; // up the spine
     const n: [number, number] = [-u[1], u[0]]; // across the body (front = +x side when upright)
@@ -3161,12 +3725,19 @@ export const Stickman: React.FC<{
       );
     }
     if (kneeling) {
-      // Smooth tucked foot resting naturally behind the knees on the mat
+      // Smooth tucked side-profile kneeling foot: heel connects seamlessly at ankle (+x), instep slopes cleanly back to toes (-x) flush on ground
+      const kw = rx + 1.5;
+      const kh = ry + 1.2;
+      const kBot = cy + kh * 0.85;
+      const kTop = cy - kh * 1.05;
+      const kneelFootD = `M ${(cx + kw * 0.72).toFixed(1)} ${(kTop + 1.0).toFixed(1)} C ${(cx + kw * 0.92).toFixed(1)} ${(kBot - 0.8).toFixed(1)}, ${(cx + kw * 0.5).toFixed(1)} ${kBot.toFixed(1)}, ${(cx - kw * 0.88).toFixed(1)} ${kBot.toFixed(1)} C ${(cx - kw * 1.1).toFixed(1)} ${kBot.toFixed(1)}, ${(cx - kw * 1.02).toFixed(1)} ${(kBot - 3.6).toFixed(1)}, ${(cx - kw * 0.45).toFixed(1)} ${(kTop + 2.6).toFixed(1)} C ${(cx + kw * 0.1).toFixed(1)} ${(kTop - 0.4).toFixed(1)}, ${(cx + kw * 0.55).toFixed(1)} ${(kTop - 0.2).toFixed(1)}, ${(cx + kw * 0.72).toFixed(1)} ${(kTop + 1.0).toFixed(1)} Z`;
       return (
         <g transform={xform}>
-          <ellipse cx={cx} cy={cy} rx={rx} ry={ry * 0.92} fill={isVillageSandalOutfit ? footSkin : shoeBody} stroke={INK} strokeWidth={2.5} />
-          {isVillageSandalOutfit && (
-            <path d={`M ${(cx - rx + 1).toFixed(1)} ${(cy + ry * 0.45).toFixed(1)} Q ${cx.toFixed(1)} ${(cy + ry + 0.6).toFixed(1)} ${(cx + rx - 1).toFixed(1)} ${(cy + ry * 0.45).toFixed(1)}`} fill="none" stroke={sandalSole} strokeWidth={2.4} strokeLinecap="round" />
+          <path d={kneelFootD} fill={isVillageSandalOutfit ? footSkin : shoeBody} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
+          {isVillageSandalOutfit ? (
+            <path d={`M ${(cx - kw * 0.92).toFixed(1)} ${(kBot + 0.6).toFixed(1)} L ${(cx + kw * 0.72).toFixed(1)} ${(kBot + 0.6).toFixed(1)}`} fill="none" stroke={sandalSole} strokeWidth={2.8} strokeLinecap="round" />
+          ) : (
+            <path d={`M ${(cx - kw * 0.86).toFixed(1)} ${(kBot + 0.4).toFixed(1)} L ${(cx + kw * 0.68).toFixed(1)} ${(kBot + 0.4).toFixed(1)}`} fill="none" stroke={shoeSole} strokeWidth={2.2} strokeLinecap="round" />
           )}
         </g>
       );
@@ -3218,6 +3789,7 @@ export const Stickman: React.FC<{
     );
   };
   const sharpArm =
+    Boolean(customRig?.joints) ||
     (isRunPose && !frontal) ||
     useRigidArmIK ||
     pose === "panic" ||
@@ -3225,8 +3797,6 @@ export const Stickman: React.FC<{
     pose === "shrug" ||
     isAngryCrossed ||
     isShockCheeks;
-  // Dynamic ground contact shadow: shrinks & softens automatically whenever BOTH feet lift into airborne flight (Run Suspended / Jump!)
-  const minFootLift = Math.max(0, Math.min(-lFootY, -rFootY));
   const shadowScale = Math.max(0.56, 1 - minFootLift * 0.014);
   const shadowOpacity = Math.max(0.14, 0.3 - minFootLift * 0.005);
   const backArmD = sharpArm
@@ -3316,9 +3886,12 @@ export const Stickman: React.FC<{
 
         {/* Back Leg (trouser hem ends cleanly at ankle so rounded cap never balloons over the smooth foot!) */}
         {(() => {
-          const lEndY = look && !isKneel && bottom === "trousers" ? lFootY - 4 : lFootY;
-          const rEndY = look && !isKneel && bottom === "trousers" ? rFootY - 4 : rFootY;
+          const lKneelFoot = isKneel || Boolean(lFootO?.flat);
+          const rKneelFoot = isKneel || Boolean(rFootO?.flat);
+          const lEndY = look && !lKneelFoot && bottom === "trousers" ? lFootY - 4 : lFootY;
+          const rEndY = look && !rKneelFoot && bottom === "trousers" ? rFootY - 4 : rFootY;
           const sharpKnee =
+            Boolean(customRig?.joints) ||
             isKneel ||
             useLegIK ||
             (isSeated && !customRig?.joints) ||
@@ -3347,13 +3920,13 @@ export const Stickman: React.FC<{
         })()}
         {/* Back Foot (smooth Vietnamese rustic sandal or neat dark shoe flush on the floor) */}
         {renderStoryFoot(
-          isKneel ? lFootX - 4 : lFootO ? lFootO.cx : lFootX + 4,
-          isKneel ? lFootY + 1 : lFootO ? lFootO.cy : lFootY + 1.5,
+          isKneel ? lFootX - 3 : lFootO ? lFootO.cx : lFootX + 4,
+          isKneel ? lFootY + 2.5 : lFootO ? lFootO.cy : lFootY + 1.5,
           isKneel || lFootO?.flat ? 10 : 12,
           isKneel || lFootO?.flat ? 4.4 : 5.2,
           isKneel ? undefined : lFootO ? lFootO.rot : lFootPitch,
           true,
-          isKneel,
+          isKneel || Boolean(lFootO?.flat),
         )}
 
 
@@ -3364,8 +3937,8 @@ export const Stickman: React.FC<{
           </g>
         )}
         {armsInFront && backArm}
-        {/* During side-profile locomotion & side chores/combat, the far arm (`backArm`) renders cleanly BEHIND the torso (true 3D depth, ZERO X-crossed arms!) */}
-        {!armsInFront && (isLocomotion || isSideActionPose) && view === "side" && backArm}
+        {/* During side-profile locomotion, chores, combat, sitting, bowing & ALL motion clips, `backArm` renders BEHIND the torso (true 3D depth, ZERO X-crossed arms!) */}
+        {!armsInFront && isTrueSideProfile && backArm}
         {armsInFront && frontArm}
         {satchel && (
           <g stroke="#111827" strokeWidth={3} strokeLinejoin="round">
@@ -3373,13 +3946,15 @@ export const Stickman: React.FC<{
             <path d={`M -48 ${hipY - 9} h 28`} />
           </g>
         )}
-        {/* Woven highland bamboo back-basket (gùi mây) peeking naturally behind forest foragers */}
+        {/* Woven highland bamboo back-basket (gùi mây) peeking naturally behind forest foragers (rotates with torso!) */}
         {outfit === "ao_di_rung" && view === "side" && !isSeated && (
-          <g transform={`translate(${shX - 24} ${shY + 34}) rotate(-10)`}>
-            <path d="M -22 -30 L 6 -24 L 2 24 Q -10 30 -18 22 Z" fill="#9A7243" stroke="#111827" strokeWidth={2.8} strokeLinejoin="round" />
-            <line x1={-19} y1={-12} x2={4} y2={-8} stroke="#5C4024" strokeWidth={2} />
-            <line x1={-18} y1={6} x2={3} y2={9} stroke="#5C4024" strokeWidth={2} />
-            <line x1={-8} y1={-27} x2={-7} y2={25} stroke="#5C4024" strokeWidth={2} />
+          <g transform={`${hipX ? `translate(${hipX.toFixed(1)} 0) ` : ""}${torsoRot ? `rotate(${torsoRot.toFixed(2)} 0 ${hipY})` : ""}`.trim() || undefined}>
+            <g transform={`translate(${torsoUp[0] - 24} ${torsoUp[1] + 34}) rotate(-10)`}>
+              <path d="M -22 -30 L 6 -24 L 2 24 Q -10 30 -18 22 Z" fill="#9A7243" stroke="#111827" strokeWidth={2.8} strokeLinejoin="round" />
+              <line x1={-19} y1={-12} x2={4} y2={-8} stroke="#5C4024" strokeWidth={2} />
+              <line x1={-18} y1={6} x2={3} y2={9} stroke="#5C4024" strokeWidth={2} />
+              <line x1={-8} y1={-27} x2={-7} y2={25} stroke="#5C4024" strokeWidth={2} />
+            </g>
           </g>
         )}
         {/* Plump Marshmallow / Bean Torso — OR Seamless Straight One-Piece Vietnamese Robe (translated cleanly by `hipX`!) */}
@@ -3387,7 +3962,7 @@ export const Stickman: React.FC<{
         {((shX: number, shY: number) => {
           const torsoClipId = `torso-clip-${seed}-${Math.round(x)}-${Math.round(y)}`;
           const onePieceRobe = look && ROBES.has(outfit) && !isSeated && !drape;
-          const robeHem = hipY * (outfit === "ao_dai" ? 0.24 : 0.27);
+          const robeHem = Math.min(-6, hipY + (outfit === "ao_dai" ? 53 : 51));
           const robeSw = Math.sin(f * 0.08 + seed) * 1.2 + (isRunPose ? -5.5 : isLocomotion ? -2.0 : 0);
           const rwTop = outfit === "ao_dai" ? 19 : 21;
           const rwBot = outfit === "ao_dai" ? 21.5 : 23.5;
@@ -4046,8 +4621,9 @@ export const Stickman: React.FC<{
 
         {!((bottom as string) === "shorts" || (look && (bottom as string) === "trousers")) || pose === "crouch_inspect" || pose === "wash" || isMartialKick ? (
           (() => {
-            const rEndY = look && !isKneel && bottom === "trousers" ? rFootY - 4 : rFootY;
-            const sharpR = isKneel || useLegIK || (isSeated && !customRig?.joints) || pose === "crouch_inspect";
+            const rKneelFoot = isKneel || Boolean(rFootO?.flat);
+            const rEndY = look && !rKneelFoot && bottom === "trousers" ? rFootY - 4 : rFootY;
+            const sharpR = Boolean(customRig?.joints) || isKneel || useLegIK || (isSeated && !customRig?.joints) || pose === "crouch_inspect";
             const rPath = sharpR ? `M ${legRootR[0]} ${legRootR[1]} L ${rKneeX} ${rKneeY} L ${rFootX} ${rEndY}` : `M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rEndY}`;
             return (
               <>
@@ -4063,13 +4639,13 @@ export const Stickman: React.FC<{
         ) : null}
         {/* Front Foot (smooth Vietnamese rustic sandal or neat dark shoe flush on the floor) */}
         {renderStoryFoot(
-          isKneel ? rFootX - 4 : rFootO ? rFootO.cx : rFootX + 5,
-          isKneel ? rFootY + 1 : rFootO ? rFootO.cy : rFootY + 1.5,
+          isKneel ? rFootX - 3 : rFootO ? rFootO.cx : rFootX + 5,
+          isKneel ? rFootY + 2.5 : rFootO ? rFootO.cy : rFootY + 1.5,
           isKneel || rFootO?.flat ? 10.5 : 12.2,
           isKneel || rFootO?.flat ? 4.5 : 5.3,
           isKneel ? undefined : rFootO ? rFootO.rot : rFootPitch,
           false,
-          isKneel,
+          isKneel || Boolean(rFootO?.flat),
         )}
 
         {/* Skirts (per-character silhouette) */}
@@ -4077,7 +4653,7 @@ export const Stickman: React.FC<{
           <path d={drape.d} fill={PANTS_C} stroke={LIMB_OUTLINE} strokeWidth={3} strokeLinejoin="round" />
         ) : null}
         {(bottom === "skirt" || bottom === "long_skirt") && !isSeated && !drape ? (() => {
-          const hem = bottom === "skirt" ? hipY * 0.45 : hipY * 0.12;
+          const hem = Math.min(-6, hipY + (bottom === "skirt" ? 38 : 60));
           const flare = bottom === "skirt" ? 36 : 40;
           const sway = Math.sin(f * 0.1 + colorSeed) * 2;
           const isEthnicSkirt = outfit === "ao_tho_cam" || outfit === "ao_cham_nu";
@@ -4113,7 +4689,7 @@ export const Stickman: React.FC<{
           );
         })() : null}
 
-        {armUnderHead && backArm}
+        {armUnderHead && !isTrueSideProfile && backArm}
         {armUnderHead && frontArm}
         {/* Subtle Warm Shaded Neck connecting head organically to collar (eliminates floating lollipop head!) */}
         {look && (
@@ -4463,21 +5039,6 @@ export const Stickman: React.FC<{
               <line x1={0} y1={-36} x2={0} y2={18} stroke="#9E732F" strokeWidth={1.3} opacity={0.42} />
             </g>
           )}
-          {hat === "non_la_back" && (
-            <g>
-              <g transform={`translate(${headX - 12} ${headY - 50}) rotate(-18)`}>
-                {/* Small conical hat tipped back on the crown */}
-                <polygon points="-40,6 0,-26 40,6" fill="#FDE68A" stroke="#111827" strokeWidth={3.5} strokeLinejoin="round" />
-                <path d="M -40 6 Q 0 13 40 6" fill="none" stroke="#111827" strokeWidth={3} />
-                <line x1={-26} y1={-5} x2={26} y2={-5} stroke="#D97706" strokeWidth={2} />
-                <line x1={-13} y1={-15} x2={13} y2={-15} stroke="#D97706" strokeWidth={2} />
-                <line x1={0} y1={-26} x2={-18} y2={6} stroke="#B45309" strokeWidth={1.5} opacity={0.6} />
-                <line x1={0} y1={-26} x2={18} y2={6} stroke="#B45309" strokeWidth={1.5} opacity={0.6} />
-                {/* Shade on the back slope */}
-                <polygon points="-40,6 0,-26 -14,6" fill="#B45309" opacity={0.18} />
-              </g>
-            </g>
-          )}
           {hat === "chef_hat" && (
             <g transform={`translate(${headX} ${headY - 36})`}>
               {/* Puffy White Chef Toque */}
@@ -4632,9 +5193,9 @@ export const Stickman: React.FC<{
                         <path key={x} d={`M ${x - 5} ${ey - 10} L ${x + 5} ${ey - 10}`} fill="none" stroke="#64748B" strokeWidth={2} opacity={0.75} />
                       ))}
                     </>
-                  ) : (pose === "bow_respect" || pose === "kneel_pray") && !talking ? (
+                  ) : customRig?.eyesClosed || ((pose === "bow_respect" || pose === "kneel_pray") && !talking) ? (
                     <>
-                      {/* Serene, reverent downcast/closed eyelids while praying with incense */}
+                      {/* Serene downcast/closed eyelids while praying or unconscious (collapse-faint) */}
                       {ex.map((x, idx) => (
                         <g key={x}>
                           <path d={`M ${x - 5.5} ${ey + 0.5} Q ${x} ${ey + 4.8} ${x + 5.5} ${ey + 0.5}`} stroke={INK} strokeWidth={2.6} strokeLinecap="round" fill="none" />
@@ -5243,8 +5804,8 @@ export const Stickman: React.FC<{
           </g>
         )}
 
-        {/* Back Arm — drawn AFTER the torso for standing/sitting so it is never hidden; during side-profile walk/run & side actions it is drawn cleanly BEHIND the torso! */}
-        {!armUnderHead && !armsInFront && !((isLocomotion || isSideActionPose) && view === "side") && backArm}
+        {/* Back Arm — drawn AFTER the torso for 3/4 front-ish standing/shrug/panic; in true side-profile poses & motion clips it is ALREADY cleanly BEHIND the torso! */}
+        {!armUnderHead && !armsInFront && !isTrueSideProfile && backArm}
 
         {/* Long tunic panels (áo dài / áo the) falling from the hip toward the knees, over the legs */}
         {ROBES.has(outfit) && !isSeated && drape && (
@@ -5260,7 +5821,7 @@ export const Stickman: React.FC<{
           const fill = SLEEVE;
           const edge = ghost ? "rgba(120,140,170,0.6)" : "#111827";
           const y0 = hipY - 24; // starts inside the torso → one continuous garment
-          const hem = hipY * (outfit === "ao_dai" ? 0.34 : 0.3);
+          const hem = Math.min(-6, hipY + (outfit === "ao_dai" ? 46 : 49));
           const mid = (y0 + hem) / 2;
           const sw = Math.sin(f * 0.08 + seed) * 2.0;
           // x of the (possibly leaning) spine where the panel starts

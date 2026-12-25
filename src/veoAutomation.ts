@@ -31,7 +31,18 @@ import {
   sanitizePromptForVeoPolicy,
   sanitizeVeoDialogueForLipSync,
 } from "./promptValidator.js";
-
+import {
+  cleanupPlan,
+  describeVideoRefs,
+  planVideoRefs,
+  reportPlan,
+  type PlannedRef,
+  type RefPlan,
+  type RefReport,
+  type StoryCast,
+} from "./characterRefMap.js";
+import { tightenTimeline } from "./sceneTiming.js";
+import { waitForGeminiAttachments } from "./geminiAttachments.js";
 
 /** New Gemini video UI (2026-12): pick vertical 9:16 and the clip length in the composer menus (VI + EN). */
 async function selectGeminiVideoOptions(page: any, seconds = 10): Promise<void> {
@@ -490,6 +501,8 @@ export interface VeoResult {
   creditsUsed?: number;
   flowQuota?: any;
   flowQuotaExceeded?: boolean;
+  /** which picture was sent for which character (see characterRefMap.ts) */
+  refReport?: RefReport;
 }
 
 /**
@@ -2288,103 +2301,6 @@ function resolveBundledFfmpeg(): string {
   return "ffmpeg";
 }
 
-export async function extractThreeKeyframes(
-  videoFilePath: string,
-  outputDir: string,
-): Promise<string[]> {
-  console.log(
-    `📸 [VeoAuto] Extracting 3 keyframes (start, mid, end) from video: ${path.basename(videoFilePath)}`,
-  );
-  const baseName = path.basename(videoFilePath, path.extname(videoFilePath));
-  const ts = Date.now();
-
-  // Xóa frame cũ của cùng video để tránh cache stale (giữ output dir sạch)
-  try {
-    const existingFrames = fs
-      .readdirSync(outputDir)
-      .filter((f) => f.startsWith(baseName + "_frame") && f.endsWith(".jpg"));
-    for (const oldFrame of existingFrames) {
-      try {
-        fs.unlinkSync(path.join(outputDir, oldFrame));
-      } catch {}
-    }
-    if (existingFrames.length > 0) {
-      console.log(
-        `🧹 [VeoAuto] Đã xóa ${existingFrames.length} frame cũ của ${baseName} để tránh cache stale`,
-      );
-    }
-  } catch {}
-
-  const f1 = path.join(outputDir, `${baseName}_frame1_${ts}.jpg`);
-  const f2 = path.join(outputDir, `${baseName}_frame2_${ts}.jpg`);
-  const f3 = path.join(outputDir, `${baseName}_frame3_${ts}.jpg`);
-
-  const ffmpegCmd = fs.existsSync("/opt/homebrew/bin/ffmpeg")
-    ? "/opt/homebrew/bin/ffmpeg"
-    : resolveBundledFfmpeg();
-  const ffprobeCmd = ffmpegCmd.replace(/ffmpeg(["']?)$/, "ffprobe$1");
-  const { execSync } = await import("child_process");
-
-  // Get duration in seconds via ffprobe (or, where only the bundled ffmpeg exists, from `ffmpeg -i`)
-  let duration = 10.0;
-  try {
-    const out = execSync(
-      `"${ffprobeCmd}" -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${videoFilePath}"`,
-      { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] },
-    );
-    const parsed = parseFloat(out.trim());
-    if (!isNaN(parsed) && parsed > 1) duration = parsed;
-  } catch {
-    try {
-      execSync(`"${ffmpegCmd}" -hide_banner -i "${videoFilePath}"`, { encoding: "utf-8", stdio: "pipe" });
-    } catch (e: any) {
-      const m = String(e?.stderr || "").match(/Duration:\s*(\d+):(\d+):([\d.]+)/);
-      if (m) {
-        const d = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
-        if (d > 1) duration = d;
-      }
-    }
-  }
-
-  const t1 = 0.5;
-  const t2 = (duration / 2).toFixed(2);
-  const t3 = Math.max(1.0, duration - 0.5).toFixed(2);
-
-  const frames: string[] = [];
-
-  try {
-    // Frame 1: Beginning (0.5s)
-    execSync(
-      `"${ffmpegCmd}" -y -i "${videoFilePath}" -ss ${t1} -vframes 1 -q:v 2 "${f1}"`,
-      { stdio: "ignore" },
-    );
-    if (fs.existsSync(f1) && fs.statSync(f1).size > 1000) frames.push(f1);
-  } catch {}
-
-  try {
-    // Frame 2: Middle (50%)
-    execSync(
-      `"${ffmpegCmd}" -y -i "${videoFilePath}" -ss ${t2} -vframes 1 -q:v 2 "${f2}"`,
-      { stdio: "ignore" },
-    );
-    if (fs.existsSync(f2) && fs.statSync(f2).size > 1000) frames.push(f2);
-  } catch {}
-
-  try {
-    // Frame 3: End (duration - 0.5s)
-    execSync(
-      `"${ffmpegCmd}" -y -i "${videoFilePath}" -ss ${t3} -vframes 1 -q:v 2 "${f3}"`,
-      { stdio: "ignore" },
-    );
-    if (fs.existsSync(f3) && fs.statSync(f3).size > 1000) frames.push(f3);
-  } catch {}
-
-  console.log(
-    `📸 [VeoAuto] Extracted ${frames.length} keyframe image(s) accurately (timestamps: ${t1}s, ${t2}s, ${t3}s)`,
-  );
-  return frames;
-}
-
 /**
  * Builds a comprehensive, cinematic prompt for Veo that includes both visual motion & character dialogue.
  * Structure: Character Design → User Scene → Style → Dialogue → Motion → Accessories → Constraints
@@ -2396,8 +2312,8 @@ export interface VeoUploadContext {
   /** How many previous-video frames are uploaded before the storyboard (default 1 when hasPrevVideoFrame). */
   prevFrameCount?: number;
   totalUploaded?: number;
-  /** 1-based upload position + character name of each character anchor frame (see generateSingleVeoSegment). */
-  characterAnchors?: { image: number; name: string; part: number }[];
+  /** every uploaded picture in upload order, with what it shows (characterRefMap.ts) */
+  refs?: PlannedRef[];
 }
 
 /** True when the scene text itself says it goes on from the previous shot ("shot as in Scene 7", "continuing from…"). */
@@ -2443,6 +2359,8 @@ export function buildVeoScenePrompt(
   cleanPrompt = sanitizeVeoDialogueForLipSync(
     sanitizePromptForVeoPolicy(cleanPrompt, mode).sanitized,
   );
+  // Scripts saved with the old rules hold seconds of empty silence, which Veo fills with pointless gestures
+  cleanPrompt = tightenTimeline(cleanPrompt);
 
   // 2. Strip legacy boilerplate if present
   cleanPrompt = cleanPrompt
@@ -2460,8 +2378,9 @@ export function buildVeoScenePrompt(
     0;
 
   // Concise, high-signal directive (kept tight so total prompt stays near Veo 3's ~250-word sweet spot)
+  const lead = (text: string) => (uploadContext?.refs?.length ? text.replace(/\s*Scene Prompt:$/, "") : text);
   if (isReal) {
-    sections.push(
+    sections.push(lead(
       hasStoryboard && hasPrevFrame
         ? `Follow ${boardLabel} (2x3 rough key poses, Panel 1→6) as ONE unbroken borderless LIVE-ACTION 9:16 take, no cuts, calm film pace.`
         : hasStoryboard
@@ -2469,9 +2388,9 @@ export function buildVeoScenePrompt(
           : hasAnyUpload
             ? "Use the reference image for fictional character costume & style continuity in ONE unbroken borderless LIVE-ACTION 9:16 vertical cinema shot. Scene Prompt:"
             : "Render ONE unbroken borderless LIVE-ACTION 9:16 vertical cinema shot. Scene Prompt:",
-    );
+    ));
   } else if (isStickman) {
-    sections.push(
+    sections.push(lead(
       hasStoryboard && hasPrevFrame
         ? `Follow ${boardLabel} (2x3 key poses, Panel 1→6) as ONE unbroken borderless 2D Chibi Stickman 9:16 single take (no split grids, no cuts).`
         : hasStoryboard
@@ -2479,9 +2398,9 @@ export function buildVeoScenePrompt(
           : hasAnyUpload
             ? "Use the reference frame for style continuity in ONE unbroken borderless 2D Chibi Stickman 9:16 video. Scene Prompt:"
             : "Render ONE unbroken borderless 2D Chibi Stickman 9:16 video. Scene Prompt:",
-    );
+    ));
   } else {
-    sections.push(
+    sections.push(lead(
       hasStoryboard && hasPrevFrame
         ? `Follow ${boardLabel} (2x3 rough key poses, Panel 1→6) as ONE unbroken borderless cinematic 3D 9:16 single take (no split grids, no cuts, calm pace).`
         : hasStoryboard
@@ -2489,32 +2408,11 @@ export function buildVeoScenePrompt(
           : hasAnyUpload
             ? "Use the reference image for fictional character costume & 3D style continuity in ONE unbroken borderless cinematic 3D 9:16 shot. Scene Prompt:"
             : "Render ONE unbroken borderless cinematic 3D 9:16 shot. Scene Prompt:",
-    );
+    ));
   }
-  const anchors = uploadContext?.characterAnchors || [];
-  if (anchors.length) {
-    sections.push(
-      "Character refs: " +
-        anchors.map((a) => `Image ${a.image} = ${a.name} (keep same face, outfit, size)`).join("; ") +
-        ".",
-    );
-  }
-  if (hasPrevFrame) {
-    // Veo copies the previous frame (old sign text, old props, old angle) when told to start from it,
-    // so only a scene that really continues the previous shot may do that.
-    sections.push(
-      isContinuationScene(prompt)
-        ? `Continuity: start seamlessly from Image ${prevCount} (end of the previous clip); keep its props and characters intact without popping or multiplying.`
-        : `${prevLabel} (earlier clip): faces, outfits and place look only. Camera, staging, props and written text come from ${hasStoryboard ? `${boardLabel} and ` : ""}the Scene Prompt.`,
-    );
-  }
-  const knownUploads = prevCount + (hasStoryboard ? 1 : 0) + anchors.length;
-  if ((uploadContext?.totalUploaded ?? 0) > knownUploads && knownUploads > 0) {
-    sections.push(
-      "Priority: previous video frame wins for character appearance; extra images are secondary details only.",
-    );
-  }
-  sections.push(hasStoryboard && hasPrevFrame ? `Scene Prompt: ${cleanPrompt}` : cleanPrompt);
+  const refLines = describeVideoRefs(uploadContext?.refs || [], isContinuationScene(prompt));
+  if (refLines.length) sections.push(refLines.join(" "));
+  sections.push(refLines.length ? `Scene Prompt: ${cleanPrompt}` : cleanPrompt);
 
   // Only append standalone dialogue block if DUB_TIMELINE does NOT already embed the spoken lines
   const alreadyHasDubTimeline = /DUB_TIMELINE\s*:/i.test(cleanPrompt);
@@ -2653,6 +2551,26 @@ async function resolveAndDownloadImages(
   return { localImagePaths, tempFilesToClean };
 }
 
+/** What buildVeoScenePrompt needs to know about the uploaded pictures. */
+function uploadContextOf(plan: RefPlan): VeoUploadContext {
+  const prev = plan.refs.filter((r) => r.kind === "prev_frame").length;
+  return {
+    hasSceneKeyframe: plan.refs.some((r) => r.kind === "storyboard"),
+    hasPrevVideoFrame: prev > 0 && plan.refs[0].kind === "prev_frame",
+    prevFrameCount: prev,
+    totalUploaded: plan.refs.length,
+    refs: plan.refs,
+  };
+}
+
+function logVideoPlan(sceneIndex: number, plan: RefPlan): void {
+  const r = reportPlan(plan);
+  console.log(
+    `🧭 [CastMap] Video Part ${sceneIndex + 1}: có ${r.cast.join(", ") || "(không có nhân vật đặt tên)"} — gửi ${r.images.length} ảnh: ${r.images.join(" | ") || "không có"}`,
+  );
+  if (r.lost.length) console.warn(`⚠️  [CastMap] Video Part ${sceneIndex + 1}: MẤT ảnh mẫu của ${r.lost.join(", ")} (cảnh trước đó chưa có ảnh/video)`);
+}
+
 export async function generateVeoVideoParallel(
   prompts: string[],
   imageUrl?: string | string[],
@@ -2666,6 +2584,8 @@ export async function generateVeoVideoParallel(
     refImagesMode?: string;
     prevFrameParts?: number[];
     visualStyle?: string;
+    /** who appears in which scene, for the character ↔ picture mapping */
+    cast?: StoryCast;
   },
 ): Promise<{
   success: boolean;
@@ -2773,111 +2693,37 @@ export async function generateVeoVideoParallel(
     console.log(
       `🚀 [VeoAuto] Spawning ${prompts.length} pages/tabs sequentially...`,
     );
-    const results = [];
+    const results: VeoResult[] = [];
     for (let i = 0; i < prompts.length; i++) {
       console.log(
         `🎬 [VeoAuto] Starting segment ${i + 1}/${prompts.length}...`,
       );
 
       const dialogueText = dialogues && dialogues[i] ? dialogues[i] : undefined;
-      const pathsToUpload: string[] = [];
-      let hasSceneKeyframe = false;
-      let hasPrevVideoFrame = false;
-
-      // 1. Ảnh #1: Frame cuối 9:16 của Part trước (khóa tỷ lệ toàn màn hình 9:16 không viền + đồng nhất mặt/trang phục)
-      if (includePrev && i > 0) {
-        for (let j = i - 1; j >= 0; j--) {
-          const prevRes = results[j];
-          if (
-            prevRes &&
-            prevRes.success &&
-            prevRes.localPath &&
-            fs.existsSync(prevRes.localPath)
-          ) {
-            const keyframes = await extractThreeKeyframes(
-              prevRes.localPath,
-              outputDir,
-            );
-            if (keyframes.length > 0) {
-              const endFrame = keyframes[keyframes.length - 1];
-              if (
-                endFrame &&
-                fs.existsSync(endFrame) &&
-                !pathsToUpload.includes(endFrame)
-              ) {
-                pathsToUpload.push(endFrame);
-                hasPrevVideoFrame = true;
-                console.log(
-                  `🔗 [VeoAuto] Segment ${i + 1}: Ảnh #1 (Frame 9:16 nối nhân vật từ Part ${j + 1}) = ${path.basename(endFrame)}.`,
-                );
-              }
-              break;
-            }
-          }
-        }
-      }
-
-      // 2. Ảnh #2: Bảng Storyboard 2x3 6 nhịp thời gian của chính Part này (scene_X.png)
-      const currentSceneImg =
-        refMode !== "none" &&
-        sceneImagePaths &&
-        sceneImagePaths[i] &&
-        fs.existsSync(sceneImagePaths[i])
-          ? sceneImagePaths[i]
-          : null;
-      if (currentSceneImg && !pathsToUpload.includes(currentSceneImg)) {
-        pathsToUpload.push(currentSceneImg);
-        hasSceneKeyframe = true;
-        console.log(
-          `📸 [VeoAuto] Segment ${i + 1}: Ảnh #${pathsToUpload.length} (Storyboard 6 nhịp của cảnh) = ${path.basename(currentSceneImg)}.`,
-        );
-      }
-
-      // 3. Nếu chưa có scene_X.png mới fallback sang ảnh gốc tham chiếu
-      if (refMode !== "none" && !currentSceneImg) {
-        if (
-          refMode === "current_only" &&
-          allLocalReferenceImages.length > 0 &&
-          !pathsToUpload.includes(allLocalReferenceImages[0])
-        ) {
-          pathsToUpload.push(allLocalReferenceImages[0]);
-          console.log(
-            `📸 [VeoAuto] Segment ${i + 1}: Kèm 1 ảnh gốc hiện tại (${path.basename(allLocalReferenceImages[0])}).`,
-          );
-        } else if (refMode === "all") {
-          for (const origImg of allLocalReferenceImages) {
-            if (
-              origImg &&
-              fs.existsSync(origImg) &&
-              !pathsToUpload.includes(origImg)
-            ) {
-              pathsToUpload.push(origImg);
-            }
-          }
-        }
-      }
-
+      const plan = planVideoRefs({
+        sceneIndex: i,
+        prompt: prompts[i],
+        jobDir: outputDir,
+        storyboard: sceneImagePaths?.[i] && fs.existsSync(sceneImagePaths[i]) ? sceneImagePaths[i] : null,
+        cast: options?.cast,
+        visualStyle: normalizeVisualStyle(options?.visualStyle || "real"),
+        continuation: isContinuationScene(prompts[i]),
+        // Only clips rendered in this run: the folder may still hold an older story version
+        partVideos: new Map(results.flatMap((r: VeoResult, k: number) => (r.success && r.localPath ? [[k + 1, r.localPath] as [number, string]] : []))),
+        includePrevFrame: options?.includePrevFrame,
+        prevFrameParts: options?.prevFrameParts,
+        refMode,
+        productImages: allLocalReferenceImages,
+      });
+      logVideoPlan(i, plan);
       const finalPrompt = buildVeoScenePrompt(
         prompts[i],
         dialogueText,
         i,
         options?.visualStyle || "real",
-        {
-          hasSceneKeyframe,
-          hasPrevVideoFrame,
-          totalUploaded: pathsToUpload.length,
-        },
+        uploadContextOf(plan),
       );
-
-      console.log(
-        `🚀 [VeoAuto] Segment ${i + 1} [PrevFrame: ${includePrev ? "CÓ" : "KHÔNG"}, RefMode: ${refMode}] sẽ upload TỔNG CỘNG ${pathsToUpload.length} tấm ảnh: [${pathsToUpload.map((p) => path.basename(p)).join(", ")}]`,
-      );
-      const uploadParam =
-        pathsToUpload.length === 0
-          ? null
-          : pathsToUpload.length === 1
-            ? pathsToUpload[0]
-            : pathsToUpload;
+      const uploadParam = plan.refs.length ? plan.refs.map((r) => r.path) : null;
 
       // Wait a few seconds between segments to avoid hitting Google's rate limits
       if (i > 0) {
@@ -2896,6 +2742,7 @@ export async function generateVeoVideoParallel(
         productSlug,
         outputDir,
       );
+      cleanupPlan(plan);
       results.push(res);
       if (!res.success || !res.localPath) {
         console.error(
@@ -3372,6 +3219,7 @@ async function runSingleVeoAutomation(
           });
           await page.keyboard.press("Escape").catch(() => {});
           await new Promise((r) => setTimeout(r, 400));
+          if (!isVideo) await waitForGeminiAttachments(page, pathsToUpload.length);
         }
       } catch (uploadErr: any) {
         // Never send the prompt without its reference images: Gemini answers
@@ -4266,13 +4114,17 @@ export async function generateSingleVeoSegment(
     refImagesMode?: string;
     prevFrameParts?: number[];
     visualStyle?: string;
-    /** Recurring characters of this part + the earlier part whose video shows them best (mid-frame is uploaded). */
-    characterAnchors?: { name: string; part: number }[];
+    /** who appears in which scene, for the character ↔ picture mapping */
+    cast?: StoryCast;
+    /** no frames of people from other parts (after a "real people" refusal) */
+    noAnchors?: boolean;
     renderMode?: string;
     flowModel?: string;
     aspectRatio?: string;
     durationSeconds?: number;
     flowVoiceRefPath?: string | null;
+    /** repair of a part: the new clip goes on from this frame */
+    startFrame?: string;
   },
 ): Promise<VeoResult> {
   const startTime = Date.now();
@@ -4284,78 +4136,8 @@ export async function generateSingleVeoSegment(
     fs.mkdirSync(outputDir, { recursive: true });
   }
 
-  const rawPrevOpt = options?.includePrevFrame;
-  const includePrev =
-    rawPrevOpt !== false && rawPrevOpt !== "no" && rawPrevOpt !== "false";
   const refMode = options?.refImagesMode || "all";
-
-  // Helper to extract end frame from a specific 1-based Part video in outputDir
-  const resolveEndFrameFromPartVideo = async (
-    targetPartNum: number,
-    which: "end" | "mid" = "end",
-  ): Promise<string | null> => {
-    try {
-      const files = fs.readdirSync(outputDir);
-      let activePartFilename: string | null = null;
-      const activeVersionsFile = path.join(outputDir, "active_versions.json");
-      if (fs.existsSync(activeVersionsFile)) {
-        try {
-          const actMap = JSON.parse(
-            fs.readFileSync(activeVersionsFile, "utf-8"),
-          );
-          if (actMap[`part${targetPartNum}`]) {
-            activePartFilename = actMap[`part${targetPartNum}`];
-          }
-        } catch {}
-      }
-
-      let chosenVideo: string | null = null;
-      if (
-        activePartFilename &&
-        fs.existsSync(path.join(outputDir, activePartFilename))
-      ) {
-        chosenVideo = activePartFilename;
-      } else {
-        const matchingVideos = files
-          .filter(
-            (f) =>
-              f.endsWith(".mp4") &&
-              f.includes(`_part${targetPartNum}_`) &&
-              !f.includes("_merged") &&
-              !f.includes("_voiced") &&
-              !f.includes("_longtieng"),
-          )
-          .map((f) => ({
-            name: f,
-            mtime: fs.statSync(path.join(outputDir, f)).mtimeMs,
-          }))
-          .sort((a, b) => b.mtime - a.mtime);
-        if (matchingVideos.length > 0) chosenVideo = matchingVideos[0].name;
-      }
-
-      if (chosenVideo) {
-        const videoFullPath = path.join(outputDir, chosenVideo);
-        console.log(
-          `🔗 [VeoAuto-Single] Trích xuất hình từ Video Part ${targetPartNum}: ${chosenVideo}`,
-        );
-        const kfs = await extractThreeKeyframes(videoFullPath, outputDir);
-        if (kfs.length > 0) {
-          if (which === "mid" && kfs.length >= 2) {
-            // keep the mid frame: copy it out so the next extraction of the same video does not delete it
-            const keep = path.join(outputDir, `anchor_part${targetPartNum}_${Date.now()}.jpg`);
-            try {
-              fs.copyFileSync(kfs[1], keep);
-              return keep;
-            } catch {
-              return kfs[1];
-            }
-          }
-          return kfs[kfs.length - 1];
-        }
-      }
-    } catch {}
-    return null;
-  };
+  const isFlow = options?.renderMode === "google_flow";
 
   // 1. Resolve scene image of the current step (nếu không phải mode 'none')
   let currentSceneImage: string | null = null;
@@ -4389,225 +4171,35 @@ export async function generateSingleVeoSegment(
     }
   }
 
-  // 2. Resolve frame(s) from previous video step(s)
-  const prevVideoFrames: string[] = [];
-  const prevFrameParts = new Set<number>();
-  if (includePrev) {
-    const targetPartsToExtract: number[] = [];
-    if (
-      Array.isArray(options?.prevFrameParts) &&
-      options.prevFrameParts.length > 0
-    ) {
-      for (const p of options.prevFrameParts) {
-        if (Number.isFinite(p) && p >= 1 && !targetPartsToExtract.includes(p)) {
-          targetPartsToExtract.push(p);
-        }
-      }
-    } else if (
-      typeof rawPrevOpt === "string" &&
-      rawPrevOpt.startsWith("part_")
-    ) {
-      const pNum = parseInt(rawPrevOpt.replace("part_", ""), 10);
-      if (Number.isFinite(pNum) && pNum >= 1) targetPartsToExtract.push(pNum);
-    } else if (rawPrevOpt === "all_prev") {
-      for (let p = 1; p <= sceneIndex; p++) {
-        targetPartsToExtract.push(p);
-      }
-    } else if (sceneIndex > 0) {
-      // Default: the NEAREST earlier part that really has a rendered video (prev-video frames come first).
-      for (let p = sceneIndex; p >= 1; p--) {
-        const fp = await resolveEndFrameFromPartVideo(p);
-        if (fp && fs.existsSync(fp)) {
-          targetPartsToExtract.push(p);
-          break;
-        }
-      }
-    }
-
-    for (const pNum of targetPartsToExtract) {
-      const framePath = await resolveEndFrameFromPartVideo(pNum);
-      if (
-        framePath &&
-        fs.existsSync(framePath) &&
-        !prevVideoFrames.includes(framePath)
-      ) {
-        prevVideoFrames.push(framePath);
-        prevFrameParts.add(pNum);
-      }
-    }
-  }
-
-  // 2b. Character anchors: a mid-clip frame of the earlier part that shows each recurring character best.
-  //     A part already used for its end frame is skipped (that frame already shows the cast, and
-  //     re-extracting the same video would delete the frame picked above).
-  const anchorFrames: { file: string; name: string; part: number }[] = [];
-  for (const a of options?.characterAnchors || []) {
-    if (anchorFrames.length >= 2) break;
-    if (!Number.isFinite(a.part) || a.part < 1 || a.part > sceneIndex || prevFrameParts.has(a.part)) continue;
-    const existing = anchorFrames.find((x) => x.part === a.part);
-    if (existing) {
-      existing.name = `${existing.name} and ${a.name}`;
-      continue;
-    }
-    const f = await resolveEndFrameFromPartVideo(a.part, "mid");
-    if (f && fs.existsSync(f)) anchorFrames.push({ file: f, name: a.name, part: a.part });
-  }
-
-  // 3. Resolve reference images theo refMode
-  const rawRefSources: string[] = [];
-  const extraLocalRefFrames: string[] = [];
-  if (refMode === "all") {
-    if (Array.isArray(referenceImages)) rawRefSources.push(...referenceImages);
-    if (imageUrl && !rawRefSources.includes(imageUrl))
-      rawRefSources.push(imageUrl);
-  } else if (refMode === "current_only" && !currentSceneImage) {
-    if (Array.isArray(referenceImages) && referenceImages.length > 0)
-      rawRefSources.push(referenceImages[0]);
-    else if (imageUrl) rawRefSources.push(imageUrl);
-  } else if (refMode === "prev_videos") {
-    for (let p = 1; p <= Math.max(1, sceneIndex); p++) {
-      const fPath = await resolveEndFrameFromPartVideo(p);
-      if (
-        fPath &&
-        fs.existsSync(fPath) &&
-        !extraLocalRefFrames.includes(fPath)
-      ) {
-        extraLocalRefFrames.push(fPath);
-      }
-    }
-  } else if (typeof refMode === "string" && refMode.startsWith("prev_video_")) {
-    const pNum = parseInt(refMode.replace("prev_video_", ""), 10);
-    if (Number.isFinite(pNum) && pNum >= 1) {
-      const fPath = await resolveEndFrameFromPartVideo(pNum);
-      if (
-        fPath &&
-        fs.existsSync(fPath) &&
-        !extraLocalRefFrames.includes(fPath)
-      ) {
-        extraLocalRefFrames.push(fPath);
-      }
-    }
-  } else if (refMode === "prev_scenes") {
-    for (let p = 1; p <= Math.max(1, sceneIndex); p++) {
-      const sPng = path.join(outputDir, "scenes", `scene_${p}.png`);
-      const sJpg = path.join(outputDir, "scenes", `scene_${p}.jpg`);
-      if (fs.existsSync(sPng)) extraLocalRefFrames.push(sPng);
-      else if (fs.existsSync(sJpg)) extraLocalRefFrames.push(sJpg);
-    }
-  }
-
-  const { localImagePaths: downloadedRefImages, tempFilesToClean } =
-    await resolveAndDownloadImages(
-      rawRefSources,
-      outputDir,
-      `ref_part${sceneIndex + 1}`,
-    );
-
-  // 4. Kết hợp upload chuẩn:
-  //    - Ảnh #1: Frame 9:16 cuối của Part trước (khóa tỷ lệ 9:16 full-screen không viền + đồng nhất mặt/trang phục)
-  //    - Ảnh #2: Bảng Storyboard 2x3 6 nhịp thời gian của Part hiện tại (scene_X.png) để Veo diễn đúng từng nhịp & đạo cụ từ đầu đến cuối cảnh!
-  const pathsToUpload: string[] = [];
-  let hasSceneKeyframe = false;
-  let hasPrevVideoFrame = false;
-
-  for (const pf of prevVideoFrames) {
-    if (pf && fs.existsSync(pf) && !pathsToUpload.includes(pf)) {
-      pathsToUpload.push(pf);
-      hasPrevVideoFrame = true;
-      console.log(
-        `🔗 [VeoAuto-Single] Part ${sceneIndex + 1}: Ảnh #${pathsToUpload.length} (Frame 9:16 nối nhân vật từ video trước) = ${path.basename(pf)}.`,
-      );
-    }
-  }
-
-  if (
-    refMode !== "none" &&
-    currentSceneImage &&
-    fs.existsSync(currentSceneImage) &&
-    !pathsToUpload.includes(currentSceneImage)
-  ) {
-    pathsToUpload.push(currentSceneImage);
-    hasSceneKeyframe = true;
-    console.log(
-      `📸 [VeoAuto-Single] Part ${sceneIndex + 1}: Ảnh #${pathsToUpload.length} (Storyboard 2x3 6 nhịp thời gian) = ${path.basename(currentSceneImage)}.`,
-    );
-  }
-
-  const anchorUploads: { image: number; name: string; part: number }[] = [];
-  for (const a of anchorFrames) {
-    if (pathsToUpload.includes(a.file)) continue;
-    pathsToUpload.push(a.file);
-    anchorUploads.push({ image: pathsToUpload.length, name: a.name, part: a.part });
-    console.log(
-      `🧷 [VeoAuto-Single] Part ${sceneIndex + 1}: Ảnh #${pathsToUpload.length} (Neo nhân vật ${a.name} từ Part ${a.part}) = ${path.basename(a.file)}.`,
-    );
-  }
-
-  if (refMode !== "none") {
-    for (const extraFrame of extraLocalRefFrames) {
-      if (
-        extraFrame &&
-        fs.existsSync(extraFrame) &&
-        !pathsToUpload.includes(extraFrame)
-      ) {
-        pathsToUpload.push(extraFrame);
-        console.log(
-          `🎬 [VeoAuto-Single] Part ${sceneIndex + 1}: Kèm hình tham chiếu từ phân cảnh trước (${path.basename(extraFrame)}).`,
-        );
-      }
-    }
-    // Original reference images come LAST (after previous-video frames and the storyboard):
-    // only the ones whose tagged keywords match this scene, and never more than 5 images in total.
-    const MAX_TOTAL_UPLOADS = 5;
-    let origCandidates: string[] = downloadedRefImages;
-    const origIndexPath = path.join(outputDir, "scenes", "orig_refs_index.json");
-    if (currentSceneImage && fs.existsSync(origIndexPath)) {
-      try {
-        const idx = JSON.parse(fs.readFileSync(origIndexPath, "utf-8")) as Record<
-          string,
-          { file: string; keywords?: string[] }
-        >;
-        const text = `${prompt || ""} ${dialogue || ""}`.toLowerCase();
-        origCandidates = Object.values(idx)
-          .map((e) => ({
-            file: path.join(outputDir, "scenes", e.file),
-            score: (e.keywords || []).filter(
-              (k) => k && k.length > 2 && text.includes(k.toLowerCase()),
-            ).length,
-          }))
-          .filter((e) => e.score > 0 && fs.existsSync(e.file))
-          .sort((a, b) => b.score - a.score)
-          .map((e) => e.file);
-      } catch {}
-    } else if (currentSceneImage) {
-      origCandidates = [];
-    }
-    for (const refImg of origCandidates) {
-      if (pathsToUpload.length >= MAX_TOTAL_UPLOADS) break;
-      if (refImg && fs.existsSync(refImg) && !pathsToUpload.includes(refImg)) {
-        pathsToUpload.push(refImg);
-        console.log(
-          `🖼️ [VeoAuto-Single] Part ${sceneIndex + 1}: Ảnh #${pathsToUpload.length} (Ảnh gốc tham chiếu, ưu tiên thấp) = ${path.basename(refImg)}.`,
-        );
-      }
-    }
-  }
-
-  console.log(
-    `📸 [VeoAuto-Single] Part ${sceneIndex + 1} [PrevFrame: ${String(rawPrevOpt ?? includePrev)}, RefMode: ${refMode}] UPLOAD TỔNG CỘNG ${pathsToUpload.length} TẤM: [${pathsToUpload.map((p) => path.basename(p)).join(", ")}]`,
+  // 2. Which picture shows which character (characterRefMap.ts): previous clip → storyboard of this scene →
+  //    one frame per character those do not show. Product pictures are only fetched when nothing else shows them.
+  const productSources =
+    options?.cast?.isStory || currentSceneImage || refMode === "none"
+      ? []
+      : [...(Array.isArray(referenceImages) ? referenceImages : []), imageUrl];
+  const { localImagePaths: productImages, tempFilesToClean } = await resolveAndDownloadImages(
+    productSources,
+    outputDir,
+    `ref_part${sceneIndex + 1}`,
   );
-  // Clean up temporary anchor_part*.jpg copies after render completes
-  for (const a of anchorFrames) {
-    if (a.file && path.basename(a.file).startsWith("anchor_part")) {
-      tempFilesToClean.push(a.file);
-    }
-  }
-  const uploadFilePath =
-    pathsToUpload.length === 0
-      ? null
-      : pathsToUpload.length === 1
-        ? pathsToUpload[0]
-        : pathsToUpload;
+  const plan = planVideoRefs({
+    sceneIndex,
+    prompt,
+    jobDir: outputDir,
+    storyboard: currentSceneImage,
+    cast: options?.cast,
+    visualStyle: normalizeVisualStyle(options?.visualStyle || "real"),
+    continuation: isContinuationScene(prompt),
+    includePrevFrame: options?.includePrevFrame,
+    prevFrameParts: options?.prevFrameParts,
+    refMode,
+    productImages,
+    noAnchors: options?.noAnchors,
+    flow: isFlow,
+    startFrame: options?.startFrame,
+  });
+  logVideoPlan(sceneIndex, plan);
+  const uploadFilePath = plan.refs.length ? plan.refs.map((r) => r.path) : null;
 
   try {
     let puppeteer: any;
@@ -4662,102 +4254,22 @@ export async function generateSingleVeoSegment(
     }
 
     let result: VeoResult;
-    if (options?.renderMode === "google_flow") {
-      // Google Flow (Ingredients to Video) works best with up to 3 clean single-frame images.
-      // Priority: 1) Previous rendered video end frames, 2) Character anchor frames from earlier videos,
-      // 3) Other earlier video frames. Only fall back to cropped Panel #1 of storyboard + original refs
-      // when no earlier video frames exist (e.g. Part 1 or independent scene), so original images never
-      // pull later parts away from the style/faces already established in rendered clips.
-      const flowUploads: string[] = [];
-      const addFlowImg = (p?: string | null) => {
-        if (p && fs.existsSync(p) && !flowUploads.includes(p) && flowUploads.length < 3) {
-          flowUploads.push(p);
-        }
-      };
-
-      for (const pf of prevVideoFrames) addFlowImg(pf);
-      const flowAnchorUploads: { image: number; name: string; part: number }[] = [];
-      for (const a of anchorFrames) {
-        const beforeLen = flowUploads.length;
-        addFlowImg(a.file);
-        if (flowUploads.length > beforeLen) {
-          flowAnchorUploads.push({ image: flowUploads.length, name: a.name, part: a.part });
-        }
-      }
-      for (const ef of extraLocalRefFrames) {
-        if (!ef.includes(`${path.sep}scenes${path.sep}`)) addFlowImg(ef);
-      }
-
-      if (flowUploads.length === 0) {
-        // Part 1 or independent scene without earlier video frames:
-        // Crop top-left panel (#1) of 2x3 storyboard sheet if present so Flow doesn't render a 6-panel grid.
-        if (refMode !== "none" && currentSceneImage && fs.existsSync(currentSceneImage)) {
-          let singlePanelPath = currentSceneImage;
-          try {
-            const croppedPath = path.join(
-              outputDir,
-              `flow_panel1_part${sceneIndex + 1}_${Date.now()}.jpg`,
-            );
-            execFileSync(
-              "ffmpeg",
-              [
-                "-y",
-                "-i",
-                currentSceneImage,
-                "-vf",
-                "crop=iw/3:ih/2:0:0",
-                "-q:v",
-                "2",
-                croppedPath,
-              ],
-              { stdio: "ignore", timeout: 15000 },
-            );
-            if (fs.existsSync(croppedPath) && fs.statSync(croppedPath).size > 5000) {
-              singlePanelPath = croppedPath;
-              tempFilesToClean.push(croppedPath);
-              console.log(
-                `✂️  [GoogleFlow-Single] Part ${sceneIndex + 1}: Đã cắt ô #1 từ storyboard 2x3 (${path.basename(croppedPath)})`,
-              );
-            }
-          } catch {}
-          addFlowImg(singlePanelPath);
-        }
-        // Fill remaining slots (up to 3) with original reference images on Part 1 / independent scene
-        for (const p of pathsToUpload) {
-          if (p === currentSceneImage) continue;
-          addFlowImg(p);
-        }
-      }
-
-      // Build clean Flow prompt without "2x3 storyboard sheet" wording (since Flow only receives single frames)
-      const flowPrompt = buildVeoScenePrompt(
-        prompt,
-        dialogue,
-        sceneIndex,
-        options?.visualStyle || "real",
-        {
-          hasSceneKeyframe: false,
-          hasPrevVideoFrame: prevVideoFrames.length > 0 && flowUploads.includes(prevVideoFrames[0]),
-          prevFrameCount: prevVideoFrames.filter((f) => flowUploads.includes(f)).length,
-          totalUploaded: flowUploads.length,
-          characterAnchors: flowAnchorUploads,
-        },
-      );
-
-      console.log(
-        `📸 [GoogleFlow-Single] Part ${sceneIndex + 1} chọn ${flowUploads.length} ảnh đơn (ưu tiên frame từ video trước): [${flowUploads.map((p) => path.basename(p)).join(", ")}]`,
-      );
-      const flowUploadArg =
-        flowUploads.length === 0 ? null : flowUploads.length === 1 ? flowUploads[0] : flowUploads;
-
+    const finalPrompt = buildVeoScenePrompt(
+      prompt,
+      dialogue,
+      sceneIndex,
+      options?.visualStyle || "real",
+      uploadContextOf(plan),
+    );
+    if (isFlow) {
       console.log(
         `🎬 [GoogleFlow-Single] Running Google Flow (${options?.flowModel || "veo-3.1-lite"}) for Part ${sceneIndex + 1}... ${dialogue ? `(Thoại: "${dialogue.slice(0, 50)}...")` : "(Không thoại)"}`,
       );
       const { runGoogleFlowAutomation } = await import("./googleFlowAutomation.js");
       const flowRes = await runGoogleFlowAutomation({
         browser,
-        prompt: flowPrompt,
-        uploadFilePath: flowUploadArg,
+        prompt: finalPrompt,
+        uploadFilePath,
         sceneIndex,
         productSlug,
         outputDir,
@@ -4778,19 +4290,6 @@ export async function generateSingleVeoSegment(
         flowQuotaExceeded: flowRes.flowQuotaExceeded,
       };
     } else {
-      const finalPrompt = buildVeoScenePrompt(
-        prompt,
-        dialogue,
-        sceneIndex,
-        options?.visualStyle || "real",
-        {
-          hasSceneKeyframe,
-          hasPrevVideoFrame,
-          prevFrameCount: prevVideoFrames.filter((f) => pathsToUpload.includes(f)).length,
-          totalUploaded: pathsToUpload.length,
-          characterAnchors: anchorUploads,
-        },
-      );
       console.log(
         `🎬 [VeoAuto-Single] Running Veo generation for Part ${sceneIndex + 1}... ${dialogue ? `(Thoại: "${dialogue.slice(0, 50)}...")` : "(Không thoại)"}`,
       );
@@ -4804,6 +4303,7 @@ export async function generateSingleVeoSegment(
       );
     }
 
+    result.refReport = reportPlan(plan);
     if (!result.success) {
       console.error(
         `⛔ [VeoAuto-Single] Part ${sceneIndex + 1} gặp lỗi (${result.error}). Dừng ngay không tự upload/render lại lần 2.`,
@@ -4820,6 +4320,7 @@ export async function generateSingleVeoSegment(
       durationMs: Date.now() - startTime,
     };
   } finally {
+    cleanupPlan(plan);
     for (const tempPath of tempFilesToClean) {
       if (fs.existsSync(tempPath)) {
         try {

@@ -27,6 +27,8 @@ Category-specific styles:
 - pets: playful pet zone, bright cheerful lighting, dynamic tracking shot, cute animal accessories, funny energetic mood`;
 
 import axios from "axios";
+import { applySharedSetting, cleanSettingText, sharedSettingRules } from "./sharedSetting.js";
+import { MAX_SCENE_SEC, MIN_SCENE_SEC, SPEECH_LIMIT_SEC, planSceneTiming, silentInterval, silentTimeline } from "./sceneTiming.js";
 import "dotenv/config";
 import { AGY_DEFAULT_MODEL, callAgy, isAgyEnabled, resolvedAgyModel } from "./agyClient.js";
 import { callClaudeCode, isClaudeCodeEnabled, isClaudeModelId } from "./claudeCodeClient.js";
@@ -242,8 +244,10 @@ export class AuditorUnavailableError extends Error {
 function dubbingTimelineRules(sceneCount: number): string {
   return `
 DUB_TIMELINE (end of every prompt1..prompt${sceneCount}):
-- One line, scene-relative, ending between 7.0s and 10.0s — Veo sometimes returns only 8 seconds, so ALL speech must end by 7.6s and anything after 8.0s is silent action only; if a scene's lines do not fit before 7.6s, move the extra lines to the next scene (preferably a quiet or weak one). When the dialogue fills most of the first 8 seconds (speech ending after about 6s), make the scene 10.0s and use 7.6–10.0s for silent action and a camera move that shows the setting (EVERY scene lasts at least 7 seconds so the setting and characters can be shown fully; fill the time with the scene's action and camera move), starting with a 0.3s visual entry settle ("0.0-0.3s, no dialogue; ...") and ending with a 0.4s visual exit settle so cuts between scenes transition smoothly without abrupt jumps.
-- A scene where nobody speaks in the story has an EMPTY dialogue and ONE silent interval: "0.0-8.0s, no dialogue; no voice-over or narration, only ambient sound and music; all mouths closed; <the scene's action>."
+- One line, scene-relative, starting at 0.0s and ending where the step ends: between ${MIN_SCENE_SEC.toFixed(1)}s and ${MAX_SCENE_SEC.toFixed(1)}s.
+- LENGTH FOLLOWS THE STEP: add up what the step really needs — its visible action, its lines, one short reaction — and end there. Most scenes come out at 6.5–8.5s. Never stretch a step to reach 8s or 10s, and never end before its action is finished or before the place and people were seen. Go past 8.0s only for a real silent action (Veo sometimes returns only 8 seconds, so ALL speech ends by ${SPEECH_LIMIT_SEC}s; lines that do not fit move to the next scene).
+- NO EMPTY TIME: every silent interval of 1s or more names what is seen, an action that belongs to THIS step, agrees with the scene text and has a clear end, e.g. "4.6-6.8s, no dialogue, mouths closed; the elder lowers the tray onto the step, bows once and stays bowed." Never write "scene settles", "silent reaction" or "camera settle" for more than 1s: Veo then invents pointless gestures. A step too thin for 6s also shows how the person arrives at it or how the listener takes it, taken from the story, never invented business.
+- A scene where nobody speaks in the story has an EMPTY dialogue and ONE silent interval as long as its action needs: "0.0-7.0s, no dialogue; no voice-over or narration, only ambient sound and music; all mouths closed; <the scene's action from start to end>."
 - Pacing should fit the natural context of each scene: keep dialogue transitions lively and engaging (typically ~0.2-0.4s gap for snappy conversation, or a natural 0.5-1.0s beat when a physical action happens first).
 - SOLO vs MULTI-CHARACTER BLOCKING:
   * When 2+ characters are on screen: Speaker and Listener(s) turn their bodies, shoulders, and heads toward each other at a 3/4 inward angle with locked eye contact ("X.X-Y.Ys, Name turns toward Listener at a 3/4 inward angle with direct eye contact and speaks line N in Vietnamese (\\"exact Vietnamese dialogue line\\") with expressive acting and precise lip-sync; only Name's mouth moves while Listener faces Name attentively with mouth closed.").
@@ -282,8 +286,8 @@ export function validateDubbingTimelineStructure(
       continue;
     }
     const lastEnd = intervals[intervals.length - 1].end;
-    if (Math.abs(intervals[0].start) > 0.05 || lastEnd < MIN_SCENE_TIMELINE_SEC - 0.05 || lastEnd > 10 + 0.05) {
-      issues.push(`prompt${scene}: timeline must start at 0.0s and end between ${MIN_SCENE_TIMELINE_SEC.toFixed(1)}s and 10.0s`);
+    if (Math.abs(intervals[0].start) > 0.05 || lastEnd < MIN_SCENE_SEC - 0.05 || lastEnd > MAX_SCENE_SEC + 0.05) {
+      issues.push(`prompt${scene}: timeline must start at 0.0s and end between ${MIN_SCENE_SEC.toFixed(1)}s and ${MAX_SCENE_SEC.toFixed(1)}s`);
     }
     for (const iv of intervals) {
       if (/speaks line/i.test(iv.desc) && iv.end > 7.65) {
@@ -313,9 +317,6 @@ export function validateDubbingTimelineStructure(
   }
   return issues;
 }
-
-/** Shortest scene the user accepts (shorter clips cannot show the setting and cast). */
-const MIN_SCENE_TIMELINE_SEC = 7;
 
 /**
  * Some writers (GLM-5) put the spoken lines only inside DUB_TIMELINE and emit no [dialogueN]
@@ -373,8 +374,8 @@ export function findMissingStoryLines(story: string, script: string): string[] {
 }
 
 /**
- * Repairs/synthesizes a content-driven DUB_TIMELINE. The scene ends shortly
- * after its final line, but never before MIN_SCENE_TIMELINE_SEC.
+ * Rebuilds the DUB_TIMELINE around the exact lines. Length and silent actions follow sceneTiming.ts; actions the
+ * writer put in the silent intervals are kept.
  */
 export function autoRepairDubbingTimeline(prompt: string, dialogue: string, characterBible?: string): string {
   // Never wipe lines that only live inside the existing timeline; ignore placeholder "lines" like `""`
@@ -420,36 +421,21 @@ export function autoRepairDubbingTimeline(prompt: string, dialogue: string, char
 
   let timelineBlock = "";
   if (speakers.length === 0) {
-    timelineBlock = "DUB_TIMELINE: 0.0-8.0s, no dialogue; no voice-over or narration, only ambient sound and music; all mouths closed; complete the scripted action and end scene.";
+    timelineBlock = silentTimeline(prompt);
   } else {
     const spokenTexts = dialogueLines.map(line => {
       const quoted = line.match(/["“]([\s\S]*?)["”]\s*$/);
       return (quoted?.[1] || line.replace(/^[^:]+:\s*/, "")).trim();
     });
-    const idealDurations = spokenTexts.map(text => {
-      const words = text.split(/\s+/).filter(Boolean).length;
-      // Natural expressive Vietnamese speech is ~4.0 syllables/sec
-      return Math.max(1.3, Math.min(6.6, words / 4.0));
-    });
-    const initial = 0.3;
-    const gap = speakers.length > 1 ? 0.5 : 0.2; // 0.5s pause between speakers prevents voice overlap
-    const tail = 0.4;
-    const fixed = initial + gap * Math.max(0, speakers.length - 1) + tail;
-    const available = 8.2 - fixed; // fit cleanly inside 8-10s Veo output without clipping
-    const idealTotal = idealDurations.reduce((sum, value) => sum + value, 0);
-    const scale = idealTotal > available ? available / idealTotal : 1;
+    const timing = planSceneTiming(prompt, spokenTexts, speakers.length > 1);
 
     const explicitSolo = /\b(only person in frame|solo scene|solo in frame|alone in frame|stands alone)\b/i.test(bodyWithoutTimeline);
     const isSoloScene = explicitSolo || (knownCharacters.size <= 1 && new Set(speakers.map(s => s.toLowerCase())).size <= 1);
 
-    const parts: string[] = [
-      isSoloScene
-        ? `0.0-${initial.toFixed(1)}s, silent.`
-        : `0.0-${initial.toFixed(1)}s, silent (all mouths closed).`
-    ];
-    let cur = initial;
+    const parts: string[] = [silentInterval(0, timing.lead, timing.leadAction)];
+    let cur = timing.lead;
     for (let i = 0; i < speakers.length; i++) {
-      const end = cur + idealDurations[i] * scale;
+      const end = cur + timing.lines[i];
       const otherCharacters = Array.from(knownCharacters).filter(
         (c) => c.toLowerCase() !== speakers[i].toLowerCase()
       );
@@ -462,16 +448,11 @@ export function autoRepairDubbingTimeline(prompt: string, dialogue: string, char
       }
       cur = end;
       if (i < speakers.length - 1) {
-        parts.push(`${cur.toFixed(1)}-${(cur + gap).toFixed(1)}s, pause (all mouths closed).`);
-        cur += gap;
+        parts.push(silentInterval(cur, cur + timing.gaps[i], timing.gapActions[i]));
+        cur += timing.gaps[i];
       }
     }
-    const sceneEnd = cur > 5.8 ? 10 : Math.min(8, Math.max(MIN_SCENE_TIMELINE_SEC, cur + tail));
-    parts.push(
-      sceneEnd >= 10
-        ? `${cur.toFixed(1)}-${sceneEnd.toFixed(1)}s, silent reaction and camera settle.`
-        : `${cur.toFixed(1)}-${sceneEnd.toFixed(1)}s, silent settle.`,
-    );
+    parts.push(silentInterval(cur, timing.end, timing.tailAction));
     timelineBlock = `DUB_TIMELINE: ${parts.join(" ")}`;
   }
 
@@ -1203,7 +1184,7 @@ ${isRealMode ? "- VISUAL MODE: 100% REAL-LIFE PHOTOREALISTIC LIVE-ACTION (Ngư�
   * CHANGE THE ANGLE EVERY SCENE: alternate camera height and angle between consecutive scenes — high angle / overhead looking down, eye level, low angle looking up, side view, three-quarter front — so two scenes in a row never share the same viewpoint (e.g. a mouse-height dolly is followed by a high-angle view of the whole procession).
   * ANIMAL-CAST LOCK: in a story whose cast is animals, name the species in EVERY role ("a flag-bearer mouse", "four bearer mice", not "a drummer" / "flag bearers") and add "Cast lock: no humans anywhere, only <species>." — a bare role word makes Veo draw a human. Anything carried (palanquin, hammock, litter) is always on named bearers' shoulders, never floating: say "carried on the shoulders of four bearer mice, clearly visible".
   * ROLE LOCK FOR LEADS: a lead character never takes an extra's job. Say who carries the palanquin / poles / flags / trays (named extras) and add a lock line for the lead, e.g. "Uncle lock: the uncle only leads and holds his cane; he never carries the palanquin, a pole, a flag or a tray."
-  * Mix moving and steady shots across the story (do not repeat the same move twice in a row) and keep every move slow and smooth enough to finish within the scene's 7-10 seconds.
+  * Mix moving and steady shots across the story (do not repeat the same move twice in a row) and keep every move slow and smooth enough to finish within the scene's 6-10 seconds.
   * 180-DEGREE SPATIAL AXIS: Keep recurring characters on consistent screen sides across adjacent scenes when in the same location so cuts feel natural.
 - INLINE CHARACTER ANCHOR & PROP PERMANENCE:
   * Because each Veo scene renders in an isolated tab, briefly state each on-screen character's adult age (respect the user's requested adult age, e.g., 20yo young adult, 30yo adult, or 70yo elderly senior — only avoid "<18 child/kid/little boy/girl" keywords unless explicitly required by a family story), hairstyle, and outfit colors inline in EVERY scene they appear.
@@ -1251,7 +1232,7 @@ REVIEW CRITERIA:
 3. Dialogue & DUB_TIMELINE:
    - Is Vietnamese dialogue natural, faithful to the user's topic/story, with a matching DUB_TIMELINE?
    - Scenes where nobody speaks in the story MUST have an empty dialogue (no narrator / voice-over / invented lines). Spoken lines must be composed, clear, era-appropriate.
-   - Every scene's DUB_TIMELINE ends at 7.0s or later.
+   - Does each scene's DUB_TIMELINE (6.0-10.0s) fit its step: long enough to see the place, the people and the whole action, never padded? Does every silent interval of 1s or more name a concrete action of that step instead of "settles" or "reaction"?
 4. Full Story Coverage & Scale:
    - Walk through the user's story event by event: is EVERY event on screen in order (including repeated events such as a second procession/visit)? A missing event = consensus_reached false; name the missing event.
    - Are size relations between characters (e.g. a huge cat vs tiny mice) stated and kept in every shared shot?
@@ -2371,9 +2352,11 @@ export async function reviseScenePrompts(
   feedbackImageUrl?: string,
   onProgress?: (evt: { type: string; stage?: 'ai1' | 'ai2' | 'done'; message?: string; elapsedSec?: number; draft?: string; result?: any; [key: string]: any }) => void,
   visualStyle?: string,
-  productDescription?: string
+  productDescription?: string,
+  options: { sharedSetting?: boolean } = {}
 ): Promise<{
   promptsObj: Record<string, any>;
+  sharedSetting?: string;
   revisionNote?: string;
   ai1Proposal?: string;
   ai2Audit?: string;
@@ -2420,6 +2403,8 @@ INSPECT THE ATTACHED IMAGE VERY CAREFULLY! You must diagnose the visual discrepa
   ).sort((a, b) => a - b);
   const effectiveTargetNums = validTargetNums.length > 0 ? validTargetNums : allSceneIndices;
   const targetNumSet = new Set<number>(effectiveTargetNums);
+  // One setting text for all chosen scenes; pointless for a single scene
+  const useSharedSetting = !!options.sharedSetting && effectiveTargetNums.length > 1;
 
   const currentScenesSummary = allSceneIndices.map(i => {
     const isTarget = targetNumSet.has(i);
@@ -2468,13 +2453,13 @@ STRICT GUIDELINES:
    - Recalculate and append the exact DUB_TIMELINE tag at the end of each prompt.
    ${dubbingTimelineRules(totalScenes)}
 3. Output ONLY the revised scene key(s) for [${targetPartNames}] (plus "story_title", "character_bible", and "revision_note") in STRICT JSON format.${visualAuditNote}
-
+${useSharedSetting ? `${sharedSettingRules(targetPartNames)}\n` : ""}
 OUTPUT FORMAT (STRICT JSON ONLY — DO NOT INCLUDE NON-TARGET SCENE KEYS):
 {
   "story_title": "string",
   "character_bible": "One concise line per main character (Name: age/species, look, outfit, key prop) updated to match all director changes",
   "revision_note": "A concise summary in Vietnamese of what was revised in ${targetPartNames}",
-${schemaKeys}
+${useSharedSetting ? `  "shared_setting": "string",\n` : ""}${schemaKeys}
 }`;
 
   const aiUserPrompt = `Product / Topic: ${productName}
@@ -2582,6 +2567,7 @@ Please output the revised JSON strictly for [${targetPartNames}] (and updated "c
   // STRICT SCENE ISOLATION: Only extract & update target scene(s) requested in sceneIndices!
   // Non-target scenes in currentPromptsObj MUST NEVER be overwritten by AI output.
   const isSingleTarget = effectiveTargetNums.length === 1;
+  const missingScenes: number[] = [];
   for (const i of effectiveTargetNums) {
     const candidatePrompt =
       parsed[`prompt${i}`] ||
@@ -2599,7 +2585,8 @@ Please output the revised JSON strictly for [${targetPartNames}] (and updated "c
     const singleSceneDia = isSingleTarget && Array.isArray(parsed.scenes) && parsed.scenes.length === 1
       ? parsed.scenes[0]?.dialogue
       : undefined;
-    const candidateDialogue =
+    // Shared setting only changes the place: the lines stay exactly as they were
+    const candidateDialogue = useSharedSetting ? currentPromptsObj[`dialogue${i}`] :
       parsed[`dialogue${i}`] !== undefined ? parsed[`dialogue${i}`] :
       parsed[`dialogue_${i}`] !== undefined ? parsed[`dialogue_${i}`] :
       parsed[`scene${i}`]?.dialogue !== undefined ? parsed[`scene${i}`]?.dialogue :
@@ -2611,6 +2598,7 @@ Please output the revised JSON strictly for [${targetPartNames}] (and updated "c
       extractedFromRaw[`dialogue${i}`] !== undefined ? extractedFromRaw[`dialogue${i}`] :
       extractedFromParsed[`dialogue${i}`];
 
+    if (!candidatePrompt) missingScenes.push(i);
     if (candidatePrompt) {
       const effectiveDia = candidateDialogue !== undefined && candidateDialogue !== null
         ? String(candidateDialogue)
@@ -2630,6 +2618,21 @@ Please output the revised JSON strictly for [${targetPartNames}] (and updated "c
   const { sanitizePromptForVeoPolicy, validateAndRepairScenePrompts } = await import("./promptValidator.js");
   if (typeof updatedPromptsObj.character_bible === "string" && updatedPromptsObj.character_bible.trim()) {
     updatedPromptsObj.character_bible = sanitizePromptForVeoPolicy(updatedPromptsObj.character_bible, activeVisualStyle).sanitized;
+  }
+
+  let sharedSetting = "";
+  if (useSharedSetting) {
+    // Half a set of scenes in the new place is worse than none: stop before anything is saved
+    if (missingScenes.length) {
+      throw new Error(`AI bỏ sót Part ${missingScenes.join(", ")} nên chưa sửa cảnh nào. Bấm sửa lại giúp mình.`);
+    }
+    sharedSetting = cleanSettingText(
+      sanitizePromptForVeoPolicy(cleanSettingText(parsed.shared_setting), activeVisualStyle).sanitized
+    );
+    if (!sharedSetting) throw new Error("AI không trả về bối cảnh chung nên chưa sửa cảnh nào. Bấm sửa lại giúp mình.");
+    for (const i of effectiveTargetNums) {
+      updatedPromptsObj[`prompt${i}`] = applySharedSetting(String(updatedPromptsObj[`prompt${i}`]), sharedSetting);
+    }
   }
 
   // Preflight check & auto-repair ONLY on the revised scenes, passing userFeedback & storyContext so validator respects user edits
@@ -2696,6 +2699,15 @@ Please output the revised JSON strictly for [${targetPartNames}] (and updated "c
       }
     } else if (typeof updatedPromptsObj[`prompt${i}`] === "string") {
       updatedPromptsObj[`prompt${i}`] = sanitizePromptForVeoPolicy(updatedPromptsObj[`prompt${i}`], activeVisualStyle).sanitized;
+      if (sharedSetting) {
+        // The safety check may have reworded one scene: put the same lines and the same place back
+        const lines = String(currentPromptsObj[`dialogue${i}`] ?? "");
+        if (String(updatedPromptsObj[`dialogue${i}`] ?? "") !== lines) {
+          updatedPromptsObj[`dialogue${i}`] = lines;
+          updatedPromptsObj[`prompt${i}`] = autoRepairDubbingTimeline(updatedPromptsObj[`prompt${i}`], lines, newCharacterBible || undefined);
+        }
+        updatedPromptsObj[`prompt${i}`] = applySharedSetting(updatedPromptsObj[`prompt${i}`], sharedSetting);
+      }
     }
   }
 
@@ -2703,6 +2715,7 @@ Please output the revised JSON strictly for [${targetPartNames}] (and updated "c
 
   const finalResult = {
     promptsObj: updatedPromptsObj,
+    sharedSetting: sharedSetting || undefined,
     revisionNote,
     ai1Proposal: rawJson,
     ai2Audit: `Đã chỉnh sửa bởi ${formatModelDisplayName(modelUsed)} & kiểm định an toàn Veo 3 (${validationRes.repairedCount || 0} cảnh được tối ưu chống chặn)`,

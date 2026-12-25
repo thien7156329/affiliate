@@ -15,6 +15,7 @@
 import fs from "fs";
 import fsp from "fs/promises";
 import path from "path";
+import { pinnedVersion } from "./partVersions.js";
 import os from "os";
 import { pipeline } from "stream/promises";
 import { S3Client, PutObjectCommand, GetObjectCommand, ListObjectsV2Command, DeleteObjectCommand } from "@aws-sdk/client-s3";
@@ -244,7 +245,7 @@ async function localMedia(job: string): Promise<{ rel: string; abs: string; size
       continue;
     }
     const basePartKey = key.replace(":voiced", "");
-    const activeName = activeVersions[basePartKey];
+    const activeName = pinnedVersion(activeVersions, basePartKey.replace("part", ""));
     const activeItem = activeName ? group.find((g) => g.rel === activeName) : undefined;
     if (activeItem) {
       out.push(activeItem);

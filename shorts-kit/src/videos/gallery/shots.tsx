@@ -3,7 +3,7 @@ import {AbsoluteFill, interpolate, useCurrentFrame} from "remotion";
 import {DayClock} from "../../shared/caption/DayClock";
 import {Figure, FIGURE_LOOKS, FRONTIER} from "../../shared/figures/Figure";
 import {Fish} from "../../shared/figures/Fish";
-import {LOOKS, Person} from "../../shared/figures/Person";
+import {Stickman} from "../../shared/figures/Stickman";
 import {Grain} from "../../shared/fx/Grain";
 import {Vignette} from "../../shared/fx/Vignette";
 import {Camera} from "../../shared/motion/Camera";
@@ -74,46 +74,6 @@ export const BirdsClouds: React.FC = () => (
   </AbsoluteFill>
 );
 
-/** A wooden dock to stand the figures on; its top is y = DOCK. */
-const DOCK = 1180;
-const DOCK_END = 700;
-
-export const PersonPoses: React.FC = () => {
-  const s = 1.35;
-  const poses = [
-    {x: 100, pose: "stand", arms: "wave", look: LOOKS.sailor, name: "stand, wave"},
-    {x: 230, pose: "sit", arms: "down", look: LOOKS.mate, name: "sit"},
-    {x: 430, pose: "lie", arms: "down", look: LOOKS.walker, name: "lie"},
-    {x: 650, pose: "lean", arms: "down", look: LOOKS.sailor, name: "lean"},
-  ] as const;
-  return (
-    <AbsoluteFill>
-      <Sky sky="dawn" />
-      <Sun {...SUNS.dawn} />
-      <Clouds sky="dawn" />
-      <Sea sky="dawn" />
-      <svg width={W} height={H} style={{position: "absolute"}}>
-        {[40, 230, 420, 610].map((px) => (
-          <rect key={px} x={px} y={DOCK} width={22} height={260} fill="#2A1E17" />
-        ))}
-        <rect x={0} y={DOCK} width={DOCK_END} height={36} fill="#5A4030" />
-        <rect x={0} y={DOCK} width={DOCK_END} height={6} fill="#8A6A50" />
-        {poses.map((p) => (
-          <Person key={p.name} x={p.x} y={DOCK} scale={s} pose={p.pose} arms={p.arms} look={p.look} grade={GRADES.dawn} />
-        ))}
-      </svg>
-      {poses.map((p) => (
-        <div
-          key={p.name}
-          style={{position: "absolute", top: DOCK + 300, left: p.x - 75, width: 150, fontSize: 22, textAlign: "center", fontFamily: FONT.mono, color: "#fff", textShadow: "0 2px 8px #000"}}
-        >
-          {p.name}
-        </div>
-      ))}
-    </AbsoluteFill>
-  );
-};
-
 /** Water line high in the frame so most of it is under water: shows `horizon` as a prop. */
 const SURFACE = 700;
 
@@ -151,7 +111,7 @@ export const CameraPush: React.FC = () => {
       <BigMoon />
       <Sea sky="night" glitter={{x: 540}} />
       <svg width={W} height={H} style={{position: "absolute"}}>
-        <Person x={540} y={905} scale={1.4} pose="stand" look={LOOKS.sailor} grade={silhouette("#DCE8FF")} />
+        <Stickman x={540} y={905} scale={1.05} pose="stand" outfit="ao_ba_ba" mood="serious" storyLook />
       </svg>
     </Camera>
   );

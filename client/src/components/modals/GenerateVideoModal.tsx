@@ -417,6 +417,14 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
     setAutoReviewVideoState(v);
     try { localStorage.setItem('autoReviewVideo', v ? '1' : '0'); } catch {}
   };
+  // AI looks at every new storyboard; on a clear error it fixes the cause and draws again (max 2 more times)
+  const [autoFixImage, setAutoFixImageState] = useState<boolean>(() => {
+    try { return localStorage.getItem('autoFixImage') === '1'; } catch { return false; }
+  });
+  const setAutoFixImage = (v: boolean) => {
+    setAutoFixImageState(v);
+    try { localStorage.setItem('autoFixImage', v ? '1' : '0'); } catch {}
+  };
   const [refImagesMode, setRefImagesMode] = useState<string>('all');
 
   const handleSetVideoRenderMode = (mode: 'browser' | 'google_flow') => {
@@ -1466,6 +1474,22 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
     }
   };
 
+  // Result of the AI check + characters whose reference picture could not be found
+  const showCheckResult = (partNum: number, what: 'ảnh' | 'video', data: any) => {
+    const review = data?.review;
+    if (what === 'ảnh' && review) {
+      const list = Array.isArray(review.attempts) ? review.attempts : [];
+      const lastChecked = [...list].reverse().find((a: any) => !a.skipped);
+      if (review.passed) showToast(`🔍 AI kiểm tra ảnh Part ${partNum}: đạt${list.length > 1 ? ` sau ${list.length} lần vẽ` : ''}.`, 5000);
+      else if (review.skipped) showToast(`⚠️ Ảnh Part ${partNum}: không kiểm tra được — ${review.note || 'không có AI xem ảnh'}`, 8000);
+      else showToast(`⚠️ Ảnh Part ${partNum} vẫn còn lỗi sau ${list.length} lần vẽ (đã giữ bản ít lỗi nhất): ${(lastChecked?.issues || []).slice(0, 2).join('; ') || review.note || ''}`, 12000);
+    }
+    const lost = data?.ref_report?.lost;
+    if (Array.isArray(lost) && lost.length > 0) {
+      showToast(`⚠️ Part ${partNum}: không có ảnh mẫu cho ${lost.join(', ')} — hãy vẽ ảnh các cảnh trước có nhân vật này rồi tạo lại.`, 10000);
+    }
+  };
+
   // Redraw single scene image with instant cache-busting URL apply
   const handleRedrawSingleImage = async (partNum: number, refSource: number, notes?: string, promptOverride?: string, dialogueOverride?: string): Promise<boolean> => {
     if (!productName.trim()) {
@@ -1515,6 +1539,8 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
           dialogue,
           all_prompts: allPromptsList,
           all_dialogues: allDialoguesList,
+          character_bible: curPrompts.character_bible,
+          auto_fix: autoFixImage,
           render_mode: 'browser',
           world_style: worldStyle,
           visual_style: visualStyle,
@@ -1560,6 +1586,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
         } else {
           showToast(`🎉 Đã vẽ xong ảnh Part ${partNum}!`);
         }
+        showCheckResult(partNum, 'ảnh', data);
         const cleanUrl = data.scene_image_url.split('?')[0];
         const freshUrl = `${cleanUrl}?t=${Date.now()}`;
         sceneImagesRef.current[sIdx] = freshUrl;
@@ -1695,6 +1722,10 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
           flow_model: flowModel,
           world_style: worldStyle,
           visual_style: visualStyle,
+          // The whole script tells the server who appears where (character ↔ picture mapping)
+          all_prompts: Array.from({ length: getDynamicSceneCount() }, (_, i) => curPrompts[`prompt${i + 1}`] || (i === 0 ? curPrompts.prompt : '') || ''),
+          all_dialogues: Array.from({ length: getDynamicSceneCount() }, (_, i) => curPrompts[`dialogue${i + 1}`] || ''),
+          character_bible: curPrompts.character_bible,
           auto_review: autoReviewVideo,
         }),
       });
@@ -1754,6 +1785,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
         } else {
           showToast(`🎉 Render video Part ${partNum} thành công!`);
         }
+        showCheckResult(partNum, 'video', data);
         await refreshPartsStatus();
         return true;
       } else {
@@ -1786,8 +1818,10 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
   };
 
   // Batch revise prompts with 2-AI Stream
-  const handleBatchRevisePrompts = async (selectedIndices: number[], feedback: string, attachedImg?: string) => {
-    if (!await ensureGeminiSafe(JSON.stringify(promptsObjRef.current), feedback)) return;
+  const handleBatchRevisePrompts = async (selectedIndices: number[], feedback: string, attachedImg?: string, sharedSetting = false): Promise<boolean> => {
+    let revised = false;
+    isAbortRequested.current = false;
+    if (!await ensureGeminiSafe(JSON.stringify(promptsObjRef.current), feedback)) return false;
     setIsRevisingPrompts(true);
     setRevisingTargetParts(selectedIndices);
     setRevisingStage('ai1');
@@ -1820,6 +1854,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
         image_url: imageUrl || undefined,
         world_style: worldStyle,
         visual_style: visualStyle,
+        shared_setting: sharedSetting,
       };
       if (attachedImg) payload.feedback_image_url = attachedImg;
 
@@ -1941,6 +1976,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
                   setPipelineStatusText(`Đã sửa xong kịch bản Part ${selectedIndices.map((i) => i + 1).join(', ')}!`);
                   setRevisingStatusText(`🎉 Đã sửa xong kịch bản (${evt.elapsedSec || 0}s): ${revNote || 'Hoàn tất cập nhật kịch bản'}`);
                   persistPrompts(safeMerged).catch(console.error);
+                  revised = true;
                 }
                 break;
               } else if (evt.type === 'error') {
@@ -1965,10 +2001,12 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
       clearInterval(revisionTimer);
       setIsRevisingPrompts(false);
     }
+    return revised && !isAbortRequested.current;
   };
 
-  // Batch redraw images
-  const handleBatchRenderImages = async (selectedIndices: number[], refSource: number, feedback: string) => {
+  // Batch redraw images. followFirst: the chosen parts share one place, so the first one is the model for the rest
+  // (the scene just before a chosen part may still show the old place).
+  const handleBatchRenderImages = async (selectedIndices: number[], refSource: number, feedback: string, followFirst = false): Promise<boolean> => {
     isAbortRequested.current = false;
     setIsPipelineRunning(true);
     setPipelineStatusText('🎨 Đang vẽ ảnh hàng loạt...');
@@ -1979,9 +2017,11 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
           showToast('⛔ Đã dừng vẽ ảnh hàng loạt.');
           break;
         }
-        const customRef = refSource === -99
-          ? (idx === 0 ? -1 : idx - 1)
-          : (refSource === -98 ? (idx === 0 ? -1 : 0) : refSource);
+        const customRef = followFirst && refSource === -99 && idx !== selectedIndices[0]
+          ? selectedIndices[0]
+          : refSource === -99
+            ? (idx === 0 ? -1 : idx - 1)
+            : (refSource === -98 ? (idx === 0 ? -1 : 0) : refSource);
 
         const success = await handleRedrawSingleImage(idx + 1, customRef, feedback);
         if (!success && !isAbortRequested.current) {
@@ -1991,6 +2031,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
       }
       if (!isAbortRequested.current) {
         showToast(`🎉 Đã vẽ xong toàn bộ ảnh cho các Part: ${selectedIndices.map((i) => i + 1).join(', ')}!`);
+        return true;
       }
     } catch (err: any) {
       showToast(`❌ Lỗi vẽ ảnh hàng loạt: ${err.message}`);
@@ -1998,10 +2039,11 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
     } finally {
       setIsPipelineRunning(false);
     }
+    return false;
   };
 
   // Batch render videos
-  const handleBatchRenderVideos = async (selectedIndices: number[]) => {
+  const handleBatchRenderVideos = async (selectedIndices: number[]): Promise<boolean> => {
     isAbortRequested.current = false;
     setIsPipelineRunning(true);
     setPipelineStatusText('🎬 Đang render video hàng loạt...');
@@ -2042,6 +2084,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
     } finally {
       setIsPipelineRunning(false);
     }
+    return completedAll && !isAbortRequested.current;
   };
 
   // Merge job videos (Supports Full Story and/or Defined Episodes)
@@ -3121,6 +3164,8 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
             onChangeIncludePrevFrame={setIncludePrevFrame}
             autoReviewVideo={autoReviewVideo}
             onChangeAutoReviewVideo={setAutoReviewVideo}
+            autoFixImage={autoFixImage}
+            onChangeAutoFixImage={setAutoFixImage}
             refImagesMode={refImagesMode}
             onChangeRefImagesMode={setRefImagesMode}
             visualStyle={visualStyle}
@@ -3142,7 +3187,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
             onStopPipeline={handleStopPipeline}
             onZoomImage={(idx) => setLightboxIndex(idx)}
             onSavePartPrompt={handleSavePartPromptInModal}
-            onRevisePartPrompt={(partNum, feedback) => handleBatchRevisePrompts([partNum - 1], feedback)}
+            onRevisePartPrompt={async (partNum, feedback) => { await handleBatchRevisePrompts([partNum - 1], feedback); }}
             expectedSceneCount={getDynamicSceneCount()}
             aiModels={aiModels}
           />
@@ -3614,7 +3659,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
                   : '🎬 Đã chuyển sang mode: Hoạt hình 3D'
             );
           }}
-          onRevisePrompt={(feedback) => handleBatchRevisePrompts([editingPartNum - 1], feedback)}
+          onRevisePrompt={async (feedback) => { await handleBatchRevisePrompts([editingPartNum - 1], feedback); }}
           isRevisingPrompts={isRevisingPrompts && revisingTargetParts.includes(editingPartNum - 1)}
           revisingStatusText={revisingTargetParts.includes(editingPartNum - 1) ? revisingStatusText : ''}
           otherPartRevisingNotice={isRevisingPrompts && !revisingTargetParts.includes(editingPartNum - 1) ? `AI đang bận sửa Part ${revisingTargetParts.map(i => i + 1).join(', ')}, vui lòng đợi hoàn tất...` : undefined}

@@ -18,6 +18,7 @@
  */
 import { exec } from "node:child_process";
 import * as fs from "node:fs";
+import { MIN_SCENE_SEC, timelineIntervals } from "./sceneTiming.js";
 
 export interface AutoTrimResult {
   trimmed: boolean;
@@ -27,8 +28,7 @@ export interface AutoTrimResult {
   reason: string;
 }
 
-// The user wants every scene to last at least 7s (shorter clips cannot show the setting).
-const MIN_SCENE_SEC = Number(process.env.AUTO_TRIM_MIN_SEC || 7);
+const MIN_CLIP_SEC = Number(process.env.AUTO_TRIM_MIN_SEC || MIN_SCENE_SEC);
 const TAIL_PAD_SEC = Number(process.env.AUTO_TRIM_PAD_SEC || 0.7);
 const MIN_SAVING_SEC = Number(process.env.AUTO_TRIM_MIN_SAVING_SEC || 0.8);
 
@@ -117,7 +117,7 @@ export async function autoTrimSceneTail(videoPath: string, prompt: string = ""):
     const { getFfmpegCmd } = await import("./scheduler.js");
     const ffmpeg = getFfmpegCmd();
     const duration = await getDuration(ffmpeg, videoPath);
-    if (!duration || duration <= MIN_SCENE_SEC + MIN_SAVING_SEC) return noop("clip already short", duration);
+    if (!duration || duration <= MIN_CLIP_SEC + MIN_SAVING_SEC) return noop("clip already short", duration);
 
     const speechEnd = getLastSpeechEndFromPrompt(prompt);
     const [soundEnd, freezeStart] = await Promise.all([
@@ -131,7 +131,9 @@ export async function autoTrimSceneTail(videoPath: string, prompt: string = ""):
     if (speechEnd !== null) {
       // Dialogue scene: content ends after the last line + a short closed-mouth beat.
       // Veo may speak later than planned → never cut before the real speech audio ends.
-      const plannedCut = speechEnd + TAIL_PAD_SEC;
+      // An action written after the last line (up to the end of the timeline) belongs to the step: keep it.
+      const plannedEnd = Math.max(0, ...timelineIntervals(prompt).map((x) => x.end));
+      const plannedCut = Math.max(speechEnd + TAIL_PAD_SEC, plannedEnd);
       if (soundEnd !== null && soundEnd < duration - 0.15) {
         cutAt = Math.max(plannedCut, soundEnd + TAIL_PAD_SEC);
         reason = `thoại kết thúc ~${Math.max(speechEnd, soundEnd).toFixed(1)}s (timeline ${speechEnd.toFixed(1)}s, audio ${soundEnd.toFixed(1)}s)`;
@@ -147,7 +149,7 @@ export async function autoTrimSceneTail(videoPath: string, prompt: string = ""):
     }
 
     if (cutAt === null) return noop("không phát hiện khoảng chết ở cuối", duration);
-    cutAt = Math.max(MIN_SCENE_SEC, Math.min(cutAt, duration));
+    cutAt = Math.max(MIN_CLIP_SEC, Math.min(cutAt, duration));
     if (duration - cutAt < MIN_SAVING_SEC) return noop(`chỉ dư ${(duration - cutAt).toFixed(1)}s, giữ nguyên`, duration);
 
     const backupPath = `${videoPath}.orig.bak`;

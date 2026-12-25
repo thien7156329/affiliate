@@ -1,5 +1,6 @@
 /**
- * Optional "AI tự kiểm tra video" mode (added 2026-12-12 at the user's request).
+ * Optional "AI tự kiểm tra" modes: videos (added 2026-12-12) and storyboard images (added 2026-12-25), both at
+ * the user's request. The image check is at the end of this file.
  *
  * After a part is rendered, an AI looks at a contact sheet of frames from the video and compares it with
  * the scene prompt. If it finds a clear, visible error it writes a corrected prompt; the caller re-renders
@@ -100,7 +101,7 @@ function parseReview(text: string): { passed: boolean; issues: string[]; revised
 }
 
 /** Keep the original DUB_TIMELINE if the reviewer changed or dropped it. */
-function keepTimeline(original: string, revised: string): string {
+export function keepTimeline(original: string, revised: string): string {
   const origTl = original.match(/DUB_TIMELINE\s*:[\s\S]*$/i)?.[0];
   if (!origTl) return revised;
   const body = revised.split(/DUB_TIMELINE\s*:/i)[0].trim();
@@ -113,18 +114,40 @@ export async function reviewRenderedVideo(params: {
   dialogue?: string;
   partNum: number;
   workDir: string;
+  /** characters who must be visible, with their bible description (characterRefMap.ts) */
+  cast?: { name: string; desc: string }[];
+  /** other characters of the story, who must not walk into this clip */
+  notInScene?: string[];
 }): Promise<VideoReviewResult> {
   const { videoPath, prompt, dialogue = "", partNum, workDir } = params;
   const sheet = makeContactSheet(videoPath, path.join(workDir, `.review_part${partNum}.jpg`));
   if (!sheet) {
     return { passed: true, skipped: true, reviewer: "none", issues: [], note: "Không trích được khung hình để kiểm tra" };
   }
-  const user = `SCENE PROMPT (Part ${partNum}):\n${prompt}\n\nDIALOGUE (Vietnamese, for context):\n${dialogue || "(none — silent scene)"}\n\nThe contact sheet of the rendered clip is the image file listed below.`;
+  const user = `SCENE PROMPT (Part ${partNum}):\n${prompt}\n\nDIALOGUE (Vietnamese, for context):\n${dialogue || "(none — silent scene)"}\n\n${
+    params.cast?.length ? `CHARACTERS OF THIS SCENE:\n${params.cast.map((c) => `- ${c.name}${c.desc ? `: ${c.desc.slice(0, 260)}` : ""}`).join("\n")}\n\n` : ""
+  }${params.notInScene?.length ? `STORY CHARACTERS NOT IN THIS SCENE: ${params.notInScene.join(", ")}\n\n` : ""}The contact sheet of the rendered clip is the image file listed below.`;
 
+  const answer = await askReviewer(REVIEW_SYSTEM, user, [sheet], parseReview);
+  if (!answer.value) {
+    return { passed: true, skipped: true, reviewer: "none", issues: [], note: `Không có AI nào kiểm tra được (${answer.errors.join(" | ")})` };
+  }
+  const parsed = answer.value;
+  const revised = parsed.passed ? undefined : parsed.revised_prompt ? keepTimeline(prompt, parsed.revised_prompt) : undefined;
+  return { passed: parsed.passed, reviewer: answer.reviewer, issues: parsed.issues, revised_prompt: revised };
+}
+
+/** Show images to a reviewer AI (Claude through Claude Code, then Gemini through AGY) and parse its JSON answer. */
+export async function askReviewer<T>(
+  system: string,
+  user: string,
+  images: string[],
+  parse: (text: string) => T | null,
+): Promise<{ value: T | null; reviewer: string; errors: string[] }> {
   const attempts: Array<{ name: string; run: () => Promise<string> }> = [];
   if (isClaudeCodeEnabled()) {
     const model = process.env.VIDEO_REVIEW_MODEL || "claude-sonnet-5-5-medium";
-    attempts.push({ name: `Claude (${model})`, run: () => callClaudeCode(REVIEW_SYSTEM, user, model, true, { imagePaths: [sheet] }) });
+    attempts.push({ name: `Claude (${model})`, run: () => callClaudeCode(system, user, model, true, { imagePaths: images }) });
   }
   attempts.push({
     name: "Gemini (AGY)",
@@ -132,12 +155,14 @@ export async function reviewRenderedVideo(params: {
       const { callAgy } = await import("./agyClient.js");
       const { getValidatorModel } = await import("./aiModelConfig.js");
       return callAgy(
-        REVIEW_SYSTEM,
-        `${user}\n\nUse the read_file tool to open the image: ${sheet}`,
+        system,
+        images.length
+          ? `${user}\n\nUse the read_file tool to open ${images.length > 1 ? "these images, in this order" : "the image"}:\n${images.map((p, i) => `${i + 1}. ${p}`).join("\n")}`
+          : user,
         true,
         getValidatorModel(),
         180000,
-        [path.dirname(sheet)]
+        Array.from(new Set(images.map((p) => path.dirname(p)))),
       );
     },
   });
@@ -145,17 +170,15 @@ export async function reviewRenderedVideo(params: {
   const errors: string[] = [];
   for (const a of attempts) {
     try {
-      const text = await a.run();
-      const parsed = parseReview(text);
-      if (!parsed) throw new Error("trả lời không đúng JSON");
-      const revised = parsed.passed ? undefined : parsed.revised_prompt ? keepTimeline(prompt, parsed.revised_prompt) : undefined;
-      return { passed: parsed.passed, reviewer: a.name, issues: parsed.issues, revised_prompt: revised };
+      const value = parse(await a.run());
+      if (!value) throw new Error("trả lời không đúng JSON");
+      return { value, reviewer: a.name, errors };
     } catch (e: any) {
       errors.push(`${a.name}: ${String(e?.message || e).slice(0, 160)}`);
-      console.warn(`⚠️ [VideoReview] ${a.name} lỗi: ${e?.message || e}`);
+      console.warn(`⚠️ [AiReview] ${a.name} lỗi: ${e?.message || e}`);
     }
   }
-  return { passed: true, skipped: true, reviewer: "none", issues: [], note: `Không có AI nào kiểm tra được (${errors.join(" | ")})` };
+  return { value: null, reviewer: "none", errors };
 }
 
 /** Move a rejected render (and its sidecar files: voiced copy, backups, frames) into <dir>/rejected/. */
@@ -172,4 +195,128 @@ export function moveRejectedRender(videoPath: string, extraPaths: Array<string |
     if (!existsSync(f)) continue;
     try { renameSync(f, path.join(rejectedDir, path.basename(f))); } catch {}
   }
+}
+
+// ── Storyboard images ────────────────────────────────────────────────────────────────────────────
+
+export interface SceneImageReview {
+  passed: boolean;
+  skipped?: boolean;
+  reviewer: string;
+  /** Vietnamese, major issues first, minor ones prefixed with "(nhỏ)" */
+  issues: string[];
+  majorCount: number;
+  /** characters of this scene that are missing or look like someone else */
+  wrongCharacters: string[];
+  /** the picture shows a story character who is not in this scene */
+  hasExtraCharacter: boolean;
+  present: string[];
+  absent: string[];
+  /** character → panel (1–6) that shows them best */
+  panels: Record<string, number>;
+  /** English correction for the next drawing */
+  fixNote: string;
+  note?: string;
+}
+
+const IMAGE_REVIEW_SYSTEM = `You check ONE storyboard sheet before it is used to render a video.
+Image 1 is the new sheet: 6 panels, 2 columns x 3 rows (panel 1 top left, 2 top right … 6 bottom right), six moments of ONE continuous shot.
+The other images, if any, are the reference pictures listed in the message; they show how characters must look.
+Compare the sheet with the scene prompt, the character list and the reference pictures. Report only CLEAR, VISIBLE errors.
+MAJOR:
+- "missing": a character of this scene is in none of the panels
+- "wrong_look": a character is clearly a different person or animal than in their reference picture or description (age, hair or beard, outfit garment or colour, species, size)
+- "extra": a story character who is NOT in this scene appears, or a main character is drawn twice in one panel
+- "style": cartoon / comic / 3D look when the prompt asks for live action, or the opposite
+- "layout": not a clean 2x3 sheet; captions, speech bubbles or panel numbers on the picture (writing on a sign that the prompt asks for is fine)
+- "prop": the main object of the scene or the written text on it is wrong or missing; modern objects in an old setting; wrong place
+MINOR: pose, camera angle, light, background extras, small props. Unnamed extras named in the prompt (guards, villagers) are allowed.
+Judge people by overall look, not by tiny face differences: small panels are rough drawings.
+"fix_note": when there is a major error, at most 60 English words telling the artist exactly what to change (who must be visible, where, wearing what; who must not appear). Else empty.
+Answer with one JSON object only:
+{"characters":[{"name":"<name exactly as in the character list>","visible":true|false,"looks_right":true|false,"best_panel":1-6}],
+"issues":[{"severity":"major"|"minor","kind":"missing|wrong_look|extra|style|layout|prop|other","character":"<name or empty>","text":"short Vietnamese description"}],
+"fix_note":"..."}`;
+
+export function parseSceneImageReview(text: string, cast: string[]): Omit<SceneImageReview, "reviewer"> | null {
+  const s = text.indexOf("{");
+  const e = text.lastIndexOf("}");
+  if (s < 0 || e <= s) return null;
+  let j: any;
+  try {
+    j = JSON.parse(text.slice(s, e + 1));
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(j?.characters) && !Array.isArray(j?.issues)) return null;
+  const norm = (x: unknown) => String(x || "").normalize("NFC").trim().toLowerCase();
+  const known = (x: unknown) => cast.find((n) => norm(n) === norm(x));
+  const present: string[] = [];
+  const absent: string[] = [];
+  const wrong = new Set<string>();
+  const panels: Record<string, number> = {};
+  for (const c of Array.isArray(j.characters) ? j.characters : []) {
+    const name = known(c?.name);
+    if (!name) continue;
+    if (c.visible === false) absent.push(name);
+    else {
+      // a wrong-looking character must not become the reference picture of a later scene
+      (c.looks_right === false ? absent : present).push(name);
+      const p = Number(c.best_panel);
+      if (p >= 1 && p <= 6 && c.looks_right !== false) panels[name] = p;
+    }
+    if (c.visible === false || c.looks_right === false) wrong.add(name);
+  }
+  const issues = (Array.isArray(j.issues) ? j.issues : [])
+    .map((x: any) => ({ major: norm(x?.severity) !== "minor", kind: norm(x?.kind), name: known(x?.character), text: String(x?.text || "").trim() }))
+    .filter((x: any) => x.text);
+  for (const x of issues) if (x.major && x.name && (x.kind === "missing" || x.kind === "wrong_look")) wrong.add(x.name);
+  const major = issues.filter((x: any) => x.major);
+  for (const n of wrong) {
+    if (!major.some((x: any) => x.name === n)) major.push({ major: true, kind: "missing", name: n, text: `${n}: ${absent.includes(n) ? "không thấy hoặc sai hình" : "sai hình"}` });
+  }
+  return {
+    passed: major.length === 0,
+    issues: [...major.map((x: any) => x.text), ...issues.filter((x: any) => !x.major).map((x: any) => `(nhỏ) ${x.text}`)],
+    majorCount: major.length,
+    wrongCharacters: [...wrong],
+    hasExtraCharacter: major.some((x: any) => x.kind === "extra"),
+    present,
+    absent,
+    panels,
+    fixNote: String(j.fix_note || "").trim(),
+  };
+}
+
+export async function reviewSceneImage(params: {
+  imagePath: string;
+  /** reference pictures sent to the drawing model, with who/what each one shows */
+  refs: { path: string; label: string }[];
+  prompt: string;
+  sceneNumber: number;
+  /** characters who must be visible, with their bible description */
+  cast: { name: string; desc: string }[];
+  /** other characters of the story, who must not be in this picture */
+  notInScene: string[];
+  visualStyle: string;
+}): Promise<SceneImageReview> {
+  const { imagePath, prompt, sceneNumber, cast, notInScene, visualStyle } = params;
+  const refs = params.refs.filter((r) => existsSync(r.path));
+  const look = visualStyle === "real" ? "live-action photo look" : visualStyle === "stickman" ? "2D stickman comic look" : "cinematic 3D look";
+  const user = [
+    `SCENE ${sceneNumber} PROMPT (visual part):\n${prompt.split(/DUB_TIMELINE\s*:/i)[0].trim()}`,
+    `STYLE: ${look}`,
+    `CHARACTERS OF THIS SCENE:\n${cast.map((c) => `- ${c.name}${c.desc ? `: ${c.desc.slice(0, 260)}` : ""}`).join("\n") || "(none named)"}`,
+    notInScene.length ? `STORY CHARACTERS NOT IN THIS SCENE: ${notInScene.join(", ")}` : "",
+    `IMAGES:\n1. the new storyboard sheet to check${refs.map((r, i) => `\n${i + 2}. ${r.label}`).join("")}`,
+  ].filter(Boolean).join("\n\n");
+  const names = cast.map((c) => c.name);
+  const answer = await askReviewer(IMAGE_REVIEW_SYSTEM, user, [imagePath, ...refs.map((r) => r.path)], (t) => parseSceneImageReview(t, names));
+  if (!answer.value) {
+    return {
+      passed: true, skipped: true, reviewer: "none", issues: [], majorCount: 0, wrongCharacters: [], hasExtraCharacter: false,
+      present: [], absent: [], panels: {}, fixNote: "", note: `Không có AI nào kiểm tra được (${answer.errors.join(" | ")})`,
+    };
+  }
+  return { ...answer.value, reviewer: answer.reviewer };
 }

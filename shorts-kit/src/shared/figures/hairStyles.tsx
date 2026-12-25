@@ -13,7 +13,6 @@ export type ExtraHair =
   | "braid" // one long braid down the back
   | "long" // long hair, side-swept fringe, ends flicking outward
   | "short_crop" // neat short hair with a side parting (man)
-  | "spiky" // swept-up quiff (young man)
   | "topknot" // old-times man's knot on the crown
   | "bald"
   // children
@@ -26,7 +25,7 @@ export type ExtraHair =
   | "tousled" // soft messy short hair with locks over the forehead (little / young boy)
   | "headband_tail"; // headband + ponytail at the back (little girl)
 
-export const EXTRA_HAIR: ExtraHair[] = ["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "spiky", "topknot", "bald", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft", "wavy_lob", "tousled", "headband_tail"];
+export const EXTRA_HAIR: ExtraHair[] = ["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "topknot", "bald", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft", "wavy_lob", "tousled", "headband_tail"];
 export const isExtraHair = (h: string): h is ExtraHair => (EXTRA_HAIR as string[]).includes(h);
 
 type Ctx = {c: string; line: string; strand: string; side: boolean; hatOn: boolean};
@@ -187,16 +186,6 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
           {sheen(x, -38)}
         </g>,
       ];
-    case "spiky":
-      // Dynamic tousled swept-up quiff with airy strands & glossy crown sheen (Image 8 Row 1 Col 3 & Row 3 Col 3!)
-      return [
-        null,
-        <g key="t">
-          {cap(x, "M -42 -4 C -47 -38, -32 -50, -14 -52 C -10 -62, 6 -65, 13 -55 C 24 -64, 41 -56, 36 -43 C 46 -36, 46 -20, 42 -5 L 36 -16 L 28 -12 Q 20 -24, 10 -26 L 4 -15 Q -4 -25, -14 -26 L -22 -16 Q -34 -20, -42 -4 Z")}
-          <path d="M -6 -48 Q 4 -56 14 -51 M 16 -47 Q 26 -51 32 -43" fill="none" stroke={x.strand} strokeWidth={2} strokeLinecap="round" />
-          {sheen(x, -40)}
-        </g>,
-      ];
     case "topknot":
       return [
         null,
@@ -280,11 +269,11 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
         </g>,
       ];
     case "tousled":
-      // Lively fluffy storybook boy/kid hair with wispy forehead curls & sheen (Image 9 bottom-center & Image 10!)
+      // Clean soft storybook boy/young-man hair with smooth crown & wispy forehead locks (no lumpy crown spikes)
       return [
         null,
         <g key="t">
-          {cap(x, "M -43 -2 C -49 -38, -30 -53, -8 -53 C -2 -62, 12 -62, 12 -53 C 30 -53, 49 -40, 43 -2 L 38 -14 L 31 -9 L 25 -22 L 16 -14 L 9 -25 L 0 -15 L -9 -26 L -17 -15 L -25 -24 L -31 -13 L -38 -16 Z")}
+          {cap(x, "M -43 -2 C -47 -40, -25 -52, 0 -52 C 25 -52, 47 -40, 43 -2 L 38 -14 L 31 -9 L 25 -22 L 16 -14 L 9 -25 L 0 -15 L -9 -26 L -17 -15 L -25 -24 L -31 -13 L -38 -16 Z")}
           {sheen(x, -39)}
         </g>,
       ];
@@ -399,7 +388,6 @@ export const hairBack = (style: ExtraHair, x: Ctx, toShoulder: number, ears: Rea
     case "long":
       return fill(`M -45 -6 C -49 -46, -26 -54, 0 -54 C 26 -54, 49 -46, 45 -6 C 46 18, 42 ${toShoulder - 4}, 54 ${toShoulder + 18} C 46 ${toShoulder + 22}, 40 ${toShoulder + 16}, 34 ${toShoulder + 22} Q 17 ${toShoulder + 16} 0 ${toShoulder + 20} Q -17 ${toShoulder + 16} -34 ${toShoulder + 22} C -40 ${toShoulder + 16}, -46 ${toShoulder + 22}, -54 ${toShoulder + 18} C -42 ${toShoulder - 4}, -46 18, -45 -6 Z`);
     case "short_crop":
-    case "spiky":
       return <>{ears}{fill(shortNape)}</>;
     case "topknot":
       return <>{ears}{fill(combed)}{!x.hatOn && <circle cx={0} cy={-52} r={11} fill={x.c} stroke={x.line} strokeWidth={2.4} />}</>;
@@ -496,6 +484,6 @@ export const autoHair = (key: string | undefined, hash: (k: string) => number, a
             : ["long", "wavy_lob", "pigtails", "ponytail", "bun_top"]
           : old
             ? ["none", "topknot", "short_crop"]
-            : ["none", "short_crop", "spiky"];
+            : ["none", "short_crop", "tousled"];
   return pool[Math.floor(hash(`hair:${key}`)) % pool.length];
 };

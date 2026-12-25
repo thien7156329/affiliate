@@ -1,6 +1,7 @@
 import { callAgy, isAgyEnabled } from "./agyClient.js";
 import { GEMINI_FALLBACK_CHAIN } from "./aiModelConfig.js";
 import { callCodexSol, isCodexEnabled } from "./codexClient.js";
+import { WORLD_STYLES, normalizeWorldStyle, type WorldStyleId } from "./worldStyles.js";
 
 export const ALLOWED_SCENE_COUNTS = [3, 4, 5, 6, 8, 10, 12, 15, 18, 20, 24] as const;
 export type AllowedSceneCount = (typeof ALLOWED_SCENE_COUNTS)[number];
@@ -184,7 +185,7 @@ export async function suggestScenesWithAi(
   const isDetailed = detailMode === 'detailed';
   const systemPrompt = isDetailed
     ? `Bạn là Đạo Diễn Phân Cảnh Điện Ảnh Siêu Chi Tiết (Ultra-Detailed Cinematic Storyboard Director) cho Veo 3 AI video generation.
-Mỗi cảnh (scene) chỉ dài 8–10 giây và CHỈ ĐƯỢC phép thể hiện ĐÚNG 1 nhịp hành động hoặc 1 cú máy rõ nét (KHÔNG ĐƯỢC gộp 2–3 diễn biến vào chung 1 cảnh!).
+Mỗi cảnh (scene) dài 6–10 giây tùy nội dung bước (không kéo dài cho đủ giây) và CHỈ ĐƯỢC phép thể hiện ĐÚNG 1 nhịp hành động hoặc 1 cú máy rõ nét (KHÔNG ĐƯỢC gộp 2–3 diễn biến vào chung 1 cảnh!).
 
 QUY TẮC BẮT BUỘC CHO CHẾ ĐỘ SIÊU CHI TIẾT:
 1. Số lượng cảnh đề xuất (suggested_scenes) chọn từ: [8, 10, 12, 15, 18, 20, 24] — ƯU TIÊN tách sâu thành 15, 18, 20 hoặc 24 cảnh đối với truyện có nhiều tình tiết, nhiều nhân vật, nghi thức, đạo cụ hoặc 2 tuyến đối lập.
@@ -286,4 +287,18 @@ ${description.trim()}
     console.warn(`⚠️ [suggestScenesWithAi] AI call failed, falling back to heuristic: ${err.message}`);
     return fallback;
   }
+}
+
+/** Best world style for a story ("AI đề xuất phong cách" in the UI). */
+export async function suggestWorldStyle(story: string, productName: string): Promise<{ style: WorldStyleId; reason: string }> {
+  const { callGeminiText } = await import("./promptGenerator.js");
+  const options = Object.entries(WORLD_STYLES).map(([id, s]) => `- ${id}: ${s.label}`).join("\n");
+  const text = await callGeminiText(
+    `Pick the ONE world style that fits the story best.\n${options}\nUse "auto" when none clearly fits. Answer with one JSON object only: {"style":"<id>","reason":"one short Vietnamese sentence"}`,
+    `TITLE: ${productName || "(none)"}\n\nSTORY:\n${story.slice(0, 6000)}`,
+    undefined,
+    true,
+  );
+  const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  return { style: normalizeWorldStyle(j.style), reason: String(j.reason || "").trim() };
 }

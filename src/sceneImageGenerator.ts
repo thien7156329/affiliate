@@ -34,6 +34,20 @@ import {
   autoRewriteRejectedPrompt,
   isPromptAutoFixableError,
 } from "./promptValidator.js";
+import {
+  cleanupPlan,
+  describeStoryboardRefs,
+  planStoryboardRefs,
+  reportPlan,
+  saveSceneCast,
+  type OriginalRef,
+  type RefPlan,
+  type RefReport,
+  type StoryCast,
+} from "./characterRefMap.js";
+import { resolveStoryCast } from "./castDetect.js";
+import { reviewSceneImage, type SceneImageReview } from "./videoReviewAgent.js";
+import { waitForGeminiAttachments } from "./geminiAttachments.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DOWNLOADS_DIR = path.resolve(__dirname, "../data/downloads");
@@ -61,6 +75,15 @@ export interface SceneImageResult {
   repairNote?: string;
   error?: string;
   durationMs: number;
+  /** which picture was sent for which character (see characterRefMap.ts) */
+  refReport?: RefReport;
+  /** result of the optional AI check ("AI tự kiểm tra ảnh") */
+  review?: {
+    passed: boolean;
+    skipped: boolean;
+    note?: string;
+    attempts: { draw: number; passed: boolean; skipped: boolean; reviewer: string; issues: string[]; note?: string }[];
+  };
 }
 
 export interface AllSceneImagesResult {
@@ -175,6 +198,8 @@ export function buildDetailedSceneImagePrompt(
   redrawInstructions?: string,
   visualStyle: string = "real",
   hasAttachedReference: boolean = true,
+  /** "Image k = who" block from describeStoryboardRefs; replaces the vague "consistent with the attached…" wording */
+  refGuide?: string,
 ): string {
   // "raw": the caller (story style) wrote the full single-image prompt itself — no 2x3 storyboard grid.
   if (visualStyle === "raw") {
@@ -205,9 +230,13 @@ export function buildDetailedSceneImagePrompt(
   cleanPrompt = sanitizePromptForVisualStyle(cleanPrompt, mode);
   cleanPrompt = sanitizePromptForVeoPolicy(cleanPrompt, mode).sanitized;
 
-  const refAnchorClause = hasAttachedReference
+  const refAnchorClause = refGuide
+    ? `following the image guide and the Scene Prompt below`
+    : hasAttachedReference
     ? `keeping recurring character outfits, styling, and art direction consistent with the attached ${refText} while strictly following the Scene Prompt & Director Note below for WHICH characters appear in THIS scene, their outfits, props, setting, and actions`
     : `strictly following the Scene Prompt & Director Note below for character identities, outfits, props, setting, and actions`;
+
+  if (refGuide) cleanPrompt = `${refGuide}\n\nSCENE PROMPT:\n${cleanPrompt}`;
 
   // 3. Build prompt template according to visualStyle (2x3 SEQUENTIAL STORYBOARD SHEET MAPPING THE SCENE'S TIMELINE BEATS 1->6)
   let prompt = isReal
@@ -226,7 +255,7 @@ export function buildDetailedSceneImagePrompt(
 - Smooth 6-Step Motion Continuity (Panel 1 → Panel 6): The 6 panels in the 2x3 grid MUST depict 6 smooth, consecutive micro-moments of ONE continuous single-take camera shot in the SAME environment and SAME 180-degree camera axis (e.g. if Character A is on the left and Character B on the right in Panel 1, keep them on the exact same sides across Panels 2–6 so motion flows seamlessly).
 - Near-Identical Framing: all 6 panels use nearly the SAME camera position and lens, changing only slightly from panel to panel (no jump from an aerial view to a close-up, no new angle per panel); characters move only a little between panels and riders stay in their palanquin/hammock in every panel with their face clearly visible (curtains open, vehicle not hidden in the background); walking characters are shown mid-stride, never standing still.
 - Prop & Costume Permanence Across All 6 Panels: Every prop, container, or item held or used in the scene MUST remain 100% consistent in shape, material, and hand placement from Panel 1 through Panel 6 (never vanishing in middle panels). Characters use bare hands or everyday bamboo and wooden props.
-- Visual Fidelity: Crisp 1K live-action cinema photography, natural cinematic lighting, realistic hair strands, authentic fabric weave, and cohesive lighting matching the attached reference image(s).
+- Visual Fidelity: Crisp 1K live-action cinema photography, natural cinematic lighting, realistic hair strands, authentic fabric weave, and cohesive lighting ${refGuide ? "as described in the Scene Prompt" : "matching the attached reference image(s)"}.
 - Face-to-Face 3/4 Blocking: Conversing characters MUST turn their bodies, shoulders, and heads toward each other at a clear 3/4 inward angle with locked eye contact across the panels (never staring sideways into empty space or straight into the lens).
 - Zero Text / Zero Numbers on Panels: Pure photographic frames only — ABSOLUTELY NO text, NO panel numbers ("1, 2, 3"), NO timestamps ("0-2s"), NO captions, NO speech bubbles, NO 3D CGI/cartoon, and NO watermarks.`;
   } else if (isStickman) {
@@ -244,188 +273,6 @@ export function buildDetailedSceneImagePrompt(
   }
 
   return prompt;
-}
-
-/**
- * Extracts character names from a scene's prompt + dialogue so later scenes can
- * automatically pull visual reference from earlier scenes when a character returns
- * after being absent in intermediate scenes (e.g., Character A in Scene 1, absent in 2-3, returns in 4).
- */
-export function extractSceneCharacterNames(
-  prompt: string = "",
-  dialogue: string = "",
-): string[] {
-  const names = new Set<string>();
-  const skip = new Set([
-    "foreground",
-    "midground",
-    "background",
-    "camera",
-    "lighting",
-    "setting",
-    "screen-left",
-    "screen-right",
-    "center",
-    "left",
-    "right",
-    "single",
-    "panel",
-    "scene",
-    "part",
-    "shot",
-    "frame",
-    "audio",
-    "sfx",
-    "note",
-    "director",
-    "style",
-    "mood",
-    "color",
-    "prompt",
-    "dialogue",
-    "narrator",
-    "voiceover",
-    "lời dẫn",
-    "người kể",
-    "dẫn chuyện",
-    "thoại tiếng việt",
-    "ultra-photorealistic",
-    "cinematic",
-    "vertical",
-    "wide",
-    "medium",
-    "close-up",
-  ]);
-
-  const addCandidate = (raw: string) => {
-    const cleaned = raw
-      .replace(/^[\s\-•*\d.)]+/, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!cleaned || cleaned.length < 2 || cleaned.length > 40) return;
-    const lower = cleaned.toLowerCase();
-    if (skip.has(lower)) return;
-    if (/^\d+$/.test(cleaned)) return;
-    names.add(cleaned);
-  };
-
-  // 1) Dialogue speaker lines: "Lương Thế Vinh: ..."
-  for (const line of String(dialogue || "").split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-ZÀ-Ỹ][^\n:()[\]"]{1,35}?)\s*:/);
-    if (m?.[1]) addCandidate(m[1]);
-  }
-
-  // 2) Embedded dialogue inside prompt ("THOẠI TIẾNG VIỆT:")
-  const p = String(prompt || "");
-  if (/THOẠI TIẾNG VIỆT:/i.test(p)) {
-    const dlgPart = p.split(/THOẠI TIẾNG VIỆT:/i)[1] || "";
-    for (const line of dlgPart.split(/\r?\n/)) {
-      const dm = line.match(/^\s*([A-ZÀ-Ỹ][^\n:()[\]"]{1,35}?)\s*:/);
-      if (dm?.[1]) addCandidate(dm[1]);
-    }
-  }
-
-  // 3) Prompt character descriptions with parenthetical age/appearance: "Lương Thế Vinh (~45yo ...)"
-  const parenRegex =
-    /(?:^|[\n.,;:]\s*(?:screen-left:|screen-right:|center:|midground:|foreground:)?\s*)([A-ZÀ-Ỹ][A-Za-zÀ-ỹ0-9'’-]+(?:\s+[A-ZÀ-Ỹ][A-Za-zÀ-ỹ0-9'’-]+){0,3})\s*\(/g;
-  let m: RegExpExecArray | null;
-  while ((m = parenRegex.exec(p)) !== null) {
-    addCandidate(m[1]);
-  }
-
-  return Array.from(names);
-}
-
-/**
- * For a given sceneIndex, checks if any recurring character in this scene is missing from
- * the already-attached scene reference(s). If so, scans earlier generated scenes (sceneIndex-1 -> 0)
- * on disk to find the most recent scene where that character appeared, and returns those paths + labels.
- */
-function findMissingCharacterSceneRefs(params: {
-  sceneIndex: number;
-  scenePrompt: string;
-  dialogue?: string;
-  allPrompts?: string[];
-  allDialogues?: string[];
-  outputDir: string;
-  alreadyIncludedSceneIndices: Set<number>;
-  maxExtraRefs?: number;
-}): Array<{ sceneIndex: number; imagePath: string; characters: string[] }> {
-  const {
-    sceneIndex,
-    scenePrompt,
-    dialogue,
-    allPrompts,
-    allDialogues,
-    outputDir,
-    alreadyIncludedSceneIndices,
-    maxExtraRefs = 2,
-  } = params;
-
-  if (
-    sceneIndex <= 0 ||
-    !Array.isArray(allPrompts) ||
-    allPrompts.length === 0
-  ) {
-    return [];
-  }
-
-  const currentChars = extractSceneCharacterNames(
-    scenePrompt || allPrompts[sceneIndex] || "",
-    dialogue || allDialogues?.[sceneIndex] || "",
-  );
-  if (currentChars.length === 0) return [];
-
-  const sceneTextAt = (idx: number) =>
-    `${allPrompts[idx] || ""}\n${allDialogues?.[idx] || ""}`.toLowerCase();
-
-  // Characters already visually covered by the attached scene reference(s)
-  const coveredTexts = Array.from(alreadyIncludedSceneIndices).map(sceneTextAt);
-  const missingChars = currentChars.filter((ch) => {
-    const lc = ch.toLowerCase();
-    return !coveredTexts.some((txt) => txt.includes(lc));
-  });
-  if (missingChars.length === 0) return [];
-
-  // Map earlier sceneIndex -> { imagePath, characters[] }
-  const matchedByScene = new Map<
-    number,
-    { sceneIndex: number; imagePath: string; characters: string[] }
-  >();
-
-  for (const ch of missingChars) {
-    const lc = ch.toLowerCase();
-    for (let k = sceneIndex - 1; k >= 0; k--) {
-      if (alreadyIncludedSceneIndices.has(k)) continue;
-      if (!sceneTextAt(k).includes(lc)) continue;
-
-      const cPng = path.join(outputDir, `scene_${k + 1}.png`);
-      const cJpg = path.join(outputDir, `scene_${k + 1}.jpg`);
-      const foundPath = fs.existsSync(cPng)
-        ? cPng
-        : fs.existsSync(cJpg)
-          ? cJpg
-          : null;
-      if (!foundPath) continue;
-
-      const existing = matchedByScene.get(k);
-      if (existing) {
-        if (!existing.characters.includes(ch)) existing.characters.push(ch);
-      } else {
-        matchedByScene.set(k, {
-          sceneIndex: k,
-          imagePath: foundPath,
-          characters: [ch],
-        });
-      }
-      break; // Found the most recent earlier scene with this character
-    }
-  }
-
-  // Sort by most recent scene first, cap at maxExtraRefs
-  return Array.from(matchedByScene.values())
-    .sort((a, b) => b.sceneIndex - a.sceneIndex)
-    .slice(0, maxExtraRefs);
 }
 
 /**
@@ -479,6 +326,7 @@ export async function generateSingleSceneImage(
   redrawInstructions?: string,
   visualStyle: string = "real",
   isAborted?: () => boolean,
+  refGuide?: string,
 ): Promise<SceneImageResult> {
   const startTime = Date.now();
   let page: any = null;
@@ -642,17 +490,24 @@ export async function generateSingleSceneImage(
           await (fileInput as any).uploadFile(...hostPaths);
           restoreUserFocus(prevApp);
           console.log(
-            `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Attached ${uploadReadyPaths.length} image(s). Waiting 4.5s for thumbnail preview...`,
+            `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Attached ${uploadReadyPaths.length} image(s). Waiting for Gemini to finish the upload...`,
           );
-          await new Promise((r) => setTimeout(r, 4500));
+          await new Promise((r) => setTimeout(r, 1500));
 
           // Close any open menu overlay
           await page.keyboard.press("Escape").catch(() => {});
           await new Promise((r) => setTimeout(r, 400));
+          await waitForGeminiAttachments(page, uploadReadyPaths.length);
+          console.log(
+            `📎 [SceneImgGen-Scene ${sceneIndex + 1}] Gemini đã nhận đủ ${uploadReadyPaths.length}/${uploadReadyPaths.length} ảnh.`,
+          );
         }
       } catch (uploadErr: any) {
-        console.warn(
-          `⚠️  [SceneImgGen-Scene ${sceneIndex + 1}] Upload failed: ${uploadErr.message}`,
+        // Drawing without the reference pictures gives strangers instead of the story's characters: stop here
+        throw new Error(
+          /Upload ảnh tham chiếu/.test(uploadErr.message)
+            ? uploadErr.message
+            : `Upload ảnh tham chiếu lên Gemini thất bại (${uploadErr.message}) — chưa gửi prompt`,
         );
       } finally {
         restoreUserFocus(prevApp);
@@ -684,6 +539,7 @@ export async function generateSingleSceneImage(
       redrawInstructions,
       visualStyle,
       pathsToUpload.length > 0,
+      refGuide,
     );
     const prevAppTyping = getFrontmostApp();
     console.log(
@@ -1459,6 +1315,7 @@ export async function generateAllSceneImages(
   customOutputDir?: string,
   dialogues?: string[],
   visualStyle: string = "real",
+  characterBible?: unknown,
 ): Promise<AllSceneImagesResult> {
   const startTime = Date.now();
   const outputDir = customOutputDir || DOWNLOADS_DIR;
@@ -1526,76 +1383,43 @@ export async function generateAllSceneImages(
     const results: SceneImageResult[] = [];
     const sceneImagePaths: string[] = [];
     const errors: string[] = [];
-    let previousSceneImagePath: string | undefined;
+    const cast = await resolveStoryCast({ prompts, dialogues, bible: characterBible }, outputDir);
+    const originals = await indexOriginalRefs(localRefImages, outputDir);
 
     for (let i = 0; i < prompts.length; i++) {
       console.log(
         `\n🖼️  [SceneImgGen] Generating Scene ${i + 1}/${prompts.length}...`,
       );
       const dialogueText = dialogues && dialogues[i] ? dialogues[i] : undefined;
-
-      // Formula: [All Original Product Images (Identity)] + [Immediately Preceding Scene Keyframe (Continuity)]
-      const refImages: string[] = [...localRefImages];
-      let referenceLabel =
-        localRefImages.length > 1
-          ? `Original Product References (${localRefImages.length} angles)`
-          : "Original Reference";
-
-      const includedIndices = new Set<number>();
-      if (
-        i > 0 &&
-        previousSceneImagePath &&
-        fs.existsSync(previousSceneImagePath)
-      ) {
-        refImages.push(previousSceneImagePath);
-        includedIndices.add(i - 1);
-        referenceLabel = `${localRefImages.length} Original Product Reference(s) and Previous Scene ${i} Keyframe`;
-        console.log(
-          `🎯 [SceneImgGen] Scene ${i + 1}: ${localRefImages.length} original identity image(s) + Scene ${i} current-state reference`,
-        );
-      } else {
-        console.log(
-          `🎯 [SceneImgGen] Scene 1: ${localRefImages.length} original identity image(s)`,
-        );
-      }
-
-      // Character-aware continuity: if a character returns after missing earlier scenes, attach their last appearance
-      const extraCharRefs = findMissingCharacterSceneRefs({
+      const plan = planStoryboardRefs({
         sceneIndex: i,
-        scenePrompt: prompts[i],
-        dialogue: dialogueText,
-        allPrompts: prompts,
-        allDialogues: dialogues,
-        outputDir,
-        alreadyIncludedSceneIndices: includedIndices,
+        cast,
+        prompt: prompts[i],
+        scenesDir: outputDir,
+        originals,
+        visualStyle: normalizeVisualStyle(visualStyle),
       });
-      for (const cr of extraCharRefs) {
-        if (!refImages.includes(cr.imagePath)) {
-          refImages.push(cr.imagePath);
-          referenceLabel += ` + Character Identity Reference from Part ${cr.sceneIndex + 1} (for: ${cr.characters.join(", ")} — MUST keep exact face, hair & outfit)`;
-          console.log(
-            `🧬 [SceneImgGen] Scene ${i + 1}: Auto-attached Part ${cr.sceneIndex + 1} (${path.basename(cr.imagePath)}) for returning character(s): ${cr.characters.join(", ")}`,
-          );
-        }
-      }
-
+      logPlan(i, plan);
       const res = await generateSingleSceneImage(
         browser,
         prompts[i],
-        refImages.length > 0 ? refImages : rawUrls[0] || "",
+        plan.refs.map((r) => r.path),
         i,
         productSlug,
         outputDir,
         dialogueText,
-        referenceLabel,
+        "Attached References",
         undefined,
         visualStyle,
+        undefined,
+        describeStoryboardRefs(plan, cast),
       );
+      cleanupPlan(plan);
+      res.refReport = reportPlan(plan);
 
       results.push(res);
       if (res.success && res.imagePath) {
         sceneImagePaths.push(res.imagePath);
-        previousSceneImagePath = res.imagePath;
       } else {
         errors.push(`Scene ${i + 1}: ${res.error || "Failed to generate"}`);
       }
@@ -1631,15 +1455,16 @@ export async function generateAllSceneImages(
   }
 }
 
-/**
- * Generates a single scene image on-demand and connects/disconnects Chrome cleanly.
- * Ideal for progressive UI rendering scene-by-scene without long HTTP timeouts.
- */
+/** Folders whose pictures no AI could look at, with the time: do not try again for every scene. */
+const origIndexFailedAt = new Map<string, number>();
+
 type OrigRefIndexEntry = {
   file: string;
   type: "character" | "setting" | "prop";
   label: string;
   keywords: string[];
+  style?: string;
+  comic?: boolean;
 };
 
 function normMatchText(s: string): string {
@@ -1650,23 +1475,25 @@ function normMatchText(s: string): string {
     .toLowerCase();
 }
 
+function logPlan(sceneIndex: number, plan: RefPlan): void {
+  const r = reportPlan(plan);
+  console.log(
+    `🧭 [CastMap] Cảnh ${sceneIndex + 1}: có ${r.cast.join(", ") || "(không có nhân vật đặt tên)"} — gửi ${r.images.length} ảnh: ${r.images.join(" | ") || "không có"}`,
+  );
+  const first = r.uncovered.filter((n) => !r.lost.includes(n));
+  if (first.length) console.log(`🆕 [CastMap] Cảnh ${sceneIndex + 1}: ${first.join(", ")} xuất hiện lần đầu → vẽ theo mô tả trong character_bible`);
+  if (r.lost.length) console.warn(`⚠️  [CastMap] Cảnh ${sceneIndex + 1}: MẤT ảnh mẫu của ${r.lost.join(", ")} (cảnh trước đó chưa có ảnh/video)`);
+}
+
 /**
- * Automatically analyzes a product's original reference images ONCE (cached in `orig_refs_index.json`)
- * and selects only the top 1–3 images matching the current scene's characters & setting so Gemini
- * never gets overwhelmed or diluted by 8–10 unrelated reference photos.
+ * Looks at each original picture ONCE (cached in `orig_refs_index.json`): what it shows, its style, and whether it
+ * is a comic strip / collage with captions (never usable as a look reference for a story).
  */
-async function selectSmartOriginalRefsForScene(
+export async function indexOriginalRefs(
   localRefImages: string[],
   outputDir: string,
-  scenePrompt: string,
-  sceneDialogue: string | undefined,
-  sceneIndex: number,
-  maxRefs: number = 5,
-): Promise<{ selected: string[]; labels: string[] }> {
-  if (localRefImages.length <= maxRefs) {
-    return { selected: localRefImages, labels: [] };
-  }
-
+): Promise<OriginalRef[]> {
+  if (localRefImages.length === 0) return [];
   const indexPath = path.join(outputDir, "orig_refs_index.json");
   let indexMap: Record<string, OrigRefIndexEntry> = {};
   try {
@@ -1676,11 +1503,12 @@ async function selectSmartOriginalRefsForScene(
     }
   } catch {}
 
+  // Entries made before 2026-12-25 have no style / comic flag: look at those pictures once more
   const missingFiles = localRefImages.filter(
-    (p) => !indexMap[path.basename(p)],
+    (p) => !indexMap[path.basename(p)]?.style,
   );
 
-  if (missingFiles.length > 0) {
+  if (missingFiles.length > 0 && Date.now() - (origIndexFailedAt.get(outputDir) || 0) > 15 * 60_000) {
     const applyParsedEntries = (parsed: any[]): boolean => {
       let added = 0;
       for (const item of parsed) {
@@ -1709,6 +1537,10 @@ async function selectSmartOriginalRefsForScene(
           type,
           label: String(item?.label || fname).slice(0, 60),
           keywords: Array.from(new Set(kws)),
+          style: ["photo", "illustration", "3d"].includes(String(item?.style || "").toLowerCase())
+            ? String(item.style).toLowerCase()
+            : "illustration",
+          comic: item?.comic === true,
         };
         added++;
       }
@@ -1739,7 +1571,7 @@ async function selectSmartOriginalRefsForScene(
           {
             text:
               `Classify each reference image below in order for a video storyboard pipeline. ` +
-              `Return ONLY a JSON array: [{"file":"<exact filename>","type":"character"|"setting"|"prop","label":"<short 2-6 word label>","keywords":["<12-16 lowercase English AND Vietnamese keywords describing subject, species (include both mouse & rat if rodent), outfit, place, objects>"]}]`,
+              `Return ONLY a JSON array: [{"file":"<exact filename>","type":"character"|"setting"|"prop","label":"<short 2-6 word label>","keywords":["<12-16 lowercase English AND Vietnamese keywords describing subject, species (include both mouse & rat if rodent), outfit, place, objects>"],"style":"photo"|"illustration"|"3d","comic":true|false}]. "comic" is true for a comic strip, a collage of several pictures, or a page with speech bubbles or captions.`,
           },
         ];
         for (const abs of missingFiles) {
@@ -1807,7 +1639,7 @@ async function selectSmartOriginalRefsForScene(
       const sysPrompt =
         `You are a visual asset tagger for a video storyboard pipeline. ` +
         `Inspect each local image file in the directory and classify what it depicts.\n` +
-        `Return ONLY a JSON array: [{"file":"<exact basename>","type":"character"|"setting"|"prop","label":"<short 2-5 word label>","keywords":["<10-15 lowercase English AND Vietnamese keywords describing subject, species, outfit, place, objects>"]}]`;
+        `Return ONLY a JSON array: [{"file":"<exact basename>","type":"character"|"setting"|"prop","label":"<short 2-5 word label>","keywords":["<10-15 lowercase English AND Vietnamese keywords describing subject, species, outfit, place, objects>"],"style":"photo"|"illustration"|"3d","comic":true|false}]. "comic" is true for a comic strip, a collage of several pictures, or a page with speech bubbles or captions.`;
       const userPrompt =
         `Inspect these ${fileList.length} image files in "${outputDir}" (use your file reading tool on each image):\n` +
         fileList.map((f, i) => `${i + 1}. ${path.join(outputDir, f)}`).join("\n");
@@ -1847,56 +1679,60 @@ async function selectSmartOriginalRefsForScene(
     }
   }
 
-  const hay = normMatchText(`${scenePrompt || ""} ${sceneDialogue || ""}`);
-  const scored = localRefImages.map((absPath, idx) => {
-    const fname = path.basename(absPath);
-    const meta = indexMap[fname];
-    let score = 0;
-    if (meta && meta.keywords.length > 0) {
-      const weight =
-        meta.type === "character" ? 3 : meta.type === "prop" ? 2 : 1.5;
-      const seenKw = new Set<string>();
-      for (const kw of meta.keywords) {
-        const nk = normMatchText(kw);
-        if (nk.length < 2 || seenKw.has(nk)) continue;
-        seenKw.add(nk);
-        if (hay.includes(nk)) score += weight;
-      }
-    }
-    return { absPath, fname, meta, score, idx };
+  if (localRefImages.some((p) => !indexMap[path.basename(p)]?.style)) {
+    if (!origIndexFailedAt.has(outputDir)) console.warn(`⚠️  [SceneImgGen] Chưa phân loại được ảnh gốc — truyện sẽ vẽ theo mô tả, không gửi ảnh gốc`);
+    origIndexFailedAt.set(outputDir, Date.now());
+  }
+  return localRefImages.map((p) => {
+    const e = indexMap[path.basename(p)];
+    return e
+      ? { path: p, type: e.type, label: e.label, keywords: e.keywords, style: e.style, comic: e.comic }
+      : { path: p };
   });
-
-  const matched = scored
-    .filter((s) => s.score > 0)
-    .sort((a, b) => b.score - a.score);
-
-  if (matched.length === 0) {
-    // Fallback safely to the primary image (index 0) so we never send 9 unrelated photos
-    return { selected: [localRefImages[0]], labels: [] };
-  }
-
-  // Pick up to maxRefs (prefer up to 2 matching characters + 1 matching setting so indoor/outdoor never mix)
-  const picked: typeof matched = [];
-  const charMatches = matched.filter((m) => m.meta?.type === "character");
-  const settingMatches = matched.filter((m) => m.meta?.type !== "character");
-
-  for (const c of charMatches.slice(0, 2)) picked.push(c);
-  for (const s of settingMatches) {
-    if (picked.length >= maxRefs) break;
-    picked.push(s);
-  }
-  for (const m of matched) {
-    if (picked.length >= maxRefs) break;
-    if (!picked.includes(m)) picked.push(m);
-  }
-
-  const labels = picked.map((p) => p.meta?.label || p.fname);
-  console.log(
-    `🧠 [SceneImgGen-Scene ${sceneIndex + 1}] Smart-selected ${picked.length}/${localRefImages.length} ảnh gốc khớp cảnh: ${picked.map((p) => `${p.meta?.label || p.fname} (score=${p.score.toFixed(1)})`).join(", ")}`,
-  );
-  return { selected: picked.map((p) => p.absPath), labels };
 }
 
+/**
+ * Animal-restraint / punishment props (chain on a pet, switch/whip) make Gemini refuse or hang — swap them for
+ * harmless props (story meaning stays the same). A chain or rope that holds a sign, lamp or bucket is left alone:
+ * swapping it drew the shop sign on silk ribbons.
+ */
+function softenSensitiveProps(text: string): string {
+  const holdsObject = (whole: string, at: number) =>
+    /\b(?:sign|signboard|board|lantern|lamp|bell|well|bucket|swing|hammock|gate|door|lintel|eaves?|boat|plaque)\b/i.test(
+      whole.slice(Math.max(0, at - 90), at + 90),
+    );
+  const unlessHolding = (to: string) => (hit: string, ...args: any[]) => {
+    const whole = args[args.length - 1] as string;
+    const at = args[args.length - 2] as number;
+    return holdsObject(whole, at) ? hit : to;
+  };
+  return text
+    .replace(/\b(?:thin\s+)?(?:dark\s+)?(?:iron|metal|steel)\s+chains?\b/gi, unlessHolding("decorative silk ribbon"))
+    .replace(/\b(?<!(?:iron|metal|steel)\s)chains?\b/gi, unlessHolding("ribbon"))
+    .replace(/\bunhooks?\b/gi, unlessHolding("unties"))
+    .replace(/\b(?:bamboo|wooden)\s+switch(?:es)?\b/gi, "folded paper fan")
+    .replace(/\b(a|an|the|his|her|their|thin|long)\s+switch\b/gi, "$1 fan")
+    .replace(/\b(?:whips?|lash(?:es)?|shackles?|handcuffs?|leash(?:es)?)\b/gi, "ribbon")
+    .replace(/\bropes?\b/gi, unlessHolding("hemp cord"))
+    .replace(/\bcages?\b/gi, "woven basket");
+}
+
+export interface StandaloneSceneOptions {
+  /** `character_bible` of the story, for the character ↔ picture mapping */
+  characterBible?: unknown;
+  /** "AI tự kiểm tra ảnh": look at the drawing, and on a clear error fix it and draw again (IMAGE_REVIEW_MAX_RETRIES, default 2) */
+  autoFix?: boolean;
+}
+
+/** Errors where drawing again can help. Quota, sign-in and user stops are final. */
+function isRetryableDrawError(error: string): boolean {
+  return !/QUOTA:|reached your limit|hết lượt|exceeded.*limit|Đã hủy|aborted|disconnected|đăng nhập|sign[- ]?in|puppeteer is not installed/i.test(error);
+}
+
+/**
+ * Draws one storyboard on demand and connects/disconnects Chrome cleanly.
+ * Ideal for progressive UI rendering scene-by-scene without long HTTP timeouts.
+ */
 export async function generateSingleSceneImageStandalone(
   scenePrompt: string,
   originalImageUrl: string | string[],
@@ -1904,16 +1740,18 @@ export async function generateSingleSceneImageStandalone(
   productSlug: string = "scene",
   customOutputDir?: string,
   dialogue?: string,
-  scene1ImagePath?: string,
+  _scene1ImagePath?: string,
   customReferencePath?: string,
-  referenceLabel?: string,
+  _referenceLabel?: string,
   redrawInstructions?: string,
   visualStyle: string = "real",
   allPrompts?: string[],
   allDialogues?: string[],
   isAborted?: () => boolean,
+  options: StandaloneSceneOptions = {},
 ): Promise<SceneImageResult> {
   return withSceneImageLock(async () => {
+    const tag = `[SceneImgGen-Scene ${sceneIndex + 1}]`;
     if (isAborted?.()) {
       return {
         sceneIndex,
@@ -1923,25 +1761,29 @@ export async function generateSingleSceneImageStandalone(
         durationMs: 0,
       };
     }
+    const startedAt = Date.now();
     const outputDir = customOutputDir || DOWNLOADS_DIR;
     if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
+    const mode = normalizeVisualStyle(visualStyle);
 
-    const rawUrls: string[] = Array.isArray(originalImageUrl)
-      ? originalImageUrl.filter(
-          (u) => typeof u === "string" && u.trim().length > 0,
-        )
-      : originalImageUrl &&
-          typeof originalImageUrl === "string" &&
-          originalImageUrl.trim().length > 0
-        ? [originalImageUrl]
-        : [];
-
-    const localRefImages = await downloadMultipleLocalCopies(
-      rawUrls,
-      outputDir,
+    const rawUrls = (Array.isArray(originalImageUrl) ? originalImageUrl : [originalImageUrl]).filter(
+      (u): u is string => typeof u === "string" && u.trim().length > 0,
     );
+    const localRefImages = await downloadMultipleLocalCopies(rawUrls, outputDir);
+
+    // The prompt / dialogue of THIS call win over the saved ones (the editor may hold unsaved text)
+    const prompts = Array.from({ length: Math.max(sceneIndex + 1, allPrompts?.length || 0) }, (_, i) => allPrompts?.[i] || "");
+    prompts[sceneIndex] = scenePrompt;
+    const dialogues = prompts.map((_, i) => (i === sceneIndex && dialogue !== undefined ? dialogue : allDialogues?.[i] || ""));
+    const cast = await resolveStoryCast({ prompts, dialogues, bible: options.characterBible }, outputDir);
+    const originals: OriginalRef[] =
+      cast.isStory || localRefImages.length > 2
+        ? await indexOriginalRefs(localRefImages, outputDir)
+        : localRefImages.map((p) => ({ path: p }));
 
     let browser: any = null;
+    /** drawing with the fewest major errors so far, kept in a temp file while drawing again */
+    const kept: { file: string; review: SceneImageReview | null } = { file: "", review: null };
     try {
       let puppeteer: any;
       try {
@@ -1956,174 +1798,29 @@ export async function generateSingleSceneImageStandalone(
         defaultViewport: null,
       });
 
-      const refImages: string[] = [];
-      const includedSceneIndices = new Set<number>();
-      let activeRefLabel = referenceLabel || `Scene 1`;
+      let repairedPrompt: string | undefined;
+      let repairNote: string | undefined;
 
-      // Smart per-scene filtering of original reference images (max 5 matching characters/settings)
-      const { selected: smartOrigRefs, labels: smartOrigLabels } =
-        await selectSmartOriginalRefsForScene(
-          localRefImages,
-          outputDir,
-          scenePrompt,
-          dialogue,
-          sceneIndex,
-          5,
-        );
-      const origSummary =
-        smartOrigLabels.length > 0
-          ? `Original Refs (${smartOrigLabels.join(", ")})`
-          : `${smartOrigRefs.length} Original Reference(s)`;
-
-      if (customReferencePath && fs.existsSync(customReferencePath)) {
-        if (smartOrigRefs.length > 0) {
-          refImages.push(...smartOrigRefs);
-        }
-        refImages.push(customReferencePath);
-        const customSceneMatch = path
-          .basename(customReferencePath)
-          .match(/^scene_(\d+)\./i);
-        if (customSceneMatch)
-          includedSceneIndices.add(Number(customSceneMatch[1]) - 1);
-        activeRefLabel =
-          referenceLabel ||
-          `${origSummary} and Custom Reference (${path.basename(customReferencePath)})`;
-        console.log(
-          `🎯 [SceneImgGen-Scene ${sceneIndex + 1}] Dùng ${smartOrigRefs.length}/${localRefImages.length} ảnh gốc + ảnh tham khảo chỉ định: ${path.basename(customReferencePath)}`,
-        );
-      } else if (sceneIndex === 0) {
-        if (smartOrigRefs.length > 0) {
-          refImages.push(...smartOrigRefs);
-        } else if (rawUrls[0]) {
-          refImages.push(rawUrls[0]);
-        }
-        activeRefLabel = referenceLabel || origSummary;
-      } else {
-        let prevScenePath: string | null = null;
-        let prevSceneIdx = -1;
-        for (let prev = sceneIndex; prev >= 1; prev--) {
-          const cPng = path.join(outputDir, `scene_${prev}.png`);
-          const cJpg = path.join(outputDir, `scene_${prev}.jpg`);
-          if (fs.existsSync(cPng)) {
-            prevScenePath = cPng;
-            prevSceneIdx = prev - 1;
-            break;
-          }
-          if (fs.existsSync(cJpg)) {
-            prevScenePath = cJpg;
-            prevSceneIdx = prev - 1;
-            break;
-          }
-        }
-
-        // Include smart-matched original reference images for THIS scene's characters & setting
-        if (smartOrigRefs.length > 0) {
-          refImages.push(...smartOrigRefs);
-        }
-
-        // Plus the immediately preceding scene keyframe for continuity
-        if (prevScenePath) {
-          refImages.push(prevScenePath);
-          if (prevSceneIdx >= 0) includedSceneIndices.add(prevSceneIdx);
-          activeRefLabel =
-            referenceLabel ||
-            `${origSummary} + Previous Scene Keyframe (${path.basename(prevScenePath)})`;
-          console.log(
-            `🎯 [SceneImgGen-Scene ${sceneIndex + 1}] Dùng ${smartOrigRefs.length}/${localRefImages.length} ảnh gốc + ảnh cảnh liền trước: ${path.basename(prevScenePath)}`,
-          );
-        } else {
-          activeRefLabel = referenceLabel || origSummary;
-        }
-      }
-
-      // Character-aware cross-scene reference matching:
-      // If Character A appeared in Scene 1, was absent in Scenes 2-3, and returns in Scene 4,
-      // automatically attach Scene 1's generated image so Gemini preserves Character A's exact likeness!
-      const extraCharRefs = findMissingCharacterSceneRefs({
-        sceneIndex,
-        scenePrompt,
-        dialogue,
-        allPrompts,
-        allDialogues,
-        outputDir,
-        alreadyIncludedSceneIndices: includedSceneIndices,
-      });
-      for (const cr of extraCharRefs) {
-        if (!refImages.includes(cr.imagePath)) {
-          refImages.push(cr.imagePath);
-          activeRefLabel += ` + Character Identity Reference from Part ${cr.sceneIndex + 1} (for: ${cr.characters.join(", ")} — MUST keep exact face, hair & outfit)`;
-          console.log(
-            `🧬 [SceneImgGen-Scene ${sceneIndex + 1}] Tự động đính kèm thêm ảnh Part ${cr.sceneIndex + 1} (${path.basename(cr.imagePath)}) để giữ đúng mặt/trang phục nhân vật: ${cr.characters.join(", ")}`,
-          );
-        }
-      }
-
-      const baseRefs: string | string[] =
-        refImages.length > 0 ? refImages : rawUrls[0] || "";
-      const MAX_ATTEMPTS = 2;
-      let lastResult: SceneImageResult | null = null;
-      let autoRepairedPrompt: string | undefined;
-      let autoRepairNote: string | undefined;
-
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-        if (isAborted?.()) {
-          console.warn(
-            `⛔ [SceneImgGen-Scene ${sceneIndex + 1}] Aborted by client — stopping immediately.`,
-          );
-          break;
-        }
-        // Animal-restraint / punishment props (chain on a pet, switch/whip) make Gemini refuse or hang —
-        // swap them for harmless props on EVERY attempt (story meaning stays the same).
-        const softenSensitiveProps = (t: string) =>
-          t
-            .replace(
-              /\b(?:thin\s+)?(?:dark\s+)?(?:iron|metal|steel)\s+chains?\b/gi,
-              "decorative silk ribbon",
-            )
-            .replace(/\bchains?\b/gi, "ribbon")
-            .replace(/\bunhooks?\b/gi, "unties")
-            .replace(
-              /\b(?:bamboo|wooden)\s+switch(?:es)?\b/gi,
-              "folded paper fan",
-            )
-            .replace(/\bswitch\b/gi, "fan")
-            .replace(
-              /\b(?:whips?|lash(?:es)?|shackles?|handcuffs?|leash(?:es)?)\b/gi,
-              "ribbon",
-            )
-            .replace(/\bropes?\b/gi, "hemp cord")
-            .replace(/\bcages?\b/gi, "woven basket");
-        let attemptPrompt = softenSensitiveProps(scenePrompt);
-        let attemptRefs: string | string[] = baseRefs;
-        let attemptDialogue = dialogue;
-        let attemptLabel = activeRefLabel;
-
-        if (attempt > 1) {
-          const lastErr = String(lastResult?.error || "");
-          const isQuota =
-            /QUOTA:|reached your limit|hết lượt|exceeded.*limit/i.test(lastErr);
-          const isAbortErr = /Đã hủy|aborted|disconnected/i.test(lastErr);
-          if (isQuota || isAbortErr) {
-            console.warn(
-              `⛔ [SceneImgGen-Scene ${sceneIndex + 1}] Stopping retries (${isQuota ? "Quota" : "Aborted"}).`,
-            );
-            break;
-          }
-          const isRefusal =
-            isPromptAutoFixableError(lastErr) ||
-            /từ chối|refusal|safety|third-party|chính sách/i.test(lastErr);
-          console.warn(
-            `🔄 [SceneImgGen-Scene ${sceneIndex + 1}] Attempt 1 failed (${lastErr.slice(0, 120)}). Retrying (2/${MAX_ATTEMPTS}) after 3s...`,
-          );
-          await new Promise((r) => setTimeout(r, 3000));
+      /** One drawing: up to 2 tries, the second one after a refusal (prompt rewritten) or a technical error. */
+      const draw = async (plan: RefPlan, note: string | undefined): Promise<SceneImageResult> => {
+        let result: SceneImageResult | null = null;
+        let prompt = scenePrompt;
+        for (let attempt = 1; attempt <= 2; attempt++) {
           if (isAborted?.()) break;
-
-          if (isRefusal || /Timeout/i.test(lastErr)) {
-            const mode = normalizeVisualStyle(visualStyle);
+          let refs = plan.refs;
+          if (attempt === 2) {
+            const lastErr = String(result?.error || "");
+            if (!isRetryableDrawError(lastErr)) {
+              console.warn(`⛔ ${tag} Dừng thử lại: ${lastErr.slice(0, 120)}`);
+              break;
+            }
+            const isRefusal =
+              isPromptAutoFixableError(lastErr) || /từ chối|refusal|safety|third-party|chính sách/i.test(lastErr);
+            console.warn(`🔄 ${tag} Lần 1 lỗi (${lastErr.slice(0, 120)}). Thử lại 2/2 sau 3s...`);
+            await new Promise((r) => setTimeout(r, 3000));
+            if (isAborted?.()) break;
             if (isRefusal) {
-              console.log(
-                `🛠️ [SceneImgGen-Scene ${sceneIndex + 1}] Tự gọi AI sửa prompt an toàn sau lỗi Gemini...`,
-              );
+              console.log(`🛠️ ${tag} Tự gọi AI sửa prompt an toàn sau lỗi Gemini...`);
               const fix = await autoRewriteRejectedPrompt(scenePrompt, {
                 target: "image",
                 errorReason: lastErr,
@@ -2131,83 +1828,156 @@ export async function generateSingleSceneImageStandalone(
                 visualStyle: mode,
                 dialogue,
               });
-              attemptPrompt = softenSensitiveProps(fix.rewrittenPrompt)
-                .replace(/\s*Cast Lock:[\s\S]*?(?=\nDUB_TIMELINE:|$)/gi, "")
-                .trim();
+              prompt = fix.rewrittenPrompt;
               if (fix.changed) {
-                autoRepairedPrompt = fix.rewrittenPrompt;
-                autoRepairNote = fix.reasonFixed;
-                console.log(
-                  `✅ [SceneImgGen-Scene ${sceneIndex + 1}] AI đã tự sửa prompt (${fix.reasonFixed}) → Chạy vẽ lại ngay!`,
-                );
+                repairedPrompt = fix.rewrittenPrompt;
+                repairNote = fix.reasonFixed;
+                console.log(`✅ ${tag} AI đã tự sửa prompt (${fix.reasonFixed}) → vẽ lại ngay`);
               }
-            } else {
-              attemptPrompt = softenSensitiveProps(
-                sanitizePromptForVeoPolicy(scenePrompt, mode).sanitized,
-              )
-                // Strip Vietnamese Cast Lock parentheticals on refusal retry (redundant with English Midground)
-                .replace(/\s*Cast Lock:[\s\S]*?(?=\nDUB_TIMELINE:|$)/gi, "")
-                .trim();
+              // Uploaded photos of real-looking people are what most often trips the filter. The story's own
+              // drawings stay: without them the characters would turn into strangers.
+              refs = plan.refs.filter((r) => r.kind !== "original" || r.subject);
             }
-            // Drop spoken lines (not needed for a still image) and keep ONLY the previous-scene keyframe:
-            // the original/character photos of real-looking people are what most often trip the filter.
-            attemptDialogue = undefined;
-            if (Array.isArray(baseRefs) && baseRefs.length > 1) {
-              const sceneRef =
-                baseRefs.find((p) => /scene_\d+\.(png|jpe?g)$/i.test(p)) ||
-                baseRefs[baseRefs.length - 1];
-              attemptRefs = [sceneRef];
-              attemptLabel = "Previous Scene Keyframe";
-            }
-            console.log(
-              `🛡️ [SceneImgGen-Scene ${sceneIndex + 1}] Retry #2: safer prompt, no dialogue, 1 reference (${Array.isArray(attemptRefs) ? attemptRefs.map((p) => path.basename(p)).join(", ") : "none"}).`,
-            );
           }
+          const attemptPrompt = softenSensitiveProps(
+            attempt === 2 ? prompt.replace(/\s*Cast Lock:[\s\S]*?(?=\nDUB_TIMELINE:|$)/gi, "").trim() : prompt,
+          );
+          result = await generateSingleSceneImage(
+            browser,
+            attemptPrompt,
+            refs.map((r) => r.path),
+            sceneIndex,
+            productSlug,
+            outputDir,
+            dialogue,
+            "Attached References",
+            note,
+            visualStyle,
+            isAborted,
+            describeStoryboardRefs({ ...plan, refs }, cast),
+          );
+          if (result.success) return result;
         }
-
-        lastResult = await generateSingleSceneImage(
-          browser,
-          attemptPrompt,
-          attemptRefs,
-          sceneIndex,
-          productSlug,
-          outputDir,
-          attemptDialogue,
-          attemptLabel,
-          redrawInstructions,
-          visualStyle,
-          isAborted,
+        return (
+          result || { sceneIndex, success: false, prompt: scenePrompt, error: "Đã hủy tạo ảnh theo yêu cầu", durationMs: 0 }
         );
+      };
 
-        if (lastResult.success) {
-          if (autoRepairedPrompt) {
-            lastResult.repairedPrompt = autoRepairedPrompt;
-            lastResult.repairNote = autoRepairNote;
-          }
-          if (attempt > 1) {
-            console.log(
-              `✅ [SceneImgGen-Scene ${sceneIndex + 1}] Recovered on attempt ${attempt}/${MAX_ATTEMPTS}!`,
-            );
-          }
-          return lastResult;
-        }
-      }
+      const maxRedraws = options.autoFix ? Math.max(0, Number(process.env.IMAGE_REVIEW_MAX_RETRIES ?? 2)) : 0;
+      const attempts: NonNullable<SceneImageResult["review"]>["attempts"] = [];
+      let force: string[] = [];
+      let dropPrevious = false;
+      let fixNote = "";
+      let last: SceneImageResult | null = null;
 
-      if (lastResult && autoRepairedPrompt) {
-        lastResult.repairedPrompt = autoRepairedPrompt;
-        lastResult.repairNote = autoRepairNote;
-      }
-      return (
-        lastResult || {
+      for (let round = 0; ; round++) {
+        const plan = planStoryboardRefs({
           sceneIndex,
-          success: false,
+          cast,
           prompt: scenePrompt,
-          repairedPrompt: autoRepairedPrompt,
-          repairNote: autoRepairNote,
-          error: `Failed to generate scene ${sceneIndex + 1} after ${MAX_ATTEMPTS} attempts`,
-          durationMs: 0,
+          scenesDir: outputDir,
+          originals,
+          visualStyle: mode,
+          customPath: customReferencePath,
+          force,
+          dropPrevious,
+        });
+        logPlan(sceneIndex, plan);
+        const note = [redrawInstructions?.trim(), fixNote].filter(Boolean).join("\n") || undefined;
+        // Drawing overwrites scene_N.png: the current best picture is kept aside while trying again
+        const result = await draw(plan, note);
+        result.refReport = reportPlan(plan);
+        if (!result.success || !result.imagePath) {
+          cleanupPlan(plan);
+          last = result;
+          const err = String(result.error || "");
+          if (options.autoFix && round < maxRedraws && !isAborted?.() && isRetryableDrawError(err)) {
+            attempts.push({ draw: round + 1, passed: false, skipped: true, reviewer: "none", issues: [], note: `Lỗi khi vẽ: ${err.slice(0, 160)}` });
+            console.warn(`🔁 ${tag} Tự gọi lại sau lỗi (lần ${round + 2}/${maxRedraws + 1})...`);
+            await new Promise((r) => setTimeout(r, 8000));
+            continue;
+          }
+          break;
         }
-      );
+        last = result;
+        if (!options.autoFix) {
+          cleanupPlan(plan);
+          break;
+        }
+
+        console.log(`🔍 ${tag} AI kiểm tra ảnh lần vẽ ${round + 1}...`);
+        const here = cast.byScene[sceneIndex] || [];
+        const review = await reviewSceneImage({
+          imagePath: result.imagePath,
+          refs: plan.refs
+            .filter((r) => r.covers.length > 0 || r.subject)
+            .map((r) => ({ path: r.path, label: r.subject ? "the product / subject" : `reference picture of ${r.covers.join(", ")}` })),
+          prompt: scenePrompt,
+          sceneNumber: sceneIndex + 1,
+          cast: here.map((name) => ({ name, desc: cast.characters.find((c) => c.name === name)?.desc || "" })),
+          notInScene: cast.characters.filter((c) => !here.includes(c.name) && !c.group).map((c) => c.name),
+          visualStyle: mode,
+        });
+        cleanupPlan(plan);
+        attempts.push({ draw: round + 1, passed: review.passed, skipped: Boolean(review.skipped), reviewer: review.reviewer, issues: review.issues, note: review.note });
+        console.log(
+          `🔍 ${tag} Lần ${round + 1}: ${review.skipped ? "bỏ qua" : review.passed ? "ĐẠT" : "LỖI"} (${review.reviewer})${review.issues.length ? " — " + review.issues.join("; ") : ""}`,
+        );
+        if (!review.skipped) saveSceneCast(result.imagePath, review);
+        if (review.passed || review.skipped) {
+          if (kept.file) fs.rmSync(kept.file, { force: true });
+          kept.review = null;
+          break;
+        }
+        // Keep the drawing with the fewest major errors
+        if (!kept.review || review.majorCount <= kept.review.majorCount) {
+          kept.file ||= path.join(os.tmpdir(), `scene_best_${productSlug}_${sceneIndex + 1}_${Date.now()}${path.extname(result.imagePath)}`);
+          fs.copyFileSync(result.imagePath, kept.file);
+          kept.review = review;
+        }
+        if (round >= maxRedraws || isAborted?.()) break;
+        force = review.wrongCharacters;
+        dropPrevious = dropPrevious || review.hasExtraCharacter;
+        fixNote = review.fixNote || review.issues.slice(0, 3).join("; ");
+        console.log(`🔁 ${tag} Vẽ lại (lần ${round + 2}/${maxRedraws + 1}): ${fixNote.slice(0, 200)}`);
+      }
+
+      // Every drawing had errors (or the last try failed): put the best one back
+      if (kept.review) {
+        const target = last?.imagePath || path.join(outputDir, `scene_${sceneIndex + 1}${path.extname(kept.file)}`);
+        fs.copyFileSync(kept.file, target);
+        fs.rmSync(kept.file, { force: true });
+        saveSceneCast(target, kept.review);
+        last = { ...(last as SceneImageResult), success: true, imagePath: target, error: undefined };
+      }
+      const final: SceneImageResult = last || {
+        sceneIndex,
+        success: false,
+        prompt: scenePrompt,
+        error: `Failed to generate scene ${sceneIndex + 1}`,
+        durationMs: 0,
+      };
+      final.repairedPrompt = repairedPrompt;
+      final.repairNote = repairNote;
+      final.durationMs = Date.now() - startedAt;
+      if (options.autoFix && attempts.length) {
+        const lastChecked = attempts[attempts.length - 1];
+        final.review = {
+          passed: final.success && lastChecked.passed && !lastChecked.skipped,
+          skipped: attempts.every((a) => a.skipped),
+          note: lastChecked.note,
+          attempts,
+        };
+      }
+      return final;
+    } catch (err: any) {
+      return {
+        sceneIndex,
+        success: false,
+        prompt: scenePrompt,
+        error: err?.message || String(err),
+        durationMs: Date.now() - startedAt,
+      };
     } finally {
       if (browser) {
         try {

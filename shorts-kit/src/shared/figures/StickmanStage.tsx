@@ -1,6 +1,6 @@
 import React from "react";
 import {AiBackdrop, type AiBackdropItem} from "./AiBackdrop";
-import {blendKeys, groundKey, rigFromMotion, sampleMotion, standKey} from "./motion";
+import {blendKeys, groundKey, LOW_END_MOTIONS, LOW_START_MOTIONS, rigFromMotion, sampleMotion, standKey} from "./motion";
 import {MOTIONS} from "./motionLibrary";
 import {useCurrentFrame, useVideoConfig} from "remotion";
 import {fade, lerp, ramp} from "../motion/anim";
@@ -4542,38 +4542,66 @@ export const StickmanStage: React.FC<{
   const rightFaceFlip = rightFace.flip;
 
   // ── Real-body motion clips (story mode) ─────────────────────────────────────────────────────────────────
-  // walking uses the captured walk cycle; `motion` on a beat plays its clip from the line start (after the walk);
-  // the line after a clip eases from the clip's last pose back to standing.
+  // Seamless clip-to-clip blending (e.g. knockback-fall -> get-up never pops through standKey!),
+  // hold-final-pose on accidental consecutive repeats of one-shot floor clips, and zero phantom stand-up across cuts!
   const fpsV = FPS;
-  const motionRig = (side: "left" | "right", walking: boolean, view: string) => {
+  const STAY_LOW_POSES = new Set<string>(["lie_ground", "lie_bed", "dead_bed", "sit_bed", "sit", "sit_eat", "sit_floor", "sit_floor_eat", "kneel_pray", "kneel_back", "despair", "hanging"]);
+  const ONE_SHOT_HOLD_MOTIONS = new Set<string>(["collapse-faint", "knockback-fall", "fall", "startle-jump", "get-up"]);
+  const motionRig = (side: "left" | "right" | "third", walking: boolean, view: string) => {
     if (!minimalUi || view !== "side") return undefined;
     // walking keeps the drawn walk cycle (reads better on a stickman than the captured one)
     if (walking) return undefined;
     const b = lineBeat?.[side];
     const pb = prevLineBeat?.[side];
-    const moved = Math.abs(beatDx(b, side === "right") - beatDx(pb, side === "right")) > 10 || beatDepth(b) !== beatDepth(pb);
+    const sameContinuousScene =
+      sceneLineIdx > 0 && !backdropLocationChanged && !(b?.name && pb?.name && b.name !== pb.name);
+    const moved = side === "third" ? false : Math.abs(beatDx(b, side === "right") - beatDx(pb, side === "right")) > 10 || beatDepth(b) !== beatDepth(pb);
     const lf = Math.max(0, sentenceLocalFrame - (moved ? walkFrames : 0));
     const smooth = (k: number) => k * k * (3 - 2 * k);
     const clip = b?.motion ? MOTIONS[b.motion] : undefined;
+    const prevClip = sameContinuousScene && pb?.motion ? MOTIONS[pb.motion] : undefined;
     if (clip) {
+      // Accidental duplicate one-shot clip on consecutive lines in the same place:
+      // hold the final pose smoothly (e.g. stay collapsed with eyes shut) instead of re-fainting from frame 0!
+      if (sameContinuousScene && pb?.motion === b?.motion && b?.motion && ONE_SHOT_HOLD_MOTIONS.has(b.motion)) {
+        return rigFromMotion(sampleMotion(clip, 1e6, false));
+      }
       // fit the whole clip into the time the sentence lasts (a 9 s kneel-bow in a 5 s line was cut before the bow)
       const total = [...((clip as any).holds ?? []), ...((clip as any).moves ?? [])].reduce((s: number, x: number) => s + x, 0);
       const here = sceneLines[sceneLineIdx];
       const avail = Math.max(1, (sceneLines[sceneLineIdx + 1]?.start ?? (here?.end ?? 0) + 0.8) - (here?.start ?? 0));
       const speed = b?.motion === "talk" ? 1 : Math.min(2.2, Math.max(1, total / avail));
       const m = sampleMotion(clip, (lf / fpsV) * speed, b?.motion === "talk");
-      // ease in from the drawn standing pose over the first half second (no snap / rushed hands into the first key)
-      return rigFromMotion(lf < 24 ? groundKey(blendKeys(standKey(), m, smooth(lf / 24))) : m);
+      if (prevClip && lf < 18) {
+        // Direct clip-to-clip blend (e.g. knockback-fall -> get-up) — NEVER pops up through standKey()!
+        return rigFromMotion(groundKey(blendKeys(sampleMotion(prevClip, 1e6), m, smooth(lf / 18))));
+      }
+      if (!sameContinuousScene || (b?.motion && LOW_START_MOTIONS.has(b.motion))) {
+        // Brand-new scene/location or ground-start clip (get-up): start cleanly from key 0 without phantom standing!
+        return rigFromMotion(m);
+      }
+      // ease in smoothly from the drawn standing pose over ~0.65s
+      return rigFromMotion(lf < 20 ? groundKey(blendKeys(standKey(), m, smooth(lf / 20))) : m);
     }
-    const prevClip = pb?.motion ? MOTIONS[pb.motion] : undefined;
-    if (prevClip && lf < 24) {
-      // the next line: rise smoothly from the clip's last pose back to the drawn standing pose
+    if (prevClip && lf < 24 && !b?.hidden && !STAY_LOW_POSES.has(b?.pose ?? "")) {
+      // Same scene transitioning back to standing: rise smoothly from the clip's final pose
       return rigFromMotion(groundKey(blendKeys(sampleMotion(prevClip, 1e6), standKey(), smooth(Math.min(1, lf / 24)))));
+    }
+    if (prevClip && pb?.motion && LOW_END_MOTIONS.has(pb.motion) && !b?.hidden && b?.pose === "lie_ground") {
+      // Transitioning from collapse-faint / knockback-fall into lie_ground: hold collapsed pose smoothly (no stand-up snap!)
+      return undefined;
     }
     return undefined;
   };
   const leftRig = motionRig("left", leftWalking, leftFace.view);
   const rightRig = motionRig("right", rightWalking, rightFace.view);
+  const thirdView = gathered ? "front" : lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side";
+  const thirdRig = motionRig("third", false, thirdView);
+  const applyMotionDx = (baseX: number, rig: {rootDx?: number} | undefined, flipDir: boolean, sc: number, minX: number, maxX: number) => {
+    const dx = rig?.rootDx;
+    if (!dx) return baseX;
+    return Math.min(maxX, Math.max(minX, Math.round(baseX + (flipDir ? -1 : 1) * dx * sc)));
+  };
 
   // ── Per-line cast overrides (story mode): lets any line show exact characters present on that beat ──
   const effLeftName = (minimalUi && lineBeat?.left?.name) || finalCharLeft;
@@ -6632,7 +6660,7 @@ export const StickmanStage: React.FC<{
           {leftVis > 0.01 && (
           <g clipPath={leftAct?.clipY != null ? "url(#sink-left)" : undefined}>
           <BlendStickman
-            x={leftAct?.x ?? wideLeftX}
+            x={leftAct?.x ?? applyMotionDx(wideLeftX, leftRig, leftFaceFlip, (minimalUi ? 1.75 : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth), 150, lw - 150)}
             y={leftAct?.y ?? (floorY - 6) + leftDepth * 46}
             scale={(minimalUi ? 1.75 : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth)}
             pose={leftAct ? leftAct.pose : leftRig ? "stand" : activeLeftPose}
@@ -6677,7 +6705,7 @@ export const StickmanStage: React.FC<{
           {showRightInStory && rightVis > 0.01 && (
             <g clipPath={rightAct?.clipY != null ? "url(#sink-right)" : undefined}>
             <BlendStickman
-              x={rightAct?.x ?? wideRightX}
+              x={rightAct?.x ?? applyMotionDx(wideRightX, rightRig, rightFaceFlip, (minimalUi ? 1.75 : 1.38) * (1 + 0.2 * rightDepth), 150, lw - 150)}
               y={rightAct?.y ?? (floorY - 6) + rightDepth * 46}
               scale={(minimalUi ? 1.75 : 1.38) * (1 + 0.2 * rightDepth)}
               pose={rightAct ? rightAct.pose : rightRig ? "stand" : activeRightPose}
@@ -6788,10 +6816,11 @@ export const StickmanStage: React.FC<{
           {showThirdInStory && thirdVis > 0.01 && (
             // third person of the group: centered slightly behind when trio is visible, or beside left
             <BlendStickman
-              x={wideThirdX}
+              x={applyMotionDx(wideThirdX, thirdRig, lineBeat?.third?.face === "left", trioVisible ? 1.62 : 1.7, 150, lw - 150)}
               y={trioVisible ? floorY - 30 : floorY - 6}
               scale={trioVisible ? 1.62 : 1.7}
-              pose={thirdSpeak && finalThirdPose === "stand" ? "explain" : finalThirdPose}
+              pose={thirdRig ? "stand" : thirdSpeak && finalThirdPose === "stand" ? "explain" : finalThirdPose}
+            customRig={thirdRig}
               mood={thirdMood}
               prop={thirdProp}
               hat={effThirdHat}
@@ -7006,7 +7035,7 @@ export const StickmanStage: React.FC<{
 
         {!isInsertBackdrop && leftVis > 0.01 && (
         <BlendStickman
-          x={minimalUi && (!showRightInStory || rightVis <= 0.01) && !showThirdInStory ? Math.round(W / 2) : choreographedLeftX}
+          x={applyMotionDx(minimalUi && (!showRightInStory || rightVis <= 0.01) && !showThirdInStory ? Math.round(W / 2) : choreographedLeftX, leftRig, leftFaceFlip, (isSolo ? 1.62 : hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * leftDepth), 110, W - 110)}
           y={(leftY) + leftDepth * 46}
           scale={(isSolo ? 1.62 : hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * leftDepth)}
           pose={leftRig ? "stand" : finalLeftPose}
@@ -7049,7 +7078,7 @@ export const StickmanStage: React.FC<{
 
         {!isInsertBackdrop && showRightInStory && rightVis > 0.01 && (
           <BlendStickman
-            x={minimalUi && leftVis <= 0.01 && !showThirdInStory ? Math.round(W / 2) : choreographedRightX}
+            x={applyMotionDx(minimalUi && leftVis <= 0.01 && !showThirdInStory ? Math.round(W / 2) : choreographedRightX, rightRig, rightFaceFlip, (hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * rightDepth), 110, W - 110)}
             y={(rightY) + rightDepth * 46}
             scale={(hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * rightDepth)}
             pose={rightRig ? "stand" : finalRightPose}
@@ -7092,10 +7121,11 @@ export const StickmanStage: React.FC<{
 
         {!isInsertBackdrop && (hasThirdChar || showThirdInStory) && thirdVis > 0.01 && (
           <Stickman
-            x={thirdX}
+            x={applyMotionDx(thirdX, thirdRig, lineBeat?.third?.face === "left", 1.38, 110, W - 110)}
             y={thirdY}
             scale={1.38}
-            pose={thirdSpeak && finalThirdPose === "stand" ? "explain" : finalThirdPose}
+            pose={thirdRig ? "stand" : thirdSpeak && finalThirdPose === "stand" ? "explain" : finalThirdPose}
+            customRig={thirdRig}
             mood={thirdMood}
             prop={thirdProp}
             hat={effThirdHat}

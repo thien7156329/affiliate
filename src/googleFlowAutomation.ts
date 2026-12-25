@@ -1,5 +1,11 @@
 /**
- * googleFlowAutomation.ts — Puppeteer automation for Google Flow (labs.google/flow).
+ * googleFlowAutomation.ts — Puppeteer automation for Google Flow (flow.google.com).
+ *
+ * UI checked live on 2026-12-25: the prompt box of a project talks to an AGENT by default (it asks for a
+ * confirmation and uses 16:9, 2 outputs). "/video" switches to direct generation; model, ratio, length and number
+ * of outputs are in the "Settings trigger" popover; pictures go through "Add ingredients" → "Upload media", which
+ * opens a file chooser (there is no <input type=file> in the page). Every step is checked before "Start generation",
+ * so a changed page stops with an error instead of spending credits on a wrong clip.
  *
  * Uses the same connected Chrome debug session as veoAutomation.ts, generates a video
  * on Google Flow, downloads the MP4 into the job's outputDir with the exact same naming
@@ -9,6 +15,7 @@
 
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 import axios from "axios";
 import {
   checkFlowQuotaAvailableSynced,
@@ -18,6 +25,7 @@ import {
   type FlowModelId,
   type FlowQuotaStatus,
 } from "./flowQuotaService.js";
+import { toHostPath } from "./veoAutomation.js";
 
 export interface GoogleFlowRunOptions {
   browser: any;
@@ -44,11 +52,9 @@ export interface GoogleFlowResult {
   flowQuotaExceeded?: boolean;
 }
 
-const FLOW_URLS = [
-  "https://labs.google/fx/tools/flow",
-  "https://labs.google/flow",
-  "https://flow.google",
-];
+const FLOW_HOME = "https://flow.google.com/";
+/** The project this tool made for itself, reused so renders do not pile up in the user's own projects. */
+const FLOW_PROJECT_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "../data/flow_project.json");
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -82,132 +88,218 @@ async function readFlowCreditBalanceFromPage(page: any): Promise<number | null> 
   }
 }
 
-/** Try selecting Flow model (Veo 3.1 Lite or Gemini Omni Flash) and aspect ratio (9:16). */
-async function configureFlowSettings(
-  page: any,
-  flowModel: FlowModelId,
-  aspectRatio: string,
-): Promise<void> {
-  try {
-    // Open settings / model picker if visible
-    const modelTarget =
-      flowModel === "omni-flash" ? ["omni flash", "omni"] : ["veo 3.1", "veo 3", "veo"];
-    const ratioTarget = aspectRatio === "16:9" ? ["16:9", "landscape"] : ["9:16", "portrait"];
+const PROMPT_BOX = '.ProseMirror[contenteditable="true"], [contenteditable="true"][role="textbox"], [contenteditable="true"]';
 
-    const clickMatchingOption = async (keywords: string[]) => {
-      return await page.evaluate((kws: string[]) => {
-        const candidates = Array.from(
-          document.querySelectorAll(
-            'button, [role="option"], [role="menuitem"], [role="menuitemradio"], [role="radio"]',
-          ),
-        ) as HTMLElement[];
-        for (const el of candidates) {
-          const txt = (
-            (el.innerText || el.textContent || "") +
-            " " +
-            (el.getAttribute("aria-label") || "")
-          )
-            .trim()
-            .toLowerCase();
-          if (!txt) continue;
-          if (kws.some((k) => txt.includes(k))) {
-            const rect = el.getBoundingClientRect();
-            if (rect.width > 0 && rect.height > 0) {
-              el.click();
-              return txt;
-            }
-          }
-        }
-        return null;
-      }, keywords);
-    };
-
-    // Attempt to click settings/tune button if present
-    await page.evaluate(() => {
-      const btns = Array.from(document.querySelectorAll("button")) as HTMLElement[];
-      const settingsBtn = btns.find((b) => {
-        const label = (
-          (b.getAttribute("aria-label") || "") +
-          " " +
-          (b.innerText || "")
-        ).toLowerCase();
-        return (
-          label.includes("settings") ||
-          label.includes("tune") ||
-          label.includes("model") ||
-          label.includes("cài đặt")
-        );
+/** Click the first visible element matching an exact selector (and text, when given). Returns its label, or null. */
+async function clickVisible(page: any, selector: string, text?: string): Promise<string | null> {
+  return page.evaluate(
+    (sel: string, src: string | null) => {
+      const re = src ? new RegExp(src, "i") : null;
+      const el = (Array.from(document.querySelectorAll(sel)) as HTMLElement[]).find((x) => {
+        const r = x.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && (!re || re.test((x.innerText || "").replace(/\s+/g, " ").trim()));
       });
-      if (settingsBtn) settingsBtn.click();
-    });
-    await sleep(600);
+      if (!el) return null;
+      for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) {
+        el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "mouse", button: 0, isPrimary: true }));
+      }
+      el.click();
+      return el.getAttribute("aria-label") || (el.innerText || "").replace(/\s+/g, " ").trim() || "ok";
+    },
+    selector,
+    text ?? null,
+  );
+}
 
-    await clickMatchingOption(modelTarget);
-    await sleep(400);
-    await clickMatchingOption(ratioTarget);
-    await sleep(400);
-    await page.keyboard.press("Escape").catch(() => {});
-  } catch (e: any) {
-    console.warn(`⚠️  [GoogleFlow] Could not configure model/ratio automatically: ${e?.message}`);
+async function waitUntil<T>(check: () => Promise<T>, timeoutMs: number, stepMs = 400): Promise<T | null> {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    const v = await check().catch(() => null as T);
+    if (v) return v;
+    if (Date.now() >= end) return null;
+    await sleep(stepMs);
   }
 }
 
-/** Upload reference images to Google Flow (Ingredients / Frames input). */
-async function uploadFlowReferenceImages(
-  page: any,
-  files: string[],
-): Promise<number> {
-  const validFiles = files.filter((f) => f && fs.existsSync(f));
-  if (validFiles.length === 0) return 0;
+const composerState = (page: any): Promise<{ label: string; settings: string; images: number; canSend: boolean; text: string }> =>
+  page.evaluate((boxSel: string) => {
+    const box = (Array.from(document.querySelectorAll(boxSel)) as HTMLElement[]).find((x) => x.getBoundingClientRect().width > 80);
+    const root = box?.closest(".prompt-box-body") || box?.parentElement?.parentElement?.parentElement || null;
+    const send = document.querySelector('button[aria-label="Start generation"]') as HTMLButtonElement | null;
+    return {
+      label: box?.getAttribute("data-placeholder") || box?.getAttribute("aria-label") || "",
+      settings: ((document.querySelector('button[aria-label="Settings trigger"]') as HTMLElement | null)?.innerText || "").replace(/\s+/g, " ").trim(),
+      images: root ? Array.from(root.querySelectorAll("img, video, [style*='background-image']")).filter((x) => x.getBoundingClientRect().width > 12).length : 0,
+      canSend: Boolean(send && !send.disabled && send.getAttribute("aria-disabled") !== "true"),
+      text: (box?.innerText || "").trim(),
+    };
+  }, PROMPT_BOX);
 
-  let uploaded = 0;
-  // Flow supports uploading images via hidden <input type="file"> (often triggered by an Add / + / Ingredients button)
-  const triggerAddButton = async () => {
-    await page.evaluate(() => {
-      const btns = Array.from(document.querySelectorAll("button")) as HTMLElement[];
-      const addBtn = btns.find((b) => {
-        const txt = (
-          (b.getAttribute("aria-label") || "") +
-          " " +
-          (b.innerText || "")
-        ).toLowerCase();
-        return (
-          txt.includes("ingredient") ||
-          txt.includes("add image") ||
-          txt.includes("upload") ||
-          txt.includes("add frame") ||
-          txt.includes("thêm ảnh") ||
-          txt === "+" ||
-          txt === "add"
-        );
-      });
-      if (addBtn) addBtn.click();
-    });
-  };
-
-  // Limit to 3 reference images on Flow for best character consistency without clutter
-  const toUpload = validFiles.slice(0, 3);
-  for (const filePath of toUpload) {
+/** Bring the page to a project with a prompt box: an open project tab, this tool's own project, or a new one. */
+async function openFlowProject(page: any): Promise<void> {
+  const ready = () => page.evaluate(() => /\/project\//.test(location.pathname) && Boolean(document.querySelector('button[aria-label^="Add ingredients"]')));
+  if (!(await ready().catch(() => false))) {
+    let saved = "";
     try {
-      let fileInput = await page.$('input[type="file"]');
-      if (!fileInput) {
-        await triggerAddButton();
-        await sleep(800);
-        fileInput = await page.$('input[type="file"]');
+      saved = JSON.parse(fs.readFileSync(FLOW_PROJECT_FILE, "utf8")).url || "";
+    } catch {}
+    if (saved) {
+      await page.goto(saved, { waitUntil: "domcontentloaded", timeout: 45_000 });
+      await waitUntil(ready, 15_000);
+    }
+    if (!(await ready().catch(() => false))) {
+      await page.goto(FLOW_HOME, { waitUntil: "domcontentloaded", timeout: 45_000 });
+      if ((page.url() || "").includes("accounts.google.com")) {
+        throw new Error("Google Flow yêu cầu đăng nhập tài khoản Google trên Chrome trước khi tạo video.");
       }
-      if (!fileInput) {
-        console.warn(`⚠️  [GoogleFlow] Không tìm thấy ô upload ảnh cho ${path.basename(filePath)}`);
-        break;
+      await waitUntil(() => clickVisible(page, "button", "Projects$"), 15_000);
+      await waitUntil(() => clickVisible(page, "button", "New project$"), 8_000);
+      if (!(await waitUntil(ready, 20_000))) {
+        throw new Error("Không mở được Project trên Google Flow. Hãy mở sẵn một Project ở flow.google.com trên Chrome rồi thử lại.");
       }
-      await fileInput.uploadFile(filePath);
-      uploaded++;
-      console.log(`📎 [GoogleFlow] Đã upload ảnh tham chiếu #${uploaded}: ${path.basename(filePath)}`);
-      await sleep(1500);
-    } catch (e: any) {
-      console.warn(`⚠️  [GoogleFlow] Upload lỗi (${path.basename(filePath)}): ${e?.message}`);
+      try {
+        fs.writeFileSync(FLOW_PROJECT_FILE, JSON.stringify({ url: String(page.url()).split("?")[0] }));
+      } catch {}
     }
   }
-  return uploaded;
+  // "We've made some powerful updates" tour covers the prompt box
+  await clickVisible(page, ".walkthrough-dialog button", "^Skip$");
+}
+
+/** Switch the prompt box to direct video generation ("/video"), away from the agent. */
+async function enterDirectVideoMode(page: any): Promise<void> {
+  const inVideoMode = async () => /describe the video|mô tả video/i.test((await composerState(page)).label);
+  if (await inVideoMode()) {
+    // left over from an earlier run: start clean, so old pictures or text never mix in
+    await clickVisible(page, 'button[aria-label="Remove command"]');
+    await sleep(500);
+  }
+  await clickVisible(page, 'button[aria-label="Clear prompt"]');
+  await sleep(300);
+  await focusPromptBox(page);
+  await insertText(page, "/video");
+  if (!(await waitUntil(() => clickVisible(page, '[role="option"]', "/video"), 6_000)) || !(await waitUntil(inVideoMode, 6_000))) {
+    throw new Error("Không bật được chế độ tạo video trực tiếp (/video) trên Google Flow — chưa gửi, không mất credits.");
+  }
+}
+
+async function focusPromptBox(page: any): Promise<void> {
+  const ok = await page.evaluate((sel: string) => {
+    const box = (Array.from(document.querySelectorAll(sel)) as HTMLElement[]).find((x) => x.getBoundingClientRect().width > 80);
+    box?.focus();
+    return Boolean(box);
+  }, PROMPT_BOX);
+  if (!ok) throw new Error("Không tìm thấy ô nhập prompt trên Google Flow — chưa gửi, không mất credits.");
+}
+
+async function insertText(page: any, text: string): Promise<void> {
+  const cdp = await page.createCDPSession();
+  try {
+    await cdp.send("Input.insertText", { text });
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
+}
+
+/** Model, 9:16, ONE output and length. Returns the credits Flow announces for this clip, when shown. */
+async function configureFlowSettings(page: any, flowModel: FlowModelId, aspectRatio: string, seconds: number): Promise<number | null> {
+  const pane = ".cdk-overlay-pane";
+  const wantModel = flowModel === "omni-flash" ? "^Omni" : "^Veo.*Lite";
+  if (!(await clickVisible(page, 'button[aria-label="Settings trigger"]'))) throw new Error("Không mở được cài đặt video của Google Flow — chưa gửi, không mất credits.");
+  await waitUntil(() => page.$(`${pane} button[aria-label="Select model family"]`), 5_000);
+  const currentModel = await page.evaluate(() => (document.querySelector('button[aria-label="Select model family"]') as HTMLElement | null)?.innerText.trim() || "");
+  if (!new RegExp(wantModel, "i").test(currentModel)) {
+    await clickVisible(page, `${pane} button[aria-label="Select model family"]`);
+    await waitUntil(() => clickVisible(page, `${pane} [role="menuitem"]`, wantModel), 4_000);
+    await sleep(600);
+  }
+  await clickVisible(page, `${pane} [role="radio"]`, `${aspectRatio === "16:9" ? "16:9" : "9:16"}$`);
+  await clickVisible(page, `${pane} [role="radio"]`, "^x1$");
+  // The length slider only exists for models with a free length. Its value is a step number, not seconds, so
+  // set it, read the length Flow shows, and correct by the difference.
+  const shownSeconds = async () => Number((await composerState(page)).settings.match(/\b(\d+)s\b/)?.[1]) || 0;
+  for (let i = 0; i < 4 && (await shownSeconds()) !== seconds; i++) {
+    const moved = await page.evaluate((diff: number) => {
+      const slider = document.querySelector('.cdk-overlay-pane input[type="range"][aria-label="Length"]') as HTMLInputElement | null;
+      if (!slider) return false;
+      const next = Math.min(Number(slider.max), Math.max(Number(slider.min), Number(slider.value) + diff));
+      if (next === Number(slider.value)) return false;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider, String(next));
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      slider.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    }, seconds - (await shownSeconds()));
+    if (!moved) break;
+    await sleep(400);
+  }
+  await sleep(300);
+  const cost: number | null = await page.evaluate(() => {
+    const m = Array.from(document.querySelectorAll(".cdk-overlay-pane")).map((p) => (p as HTMLElement).innerText).join(" ").match(/will use\s+([\d,]+)\s+credits?/i);
+    return m ? Number(m[1].replace(/,/g, "")) : null;
+  });
+  await page.keyboard.press("Escape").catch(() => {});
+  await sleep(400);
+  const { settings } = await composerState(page);
+  const ratioOk = settings.includes(aspectRatio === "16:9" ? "crop_16_9" : "crop_9_16");
+  if (!ratioOk || !/\bx1\b/.test(settings) || !new RegExp(wantModel.slice(1), "i").test(settings)) {
+    throw new Error(`Cài đặt Google Flow chưa đúng (đang là "${settings}") — chưa gửi, không mất credits.`);
+  }
+  console.log(`⚙️  [GoogleFlow] ${settings}${cost !== null ? ` — ${cost} credits` : ""}`);
+  return cost;
+}
+
+/** Attach the pictures in order (max 3) and make sure all of them are in the prompt box. */
+async function uploadFlowReferenceImages(page: any, files: string[]): Promise<void> {
+  const wanted = files.filter((f) => f && fs.existsSync(f)).slice(0, 3);
+  if (wanted.length === 0) return;
+  const attached = async () => (await composerState(page)).images;
+  const before = await attached();
+  for (const [i, file] of wanted.entries()) {
+    const need = before + i + 1;
+    if (!(await clickVisible(page, 'button[aria-label^="Add ingredients"]'))) throw new Error("Không thấy nút thêm ảnh trên Google Flow — chưa gửi, không mất credits.");
+    await waitUntil(() => page.$(".cdk-overlay-pane"), 4_000);
+    await sleep(600);
+    const [chooser] = await Promise.all([
+      page.waitForFileChooser({ timeout: 10_000 }),
+      waitUntil(() => clickVisible(page, ".cdk-overlay-pane button", "Upload media$"), 6_000),
+    ]);
+    await chooser.accept([toHostPath(file)]);
+    const done = await waitUntil(async () => {
+      const notice = await page.evaluate(() => Array.from(document.querySelectorAll(".cdk-overlay-pane")).some((p) => /Rights to use this image/i.test((p as HTMLElement).innerText)));
+      if (notice) return "rights";
+      return (await attached()) >= need ? "ok" : null;
+    }, 25_000, 800);
+    if (done === "rights") {
+      // This is a promise made by the account owner: never accept it for them
+      throw new Error('Google Flow đang hỏi quyền dùng ảnh ("Rights to use this image"). Fen mở Flow trên Chrome, thêm thử 1 ảnh, đọc rồi tự bấm "I agree", sau đó render lại. Chưa gửi, không mất credits.');
+    }
+    if (done !== "ok") {
+      throw new Error(`Upload ảnh tham chiếu lên Google Flow thiếu: ${(await attached()) - before}/${wanted.length} ảnh — chưa gửi, không mất credits.`);
+    }
+    console.log(`📎 [GoogleFlow] Đã đính kèm ảnh #${i + 1}: ${path.basename(file)}`);
+    await page.keyboard.press("Escape").catch(() => {});
+    await sleep(400);
+  }
+}
+
+/** Everything up to (not including) "Start generation". Throws when any step cannot be confirmed; spends nothing. */
+export async function prepareFlowVideo(
+  page: any,
+  o: { prompt: string; files: string[]; flowModel: FlowModelId; aspectRatio: string; seconds: number },
+): Promise<number | null> {
+  await enterDirectVideoMode(page);
+  const cost = await configureFlowSettings(page, o.flowModel, o.aspectRatio, o.seconds);
+  await uploadFlowReferenceImages(page, o.files);
+  // One line only: Enter in this editor would send a half-written prompt
+  const prompt = o.prompt.replace(/\s*\n+\s*/g, " ").trim();
+  await focusPromptBox(page);
+  await insertText(page, prompt);
+  const ready = await waitUntil(async () => {
+    const s = await composerState(page);
+    return s.canSend && s.text.length >= prompt.length * 0.9;
+  }, 10_000);
+  if (!ready) throw new Error("Prompt chưa vào hết ô nhập của Google Flow hoặc nút tạo bị khóa — chưa gửi, không mất credits.");
+  return cost;
 }
 
 /** Download video bytes using browser cookies or in-page fetch (handles blob: and signed Google URLs). */
@@ -277,7 +369,9 @@ export async function runGoogleFlowAutomation(
   const flowModel: FlowModelId = opts.flowModel || "veo-3.1-lite";
   const aspectRatio = opts.aspectRatio || "9:16";
   const durationSeconds = opts.durationSeconds || (flowModel === "omni-flash" ? 10 : 8);
-  const estimatedCost = estimateFlowModelCost(flowModel, durationSeconds);
+  let estimatedCost = estimateFlowModelCost(flowModel, durationSeconds);
+  /** marks errors that may already have cost credits: the caller must not simply send again */
+  const sentNote = "đã gửi prompt";
 
   // Hard monthly quota guard (6,000 credits/month, synced across machines via S3)
   const quotaCheck = await checkFlowQuotaAvailableSynced(estimatedCost);
@@ -304,50 +398,9 @@ export async function runGoogleFlowAutomation(
     if (!page) {
       page = await opts.browser.newPage();
       createdTab = true;
-      await page.goto(FLOW_URLS[0], { waitUntil: "domcontentloaded", timeout: 45_000 });
-      await sleep(3000);
-    } else {
-      await page.bringToFront().catch(() => {});
-      await sleep(500);
     }
-
-    // Check if redirected to Google Sign-In
-    const currentUrl = page.url() || "";
-    if (currentUrl.includes("accounts.google.com")) {
-      throw new Error(
-        "Google Flow yêu cầu đăng nhập tài khoản Google trên Chrome trước khi tạo video.",
-      );
-    }
-
-    // If on Flow landing/dashboard page, click "New project" / "Create with Flow" if no prompt box is visible yet
-    const hasPromptBox = async () => {
-      return await page.evaluate(() => {
-        const el =
-          document.querySelector("textarea") ||
-          document.querySelector('[contenteditable="true"][role="textbox"]') ||
-          document.querySelector('[contenteditable="true"]');
-        if (!el) return false;
-        const r = el.getBoundingClientRect();
-        return r.width > 80 && r.height > 20;
-      });
-    };
-
-    if (!(await hasPromptBox())) {
-      await page.evaluate(() => {
-        const btns = Array.from(document.querySelectorAll("button, a")) as HTMLElement[];
-        const newProj = btns.find((b) => {
-          const t = ((b.innerText || b.textContent || "") + " " + (b.getAttribute("aria-label") || "")).toLowerCase();
-          return (
-            t.includes("new project") ||
-            t.includes("create with flow") ||
-            t.includes("dự án mới") ||
-            t.includes("bắt đầu")
-          );
-        });
-        if (newProj) newProj.click();
-      });
-      await sleep(3500);
-    }
+    await page.bringToFront().catch(() => {});
+    await openFlowProject(page);
 
     // Read balance before render (if visible)
     const balanceBefore = await readFlowCreditBalanceFromPage(page);
@@ -365,11 +418,14 @@ export async function runGoogleFlowAutomation(
       }),
     );
 
-    // Network interceptor for newly generated MP4
+    // Network interceptor for newly generated MP4 (only after the prompt is sent: Flow's own banners load clips too)
+    let submitted = false;
     const interceptedVideoUrls: string[] = [];
     responseListener = (resp: any) => {
       try {
+        if (!submitted) return;
         const url = resp.url() || "";
+        if (/gstatic\.com|\/static\//i.test(url)) return;
         const ct = String(resp.headers()?.["content-type"] || "").toLowerCase();
         const isVideo =
           ct.includes("video/mp4") ||
@@ -384,118 +440,19 @@ export async function runGoogleFlowAutomation(
     };
     page.on("response", responseListener);
 
-    // Configure model & aspect ratio
-    await configureFlowSettings(page, flowModel, aspectRatio);
-
-    // Upload reference images (if any) + optional voice reference audio for Omni Flash
-    const filesToUpload = Array.isArray(opts.uploadFilePath)
-      ? opts.uploadFilePath
-      : opts.uploadFilePath
-        ? [opts.uploadFilePath]
-        : [];
-    if (filesToUpload.length > 0) {
-      await uploadFlowReferenceImages(page, filesToUpload);
-    }
-    if (flowModel === "omni-flash" && opts.voiceRefPath && fs.existsSync(opts.voiceRefPath)) {
-      try {
-        const audioInput = await page.$('input[type="file"][accept*="audio"], input[type="file"]');
-        if (audioInput) {
-          await audioInput.uploadFile(opts.voiceRefPath);
-          console.log(`🎙️  [GoogleFlow] Đã đính kèm giọng mẫu cho Omni Flash: ${path.basename(opts.voiceRefPath)}`);
-          await sleep(1200);
-        }
-      } catch (audioErr: any) {
-        console.warn(`⚠️  [GoogleFlow] Không thể upload giọng mẫu: ${audioErr?.message}`);
-      }
-    }
-
-    // Locate prompt input
-    const inputSelector = await page.evaluate(() => {
-      const candidates = [
-        "textarea",
-        '[contenteditable="true"][role="textbox"]',
-        '[contenteditable="true"]',
-      ];
-      for (const sel of candidates) {
-        const els = Array.from(document.querySelectorAll(sel)) as HTMLElement[];
-        for (const el of els) {
-          const r = el.getBoundingClientRect();
-          if (r.width > 80 && r.height > 20) {
-            el.focus();
-            return sel;
-          }
-        }
-      }
-      return null;
+    const announcedCost = await prepareFlowVideo(page, {
+      prompt: opts.prompt,
+      files: ([] as (string | null)[]).concat(opts.uploadFilePath).filter((f): f is string => Boolean(f)),
+      flowModel,
+      aspectRatio,
+      seconds: durationSeconds,
     });
-
-    if (!inputSelector) {
-      throw new Error(
-        "Không tìm thấy ô nhập prompt trên Google Flow. Hãy mở sẵn một Project trong https://labs.google/flow trên Chrome rồi thử lại.",
-      );
+    if (announcedCost !== null && announcedCost > 0) estimatedCost = announcedCost;
+    if (flowModel === "omni-flash" && opts.voiceRefPath) {
+      console.warn("⚠️  [GoogleFlow] Giao diện Flow mới chọn giọng ở mục Voices — chưa tự gắn file giọng mẫu được, render bằng giọng mặc định.");
     }
-
-    // Clear and fill prompt cleanly
-    await page.keyboard.down("Meta").catch(() => {});
-    await page.keyboard.press("KeyA").catch(() => {});
-    await page.keyboard.up("Meta").catch(() => {});
-    await page.keyboard.down("Control").catch(() => {});
-    await page.keyboard.press("KeyA").catch(() => {});
-    await page.keyboard.up("Control").catch(() => {});
-    await page.keyboard.press("Backspace").catch(() => {});
-    await sleep(200);
-
-    await page.evaluate((text: string) => {
-      const el = document.activeElement as HTMLElement | null;
-      if (!el) return;
-      if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
-        const ta = el as HTMLTextAreaElement;
-        const setter = Object.getOwnPropertyDescriptor(
-          window.HTMLTextAreaElement.prototype,
-          "value",
-        )?.set;
-        if (setter) setter.call(ta, text);
-        else ta.value = text;
-        ta.dispatchEvent(new Event("input", { bubbles: true }));
-        ta.dispatchEvent(new Event("change", { bubbles: true }));
-      } else {
-        document.execCommand("insertText", false, text);
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-    }, opts.prompt);
-    await sleep(600);
-
-    // Click Generate / Submit button (or press Enter)
-    const clickedSubmit = await page.evaluate(() => {
-      const btns = Array.from(document.querySelectorAll("button")) as HTMLElement[];
-      const submit = btns.find((b) => {
-        if ((b as HTMLButtonElement).disabled) return false;
-        const txt = (
-          (b.getAttribute("aria-label") || "") +
-          " " +
-          (b.innerText || b.textContent || "")
-        )
-          .trim()
-          .toLowerCase();
-        return (
-          txt.includes("generate") ||
-          txt.includes("create") ||
-          txt.includes("submit") ||
-          txt.includes("send") ||
-          txt.includes("arrow_forward") ||
-          txt.includes("tạo")
-        );
-      });
-      if (submit) {
-        submit.click();
-        return true;
-      }
-      return false;
-    });
-
-    if (!clickedSubmit) {
-      await page.keyboard.press("Enter");
-    }
+    submitted = true;
+    if (!(await clickVisible(page, 'button[aria-label="Start generation"]'))) throw new Error("Không bấm được nút tạo trên Google Flow — chưa gửi, không mất credits.");
 
     console.log(
       `🎬 [GoogleFlow] Đã gửi prompt Part ${opts.sceneIndex + 1} (${flowModel}, ${aspectRatio}). Đang chờ Google Flow render...`,
@@ -517,7 +474,7 @@ export async function runGoogleFlowAutomation(
         const vids = Array.from(document.querySelectorAll("video, video source")) as any[];
         for (let i = vids.length - 1; i >= 0; i--) {
           const src = vids[i].src || vids[i].currentSrc || "";
-          if (src && !oldSet.has(src)) {
+          if (src && !oldSet.has(src) && !/gstatic\.com|\/static\//i.test(src)) {
             return src;
           }
         }
@@ -546,14 +503,14 @@ export async function runGoogleFlowAutomation(
         return null;
       });
       if (pageError) {
-        throw new Error(`Google Flow báo lỗi: ${pageError.slice(0, 220)}`);
+        throw new Error(`Google Flow báo lỗi (${sentNote}): ${pageError.slice(0, 220)}`);
       }
 
       await sleep(3000);
     }
 
     if (!finalVideoUrl) {
-      throw new Error("Quá thời gian chờ Google Flow render video (6 phút).");
+      throw new Error(`Quá thời gian chờ Google Flow render video (6 phút, ${sentNote}).`);
     }
 
     // Download the rendered video to outputDir with the project's standard filename format
@@ -566,7 +523,7 @@ export async function runGoogleFlowAutomation(
 
     const downloaded = await downloadFlowVideo(page, finalVideoUrl, targetPath);
     if (!downloaded || !fs.existsSync(targetPath)) {
-      throw new Error("Google Flow đã render xong nhưng không tải được file MP4 về máy.");
+      throw new Error(`Google Flow đã render xong nhưng không tải được file MP4 về máy (${sentNote}).`);
     }
 
     // Read post-render balance for display only; record fixed per-model cost so other family members

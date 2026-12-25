@@ -103,7 +103,12 @@ import {
   disconnectYoutube,
   uploadVideoToYouTube,
   updateVideoThumbnail,
+  listYoutubePlaylists,
+  createYoutubePlaylist,
+  normalizePlaylistTitleByFormat,
 } from "./youtubeService.js";
+import { adoptNewRender, pinVersion, requestedPartFile } from "./partVersions.js";
+import { sceneSeconds } from "./sceneTiming.js";
 import {
   getFacebookStatus,
   saveFacebookConfig,
@@ -1483,6 +1488,26 @@ app.get("/api/youtube/status", async (_req: any, res: any) => {
   try {
     const status = await getYoutubeStatus();
     res.json({ success: true, ...status });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get("/api/youtube/playlists", async (_req: any, res: any) => {
+  try {
+    res.json({ success: true, playlists: await listYoutubePlaylists() });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/youtube/playlists", async (req: any, res: any) => {
+  try {
+    const { title, description = "", privacy_status = "public", video_format = "short" } = req.body || {};
+    const name = normalizePlaylistTitleByFormat(String(title || ""), video_format === "long" ? "long" : "short");
+    if (!name) return res.status(400).json({ success: false, error: "Tên Playlist không được để trống!" });
+    const privacy = ["public", "unlisted", "private"].includes(privacy_status) ? privacy_status : "private";
+    res.json({ success: true, playlist: await createYoutubePlaylist(name, String(description), privacy) });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -4775,10 +4800,48 @@ app.post("/api/prompts/suggest-scenes", async (req: any, res: any) => {
   }
 });
 
+// ── REST: Suggest a world style for the story ──────────────────────────────
+app.post("/api/prompts/suggest-world-style", async (req: any, res: any) => {
+  try {
+    const story = String(req.body?.description || "").trim();
+    if (!story) return res.status(400).json({ success: false, error: "Nội dung cốt truyện không được để trống" });
+    const { suggestWorldStyle } = await import("./sceneAnalyzer.js");
+    res.json({ success: true, ...(await suggestWorldStyle(story, String(req.body?.product_name || ""))) });
+  } catch (err: any) {
+    console.error(`❌ [API /prompts/suggest-world-style] Error: ${err.message}`);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ── REST: Check (and repair) every scene prompt before rendering ───────────
+app.post("/api/prompts/preflight-check", async (req: any, res: any) => {
+  const { prompts_obj, scene_count, product_name, product_description, world_style, visual_style } = req.body || {};
+  const count = Number(scene_count) || 0;
+  if (!prompts_obj || typeof prompts_obj !== "object" || count < 1) {
+    return res.status(400).json({ success: false, error: "Thiếu kịch bản hoặc số cảnh" });
+  }
+  // One AI call per scene: far longer than a normal request
+  const keepAlive = startJsonKeepAlive(res);
+  try {
+    const { validateAndRepairScenePrompts } = await import("./promptValidator.js");
+    keepAlive.send(
+      await validateAndRepairScenePrompts(prompts_obj, count, {
+        productName: product_name,
+        storyContext: product_description,
+        worldStyle: world_style,
+        visualStyle: visual_style,
+      }),
+    );
+  } catch (err: any) {
+    console.error(`❌ [API /prompts/preflight-check] Error: ${err.message}`);
+    keepAlive.send({ success: false, error: err.message });
+  }
+});
+
 // ── REST: Revise Specific Scene Prompts via AI ─────────────────────────────
 app.post("/api/prompts/revise-scene", async (req: any, res: any) => {
-  if (req.setTimeout) req.setTimeout(180000);
-  if (res.setTimeout) res.setTimeout(180000);
+  if (req.setTimeout) req.setTimeout(900000);
+  if (res.setTimeout) res.setTimeout(900000);
   try {
     const {
       product_name = "Sản phẩm",
@@ -4788,6 +4851,9 @@ app.post("/api/prompts/revise-scene", async (req: any, res: any) => {
       feedback = "",
       image_url,
       feedback_image_url,
+      visual_style,
+      product_description,
+      shared_setting,
     } = req.body || {};
 
     if (!feedback || !String(feedback).trim()) {
@@ -4806,6 +4872,10 @@ app.post("/api/prompts/revise-scene", async (req: any, res: any) => {
       feedback,
       image_url,
       feedback_image_url,
+      undefined,
+      visual_style,
+      product_description,
+      { sharedSetting: !!shared_setting },
     );
 
     res.json({
@@ -4823,8 +4893,8 @@ app.post("/api/prompts/revise-scene", async (req: any, res: any) => {
 
 // ── REST: Real-time SSE Stream 2-AI Sửa Kịch Bản theo Part ────────────────────
 app.post("/api/prompts/revise-scene-stream", async (req: any, res: any) => {
-  if (req.setTimeout) req.setTimeout(300000);
-  if (res.setTimeout) res.setTimeout(300000);
+  if (req.setTimeout) req.setTimeout(900000);
+  if (res.setTimeout) res.setTimeout(900000);
   try {
     req.socket?.setTimeout(0);
     res.socket?.setTimeout(0);
@@ -4859,6 +4929,9 @@ app.post("/api/prompts/revise-scene-stream", async (req: any, res: any) => {
       feedback = "",
       image_url,
       feedback_image_url,
+      visual_style,
+      product_description,
+      shared_setting,
     } = req.body || {};
 
     if (!feedback || !String(feedback).trim()) {
@@ -4882,6 +4955,9 @@ app.post("/api/prompts/revise-scene-stream", async (req: any, res: any) => {
       (evt) => {
         sendEvent(evt);
       },
+      visual_style,
+      product_description,
+      { sharedSetting: !!shared_setting },
     );
 
     sendEvent({ type: "complete", stage: "done", result });
@@ -5100,6 +5176,7 @@ app.post("/api/pipeline/generate-scene-images", async (req: any, res: any) => {
     let targetProductName = product_name;
     let promptList: string[] = [];
     let dialogueList: string[] = [];
+    let characterBible: unknown = req.body?.character_bible;
 
     if (product_id) {
       const products = await loadProducts();
@@ -5110,6 +5187,7 @@ app.post("/api/pipeline/generate-scene-images", async (req: any, res: any) => {
           targetImageUrl ||
           product.image_url ||
           (product.images && product.images[0]);
+        characterBible = characterBible || (product.promptsObj as any)?.character_bible;
         if (!prompts && product.promptsObj) {
           const parsed = parseTextPromptToObj(product.promptsObj);
           if (parsed && typeof parsed === "object") {
@@ -5140,6 +5218,7 @@ app.post("/api/pipeline/generate-scene-images", async (req: any, res: any) => {
     if (prompts_obj) {
       const parsed = parseTextPromptToObj(prompts_obj);
       if (parsed && typeof parsed === "object") {
+        characterBible = (parsed as any).character_bible || characterBible;
         const indices = Object.keys(parsed)
           .map((k) => k.match(/^prompt(\d+)$/i))
           .filter(Boolean)
@@ -5254,6 +5333,8 @@ app.post("/api/pipeline/generate-scene-images", async (req: any, res: any) => {
       productSlug,
       scenesDir,
       dialogueList,
+      req.body?.visual_style || "real",
+      characterBible,
     );
 
     // Build accessible relative URLs for browser preview
@@ -5311,9 +5392,10 @@ function startJsonKeepAlive(res: any, intervalMs: number = 15_000) {
 app.post(
   "/api/pipeline/generate-single-scene-image",
   async (req: any, res: any) => {
-    // 2 attempts × (≤45s send + ≤165s render) + uploads → allow 8 minutes
-    if (req.setTimeout) req.setTimeout(480000);
-    if (res.setTimeout) res.setTimeout(480000);
+    // 2 attempts × (≤45s send + ≤165s render) + uploads → allow 8 minutes; with the AI check up to 3 drawings
+    const imageTimeoutMs = req.body?.auto_fix ? 40 * 60 * 1000 : 480000;
+    if (req.setTimeout) req.setTimeout(imageTimeoutMs);
+    if (res.setTimeout) res.setTimeout(imageTimeoutMs);
     let keepAlive: ReturnType<typeof startJsonKeepAlive> | null = null;
     try {
       const {
@@ -5332,8 +5414,7 @@ app.post(
         redraw_instructions,
         render_mode = "browser",
         visual_style = "real",
-        all_prompts,
-        all_dialogues,
+        auto_fix = false,
       } = req.body;
 
       if (!prompt) {
@@ -5424,6 +5505,7 @@ app.post(
       const effectiveOriginalImages: string | string[] =
         rawOrigList.length > 1 ? rawOrigList : rawOrigList[0] || "";
 
+      const story = await loadStoryScript(req.body, scene_index, prompt, dialogue);
       const result = await generateSingleSceneImageStandalone(
         prompt,
         effectiveOriginalImages,
@@ -5436,9 +5518,10 @@ app.post(
         targetRefLabel,
         redraw_instructions,
         visual_style,
-        Array.isArray(all_prompts) ? all_prompts : undefined,
-        Array.isArray(all_dialogues) ? all_dialogues : undefined,
+        story.prompts,
+        story.dialogues,
         () => clientDisconnected,
+        { characterBible: story.bible, autoFix: Boolean(auto_fix) },
       );
 
       const filename = result.imagePath
@@ -5454,6 +5537,8 @@ app.post(
         scene_image_url: webUrl,
         repaired_prompt: result.repairedPrompt || null,
         repair_note: result.repairNote || null,
+        ref_report: result.refReport || null,
+        review: result.review || null,
         error: result.error,
         duration_ms: result.durationMs,
       };
@@ -5470,61 +5555,39 @@ app.post(
 );
 
 /**
- * Character anchors for a part's Veo render: for every character of the story's character_bible named in
- * this part's prompt/dialogue, the nearest earlier part whose rendered video shows them — preferring a part
- * where they speak (their face is on screen). The renderer uploads a mid-clip frame of that part so a
- * recurring character keeps the same look instead of turning into someone else.
+ * The whole script around one scene: what the UI sent (it may hold unsaved text), else the saved story.
+ * Needed to know who appears where (characterRefMap.ts); the scene being made always uses its own prompt.
  */
-async function findCharacterAnchors(
-  productName: string,
-  partNum: number,
+async function loadStoryScript(
+  body: any,
+  sceneIndex: number,
   prompt: string,
-  dialogue: string,
-  jobDir: string,
-): Promise<{ name: string; part: number }[]> {
+  dialogue?: string,
+): Promise<{ prompts: string[]; dialogues: string[]; bible: unknown }> {
+  let saved: any = {};
   try {
     const products = await loadProducts();
-    const prod: any = products.find(
-      (p: any) => p.name && p.name.trim().toLowerCase() === String(productName).trim().toLowerCase(),
-    );
-    const po = prod?.promptsObj || {};
-    const bible = String(po.character_bible || "");
-    const names = Array.from(
-      new Set(
-        bible
-          .split(/\r?\n/)
-          .map((l) => (l.match(/^\s*([^:\n]{2,40}):/) || [])[1]?.trim())
-          .filter((n): n is string => !!n && !/^look for/i.test(n)),
-      ),
-    );
-    // Match characters against the visual scene description only (before DUB_TIMELINE),
-    // so characters merely mentioned in spoken dialogue (e.g. "Quan huyện nhà tôi...") don't pull unrelated anchor frames.
-    const here = String(prompt || "").split(/DUB_TIMELINE\s*:/i)[0].toLowerCase();
-    const files = existsSync(jobDir) ? readdirSync(jobDir) : [];
-    const hasVideo = (p: number) =>
-      files.some((f) => f.endsWith(".mp4") && f.includes(`_part${p}_`) && !/_merged|_voiced|_longtieng|\.orig|\.bak/.test(f));
-    const anchors: { name: string; part: number }[] = [];
-    for (const name of names) {
-      const key = name.toLowerCase();
-      if (!here.includes(key)) continue;
-      let speaking = 0;
-      let seen = 0;
-      for (let p = partNum - 1; p >= 1; p--) {
-        if (!hasVideo(p)) continue;
-        const d = String(po[`dialogue${p}`] || "").toLowerCase();
-        const pr = String(po[`prompt${p}`] || "").toLowerCase();
-        if (!speaking && d.trim().startsWith(key)) speaking = p;
-        if (!seen && pr.includes(key)) seen = p;
-        if (speaking) break;
-      }
-      const part = speaking || seen;
-      if (part) anchors.push({ name, part });
-    }
-    return anchors;
+    const name = String(body?.product_name || "").trim().toLowerCase();
+    const prod: any =
+      products.find((p: any) => body?.product_id && p.id === body.product_id) ||
+      products.find((p: any) => name && p.name && p.name.trim().toLowerCase() === name);
+    const po = prod?.promptsObj;
+    saved = (typeof po === "string" ? parseTextPromptToObj(po) : po) || {};
   } catch (e: any) {
-    console.warn(`⚠️ [CharacterAnchors] ${e.message}`);
-    return [];
+    console.warn(`⚠️ [CastMap] Không đọc được kịch bản đã lưu: ${e.message}`);
   }
+  const sent = Array.isArray(body?.all_prompts) ? body.all_prompts : null;
+  const sentDialogues = Array.isArray(body?.all_dialogues) ? body.all_dialogues : null;
+  const count = Math.max(
+    sceneIndex + 1,
+    sent?.length || 0,
+    ...Object.keys(saved).map((k) => Number(k.match(/^prompt(\d+)$/i)?.[1]) || 0),
+  );
+  const prompts = Array.from({ length: count }, (_, i) => String((sent ? sent[i] : saved[`prompt${i + 1}`]) || ""));
+  const dialogues = Array.from({ length: count }, (_, i) => String((sentDialogues ? sentDialogues[i] : saved[`dialogue${i + 1}`]) || ""));
+  prompts[sceneIndex] = String(prompt || "");
+  if (dialogue !== undefined) dialogues[sceneIndex] = String(dialogue || "");
+  return { prompts, dialogues, bible: body?.character_bible || saved.character_bible };
 }
 
 // ── REST: Kiểm tra hạn mức Google Flow credits theo tháng (đồng bộ S3 giữa 2 máy, auto-reset đầu tháng) ─
@@ -5635,7 +5698,7 @@ app.post(
         render_mode = "browser",
         flow_model = "veo-3.1-lite",
         aspect_ratio = "9:16",
-        duration_seconds = 10,
+        duration_seconds: requestedSeconds,
         auto_review = false,
         images,
         include_prev_frame,
@@ -5657,6 +5720,8 @@ app.post(
       }
 
       const isGoogleFlow = render_mode === "google_flow";
+      // Flow lets us choose the length: only pay for the seconds this step needs
+      const duration_seconds = Number(requestedSeconds) || sceneSeconds(prompt);
       if (isGoogleFlow) {
         const estCost = estimateFlowModelCost(flow_model, Number(duration_seconds) || 8);
         const quota = await checkFlowQuotaAvailableSynced(estCost);
@@ -5694,15 +5759,11 @@ app.post(
         `\n🌐 [API /generate-single-scene-video] Render Video Part ${scene_index + 1} bằng ${isGoogleFlow ? `Google Flow (${flow_model})` : "Trình duyệt Chrome (Gemini Web)"}...`,
       );
       const { generateSingleVeoSegment } = await import("./veoAutomation.js");
-      // Everything the UI picked ("Frame step trước", "Hình gốc tham chiếu", original images) + automatic
-      // character anchors from earlier parts, so recurring characters and props stay consistent.
-      const anchors =
-        character_anchors === false
-          ? []
-          : await findCharacterAnchors(product_name, scene_index + 1, String(prompt || ""), String(dialogue || ""), outputDir);
-      if (anchors.length) {
-        console.log(`🧷 [CharacterAnchors] Part ${scene_index + 1}: ${anchors.map((a) => `${a.name} ← Part ${a.part}`).join(", ")}`);
-      }
+      // Everything the UI picked ("Frame step trước", "Hình gốc tham chiếu", original images) + the character ↔
+      // picture mapping, so a character who was away for some scenes still gets their own picture.
+      const { resolveStoryCast } = await import("./castDetect.js");
+      const story = await loadStoryScript(req.body, scene_index, prompt, dialogue);
+      const cast = character_anchors === false ? undefined : await resolveStoryCast(story, path.join(outputDir, "scenes"));
       const veoRefImages = Array.isArray(images) ? images.filter((s: any) => typeof s === "string" && s) : undefined;
       const flowVoiceRefPath = isGoogleFlow ? findFlowVoiceRefFile(outputDir) : null;
       const veoOptions = {
@@ -5710,7 +5771,7 @@ app.post(
         prevFrameParts: Array.isArray(prev_frame_parts) ? prev_frame_parts.map(Number) : undefined,
         refImagesMode: ref_images_mode,
         visualStyle: visual_style,
-        characterAnchors: anchors,
+        cast,
         renderMode: render_mode,
         flowModel: flow_model,
         aspectRatio: aspect_ratio,
@@ -5732,6 +5793,36 @@ app.post(
         veoRefImages,
         veoOptions,
       );
+
+      // "AI tự kiểm tra": a technical error (upload cut off, wrong mode, tab lost…) is called again by itself.
+      // Never after quota, sign-in, a user stop, or once Flow may already have charged credits.
+      const isRetryableRenderError = (e: string) =>
+        !/QUOTA|hạn mức|hết lượt|giới hạn|đăng nhập|sign[- ]?in|Đã hủy|aborted|I agree|\(đã gửi prompt\)|đã gửi prompt\)|puppeteer is not installed/i.test(e);
+      let clientGone = false;
+      res.on?.("close", () => {
+        if (!res.writableEnded) clientGone = true;
+      });
+      if (auto_review && !result.success && !result.flowQuotaExceeded && !clientGone) {
+        const { isPromptAutoFixableError } = await import("./promptValidator.js");
+        const errText = String(result.error || "");
+        if (!isPromptAutoFixableError(errText) && isRetryableRenderError(errText)) {
+          console.log(`🔁 [AutoFixVideo-Part ${scene_index + 1}] Lỗi kỹ thuật ("${errText.slice(0, 120)}") → tự gọi lại 1 lần...`);
+          await new Promise((r) => setTimeout(r, 8000));
+          if (!clientGone) {
+            result = await generateSingleVeoSegment(
+              activePrompt,
+              scene_index,
+              image_url,
+              productSlug,
+              outputDir,
+              scene_image_path,
+              dialogue,
+              veoRefImages,
+              veoOptions,
+            );
+          }
+        }
+      }
 
       // Auto-fix prompt & retry once when Gemini/Veo/Flow rejects or errors due to prompt wording
       if (!result.success && !result.flowQuotaExceeded) {
@@ -5770,7 +5861,7 @@ app.post(
                 errText,
               );
               const retryVeoOptions = isRealPersonRefusal
-                ? { ...veoOptions, characterAnchors: [] }
+                ? { ...veoOptions, noAnchors: true }
                 : veoOptions;
               const retryRes = await generateSingleVeoSegment(
                 fix.rewrittenPrompt,
@@ -5818,6 +5909,8 @@ app.post(
             dialogue,
             partNum,
             workDir: outputDir,
+            cast: (cast?.byScene[scene_index] || []).map((name) => ({ name, desc: cast?.characters.find((c) => c.name === name)?.desc || "" })),
+            notInScene: (cast?.characters || []).filter((c) => !c.group && !cast?.byScene[scene_index]?.includes(c.name)).map((c) => c.name),
           });
           attempts.push({
             render: attempt + 1,
@@ -5828,7 +5921,7 @@ app.post(
             note: r.note,
           });
           console.log(`🔍 [VideoReview] Part ${partNum} lần ${attempt + 1}: ${r.skipped ? "bỏ qua" : r.passed ? "ĐẠT" : "LỖI"} (${r.reviewer})${r.issues.length ? " — " + r.issues.join("; ") : ""}`);
-          if (r.passed || r.skipped || attempt >= maxRetries) break;
+          if (r.passed || r.skipped || attempt >= maxRetries || clientGone) break;
           if (isGoogleFlow) {
             const retryQuota = await checkFlowQuotaAvailableSynced(
               estimateFlowModelCost(flow_model, Number(duration_seconds) || 8),
@@ -5886,6 +5979,7 @@ app.post(
           duration_ms: result.durationMs,
           repaired_prompt: autoRepairedPrompt,
           repair_note: autoRepairNote,
+          ref_report: result.refReport || null,
           ...(isGoogleFlow
             ? {
                 flow_quota_exceeded: !!result.flowQuotaExceeded,
@@ -5898,6 +5992,7 @@ app.post(
       }
 
       const filename = path.basename(result.localPath);
+      adoptNewRender(outputDir, scene_index + 1, filename);
       const webUrl = `/downloads/${activeJobFolder}/${filename}`;
       const voicedFilename = result.voicedPath
         ? path.basename(result.voicedPath)
@@ -5920,6 +6015,7 @@ app.post(
         flow_quota: isGoogleFlow ? (result.flowQuota || getFlowQuotaStatus()) : undefined,
         repaired_prompt: autoRepairedPrompt,
         repair_note: autoRepairNote,
+        ref_report: result.refReport || null,
         review,
       };
       if (keepAlive) keepAlive.send(okPayload);
@@ -6013,15 +6109,9 @@ app.post("/api/pipeline/trim-part-video", async (req: any, res: any) => {
     }
 
     const partNum = scene_index + 1;
-    const files = await fs.readdir(downloadsDir);
-    const partVideoFile = files.find(
-      (f) =>
-        f.endsWith(".mp4") &&
-        f.includes(`_part${partNum}_`) &&
-        !f.includes("_merged") &&
-        !f.includes(".orig") &&
-        !f.includes(".bak"),
-    );
+    // The version shown in the editor, not just any file of this part
+    const partVideoPath = requestedPartFile(downloadsDir, partNum, req.body?.video_url);
+    const partVideoFile = partVideoPath && path.basename(partVideoPath);
 
     if (!partVideoFile) {
       return res.status(404).json({
@@ -6155,15 +6245,9 @@ app.post("/api/pipeline/restore-part-video", async (req: any, res: any) => {
     );
     const partNum = scene_index + 1;
 
-    const files = await fs.readdir(downloadsDir);
-    const partVideoFile = files.find(
-      (f) =>
-        f.endsWith(".mp4") &&
-        f.includes(`_part${partNum}_`) &&
-        !f.includes("_merged") &&
-        !f.includes(".orig") &&
-        !f.includes(".bak"),
-    );
+    // The version shown in the editor, not just any file of this part
+    const partVideoPath = requestedPartFile(downloadsDir, partNum, req.body?.video_url);
+    const partVideoFile = partVideoPath && path.basename(partVideoPath);
 
     if (!partVideoFile) {
       return res.status(404).json({
@@ -6208,6 +6292,41 @@ app.post("/api/pipeline/restore-part-video", async (req: any, res: any) => {
   } catch (err: any) {
     console.error(`❌ [API /restore-part-video] Error: ${err.message}`);
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ── REST: AI sửa 1 Part: cắt / lọc bằng ffmpeg, hoặc giữ đoạn tốt và render lại đoạn lỗi ──
+app.post("/api/pipeline/ai-fix-part-video", async (req: any, res: any) => {
+  const { product_name = "scene", job_folder, scene_index = 0, video_url, instruction, current_prompt = "", current_dialogue = "", from_original, visual_style } = req.body || {};
+  const partNum = Number(scene_index) + 1;
+  const jobFolder = path.basename(String(job_folder || toProductJobSlug(product_name)));
+  const jobDir = path.resolve(__dirname, `../data/downloads/${jobFolder}`);
+  const file = requestedPartFile(jobDir, partNum, video_url);
+  if (!String(instruction || "").trim()) return res.status(400).json({ success: false, error: "Chưa nhập nội dung cần sửa" });
+  if (!file) return res.status(404).json({ success: false, error: `Không tìm thấy video Part ${partNum} trên máy này` });
+
+  if (req.setTimeout) req.setTimeout(30 * 60 * 1000);
+  if (res.setTimeout) res.setTimeout(30 * 60 * 1000);
+  const keepAlive = startJsonKeepAlive(res);
+  try {
+    const { runVideoFixerAgent } = await import("./videoFixerAgent.js");
+    const { resolveStoryCast } = await import("./castDetect.js");
+    const story = await loadStoryScript(req.body, partNum - 1, current_prompt, current_dialogue);
+    const result = await runVideoFixerAgent({
+      jobDir,
+      partNum,
+      file,
+      instruction: String(instruction).trim(),
+      prompt: current_prompt,
+      dialogue: current_dialogue,
+      fromOriginal: Boolean(from_original),
+      visualStyle: visual_style,
+      cast: await resolveStoryCast(story, path.join(jobDir, "scenes")),
+    });
+    keepAlive.send({ success: true, part_number: partNum, ...result, video_url: `/downloads/${jobFolder}/${result.filename}?t=${Date.now()}` });
+  } catch (err: any) {
+    console.error(`❌ [API /ai-fix-part-video] Error: ${err.message}`);
+    keepAlive.send({ success: false, error: err.message });
   }
 });
 
@@ -6577,9 +6696,7 @@ app.post("/api/pipeline/set-active-part-version", async (req: any, res: any) => 
       return res.status(404).json({ success: false, error: `Không tìm thấy file ${safeName}` });
     }
 
-    const activeMap = await readActiveVersionsMap(downloadsDir);
-    activeMap[String(partNum)] = safeName;
-    await writeActiveVersionsMap(downloadsDir, activeMap);
+    pinVersion(downloadsDir, partNum, safeName);
 
     res.json({
       success: true,

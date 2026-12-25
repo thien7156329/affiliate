@@ -4,7 +4,7 @@ import {Label} from "./Label";
 import {MAP_SHOTS} from "./map-shots";
 import {GLOBE_SHOTS} from "./globe-shots";
 import {GRAPHIC_SHOTS} from "./graphic-shots";
-import {BirdsClouds, CameraPush, CampDusk, DaySea, DuskSun, FigureGait, FigureRest, FishSchool, GrainVignette, NightMoon, PersonPoses, Prairie, SHOT_FRAMES, StormRain} from "./shots";
+import {BirdsClouds, CameraPush, CampDusk, DaySea, DuskSun, FigureGait, FigureRest, FishSchool, GrainVignette, NightMoon, Prairie, SHOT_FRAMES, StormRain} from "./shots";
 
 /** Each entry: the shot, the import path it demonstrates, and a one-line note. */
 export const SHOTS: {Shot: React.FC; path: string; note: string; frames?: number}[] = [
@@ -13,7 +13,6 @@ export const SHOTS: {Shot: React.FC; path: string; note: string; frames?: number
   {Shot: NightMoon, path: "shared/nature: Moon, Stars", note: 'sky="night", moon glitter'},
   {Shot: StormRain, path: "shared/nature: Rain", note: 'sky="storm" + Camera shake'},
   {Shot: BirdsClouds, path: "shared/nature: Birds, Clouds", note: 'sky="harsh", clouds count / speed'},
-  {Shot: PersonPoses, path: "shared/figures/Person", note: "poses, LOOKS, grade={GRADES.dawn}"},
   {Shot: FishSchool, path: "shared/figures/Fish", note: "horizon={700}: under the water line"},
   {Shot: CameraPush, path: "shared/motion/Camera", note: "push-in on BigMoon + silhouette()"},
   {Shot: GrainVignette, path: "shared/fx: Grain, Vignette", note: "off, then on from 1 s"},
