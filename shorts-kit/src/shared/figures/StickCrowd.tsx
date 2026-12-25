@@ -29,8 +29,8 @@ const CASTS: Record<CrowdKind, Extra[]> = {
     {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "non_la", key: "Chị hàng xóm"},
     {age: "elder", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bà cụ làng"},
     {age: "elder", gender: "m", outfit: "ao_nau_song", hat: "khan_dong", key: "Ông lão làng"},
-    {age: "adult", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Chú Ba làng"},
-    {age: "adult", gender: "f", outfit: "ao_nau_song", hat: "none", key: "Thím Năm"},
+    {age: "middle", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Chú Ba làng"},
+    {age: "middle", gender: "f", outfit: "ao_nau_song", hat: "none", key: "Thím Năm"},
   ],
   friends: [
     {age: "adult", gender: "m", outfit: "hoodie", hat: "none", key: "Bạn nam 1"},
@@ -79,9 +79,9 @@ const CASTS: Record<CrowdKind, Extra[]> = {
   market: [
     {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "non_la", key: "Chị bán rau"},
     {age: "adult", gender: "m", outfit: "ao_nau_song", hat: "none", key: "Anh gánh hàng"},
-    {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Cô hàng xóm"},
+    {age: "middle", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Cô hàng xóm"},
     {age: "elder", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bà bán trầu"},
-    {age: "adult", gender: "m", outfit: "ao_va", hat: "non_la", key: "Chú bán cá"},
+    {age: "middle", gender: "m", outfit: "ao_va", hat: "non_la", key: "Chú bán cá"},
     {age: "teen", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Cậu học trò"},
   ],
   highland: [
@@ -97,7 +97,7 @@ const CASTS: Record<CrowdKind, Extra[]> = {
     {age: "adult", gender: "m", outfit: "ao_can_bo", hat: "mu_coi", key: "Cán bộ kiểm lâm"},
     {age: "adult", gender: "f", outfit: "ao_can_bo", hat: "none", key: "Nữ cán bộ xã"},
     {age: "adult", gender: "m", outfit: "ao_can_bo", hat: "mu_coi", key: "Bộ đội biên phòng"},
-    {age: "adult", gender: "m", outfit: "ao_dai_can", hat: "none", key: "Cán bộ điều tra"},
+    {age: "middle", gender: "m", outfit: "ao_dai_can", hat: "none", key: "Cán bộ điều tra"},
     {age: "elder", gender: "m", outfit: "ao_dai_can", hat: "none", key: "Chủ tịch xã"},
   ],
 };
@@ -176,8 +176,8 @@ export const resolveCrowdExtra = (
       }
     }
   } else if (effectiveGroup === "adult") {
-    age = "adult";
-    key = gender === "f" ? `Người lớn nữ ${idx}` : `Người lớn nam ${idx}`;
+    age = idx % 2 === 0 ? "middle" : "adult";
+    key = gender === "f" ? (age === "middle" ? `Cô hàng xóm ${idx}` : `Chị hàng xóm ${idx}`) : age === "middle" ? `Chú hàng xóm ${idx}` : `Anh hàng xóm ${idx}`;
     if (hat === "khan_dong" || hat === "khan_dao") hat = isHighlandCrowd && gender === "f" ? "khan_piau" : "none";
     if (outfit === "ao_thay_mo") outfit = "ao_tho_cam";
   } else if (effectiveGroup === "elder") {

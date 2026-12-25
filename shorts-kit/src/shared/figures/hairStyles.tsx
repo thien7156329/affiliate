@@ -8,7 +8,7 @@ import React from "react";
 export type ExtraHair =
   | "pigtails" // two ponytails tied on both sides of the head (young woman / girl)
   | "bun_top" // hair pulled up into a high bun
-  | "bun_low" // hair combed back into a low bun at the nape (old-times woman)
+  | "bun_low" // hair combed back into a low bun at the nape (old-times / mature woman)
   | "ponytail"
   | "braid" // one long braid down the back
   | "long" // long hair, side-swept fringe, ends flicking outward
@@ -21,19 +21,75 @@ export type ExtraHair =
   | "mai_ngo" // bob to the jaw with straight blunt bangs (little girl)
   | "space_buns" // two small buns on top (little girl)
   | "top_tuft" // little fountain tuft tied on top with a bow (little girl)
-  | "wavy_lob" // shoulder-length, big side-swept fringe, ends flicking out at the shoulders (young mum)
+  | "wavy_lob" // shoulder-length, big side-swept fringe, ends flicking out at the shoulders (young woman)
   | "tousled" // soft messy short hair with locks over the forehead (little / young boy)
-  | "headband_tail"; // headband + ponytail at the back (little girl)
+  | "headband_tail" // headband + ponytail at the back (little girl)
+  // middle-aged women (Dì / Cô / Mợ / Thím / Mẹ / Má)
+  | "curl_bob" // voluminous classic permed chin-length bob (tóc uốn phồng ngang cằm trung niên)
+  | "chignon_clip" // neat swept-back twist held with a claw hair clip (búi kẹp càng cua trung niên)
+  | "parted_shoulder" // mature neat side-parted collarbone hair tucked cleanly behind ear
+  // middle-aged men (Chú / Bác / Bố / Ba / Cậu)
+  | "slick_part" // classic 7/3 slicked side-parted hair with exposed forehead & subtle temple silver
+  | "receding_neat" // mature high-forehead hairline with neat trimmed crown & subtle temple grey
+  | "buzz_cut" // crisp close-cropped uncle / farmer / cadre buzz cut (đầu đinh / húi cua)
+  // young adults / teens (Thanh niên nam & nữ)
+  | "wolf_bob" // airy feathered layered shoulder bob with wispy curtain bangs (nữ trẻ)
+  | "half_up" // long hair tied half-up with a cloth ribbon bow (nữ trẻ)
+  | "comma_hair" // trendy inward-curling parted comma bangs (nam thanh niên)
+  | "undercut_quiff"; // tapered sides with stylish swept-up front quiff (nam thanh niên)
 
-export const EXTRA_HAIR: ExtraHair[] = ["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "topknot", "bald", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft", "wavy_lob", "tousled", "headband_tail"];
+export const EXTRA_HAIR: ExtraHair[] = [
+  "pigtails",
+  "bun_top",
+  "bun_low",
+  "ponytail",
+  "braid",
+  "long",
+  "short_crop",
+  "topknot",
+  "bald",
+  "ba_chom",
+  "trai_dao",
+  "mai_ngo",
+  "space_buns",
+  "top_tuft",
+  "wavy_lob",
+  "tousled",
+  "headband_tail",
+  "curl_bob",
+  "chignon_clip",
+  "parted_shoulder",
+  "slick_part",
+  "receding_neat",
+  "buzz_cut",
+  "wolf_bob",
+  "half_up",
+  "comma_hair",
+  "undercut_quiff",
+];
 export const isExtraHair = (h: string): h is ExtraHair => (EXTRA_HAIR as string[]).includes(h);
 
-type Ctx = {c: string; line: string; strand: string; side: boolean; hatOn: boolean};
+type Ctx = {c: string; line: string; strand: string; side: boolean; hatOn: boolean; mature?: boolean};
 
-/** hair colour set: warm storybook tones matching `#241A16` ink — young women warm espresso, men soft ink-black, elders luminous warm silver */
-export const hairColours = (grey: boolean, female: boolean) => {
-  const c = grey ? (female ? "#EBE6DC" : "#DFDAD0") : female ? "#2E1F18" : "#1E1918";
-  return {c, line: grey ? "#4A4139" : "#241A16", strand: grey ? "#BCB3A4" : female ? "#543C30" : "#3E3633"};
+/** hair colour set: warm storybook tones matching `#241A16` ink — young women warm espresso, middle-aged richer deep chestnut/charcoal, men soft ink-black, elders luminous warm silver */
+export const hairColours = (grey: boolean, female: boolean, mature = false) => {
+  const c = grey
+    ? female
+      ? "#EBE6DC"
+      : "#DFDAD0"
+    : mature
+      ? female
+        ? "#261A15"
+        : "#211C1B"
+      : female
+        ? "#2E1F18"
+        : "#1E1918";
+  return {
+    c,
+    line: grey ? "#4A4139" : "#241A16",
+    strand: grey ? "#BCB3A4" : mature ? "#5C514B" : female ? "#543C30" : "#3E3633",
+    mature,
+  };
 };
 
 const cap = (x: Ctx, d: string) => <path d={d} fill={x.c} stroke={x.line} strokeWidth={2.6} strokeLinejoin="round" />;
@@ -288,6 +344,217 @@ export const hairFront = (style: ExtraHair, x: Ctx): [React.ReactNode, React.Rea
           <path d="M -40 -18 Q 0 -54 40 -18" fill="none" stroke="#F472B6" strokeWidth={6} strokeLinecap="round" />
         </g>,
       ];
+    case "curl_bob":
+      // Classic Vietnamese middle-aged permed chin-length bob (tóc uốn phồng ngang cằm — Dì / Cô / Mẹ!)
+      return [
+        <g key="b">
+          <path
+            d="M -45 -12 C -56 2, -57 22, -48 34 C -42 39, -35 36, -30 33 L 30 33 C 35 36, 42 39, 48 34 C 57 22, 56 2, 45 -12 Q 0 -54 -45 -12 Z"
+            fill={x.c}
+            stroke={x.line}
+            strokeWidth={2.7}
+            strokeLinejoin="round"
+          />
+          <path
+            d="M -49 10 C -54 17, -50 26, -42 29 M -46 2 C -50 8, -48 16, -42 20 M 49 10 C 54 17, 50 26, 42 29"
+            fill="none"
+            stroke={x.strand}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+          />
+        </g>,
+        <g key="t">
+          {cap(
+            x,
+            "M -44 4 C -50 -36, -26 -50, 2 -50 C 28 -50, 49 -36, 44 2 C 40 -14, 28 -25, 10 -27 C -4 -28, -16 -34, -22 -24 C -30 -18, -39 -10, -44 4 Z",
+          )}
+          <path d="M -20 -34 C -4 -40, 16 -36, 30 -24" fill="none" stroke={x.strand} strokeWidth={1.9} strokeLinecap="round" />
+          {x.mature && (
+            <path d="M -39 -8 Q -32 -16 -24 -20" fill="none" stroke="#B7AEA2" strokeWidth={1.6} strokeLinecap="round" opacity={0.78} />
+          )}
+          {sheen(x, -38)}
+        </g>,
+      ];
+    case "chignon_clip":
+      // Mature Vietnamese woman's neat swept twist held by a tortoiseshell claw hair clip (búi kẹp càng cua — Dì / Thím / Mợ!)
+      return [
+        x.side ? (
+          <g key="b">
+            {/* Soft twisted low chignon at nape */}
+            <ellipse cx={-42} cy={6} rx={12.5} ry={17} fill={x.c} stroke={x.line} strokeWidth={2.5} />
+            <path d="M -48 -2 Q -41 4 -44 15 M -42 -6 Q -36 3 -39 14" fill="none" stroke={x.strand} strokeWidth={1.7} strokeLinecap="round" />
+            {/* Iconic amber/tortoiseshell claw hair clip (kẹp càng cua) */}
+            <path
+              d="M -36 -9 C -46 -11, -51 -2, -50 9 C -49 18, -42 22, -35 18 C -32 10, -32 -1, -36 -9 Z"
+              fill="#A65529"
+              stroke={x.line}
+              strokeWidth={2.0}
+              strokeLinejoin="round"
+            />
+            <path d="M -47 0 L -38 -1 M -48 6 L -38 5 M -47 12 L -38 11" stroke="#E5B77B" strokeWidth={1.5} strokeLinecap="round" />
+          </g>
+        ) : (
+          <g key="b">
+            <path d="M -42 2 C -48 10, -46 20, -38 22 L 38 22 C 46 20, 48 10, 42 2 Z" fill={x.c} stroke={x.line} strokeWidth={2.3} />
+          </g>
+        ),
+        <g key="t">
+          {cap(
+            x,
+            "M -43 2 C -46 -38, -22 -47, 2 -47 C 26 -47, 46 -37, 43 -2 Q 35 -21, 14 -27 Q 4 -24, -6 -29 Q -28 -25, -43 2 Z",
+          )}
+          <path d="M -28 -24 Q -8 -34 18 -31 M -35 -10 Q -18 -23 2 -26" fill="none" stroke={x.strand} strokeWidth={1.7} strokeLinecap="round" />
+          {x.mature && (
+            <path d="M -37 -4 Q -29 -14 -18 -20" fill="none" stroke="#BDB4A8" strokeWidth={1.55} strokeLinecap="round" opacity={0.74} />
+          )}
+          {sheen(x, -35)}
+        </g>,
+      ];
+    case "parted_shoulder":
+      // Mature composed side-parted collarbone hair tucked neatly behind ear (Mẹ / Cô / Chị lớn trung niên)
+      return [
+        <g key="b">
+          <path
+            d="M -44 -14 C -52 8, -50 32, -44 50 Q -34 55 -24 51 L 24 51 Q 34 55 44 50 C 50 32, 52 8, 44 -14 Q 0 -56 -44 -14 Z"
+            fill={x.c}
+            stroke={x.line}
+            strokeWidth={2.7}
+            strokeLinejoin="round"
+          />
+          <path d="M -45 14 Q -46 32 -42 46 M 45 14 Q 46 32 42 46" fill="none" stroke={x.strand} strokeWidth={1.8} strokeLinecap="round" />
+        </g>,
+        <g key="t">
+          {cap(
+            x,
+            "M -43 4 C -47 -38, -24 -49, 4 -49 C 28 -49, 47 -37, 43 4 Q 37 -14, 20 -24 C 10 -29, 2 -35, -6 -28 C -18 -20, -34 -12, -43 4 Z",
+          )}
+          <path d="M -4 -38 C 12 -32, 26 -22, 36 -10" fill="none" stroke={x.strand} strokeWidth={1.85} strokeLinecap="round" />
+          {sheen(x, -37)}
+        </g>,
+      ];
+    case "slick_part":
+      // Classic Vietnamese middle-aged man's lush 7/3 combed side-part hair (Chú / Bác / Bố — ngôi 7/3 chải bồng gọn gàng, điểm bạc mai!)
+      return [
+        null,
+        <g key="t">
+          {cap(
+            x,
+            "M -43 0 C -47 -39, -24 -51, 4 -51 C 28 -51, 46 -38, 43 -4 Q 37 -20, 22 -24 C 8 -27, -4 -26, -15 -23 L -19 -33 Q -30 -24, -37 -14 L -43 0 Z",
+          )}
+          <path d="M -16 -34 C 2 -42, 22 -38, 35 -24 M -14 -27 C 4 -33, 20 -31, 33 -19" fill="none" stroke={x.strand} strokeWidth={1.8} strokeLinecap="round" />
+          {/* Tasteful silver temple wisp for middle-aged uncle/dad */}
+          <path d="M -41 -5 Q -36 -13 -30 -16 M 40 -10 Q 36 -17 32 -20" fill="none" stroke="#C4BCB0" strokeWidth={1.9} strokeLinecap="round" opacity={0.84} />
+          {sheen(x, -40)}
+        </g>,
+      ];
+    case "receding_neat":
+      // Mature 45–55 man's slightly high-forehead M-hairline with full neat crown (Chú / Bác trung niên — phân biệt rõ với cụ ông hói!)
+      return [
+        null,
+        <g key="t">
+          {cap(
+            x,
+            "M -42 0 C -45 -32, -28 -46, 0 -46 C 28 -46, 44 -32, 41 -5 Q 37 -20, 30 -23 C 27 -31, 18 -37, 8 -34 C 0 -32, -8 -34, -16 -36 C -26 -32, -33 -22, -37 -12 L -42 0 Z",
+          )}
+          <path d="M -18 -36 Q 0 -42 18 -36" fill="none" stroke={x.strand} strokeWidth={1.7} strokeLinecap="round" />
+          <path d="M -40 -6 Q -35 -14 -31 -18 M 39 -10 Q 36 -16 33 -19" fill="none" stroke="#C4BCB0" strokeWidth={2.0} strokeLinecap="round" opacity={0.85} />
+        </g>,
+      ];
+    case "buzz_cut":
+      // Crisp close-cropped rural/cadre uncle buzz cut (tóc húi cua / đầu đinh gọn — Chú / Bác nông dân, thợ, cán bộ!)
+      return [
+        null,
+        <g key="t">
+          {cap(
+            x,
+            "M -41 -6 C -43 -36, -22 -45, 0 -45 C 22 -45, 43 -36, 41 -6 Q 35 -23, 20 -28 Q 0 -32, -20 -28 Q -35 -23, -41 -6 Z",
+          )}
+          {/* Subtle cropped texture strokes */}
+          <path
+            d="M -22 -34 l 3 -3 M -8 -38 l 2 -3.5 M 8 -38 l -2 -3.5 M 22 -34 l -3 -3 M -32 -22 l 3 -2 M 32 -22 l -3 -2"
+            fill="none"
+            stroke={x.strand}
+            strokeWidth={1.6}
+            strokeLinecap="round"
+            opacity={0.75}
+          />
+        </g>,
+      ];
+    case "wolf_bob":
+      // Trendy airy layered shoulder bob with wispy curtain bangs (Thanh niên nữ / Chị / Em gái trẻ trung!)
+      return [
+        <g key="b">
+          <path
+            d="M -45 -12 C -54 6, -54 26, -58 42 C -50 46, -42 38, -36 44 C -28 40, -22 42, -16 42 L 16 42 C 22 42, 28 40, 36 44 C 42 38, 50 46, 58 42 C 54 26, 54 6, 45 -12 Q 0 -58 -45 -12 Z"
+            fill={x.c}
+            stroke={x.line}
+            strokeWidth={2.7}
+            strokeLinejoin="round"
+          />
+          <path d="M -48 14 C -52 24, -52 32, -54 38 M 48 14 C 52 24, 52 32, 54 38" fill="none" stroke={x.strand} strokeWidth={1.8} strokeLinecap="round" />
+        </g>,
+        <g key="t">
+          {cheekWisps(x)}
+          {cap(
+            x,
+            "M -44 4 C -48 -42, -24 -51, 0 -51 C 24 -51, 48 -42, 44 4 Q 38 -12, 28 -18 L 22 -10 Q 12 -22, 2 -30 C -4 -22, -12 -18, -20 -10 L -26 -19 Q -36 -14, -44 4 Z",
+          )}
+          {sheen(x, -38)}
+        </g>,
+      ];
+    case "half_up":
+      // Youthful long flowing hair tied half-up with a cloth ribbon bow (Thiếu nữ / Cháu gái / Bạn trẻ!)
+      return [
+        <g key="b">
+          {/* Flowing lower long hair */}
+          <path
+            d="M -44 -18 C -54 10, -52 38, -58 64 C -48 68, -40 62, -32 68 L 32 68 C 40 62, 48 68, 58 64 C 52 38, 54 10, 44 -18 Q 0 -60 -44 -18 Z"
+            fill={x.c}
+            stroke={x.line}
+            strokeWidth={2.8}
+            strokeLinejoin="round"
+          />
+          {/* Cascading half-up back tail + cute ribbon bow (side view) */}
+          {x.side && (
+            <g>
+              <path d="M -32 -22 C -58 -16, -64 12, -54 38 Q -47 42 -43 32 C -48 12, -44 -4, -28 -14 Z" fill={x.c} stroke={x.line} strokeWidth={2.4} strokeLinejoin="round" />
+              <path d="M -37 -20 L -48 -28 L -46 -15 Z M -37 -20 L -28 -28 L -30 -15 Z" fill="#2A9D8F" stroke={x.line} strokeWidth={1.4} strokeLinejoin="round" />
+              <circle cx={-37} cy={-20} r={3.8} fill="#4CC3B4" stroke={x.line} strokeWidth={1.4} />
+            </g>
+          )}
+        </g>,
+        <g key="t">
+          {cheekWisps(x)}
+          {cap(x, FLUFFY_BANGS)}
+          {sheen(x, -37)}
+        </g>,
+      ];
+    case "comma_hair":
+      // Trendy Vietnamese young man's parted comma bangs (Tóc mái dấu phẩy — Anh / Em trai / Sinh viên!)
+      return [
+        null,
+        <g key="t">
+          {cap(
+            x,
+            "M -43 -2 C -48 -42, -24 -53, 0 -53 C 26 -53, 48 -42, 43 -4 L 38 -15 C 32 -25, 22 -27, 14 -16 C 17 -26, 12 -34, 4 -34 C -4 -34, -12 -24, -16 -14 C -22 -24, -30 -24, -36 -14 L -43 -2 Z",
+          )}
+          <path d="M 4 -36 C 14 -34, 24 -28, 30 -18 M -4 -36 C -16 -34, -26 -26, -32 -16" fill="none" stroke={x.strand} strokeWidth={1.85} strokeLinecap="round" />
+          {sheen(x, -40)}
+        </g>,
+      ];
+    case "undercut_quiff":
+      // Energetic modern young man's tapered undercut with swept-up front quiff (Nam thanh niên năng động!)
+      return [
+        null,
+        <g key="t">
+          {cap(
+            x,
+            "M -41 -6 C -44 -34, -30 -48, -10 -52 C 6 -56, 28 -55, 38 -42 C 45 -33, 44 -20, 41 -8 Q 35 -20, 26 -24 C 14 -27, -2 -26, -18 -24 L -32 -16 L -41 -6 Z",
+          )}
+          <path d="M -10 -44 C 6 -48, 22 -46, 33 -36 M -20 -34 C -4 -38, 14 -38, 28 -30" fill="none" stroke={x.strand} strokeWidth={1.9} strokeLinecap="round" />
+          {sheen(x, -43)}
+        </g>,
+      ];
     case "bald":
       // Dignified Vietnamese elder grandpa hair: smooth balding crown with soft layered silver tufts wrapping the temples & back of head
       return [
@@ -436,6 +703,37 @@ export const hairBack = (style: ExtraHair, x: Ctx, toShoulder: number, ears: Rea
           <circle cx={0} cy={4} r={5} fill="#F472B6" stroke={x.line} strokeWidth={1.6} />
         </>
       );
+    case "curl_bob":
+      return fill("M -46 -6 C -52 -44, -26 -52, 0 -52 C 26 -52, 52 -44, 46 -6 C 54 10, 54 26, 44 35 Q 24 40 0 36 Q -24 40 -44 35 C -54 26, -54 10, -46 -6 Z");
+    case "chignon_clip":
+      return (
+        <>
+          {ears}
+          {fill(combed)}
+          <ellipse cx={0} cy={12} rx={15} ry={14} fill={x.c} stroke={x.line} strokeWidth={2.5} />
+          <rect x={-16} y={4} width={32} height={13} rx={5} fill="#A65529" stroke={x.line} strokeWidth={2.0} />
+          <path d="M -10 8 L -10 14 M 0 7 L 0 15 M 10 8 L 10 14" stroke="#E5B77B" strokeWidth={1.5} strokeLinecap="round" />
+        </>
+      );
+    case "parted_shoulder":
+      return fill(`M -45 -6 C -49 -44, -24 -52, 0 -52 C 24 -52, 49 -44, 45 -6 C 48 16, 46 ${toShoulder - 4}, 42 ${toShoulder + 8} Q 0 ${toShoulder + 12} -42 ${toShoulder + 8} C -46 ${toShoulder - 4}, -48 16, -45 -6 Z`);
+    case "slick_part":
+    case "receding_neat":
+    case "buzz_cut":
+    case "comma_hair":
+    case "undercut_quiff":
+      return <>{ears}{fill(shortNape)}</>;
+    case "wolf_bob":
+      return fill(`M -46 -6 C -50 -46, -26 -54, 0 -54 C 26 -54, 50 -46, 46 -6 C 50 16, 52 ${toShoulder - 8}, 58 ${toShoulder + 2} C 48 ${toShoulder + 8}, 40 ${toShoulder + 2}, 32 ${toShoulder + 6} Q 0 ${toShoulder + 2} -32 ${toShoulder + 6} C -40 ${toShoulder + 2}, -48 ${toShoulder + 8}, -58 ${toShoulder + 2} C -52 ${toShoulder - 8}, -50 16, -46 -6 Z`);
+    case "half_up":
+      return (
+        <>
+          {fill(`M -45 -6 C -49 -46, -26 -54, 0 -54 C 26 -54, 49 -46, 45 -6 C 46 18, 44 ${toShoulder - 2}, 52 ${toShoulder + 16} Q 0 ${toShoulder + 22} -52 ${toShoulder + 16} C -44 ${toShoulder - 2}, -46 18, -45 -6 Z`)}
+          <path d={`M -10 -12 Q -14 ${toShoulder * 0.45} -6 ${toShoulder + 4} Q 0 ${toShoulder + 10} 6 ${toShoulder + 4} Q 14 ${toShoulder * 0.45} 10 -12 Z`} fill={x.c} stroke={x.line} strokeWidth={2.4} />
+          <path d="M -12 -14 L 0 -9 L -12 -4 Z M 12 -14 L 0 -9 L 12 -4 Z" fill="#2A9D8F" stroke={x.line} strokeWidth={1.4} strokeLinejoin="round" />
+          <circle cx={0} cy={-9} r={4.2} fill="#4CC3B4" stroke={x.line} strokeWidth={1.4} />
+        </>
+      );
     case "bald":
       // Natural back view of balding grandpa: smooth crown on top, soft gently arched silver hair wrapping the back & nape (convex top arch, never mask-like!)
       return (
@@ -461,29 +759,47 @@ export const hairBack = (style: ExtraHair, x: Ctx, toShoulder: number, ears: Rea
 };
 
 const OLD_TIMES = /^ao_|royal_robe/;
+
+/**
+ * Strictly separated hair pools per age tier & gender so middle-aged aunts/uncles (Dì/Cô/Mẹ/Chú/Bác)
+ * NEVER share identical hairstyles with young adults/nieces/nephews (Chị/Em/Cháu/Anh)!
+ */
+export const hairPoolFor = (age: string, gender: string | undefined, oldTimes: boolean): (ExtraHair | "none")[] => {
+  if (age === "child") {
+    return gender === "f"
+      ? oldTimes
+        ? ["mai_ngo", "space_buns", "top_tuft", "pigtails"]
+        : ["headband_tail", "mai_ngo", "space_buns", "top_tuft", "pigtails"]
+      : oldTimes
+        ? ["ba_chom", "trai_dao", "tousled"]
+        : ["tousled", "trai_dao", "short_crop"];
+  }
+  if (age === "elder") {
+    return gender === "f" ? ["bun_low", "none"] : ["bald"];
+  }
+  if (age === "middle") {
+    // Trung niên (35–55 tuổi): Dì, Cô, Mợ, Thím, Mẹ, Chú, Bác, Bố — mature distinct silhouettes ONLY!
+    return gender === "f"
+      ? oldTimes
+        ? ["bun_low", "chignon_clip", "curl_bob", "parted_shoulder"]
+        : ["curl_bob", "chignon_clip", "parted_shoulder", "bun_low"]
+      : oldTimes
+        ? ["slick_part", "buzz_cut", "receding_neat", "topknot"]
+        : ["slick_part", "receding_neat", "buzz_cut", "short_crop"];
+  }
+  // Thanh niên / thiếu niên ("teen" | "adult"): youthful vibrant styles — ZERO overlap with middle-aged!
+  return gender === "f"
+    ? oldTimes
+      ? ["braid", "half_up", "ponytail", "long", "bun_top"]
+      : ["wolf_bob", "half_up", "ponytail", "wavy_lob", "long", "pigtails", "bun_top"]
+    : oldTimes
+      ? ["short_crop", "tousled", "comma_hair", "topknot"]
+      : ["comma_hair", "undercut_quiff", "tousled", "short_crop"];
+};
+
 /** Pick a hair style for a person from their name (same name → same hair all video). "none" = the age/gender default. */
 export const autoHair = (key: string | undefined, hash: (k: string) => number, age: string, gender: string | undefined, outfit: string): ExtraHair | "none" => {
   if (!key) return "none";
-  const old = OLD_TIMES.test(outfit);
-  const pool: (ExtraHair | "none")[] =
-    age === "child"
-      ? gender === "f"
-        ? old
-          ? ["none", "mai_ngo", "space_buns", "top_tuft", "pigtails"]
-          : ["headband_tail", "mai_ngo", "space_buns", "top_tuft", "pigtails"]
-        : old
-          ? ["none", "ba_chom", "trai_dao"]
-          : ["tousled", "trai_dao", "short_crop"]
-      : age === "elder"
-        ? gender === "f"
-          ? ["none", "bun_low"]
-          : ["bald"] // grandpas: always the bald look (thin grey sides + beard) when no hat
-        : gender === "f"
-          ? old
-            ? ["long", "bun_low", "bun_top", "braid"]
-            : ["long", "wavy_lob", "pigtails", "ponytail", "bun_top"]
-          : old
-            ? ["none", "topknot", "short_crop"]
-            : ["none", "short_crop", "tousled"];
+  const pool = hairPoolFor(age, gender, OLD_TIMES.test(outfit));
   return pool[Math.floor(hash(`hair:${key}`)) % pool.length];
 };

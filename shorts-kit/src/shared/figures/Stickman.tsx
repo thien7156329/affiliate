@@ -167,8 +167,8 @@ export type StickHat =
 
 /** Hair drawn under the hat. */
 export type StickHair = "none" | "side_swoop" | ExtraHair;
-/** Life stage: size, proportions, hair colour and posture. */
-export type StickAge = "child" | "teen" | "adult" | "elder";
+/** Life stage: size, proportions, hair colour, facial maturity and posture. */
+export type StickAge = "child" | "teen" | "adult" | "middle" | "elder";
 export type StickGender = "m" | "f";
 
 const nameHas = (n: string, words: string[]) => words.some((w) => new RegExp(`(^|\\s)${w}(\\s|$)`, "i").test(n));
@@ -179,14 +179,32 @@ export const guessAgeGender = (name: string): {age?: StickAge; gender?: StickGen
   // Avoid false elder/child matches on adult phrases like "đàn ông", "ông chủ trẻ", "bà xã", "con gái", "con dâu"
   const isNotElderPhrase = /(đàn ông|ông chủ trẻ|bà xã|bà bầu|bà chủ trẻ|anh bạn|bạn trẻ|thanh niên|sinh viên)/i.test(low);
   const isAdultKinPhrase = /(con trai|con gái|con dâu|con rể|cháu trai lớn|cháu gái lớn)/i.test(low) && !/(nhỏ|bé|em bé|con nít)/i.test(low);
-  const elder = !isNotElderPhrase && nameHas(n, ["ông", "bà", "cụ", "lão", "ngoại", "nội"]);
-  const child = !isAdultKinPhrase && nameHas(n, ["bé", "cháu", "nhóc", "cu"]) || /(con nhỏ|con bé|thằng nhỏ|đứa bé|em bé)/i.test(low);
-  const teen = (nameHas(n, ["em", "cậu"]) || /(thanh niên|sinh viên|học sinh|bạn trẻ|thiếu nữ)/i.test(low)) && !elder && !child;
+  const isYoungMissOrBoy = /(cô bé|cô gái|cô dâu|cô nàng|cô nhỏ|cậu bé|cậu học trò|cậu nhỏ|cậu trai)/i.test(low);
+  const elder = !isNotElderPhrase && nameHas(n, ["ông", "bà", "cụ", "lão", "ngoại", "nội"]) && !/(ông chủ|bà chủ)/i.test(low);
+  const child =
+    (!isAdultKinPhrase && nameHas(n, ["bé", "nhóc", "cu"])) ||
+    /(con nhỏ|con bé|thằng nhỏ|đứa bé|em bé|cháu nhỏ|cháu bé)/i.test(low) ||
+    (!isAdultKinPhrase && nameHas(n, ["cháu"]) && !/(cháu gái|cháu trai|cháu lớn)/i.test(low));
+  const middle =
+    !elder &&
+    !child &&
+    !isYoungMissOrBoy &&
+    (nameHas(n, ["dì", "thím", "mợ", "mẹ", "má", "u", "bầm", "chú", "bác", "ba", "bố", "cha", "tía", "cô", "cậu"]) ||
+      /(trung niên|trưởng thôn|chủ tịch|ông chủ|bà chủ)/i.test(low)) &&
+    !/(ông chủ trẻ|bà chủ trẻ|bác sĩ trẻ)/i.test(low);
+  const teen =
+    !elder &&
+    !child &&
+    !middle &&
+    (nameHas(n, ["em"]) || /(thanh niên|sinh viên|học sinh|bạn trẻ|thiếu nữ|cháu gái|cháu trai|cháu lớn|cậu học trò|cô gái|chàng trai)/i.test(low));
   const f = nameHas(n, ["chị", "cô", "bà", "dì", "mợ", "thím", "mẹ", "má", "vợ", "nàng", "nữ", "bác sĩ nữ"]) && !nameHas(n, ["ông"]);
-  const m = nameHas(n, ["anh", "chú", "ông", "bác", "cậu", "ba", "bố", "chồng", "chàng", "nam"]);
-  return {age: elder ? "elder" : child ? "child" : teen ? "teen" : undefined, gender: f ? "f" : m ? "m" : undefined};
+  const m = nameHas(n, ["anh", "chú", "ông", "bác", "cậu", "ba", "bố", "cha", "tía", "chồng", "chàng", "nam"]);
+  return {
+    age: elder ? "elder" : child ? "child" : middle ? "middle" : teen ? "teen" : undefined,
+    gender: f ? "f" : m ? "m" : undefined,
+  };
 };
-const AGE_SCALE: Record<StickAge, number> = {child: 0.7, teen: 0.87, adult: 1, elder: 0.96};
+const AGE_SCALE: Record<StickAge, number> = {child: 0.7, teen: 0.87, adult: 0.96, middle: 1.03, elder: 0.96};
 
 export type StickAccessory = "none" | "gold_chain" | "scammer_bling" | "necktie";
 
@@ -508,6 +526,34 @@ const resolveEyeArchetype = (
       irisColor: "#3A271E",
       irisGlow: "#735443",
     };
+  }
+  if (override === "auto" && age === "middle") {
+    // Trung niên (Dì / Cô / Mẹ / Chú / Bác / Bố): composed refined eyes with subtle lid fold — distinct from wide-eyed youth & grey elders!
+    return isF
+      ? {
+          rx: 6.3,
+          ry: 6.4,
+          irisR: 3.35,
+          baseTopLid: 0.09,
+          baseLidFold: true,
+          lash: "elegant",
+          sparkle: 1,
+          browW: 2.5,
+          irisColor: "#2C1E18",
+          irisGlow: "#684B3B",
+        }
+      : {
+          rx: 6.4,
+          ry: 6.2,
+          irisR: 3.25,
+          baseTopLid: 0.12,
+          baseLidFold: true,
+          lash: "none",
+          sparkle: 1,
+          browW: 3.15,
+          irisColor: "#261B16",
+          irisGlow: "#604436",
+        };
   }
   if (override === "round" || (override === "auto" && age === "child")) {
     return {
@@ -1074,10 +1120,11 @@ export const Stickman: React.FC<{
   const hasAnyHat = hat !== "none" || Boolean(cleanCustomHatSvg);
   // hair: explicit style, else (story body) one picked from the person's name for variety — same name, same hair
   let hairStyle: StickHair = hair !== "none" ? hair : look && !hasAnyHat ? autoHair(colorKey, hashKey, age, gender, outfit) : "none"; // a hat covers the hair: keep the default under it
-  // young women's old default (long hair + small bun) is replaced by the long side-swept style
+  // young women's old default (long hair + small bun) is replaced by the long side-swept style; middle-aged get mature defaults
   if (look && hairStyle === "none" && gender === "f" && (age === "adult" || age === "teen")) hairStyle = "long";
+  if (look && hairStyle === "none" && age === "middle") hairStyle = gender === "f" ? "chignon_clip" : "slick_part";
   const extraHair = isExtraHair(hairStyle) ? hairStyle : undefined;
-  const hairCtx = (side: boolean) => ({...hairColours(age === "elder", gender === "f"), side, hatOn: hasAnyHat});
+  const hairCtx = (side: boolean) => ({...hairColours(age === "elder", gender === "f", age === "middle"), side, hatOn: hasAnyHat});
   const colorSeed = colorKey ? hashKey(colorKey) : seed;
   // ghost stories: a spirit character ("Hồn ma", "Ma nữ"…) is a pale, see-through figure hovering;
   // "Bà áo đỏ" keeps her iconic crimson blood-red áo bà ba!
@@ -3156,7 +3203,7 @@ export const Stickman: React.FC<{
     const HX = isGround ? -68 : -78;
     const HY = isGround ? -34 : -82;
     const headR = isGround ? 36 : 35;
-    const headHair = extraHair ? hairFront(extraHair, {...hairColours(age === "elder", gender === "f"), side: false, hatOn: false}) : null;
+    const headHair = extraHair ? hairFront(extraHair, {...hairColours(age === "elder", gender === "f", age === "middle"), side: false, hatOn: false}) : null;
     const headTilt = isDead ? (isGround ? -14 : -10) : 0;
     const lieClipId = `lie-head-clip-${seed}-${Math.round(x)}-${Math.round(y)}`;
     const renderLieHand = (cx: number, cy: number, angDeg: number, fill: string) => (
@@ -4099,10 +4146,10 @@ export const Stickman: React.FC<{
         )}
 
 
-        {/* long straight hair falls BEHIND the body (drawn before the torso), only its ends show past the shoulders */}
-        {view !== "back" && extraHair === "long" && (
+        {/* Flowing long / half-up / collarbone hair falls BEHIND the body (drawn before the torso), only its ends show past the shoulders */}
+        {view !== "back" && (extraHair === "long" || extraHair === "half_up" || extraHair === "parted_shoulder") && (
           <g transform={`rotate(${(headTiltDeg * 0.35).toFixed(2)} ${headX} ${headY + 34})`}>
-            <g transform={`translate(${headX} ${headY})`}>{hairFront("long", hairCtx(view === "side"))[0]}</g>
+            <g transform={`translate(${headX} ${headY})`}>{hairFront(extraHair, hairCtx(view === "side"))[0]}</g>
           </g>
         )}
         {armsInFront && backArm}
@@ -4872,8 +4919,10 @@ export const Stickman: React.FC<{
         )}
         {/* Large Expressive Cartoon Head with 3D Crescent Shading & Subtle Nod */}
         <g transform={`rotate(${(headTiltDeg * 0.35).toFixed(2)} ${headX} ${headY + 34})`}>
-          {/* Women's long hair BEHIND the head: falls to the shoulders without covering the face */}
-          {view !== "back" && extraHair && extraHair !== "long" && <g transform={`translate(${headX} ${headY})`}>{hairFront(extraHair, hairCtx(view === "side"))[0]}</g>}
+          {/* Women's back hair behind head (long/half_up/parted_shoulder are drawn behind torso above) */}
+          {view !== "back" && extraHair && extraHair !== "long" && extraHair !== "half_up" && extraHair !== "parted_shoulder" && (
+            <g transform={`translate(${headX} ${headY})`}>{hairFront(extraHair, hairCtx(view === "side"))[0]}</g>
+          )}
           {look && view !== "back" && hairStyle === "none" && gender === "f" && (age === "adult" || age === "teen") ? (
             <path
               transform={`translate(${headX} ${headY})`}
@@ -4902,6 +4951,12 @@ export const Stickman: React.FC<{
                   <ellipse cx={sd * 42} cy={5} rx={6.8} ry={9.2} fill={color} stroke={INK} strokeWidth={2.8} />
                   <path d={`M ${sd * 41} 1 Q ${sd * 44} 5 ${sd * 41} 9`} fill="none" stroke={SKIN_SHADE} strokeWidth={1.8} strokeLinecap="round" />
                   {gender === "f" && age === "elder" && <circle cx={sd * 42} cy={13.2} r={2.3} fill="#EED9A7" stroke={INK} strokeWidth={1.2} />}
+                  {gender === "f" && age === "middle" && (
+                    <g>
+                      <circle cx={sd * 42} cy={13.4} r={2.6} fill="#F2C864" stroke={INK} strokeWidth={1.2} />
+                      <circle cx={sd * 42 - 0.6} cy={12.6} r={0.85} fill="#FFF7D6" />
+                    </g>
+                  )}
                 </g>
               ))}
             </g>
@@ -4947,7 +5002,7 @@ export const Stickman: React.FC<{
                 fill={SKIN_BLUSH}
                 opacity={mood === "shy" ? 0.58 : mood === "celebrate" ? 0.44 : eerie ? 0.22 : 0.3}
               />
-              {(mood === "shy" || (!eerie && age !== "elder" && (mood === "happy" || mood === "celebrate"))) && (
+              {(mood === "shy" || (!eerie && age !== "elder" && age !== "middle" && (mood === "happy" || mood === "celebrate"))) && (
                 <g stroke="#D96B68" strokeWidth={1.35} strokeLinecap="round" opacity={mood === "shy" ? 0.72 : 0.42}>
                   <path d={`M ${headX - 4} ${headY + 12.5} l 2 -3.2 M ${headX - 0.5} ${headY + 12.5} l 2 -3.2`} />
                   <path d={`M ${headX + 29.5} ${headY + 12.5} l 2 -3.2 M ${headX + 33} ${headY + 12.5} l 2 -3.2`} />
@@ -4978,7 +5033,7 @@ export const Stickman: React.FC<{
                   </g>
                 )}
                 {/* Delicate Side-View Ear resting organically over temple hairline edge (gives instant 3/4 depth!) */}
-                {look && view === "side" && extraHair !== "long" && extraHair !== "mai_ngo" && extraHair !== "wavy_lob" && (
+                {look && view === "side" && extraHair !== "long" && extraHair !== "mai_ngo" && extraHair !== "wavy_lob" && extraHair !== "wolf_bob" && (
                   <g transform={`translate(${headX} ${headY})`}>
                     <path
                       d="M -36 -3 C -44 -5, -47 4, -44 12 C -41 17, -34 17, -32 11"
@@ -4989,8 +5044,14 @@ export const Stickman: React.FC<{
                       strokeLinejoin="round"
                     />
                     <path d="M -39 2 C -42 5, -41 10, -37 11" fill="none" stroke={SKIN_SHADE} strokeWidth={1.8} strokeLinecap="round" />
-                    {/* Tiny dignified gold/pearl stud earring for Vietnamese Grandma */}
+                    {/* Tiny dignified gold/pearl stud earring for Vietnamese Grandma & Middle-Aged Aunt/Mom */}
                     {gender === "f" && age === "elder" && <circle cx={-38.5} cy={14.8} r={2.4} fill="#EED9A7" stroke={INK} strokeWidth={1.2} />}
+                    {gender === "f" && age === "middle" && (
+                      <g>
+                        <circle cx={-38.5} cy={15.2} r={2.7} fill="#F2C864" stroke={INK} strokeWidth={1.2} />
+                        <circle cx={-39.1} cy={14.4} r={0.85} fill="#FFF7D6" />
+                      </g>
+                    )}
                   </g>
                 )}
                 {hairStyle === "side_swoop" && (
@@ -5417,6 +5478,27 @@ export const Stickman: React.FC<{
 
               return (
                 <g>
+                  {/* Subtle respectful middle-aged maturity lines (Dì / Cô / Mẹ / Chú / Bác — clearly 38–55 tuổi, softer than elder!) */}
+                  {age === "middle" && !ghost && mood !== "dead" && (
+                    <g stroke="#B48C6E" fill="none" strokeLinecap="round" opacity={0.42}>
+                      {isFemale ? (
+                        <>
+                          {/* Soft graceful smile-corner cheek curves (rãnh cười nhẹ) */}
+                          <path d={`M ${headX + 4.2} ${headY + 13.5} Q ${headX + 2.2} ${headY + 17.5} ${headX + 4.0} ${headY + 21.2}`} strokeWidth={1.2} />
+                          <path d={`M ${headX + 26.8} ${headY + 13.5} Q ${headX + 28.8} ${headY + 17.5} ${headX + 27.0} ${headY + 21.2}`} strokeWidth={1.2} />
+                        </>
+                      ) : (
+                        <>
+                          {/* Subtle mature cheekbone & brow-bridge definition for middle-aged uncle/dad */}
+                          {!hideBrows && (
+                            <path d={`M ${headX + 13.8} ${ey - 13.5} L ${headX + 13.8} ${ey - 9.8} M ${headX + 17.2} ${ey - 13.5} L ${headX + 17.2} ${ey - 9.8}`} strokeWidth={1.15} opacity={0.65} />
+                          )}
+                          <path d={`M ${headX + 4.0} ${headY + 13.0} Q ${headX + 2.2} ${headY + 17.5} ${headX + 4.2} ${headY + 21.5}`} strokeWidth={1.25} />
+                          <path d={`M ${headX + 27.0} ${headY + 13.0} Q ${headX + 28.8} ${headY + 17.5} ${headX + 26.8} ${headY + 21.5}`} strokeWidth={1.25} />
+                        </>
+                      )}
+                    </g>
+                  )}
                   {/* Delicate respectful elder character lines (vết chân chim & nếp trán nhẹ cho Ông / Bà) */}
                   {isElder && !ghost && mood !== "dead" && (
                     <g stroke="#AD8669" fill="none" strokeLinecap="round" opacity={0.55}>
@@ -5835,6 +5917,16 @@ export const Stickman: React.FC<{
                       )}
                     </>
                   )}
+                  {/* Optional refined thin-rimmed glasses on ~1/3 of middle-aged aunts/uncles (transparent lenses so living eyes shine cleanly through!) */}
+                  {age === "middle" && !ghost && mood !== "dead" && (idHash % 3 === 2) && (
+                    <g>
+                      <ellipse cx={ex[0]} cy={ey + 0.3} rx={8.2} ry={7.6} fill="rgba(255,253,246,0.14)" stroke={isFemale ? "#6F4429" : "#3E342E"} strokeWidth={1.85} />
+                      <ellipse cx={ex[1]} cy={ey + 0.3} rx={8.2} ry={7.6} fill="rgba(255,253,246,0.14)" stroke={isFemale ? "#6F4429" : "#3E342E"} strokeWidth={1.85} />
+                      <path d={`M ${ex[0] + 8.1} ${ey - 0.5} Q ${(ex[0] + ex[1]) / 2} ${ey - 2.2} ${ex[1] - 8.1} ${ey - 0.5}`} fill="none" stroke={isFemale ? "#6F4429" : "#3E342E"} strokeWidth={1.7} />
+                      {/* Subtle lens shine */}
+                      <path d={`M ${ex[0] - 4.8} ${ey - 3.6} L ${ex[0] - 2.0} ${ey - 5.4} M ${ex[1] - 4.8} ${ey - 3.6} L ${ex[1] - 2.0} ${ey - 5.4}`} stroke="#FFFFFF" strokeWidth={1.3} strokeLinecap="round" opacity={0.62} />
+                    </g>
+                  )}
                   {/* Subtle minimalist Vietnamese storybook nose bridge/tip */}
                   <path
                     d={view === "side" ? `M ${noseX} ${ey + 5.6} Q ${noseX + 4.2} ${ey + 9.2} ${noseX - 0.5} ${ey + 11.6}` : `M ${noseX - 2} ${ey + 9.4} Q ${noseX} ${ey + 11.6} ${noseX + 2} ${ey + 9.4}`}
@@ -6106,6 +6198,44 @@ export const Stickman: React.FC<{
                 strokeLinecap="round"
                 fill="none"
               />
+            );
+          })()}
+
+          {/* Middle-Aged Vietnamese Man Facial Hair Variety (Chú / Bác / Bố: ~1/3 neat dark trimmed mustache, ~1/3 subtle jaw stubble, ~1/3 clean-shaven with glasses!) */}
+          {look && age === "middle" && gender !== "f" && !ghost && mood !== "dead" && (() => {
+            const midHash = colorKey ? hashKey(colorKey) : seed * 17 + 3;
+            const midStyle = midHash % 3;
+            if (midStyle === 2) return null; // variant 2 wears distinguished glasses above
+            const mx = headX + 15.5;
+            const my = headY + 21;
+            if (midStyle === 0) {
+              // Neat trimmed dark uncle/dad mustache (ria mép gọn đặt sát dưới mũi, chừa khoảng da sạch cách hẳn nụ cười!)
+              const muY = headY + 12.4;
+              return (
+                <path
+                  d={`M ${mx - 10.5} ${muY + 1.4} Q ${mx - 5.5} ${muY - 2.2} ${mx} ${muY - 0.8} Q ${mx + 5.5} ${muY - 2.2} ${mx + 10.5} ${muY + 1.4} Q ${mx + 5.2} ${muY + 0.6} ${mx} ${muY + 1.1} Q ${mx - 5.2} ${muY + 0.6} ${mx - 10.5} ${muY + 1.4} Z`}
+                  fill="#2C231E"
+                  stroke={INK}
+                  strokeWidth={1.1}
+                  strokeLinejoin="round"
+                />
+              );
+            }
+            // Subtle rugged chin & jaw stubble (râu lún phún nhẹ chú nông dân / bác thợ)
+            return (
+              <g opacity={0.62}>
+                <path
+                  d={`M ${mx - 12} ${my + 5} Q ${mx} ${my + 15} ${mx + 12} ${my + 5} Q ${mx + 9} ${my + 12.5} ${mx} ${my + 13.5} Q ${mx - 9} ${my + 12.5} ${mx - 12} ${my + 5} Z`}
+                  fill="#8C7B6E"
+                  opacity={0.34}
+                />
+                <path
+                  d={`M ${mx - 6.5} ${my + 8.5} l 0.8 1.2 M ${mx - 2.5} ${my + 10.2} l 0.5 1.3 M ${mx + 2.2} ${my + 10.2} l -0.4 1.3 M ${mx + 6.4} ${my + 8.5} l -0.7 1.2 M ${mx} ${my + 11.4} l 0 1.2`}
+                  stroke="#3A2F28"
+                  strokeWidth={1.35}
+                  strokeLinecap="round"
+                />
+              </g>
             );
           })()}
 

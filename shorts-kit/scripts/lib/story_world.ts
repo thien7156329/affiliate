@@ -132,7 +132,7 @@ export const detectStoryWorld = (topic: string, lines: string[]): StoryWorldInfo
 };
 
 export type InferredTraits = {
-  age?: "child" | "teen" | "adult" | "elder";
+  age?: "child" | "teen" | "adult" | "middle" | "elder";
   gender?: "m" | "f";
   outfit?: string;
   ghost?: boolean;
@@ -152,22 +152,37 @@ export const inferRoleTraits = (
   name: string,
   world: StoryWorld,
   era: StoryEra,
-  existing?: {age?: "child" | "teen" | "adult" | "elder"; gender?: "m" | "f"; outfit?: string},
+  existing?: {age?: "child" | "teen" | "adult" | "middle" | "elder"; gender?: "m" | "f"; outfit?: string},
 ): InferredTraits => {
   const m = markedWords(name);
   const p = plainWords(name);
 
   const ghost = hasWord(m, "ma|ma nữ|hồn ma|hồn|vong|vong linh|oán hồn|quỷ");
 
-  // Age inference (accent-preserving so "ba" = father vs "bà" = grandmother!)
+  // Age inference (accent-preserving so "ba" = father vs "bà" = grandmother, and "dì/chú/mẹ/bác" = middle-aged vs "cháu/anh/chị" = teen/adult!)
   let age: InferredTraits["age"] = existing?.age;
-  const isElderName = hasWord(m, "ông|bà|cụ|lão|ngoại|nội|già làng|sư cụ|sư ông|bác già|ông già|bà già|cụ ông|cụ bà");
-  const isChildName = hasWord(m, "bé|cu|nhóc|thằng bé|con bé|đứa bé|em bé|cháu nhỏ|chú tiểu|út nhỏ|thằng nhỏ|con nhỏ");
-  const isTeenName = hasWord(m, "cậu bé|cô bé|học sinh|sinh viên|thiếu nữ|chàng trai trẻ|cô gái trẻ") && !isElderName;
+  const isElderName = hasWord(m, "ông|bà|cụ|lão|ngoại|nội|già làng|sư cụ|sư ông|bác già|ông già|bà già|cụ ông|cụ bà") && !hasWord(m, "ông chủ|bà chủ|ông chủ trẻ|bà chủ trẻ|bà xã|bà bầu");
+  const isChildName = hasWord(m, "bé|cu|nhóc|thằng bé|con bé|đứa bé|em bé|cháu nhỏ|cháu bé|chú tiểu|út nhỏ|thằng nhỏ|con nhỏ");
+  const isYoungMissOrBoy = hasWord(m, "cô bé|cô gái|cô dâu|cô nàng|cô nhỏ|cậu bé|cậu học trò|cậu nhỏ|cậu trai");
+  const isMiddleName =
+    !isElderName &&
+    !isChildName &&
+    !isYoungMissOrBoy &&
+    (hasWord(m, "dì|thím|mợ|mẹ|má|u|bầm|chú|bác|ba|bố|cha|tía|cô|cậu|trung niên|trưởng thôn|trưởng bản|chủ tịch|ông chủ|bà chủ")) &&
+    !hasWord(m, "ông chủ trẻ|bà chủ trẻ|bác sĩ trẻ");
+  const isTeenName =
+    !isElderName &&
+    !isChildName &&
+    !isMiddleName &&
+    hasWord(m, "cậu bé|cô bé|học sinh|sinh viên|thiếu nữ|chàng trai trẻ|cô gái trẻ|cháu gái|cháu trai|cháu lớn|em gái|em trai");
   if (!age) {
     if (isElderName) age = "elder";
     else if (isChildName) age = "child";
+    else if (isMiddleName) age = "middle";
     else if (isTeenName) age = "teen";
+  } else if (age === "adult" && isMiddleName) {
+    // Upgrade AI's generic "adult" to distinct "middle" when Vietnamese kinship title clearly marks middle-aged (Dì / Cô / Mẹ / Chú / Bác / Bố)!
+    age = "middle";
   }
 
   // Gender inference

@@ -28,7 +28,7 @@ type Log = (s: string) => void;
 export type Era = "xua" | "cu" | "nay";
 export type CastMember = {
   name: string;
-  age: "child" | "teen" | "adult" | "elder";
+  age: "child" | "teen" | "adult" | "middle" | "elder";
   gender: "m" | "f";
   outfit?: string;
   hair?: string;
@@ -145,7 +145,63 @@ const OUTFITS = new Set([
   "uniform",
   "vendor_apron",
 ]);
-const HAIRS = new Set(["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "topknot", "bald", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft", "wavy_lob", "tousled", "headband_tail"]);
+const HAIRS = new Set([
+  "pigtails",
+  "bun_top",
+  "bun_low",
+  "ponytail",
+  "braid",
+  "long",
+  "short_crop",
+  "topknot",
+  "bald",
+  "ba_chom",
+  "trai_dao",
+  "mai_ngo",
+  "space_buns",
+  "top_tuft",
+  "wavy_lob",
+  "tousled",
+  "headband_tail",
+  "curl_bob",
+  "chignon_clip",
+  "parted_shoulder",
+  "slick_part",
+  "receding_neat",
+  "buzz_cut",
+  "wolf_bob",
+  "half_up",
+  "comma_hair",
+  "undercut_quiff",
+]);
+const castHairPool = (age: CastMember["age"], gender: CastMember["gender"], oldTimes: boolean): string[] => {
+  if (age === "child") {
+    return gender === "f"
+      ? oldTimes
+        ? ["mai_ngo", "space_buns", "top_tuft", "pigtails"]
+        : ["headband_tail", "mai_ngo", "space_buns", "top_tuft", "pigtails"]
+      : oldTimes
+        ? ["ba_chom", "trai_dao", "tousled"]
+        : ["tousled", "trai_dao", "short_crop"];
+  }
+  if (age === "elder") return gender === "f" ? ["bun_low"] : ["bald"];
+  if (age === "middle") {
+    return gender === "f"
+      ? oldTimes
+        ? ["bun_low", "chignon_clip", "curl_bob", "parted_shoulder"]
+        : ["curl_bob", "chignon_clip", "parted_shoulder", "bun_low"]
+      : oldTimes
+        ? ["slick_part", "buzz_cut", "receding_neat", "topknot"]
+        : ["slick_part", "receding_neat", "buzz_cut", "short_crop"];
+  }
+  return gender === "f"
+    ? oldTimes
+      ? ["braid", "half_up", "ponytail", "long", "bun_top"]
+      : ["wolf_bob", "half_up", "ponytail", "wavy_lob", "long", "pigtails", "bun_top"]
+    : oldTimes
+      ? ["short_crop", "tousled", "comma_hair", "topknot"]
+      : ["comma_hair", "undercut_quiff", "tousled", "short_crop"];
+};
 const MOODS = new Set(["serious", "sad", "shock", "confused", "scheming", "happy", "angry", "cry", "shy", "sleepy", "tired", "celebrate", "love"]);
 const ACT_SET = new Set<string>(ACTIVITIES);
 
@@ -175,7 +231,7 @@ ${worldSummary}
 
 Liệt kê NHÂN VẬT THẬT trong truyện (không có người dẫn chuyện, không bịa thêm người). Với mỗi người:
 - "name": tên vai ngắn đúng như truyện gọi ("Bà Tư", "Út Lan", "Cu Tí", "Già làng A Páo", "Công an xã", "Bác sĩ Hùng", "Hồn ma ông Hai" nếu là người đã khuất hiện về)
-- "age": child | teen | adult | elder ; "gender": m | f
+- "age": child (trẻ nhỏ 5–12) | teen (thiếu niên / cháu lớn / học sinh 13–19) | adult (thanh niên 20–34: anh, chị, bạn trẻ, con dâu/rể) | middle (TRUNG NIÊN 35–55: dì, cô, mợ, thím, mẹ, má, chú, bác, bố, ba, cậu — PHẢI tách rõ middle với teen/adult để dì cháu / chú cháu không bị trùng mặt!) | elder (người già 60+: ông, bà, cụ, lão) ; "gender": m | f
 - "outfit": một trong ${[...OUTFITS].join(", ")} (KHỚP 100% bối cảnh & vai diễn:
   • vùng cao / dân tộc / núi rừng → ao_tho_cam (nam/nữ thổ cẩm), ao_cham_nu (phụ nữ áo chàm), ao_di_rung (thợ rừng / tìm trầm), ao_thay_mo (thầy mo / già làng vùng cao);
   • công an / cảnh sát / điều tra viên → ao_cong_an; cán bộ xã / kiểm lâm / biên phòng → ao_can_bo; chủ tịch xã / trưởng thôn / trưởng bản / bí thư → ao_dai_can;
@@ -381,7 +437,7 @@ export const buildStoryboard = async (
     customHatSvg?: any;
   }): CastMember => {
     const name = raw.name.trim().slice(0, 40);
-    const aiAge = ["child", "teen", "adult", "elder"].includes(raw.age)
+    const aiAge = ["child", "teen", "adult", "middle", "elder"].includes(raw.age)
       ? (raw.age as CastMember["age"])
       : undefined;
     const aiGender =
@@ -401,7 +457,10 @@ export const buildStoryboard = async (
       gender: aiGender,
       outfit: aiOutfit,
     });
-    const age: CastMember["age"] = aiAge ?? inferred.age ?? "adult";
+    const age: CastMember["age"] =
+      inferred.age === "middle" && (!aiAge || aiAge === "adult")
+        ? "middle"
+        : (aiAge ?? inferred.age ?? "adult");
     const gender: CastMember["gender"] = aiGender ?? inferred.gender ?? "m";
     const outfit =
       inferred.lockedOutfit && inferred.outfit
@@ -440,6 +499,27 @@ export const buildStoryboard = async (
   if (!cast.length) {
     log("[Storyboard] không nhận ra nhân vật nào → bỏ qua bảng phân cảnh");
     return null;
+  }
+  // Anti-duplicate hairstyle assignment across the cast so same-gender characters (especially Dì vs Cháu, Anh vs Em, Chú vs Bác) always have distinct hair silhouettes!
+  const usedHairByGender: Record<CastMember["gender"], Set<string>> = {
+    m: new Set<string>(),
+    f: new Set<string>(),
+  };
+  for (const c of cast) {
+    const oldTimes = !c.outfit || /^ao_|royal_robe/.test(c.outfit);
+    const pool = castHairPool(c.age, c.gender, oldTimes);
+    const used = usedHairByGender[c.gender];
+    // Respect valid AI hair ONLY if it belongs to the right age pool (never put youthful pigtails on a middle-aged Dì!) and isn't already taken
+    const validForAge = c.hair && pool.includes(c.hair);
+    if (validForAge && !used.has(c.hair!)) {
+      used.add(c.hair!);
+    } else {
+      const fresh = pool.find((h) => !used.has(h)) ?? pool[0];
+      if (fresh) {
+        c.hair = fresh;
+        used.add(fresh);
+      }
+    }
   }
   log(
     `[Storyboard] bối cảnh ${worldInfo.world}, thời đại ${era}; nhân vật: ${cast.map((c) => `${c.name} (${c.age}/${c.gender}${c.outfit ? `/${c.outfit}` : ""})`).join(", ")}`,

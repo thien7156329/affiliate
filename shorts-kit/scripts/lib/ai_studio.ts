@@ -1383,7 +1383,7 @@ const sanitizeLineBeats = (raw: unknown, smooth = true): StickmanSceneAct["lineB
 
 const noAoDai =(o: any): any => (o === "ao_dai" ? "ao_ba_ba" : o);
 
-const AGES = new Set(["child", "teen", "adult", "elder"]);
+const AGES = new Set(["child", "teen", "adult", "middle", "elder"]);
 const pickAgeGender = (p: any) => {
   const o: Record<string, string> = {};
   for (const side of ["left", "right", "third"]) {
@@ -1394,21 +1394,52 @@ const pickAgeGender = (p: any) => {
 };
 
 // Looks the renderer knows (src/shared/figures/hairStyles.tsx + StickCrowd.tsx); anything else from the AI is dropped.
-const HAIR_STYLES = new Set(["pigtails", "bun_top", "bun_low", "ponytail", "braid", "long", "short_crop", "topknot", "bald", "side_swoop", "ba_chom", "trai_dao", "mai_ngo", "space_buns", "top_tuft", "wavy_lob", "tousled", "headband_tail"]);
+const HAIR_STYLES = new Set([
+  "pigtails",
+  "bun_top",
+  "bun_low",
+  "ponytail",
+  "braid",
+  "long",
+  "short_crop",
+  "topknot",
+  "bald",
+  "side_swoop",
+  "ba_chom",
+  "trai_dao",
+  "mai_ngo",
+  "space_buns",
+  "top_tuft",
+  "wavy_lob",
+  "tousled",
+  "headband_tail",
+  "curl_bob",
+  "chignon_clip",
+  "parted_shoulder",
+  "slick_part",
+  "receding_neat",
+  "buzz_cut",
+  "wolf_bob",
+  "half_up",
+  "comma_hair",
+  "undercut_quiff",
+]);
 const CROWD_KINDS = new Set(["village", "funeral", "market", "highland", "cadre", "friends", "elders", "kids", "mourner_ghosts"]);
 const CROWD_AGE_KINDS = new Set(["young", "adult", "elder", "child", "mixed"]);
 const SET_PIECE_KINDS = new Set(["meal_floor", "meal_table", "tea_floor", "altar"]);
 const FIGURE_LOOK_RULE = `
 KIỂU TÓC (tuỳ chọn, "leftHair" | "rightHair" | "thirdHair" trong stickmanActs; bỏ trống thì máy tự chọn theo tên cho đa dạng; cùng một vai giữ nguyên kiểu ở mọi cảnh):
-  · nữ trẻ: "pigtails" (cột 2 bên), "bun_top" (búi cao), "bun_low" (búi thấp, xưa), "ponytail" (đuôi ngựa), "braid" (tóc tết, xưa), "long" (dài, mái xéo, đuôi vểnh), "wavy_lob" (ngang vai bồng, mái lệch — mẹ trẻ, chị nay)
-  · nam: "short_crop" (ngắn rẽ ngôi), "tousled" (tóc mái tự nhiên, thanh niên nay), "topknot" (búi tó, đàn ông xưa)
+  · nữ trẻ (teen/adult): "wolf_bob" (tỉa layer mái bay), "half_up" (buộc nửa đầu thắt nơ), "ponytail" (đuôi ngựa), "braid" (tóc tết), "long" (dài mái xéo), "wavy_lob" (ngang vai bồng), "bun_top" (búi cao), "pigtails" (cột 2 bên)
+  · nữ trung niên (middle — Dì/Cô/Mợ/Thím/Mẹ): "curl_bob" (uốn phồng ngang cằm), "chignon_clip" (búi kẹp càng cua), "parted_shoulder" (rẽ ngôi ngang vai chững chạc), "bun_low" (búi thấp sau gáy) — KHÔNG dùng tóc tuổi teen cho trung niên!
+  · nam trẻ (teen/adult): "comma_hair" (mái dấu phẩy trẻ trung), "undercut_quiff" (undercut vuốt dựng), "tousled" (mái tự nhiên), "short_crop" (ngắn rẽ ngôi), "topknot" (búi tó xưa)
+  · nam trung niên (middle — Chú/Bác/Bố/Ba): "slick_part" (rẽ ngôi 7/3 chải gọn điểm bạc), "receding_neat" (trán cao trung niên), "buzz_cut" (húi cua đầu đinh gọn)
   · bé trai: "ba_chom" (đầu ba chỏm, xưa), "trai_dao" (chỏm trái đào), "tousled" (tóc rối bồng, nay); bé gái: "mai_ngo" (mái ngố), "space_buns" (búi 2 bên), "top_tuft" (cột chỏm), "pigtails", "headband_tail" (bờm hồng + cột tóc, nay)
   · cụ ông không đội gì → tự là ông hói râu bạc; cụ bà → búi tóc bạc ("bun_low" cũng được).
 NÓN / KHĂN ĐỘI ĐẦU: "khan_dong" (cụ ông trang trọng/cúng lễ); "non_la" (ra đồng/đi đường); vùng cao dân tộc → "khan_piau" (phụ nữ/thầy mo), "khan_dao" (phụ nữ Dao đỏ/bà già vùng cao), "khan_ran_rung" (thợ rừng/nam vùng cao); công an → "mu_kepi"; cán bộ / kiểm lâm / biên phòng → "mu_coi"; ở nhà/ban đêm/bệnh viện → "none". KHÔNG BAO GIỜ "cap", "tophat", "headband", "chef_hat" cho người già.
 ĐÁM ĐÔNG ("crowd" & "crowdAge" trong stickmanActs, tuỳ chọn): nhóm bạn trẻ / sinh viên / thanh niên / đồng nghiệp → "friends" (crowdAge: "young", TUYỆT ĐỐI KHÔNG lẫn người già); các cụ già / bô lão → "elders" (crowdAge: "elder", TUYỆT ĐỐI KHÔNG lẫn người trẻ); lũ trẻ con / học sinh nhỏ → "kids" (crowdAge: "child"); cả làng đồng bằng đủ lứa tuổi → "village"; dân bản vùng cao / dân tộc → "highland" (kèm crowdAge "young"/"elder"/"mixed" đúng nội dung); đoàn cán bộ / công an / kiểm lâm → "cadre"; đám tang → "funeral"; chợ → "market". Họ đứng yên phía sau nhân vật chính (không thoại). "crowdCount": 6–12. Chỉ dùng khi câu chuyện thật sự có đông người; cảnh riêng tư/trong nhà hẹp thì bỏ trống.
 CẢNH DỰNG SẴN ("setPiece" trong stickmanActs, tuỳ chọn, đặt giữa các nhân vật): "meal_floor" (mâm cơm trên chiếu — nhà quê / ngày xưa, ngồi pose "sit_floor" hoặc "sit_floor_eat"), "meal_table" (bàn ăn — nhà phố / nay, ngồi "sit" hoặc "sit_eat"), "tea_floor" (khay trà trên chiếu, ngồi "sit_floor"), "altar" (bàn thờ có nhang đèn — cúng giỗ, khấn vái, đứng "bow_respect" hoặc quỳ "kneel_pray"). NGỒI: đang ngồi (sit / sit_floor / sit_eat / sit_floor_eat) mà nói chuyện ở câu tiếp theo thì GIỮ NGUYÊN tư thế ngồi, KHÔNG đổi sang đứng nếu truyện không nói đứng dậy.`;
-const AGE_GENDER_RULE = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | elder và "leftGender" | "rightGender" | "thirdGender": m | f — đúng với vai (bác sĩ nữ, chị, cô → f; ông bà → elder; con nhỏ → child). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.`;
-const LINE_BEATS_RULES = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | elder và "leftGender" | "rightGender" | "thirdGender": m | f — đúng với vai (ông bà → elder, má/ba → adult, con nhỏ → child; nữ có búi tóc/bím tóc). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.
+const AGE_GENDER_RULE = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | middle | elder và "leftGender" | "rightGender" | "thirdGender": m | f — PHẢI phân biệt rõ middle (trung niên 35–55: dì, cô, mợ, thím, mẹ, má, chú, bác, bố, ba) với teen/adult (thanh niên, cháu lớn, anh, chị) và elder (ông bà cụ). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.`;
+const LINE_BEATS_RULES = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | middle | elder và "leftGender" | "rightGender" | "thirdGender": m | f — đúng với vai (ông bà → elder, dì/cô/mẹ/má/chú/bác/ba/bố → middle, anh/chị/thanh niên → adult, cháu lớn/em → teen, con nhỏ → child). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.
 
 BỔ SUNG BẮT BUỘC — DIỄN XUẤT THEO TỪNG CÂU ("lineBeats"):
 Trong MỖI phần tử của "stickmanActs", thêm mảng "lineBeats" có ĐÚNG số phần tử bằng số câu của phân cảnh đó (câu thứ i → lineBeats[i]).
