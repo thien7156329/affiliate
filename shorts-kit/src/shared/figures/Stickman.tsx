@@ -5336,7 +5336,7 @@ export const Stickman: React.FC<{
                               : isPointOrCombat
                                 ? [[view === "side" ? 0.86 : 0.62, -0.06], [view === "side" ? 0.74 : 0.48, 0.02]]
                                 : isThinking
-                                  ? [[0.68, -0.68], [0.52, -0.18], [-0.46, -0.58], [0.72, -0.64]]
+                                  ? [[0.46, -0.22], [0.56, -0.08], [0.28, -0.18], [0.48, -0.2]]
                                   : isSchemingEye
                                     ? [[0.86, -0.1], [-0.76, -0.06], [0.84, 0.08]]
                                     : isShyEye
@@ -5553,13 +5553,13 @@ export const Stickman: React.FC<{
                           );
                         }
 
-                        // Eye aperture dimensions tuned per character archetype + emotion
+                        // Eye aperture dimensions tuned per character archetype + emotion (ALWAYS identical left/right so eyes NEVER look cross-eyed!)
                         const eyeRx =
                           arch.rx *
-                          (isPanicShock ? 1.12 : isIdeaEye || isCryEye ? 1.06 : isThinking && idx === 1 ? 1.07 : isThinking && idx === 0 ? 0.96 : 1.0);
+                          (isPanicShock ? 1.12 : isIdeaEye || isCryEye ? 1.06 : 1.0);
                         const eyeRy =
                           arch.ry *
-                          (isPanicShock ? 1.15 : isIdeaEye || isCryEye || isSadEye ? 1.06 : isThinking && idx === 1 ? 1.08 : 1.0);
+                          (isPanicShock ? 1.15 : isIdeaEye || isCryEye || isSadEye ? 1.06 : 1.0);
 
                         // Dynamic upper/lower eyelid coverage (0..0.85) & tilt angle (deg) — airy round shapes, never boxy slits!
                         let topLid = arch.baseTopLid;
@@ -5577,16 +5577,16 @@ export const Stickman: React.FC<{
                           topTilt = side === -1 ? 22 : -22;
                           topArch = 0;
                         } else if (isSchemingEye) {
-                          topLid = idx === 0 ? 0.42 : 0.32;
-                          botLid = 0.15;
-                          topTilt = side === -1 ? 10 : -4;
+                          topLid = 0.36;
+                          botLid = 0.14;
+                          topTilt = side === -1 ? 6 : -6;
                           topArch = 0;
                         } else if (isThinking) {
-                          // Charming subtle asymmetry: left eye gently squinted in thought, right eye open & curious!
-                          topLid = idx === 0 ? Math.max(arch.baseTopLid + 0.16, 0.22) : 0.0;
+                          // Balanced, clear thinking eyes (let eyebrows & gentle parallel gaze carry the confused/curious mood — ZERO cross-eyed mismatch!)
+                          topLid = arch.baseTopLid;
                           botLid = 0.0;
-                          topTilt = idx === 0 ? 5 : 0;
-                          topArch = idx === 0 ? -1.4 : -2.4;
+                          topTilt = 0;
+                          topArch = -2.4;
                         } else if (isSadEye || isCryEye) {
                           topLid = Math.max(arch.baseTopLid, 0.24);
                           botLid = isCryEye ? 0.16 + Math.sin(f * 0.55 + seed) * 0.03 : 0.08;
