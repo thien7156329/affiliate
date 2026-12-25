@@ -32,6 +32,7 @@ type VideoState = {
   next: Next;
   files: {render: FileInfo; loud: FileInfo; upload: FileInfo; cover: FileInfo; coverJpg: FileInfo; caption: FileInfo; pinned: FileInfo; stills: NonNullable<FileInfo>[]; voiceJson: FileInfo; narrationJson: FileInfo; storyboard?: FileInfo; brief: FileInfo};
   voice: null | {engine: string | null; estimated: boolean; duration: number | null; words: number | null; lines: number | null; scenes: {id: string; start: number; end: number}[]; audio: FileInfo};
+  narration?: {scenes?: {lines?: {text?: string}[]}[]} | null;
   lint: Lint | null;
   lintRunning: boolean;
 };

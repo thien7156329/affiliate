@@ -694,6 +694,9 @@ type GeneratedPlan = {
   barUnit: string;
   stickBubble1: string;
   stickBubble2: string;
+  charA?: string;
+  stat1Sub?: string;
+  stat2Sub?: string;
   stickmanActs?: StickmanSceneAct[];
   caption: string;
   pinned: string;
