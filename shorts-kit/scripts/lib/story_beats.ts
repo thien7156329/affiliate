@@ -266,8 +266,9 @@ Với MỖI câu bên dưới, ghi đúng sự thật trong câu (không bịa, 
 - "where": nơi đó trông thế nào (vài chữ tiếng Việt), "time": day | dusk | night, "indoor": true/false
 - "present": tên những người ĐANG CÓ MẶT ở cảnh của câu này (lấy đúng tên trong danh sách nhân vật).
   QUY TẮC LIỀN MẠCH NHÂN VẬT (TUYỆT ĐỐI KHÔNG NHẢY RA GIỮA CHỪNG / CHỚP ẨN HIỆN):
-  • Trong CÙNG MỘT NƠI CHỐN liên tục, ai đã ở trong cảnh thì PHẢI có mặt NGAY TỪ CÂU ĐẦU của nơi đó và GIỮ NGUYÊN cho tới khi CHUYỂN CẢNH sang nơi khác (KHÔNG bỏ bớt người nghe khi người kia nói, KHÔNG để nhân vật tự dưng hiện ra ở câu giữa!).
-  • CHỈ thêm nhân vật vào giữa cảnh khi câu truyện THỰC SỰ kể họ mới bước vào / chạy tới / vừa về / hiện ra (lúc đó đặt act của họ là "arrive"), và CHỈ bỏ nhân vật khỏi giữa cảnh khi câu truyện THỰC SỰ kể họ bỏ đi / rời khỏi / chạy đi / biến mất (đặt act là "leave" hoặc "flee").
+  • Trong CÙNG MỘT NƠI CHỐN liên tục, mọi NGƯỜI SỐNG đã ở trong cảnh PHẢI có mặt NGAY TỪ CÂU ĐẦU của nơi đó và GIỮ NGUYÊN cho tới khi CHUYỂN CẢNH sang nơi khác (KHÔNG bỏ bớt người nghe khi người kia nói, KHÔNG để người sống tự dưng hiện ra giữa chừng!).
+  • CHỈ cho người sống vào/ra giữa cảnh khi truyện thực sự kể họ đẩy cửa bước vào (act: "arrive") hoặc bỏ đi ra khỏi phòng (act: "leave" / "flee").
+  • RIÊNG BÓNG MA / HỒN MA là ngoại lệ duy nhất: được phép hiện ra và tan biến đúng câu truyện kể.
   • Chỉ đặt "empty": true và "present": [] khi câu đó là cảnh quay cận đồ vật ("insert") hoặc cả phân đoạn là cảnh thiên nhiên không có ai.
 - "speaker": tên người nói nếu câu là lời thoại của người đó (câu có {Tên vai} ở đầu là lời của vai đó), còn lại null
 - "act": mỗi người có mặt đang làm gì, CHỈ chọn trong: ${ACTIVITIES.join(", ")}
@@ -283,7 +284,7 @@ Với MỖI câu bên dưới, ghi đúng sự thật trong câu (không bịa, 
   • Trong nhà (indoor=true): main_room (nhà hiện đại/thường), old_room (nhà gỗ xưa), rural_tiled_house (ngôi nhà làng quê lót gạch men/gạch bông, ốp gạch chân tường, có tủ thờ & cửa mở ra sân vườn), rural_mud_interior (bên trong nhà tranh vách đất nền đất nện xưa), highland_interior (trong nhà sàn dân tộc có bếp lửa/thổ cẩm), stilt_interior (trong nhà sàn miền Tây), rustic_altar (bàn thờ gỗ mộc đơn sơ của nhà nghèo / nhà nông bình thường ngày xưa — gỗ mộc mộc mạc, vách đất/ván gỗ, đèn dầu hột vịt, bát nhang gốm, mâm chuối), ancient_altar (bàn thờ cổ nhà giàu / địa chủ / từ đường / nhà thờ họ — cột gỗ lim, cửa võng thếp vàng, bài vị, đỉnh đồng, đôi hạc đồng), altar_room (phòng thờ/bàn thờ trung lưu/hiện đại), bedroom (buồng ngủ), kitchen (nhà bếp), hallway, stairs, cellar (hầm/kho), hospital (bệnh viện/phòng khám), cafe, office, vehicle_cab (trong xe).
   • Ngoài trời (indoor=false): mountain_village (bản làng vùng cao/nhà sàn sườn núi/ruộng bậc thang), deep_jungle (rừng già/rừng thiêng/tìm trầm/Trường Sơn), mountain_stream (suối đá/thác nước rừng), mountain_cave (hang đá/vách núi/miếu đá), rural_red_yard (sân trước nhà làng quê lót gạch men đỏ, mái ngói 3 gian, giàn hoa giấy & hàng cau), rural_mud_yard (sân đất nện trước ngôi nhà tranh vách đất xưa có cây rơm vàng, hàng rào tre, cửa chống nạng & lu nước), house_front (sân trước nhà), back_yard (vườn sau), village_road (đường làng), forest_road (đường rừng cao su/đèo), city_street, bridge, field, water (sông/ao), graveyard (nghĩa địa/mộ), shrine (miếu/đình/chùa), funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine.
   (QUAN TRỌNG: cùng 1 nơi nhưng đi từ ngoài sân vào trong nhà phải đổi indoor & đổi "set" tương ứng, không giữ set ngoài trời khi đã vào nhà!)
-- "props": 0–4 thứ thuộc bối cảnh này, CHỈ chọn trong: ${PROPS.join(", ")} (vật nuôi làng quê — BẮT BUỘC gắn khi câu nhắc tới: pig = con heo/lợn, cow = con bò vàng, buffalo = con trâu, dog = con chó, cat = con mèo, chicken = đàn gà trống mái con, duck = cặp vịt; đạo cụ rừng/tâm linh: campfire = đống lửa rừng, bamboo_torch = đuốc tre, spirit_totem = cột nêu/bùa vải đỏ, agarwood_tree = cây dó bầu trầm hương, gui_basket = gùi mây, dark_figure = bóng người lạ / ma, dark_row = nhiều bóng đứng hàng). QUY TẮC ĐỒ VẬT: mọi vật cố định của nơi chốn (cây đa, giếng, quan tài, xe cộ, con vật, mâm cơm "meal", đám đông "crowd"…) phải GIỮ XUYÊN SUỐT TỪ CÂU ĐẦU ĐẾN CÂU CUỐI của nơi đó, chỉ thay đổi khi CHUYỂN CẢNH, không bật tắt giữa chừng!
+- "props": 0–4 thứ thuộc bối cảnh này, CHỈ chọn trong: ${PROPS.join(", ")} (vật nuôi làng quê — BẮT BUỘC gắn khi câu nhắc tới: pig = con heo/lợn, cow = con bò vàng, buffalo = con trâu, dog = con chó, cat = con mèo, chicken = đàn gà trống mái con, duck = cặp vịt; đạo cụ rừng/tâm linh: campfire = đống lửa rừng, bamboo_torch = đuốc tre, spirit_totem = cột nêu/bùa vải đỏ, agarwood_tree = cây dó bầu trầm hương, gui_basket = gùi mây, dark_figure = bóng người lạ / ma, dark_row = nhiều bóng đứng hàng). QUY TẮC ĐỒ VẬT: RIÊNG bóng ma (dark_figure / dark_row) được phép hiện/ẩn giữa cảnh, còn MỌI đồ vật khác (cây đa, giếng, quan tài, xe cộ, con vật, mâm cơm "meal", đám đông "crowd"…) phải GIỮ XUYÊN SUỐT TỪ CÂU ĐẦU ĐẾN CÂU CUỐI của nơi đó, chỉ thay đổi khi CHUYỂN CẢNH!
 - "insert": CHỈ khi "empty": true và câu nói về MỘT đồ vật cần quay cận: ${INSERTS.join(", ")}; còn lại null
 Giữ mạch: nơi chốn, người có mặt, đồ vật tĩnh, mâm cơm và đám đông KHÔNG chớp ẩn hiện giữa chừng trong cùng một cảnh — 1 là chuyển cảnh hẳn, 2 là render sẵn từ đầu cảnh.
 
@@ -918,10 +919,10 @@ const STATIC_PRESENCE_ACTS = new Set<Activity>([
   "corpse",
   "hanging",
 ]);
-const STRONG_ENTER_RE =
-  /(bước vào|đi vào|chạy vào|lao vào|xông vào|đẩy cửa vào|mở cửa bước|vừa về|trở về|về tới|ghé sang|ghé qua|bước ra từ|chui ra|từ ngoài bước|từ ngoài chạy|chạy tới|đi tới nơi|đến nơi|tới nơi|hiện ra|xuất hiện|lù lù|thình lình|bất ngờ đứng|hiện về)/iu;
-const STRONG_LEAVE_RE =
-  /(bỏ đi|rời đi|rời khỏi|đi ra ngoài|bước ra ngoài|chạy ra ngoài|chạy đi|bỏ chạy|quay lưng đi|đi thẳng ra|lên xe đi|về nhà|đi mất|biến mất|tan biến|khuất bóng|rút lui|đi khuất|rời bước)/iu;
+const LIVING_WALK_IN_RE =
+  /(đẩy cửa bước vào|mở cửa bước vào|bước vào phòng|bước vào nhà|đi vào phòng|đi vào nhà|chạy vào nhà|chạy vào phòng|lao vào nhà|xông vào nhà|xông vào phòng|từ ngoài bước vào|từ ngoài chạy vào|từ ngoài đi vào)/iu;
+const LIVING_WALK_OUT_RE =
+  /(bước ra khỏi phòng|bước ra khỏi nhà|đi ra khỏi phòng|đi ra khỏi nhà|chạy ra khỏi nhà|chạy ra khỏi phòng|bỏ đi ra ngoài|quay lưng bỏ đi|đứng dậy bỏ đi|bỏ chạy khỏi)/iu;
 const CROWD_DISPERSE_RE =
   /(giải tán|tản đi|tản ra|bỏ về|về hết|vắng tanh|chẳng còn ai|không còn ai|mọi người đã về)/iu;
 const GHOST_NAME_RE =
@@ -1001,19 +1002,15 @@ export const stabilizeStoryboardContinuity = (
       // A person already seated / lying / kneeling / dead on their first line could NOT have just walked in!
       if (act && STATIC_PRESENCE_ACTS.has(act)) return false;
       if (act === "arrive") return true;
-      const txt = textAt(pos);
-      if (isGhost(name) && /(hiện ra|xuất hiện|bỗng thấy|thình lình|lù lù|hiện về|bóng.*đứng)/iu.test(txt)) {
-        return true;
-      }
-      return STRONG_ENTER_RE.test(txt);
+      return LIVING_WALK_IN_RE.test(textAt(pos));
     };
 
     const isExplicitDeparture = (pos: number, name: string): boolean => {
       const act = origAct[pos][name];
       if (act === "leave" || act === "flee" || act === "sink") return true;
       if (act && STATIC_PRESENCE_ACTS.has(act)) return false;
-      if (STRONG_LEAVE_RE.test(textAt(pos))) return true;
-      if (pos + 1 < L && !origPresent[pos + 1].has(name) && STRONG_LEAVE_RE.test(textAt(pos + 1))) {
+      if (LIVING_WALK_OUT_RE.test(textAt(pos))) return true;
+      if (pos + 1 < L && !origPresent[pos + 1].has(name) && LIVING_WALK_OUT_RE.test(textAt(pos + 1))) {
         return true;
       }
       return false;
@@ -1040,6 +1037,10 @@ export const stabilizeStoryboardContinuity = (
     });
 
     for (const nm of runChars) {
+      // ONLY ghosts/spirits are exempt: they may appear and vanish mid-scene on their exact story beats!
+      // Living characters are NEVER allowed to pop in/out mid-scene — always pre-rendered across the location stretch!
+      if (isGhost(nm)) continue;
+
       const posList: number[] = [];
       for (let pos = 0; pos < L; pos++) if (origPresent[pos].has(nm)) posList.push(pos);
       if (!posList.length) continue;

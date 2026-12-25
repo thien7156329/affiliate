@@ -9,17 +9,10 @@ import type {Voice} from "../timings";
 import {DrawnScene} from "./scenery/DrawnScene";
 import {INDOOR_SETS, type DrawnSpec, type PropKind} from "./scenery/types";
 
-/** Sudden event/apparition props that should NOT be backfilled before they happen; all other props are pre-rendered across the room stretch. */
+/** ONLY ghost/shadow apparition props (`dark_figure`, `dark_row`) may appear/vanish mid-scene; ALL physical objects are pre-rendered across the room stretch! */
 const EPHEMERAL_SCENE_PROPS: ReadonlySet<PropKind> = new Set<PropKind>([
   "dark_figure",
   "dark_row",
-  "flames",
-  "bubbles",
-  "torch_drop",
-  "trung_bird",
-  "hex_circle_burning",
-  "red_altar_glow",
-  "eerie_green",
 ]);
 
 export type AiBackdropItem = {

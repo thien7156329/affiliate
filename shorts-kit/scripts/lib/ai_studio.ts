@@ -1291,11 +1291,14 @@ const STORY_SFX_IDS = new Set(["stinger","footsteps","knock","creak","scream","h
 const STORY_AMB_IDS = new Set(["crickets","rain","wind","clock","none"]);
 
 /** Keep only known values so a creative AI answer can never break the render. */
-/** A character stays on stage: pre-render within the act and close internal absence gaps (unless explicit enter/exit). */
+/** Living characters stay on stage across the act (pre-rendered, zero gap blinks); ONLY ghosts may appear/vanish mid-scene! */
+const GHOST_CHAR_NAME_RE = /(hồn|ma|vong|bóng đen|bóng người|cô hồn|oan hồn|linh hồn|ma nữ|bóng trắng)/iu;
 export const stabilizePresence = <T extends Record<string, any>>(beats: T[]): T[] => {
   for (const side of ["left", "right", "third"] as const) {
     const on = beats.map((b) => Boolean(b?.[side]) && !b[side].hidden);
     if (!on.some(Boolean)) continue;
+    const isGhostSlot = beats.some((b) => typeof b?.[side]?.name === "string" && GHOST_CHAR_NAME_RE.test(b[side].name));
+    if (isGhostSlot) continue;
     const firstOn = on.indexOf(true);
     const lastOn = on.lastIndexOf(true);
     // Close ALL internal absence gaps between first and last appearance unless an explicit exit/enter occurred

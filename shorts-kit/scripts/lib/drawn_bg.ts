@@ -285,21 +285,16 @@ const labelFor = (insert: InsertKind | undefined, line: string): string | undefi
 };
 
 /**
- * Props that represent sudden dynamic events/apparitions (NOT standing fixtures of the place).
- * Every other prop (trees, wells, coffins, vehicles, animals, lanterns, baskets, rain, fog…) is
- * pre-rendered across the ENTIRE contiguous location stretch so nothing pops in or vanishes mid-scene!
+ * ONLY ghost/shadow apparition props (`dark_figure`, `dark_row`) are exempt from pre-rendering and may
+ * appear or vanish mid-scene! Every physical object/prop (trees, wells, coffins, vehicles, animals,
+ * flames, lanterns, baskets, rain, fog, bubbles…) is pre-rendered across the ENTIRE contiguous location
+ * stretch and ONLY changes on a real scene cut.
  */
-export const EPHEMERAL_SCENE_PROPS: ReadonlySet<PropKind> = new Set<PropKind>([
+export const GHOST_APPARITION_PROPS: ReadonlySet<PropKind> = new Set<PropKind>([
   "dark_figure",
   "dark_row",
-  "flames",
-  "bubbles",
-  "torch_drop",
-  "trung_bird",
-  "hex_circle_burning",
-  "red_altar_glow",
-  "eerie_green",
 ]);
+export const EPHEMERAL_SCENE_PROPS = GHOST_APPARITION_PROPS;
 const ALTAR_BUILT_IN_SETS: ReadonlySet<SetKind> = new Set<SetKind>([
   "altar_room",
   "rustic_altar",
@@ -307,7 +302,7 @@ const ALTAR_BUILT_IN_SETS: ReadonlySet<SetKind> = new Set<SetKind>([
   "funeral_tent",
 ]);
 const APPARITION_END_RE =
-  /(biến mất|tan biến|không thấy đâu|chẳng thấy đâu|khuất bóng|không còn thấy|dập tắt|tắt lịm|lửa tắt|tắt ngấm)/iu;
+  /(biến mất|tan biến|không thấy đâu|chẳng thấy đâu|khuất bóng|không còn thấy)/iu;
 
 /**
  * One drawn scene per narration line (identical neighbours are merged).
@@ -489,19 +484,20 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null, topic = 
       .sort((a, b) => (staticCount.get(b)! - staticCount.get(a)!) || (staticFirst.get(a)! - staticFirst.get(b)!))
       .slice(0, maxStatic);
 
-    // 2c. Dynamic event props (flames, dark_figure, dark_row, bubbles…) start on cue and persist smoothly
-    // without 1-line blinking until the event ends or the location cuts (torch_drop remains one-shot).
+    // 2c. ONLY ghost apparition props (dark_figure, dark_row) may appear/vanish mid-scene;
+    // they start on their cue line and stay smoothly until they vanish or the location cuts.
     const activeEphemeral = new Set<PropKind>();
     run.forEach((idx) => {
-      const lineEphemerals = raw[idx].rawProps.filter((p) => EPHEMERAL_SCENE_PROPS.has(p));
-      if (APPARITION_END_RE.test(raw[idx].line)) {
-        for (const p of [...activeEphemeral]) {
-          if (!lineEphemerals.includes(p)) activeEphemeral.delete(p);
-        }
+      const ended = APPARITION_END_RE.test(raw[idx].line);
+      const explicitGhostProps = (sb?.beats[idx]?.props ?? []).filter((p): p is PropKind =>
+        GHOST_APPARITION_PROPS.has(p as PropKind),
+      );
+      if (ended && !explicitGhostProps.length) {
+        activeEphemeral.clear();
+      } else {
+        const lineEphemerals = raw[idx].rawProps.filter((p) => GHOST_APPARITION_PROPS.has(p));
+        for (const p of lineEphemerals) activeEphemeral.add(p);
       }
-      // One-shot torch_drop stays only on lines that explicitly trigger it
-      activeEphemeral.delete("torch_drop");
-      for (const p of lineEphemerals) activeEphemeral.add(p);
       if (activeEphemeral.has("dark_row")) activeEphemeral.delete("dark_figure");
 
       const combined = [...new Set<PropKind>([...staticProps, ...activeEphemeral])];

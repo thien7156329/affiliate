@@ -4000,10 +4000,10 @@ export const StickmanStage: React.FC<{
     const rawBeats = activeAct?.lineBeats;
     if (!minimalUi || !Array.isArray(rawBeats) || !rawBeats.length) return null;
     const actLines = voice.lines.filter((l) => l.scene === activeTiming?.id);
-    const STRONG_ENTER_STAGE_RE =
-      /(bước vào|đi vào|chạy vào|lao vào|xông vào|đẩy cửa vào|mở cửa bước|vừa về|trở về|về tới|ghé sang|ghé qua|bước ra từ|chui ra|từ ngoài bước|từ ngoài chạy|chạy tới|đi tới nơi|đến nơi|tới nơi|hiện ra|xuất hiện|lù lù|thình lình|bất ngờ đứng|hiện về)/iu;
-    const STRONG_LEAVE_STAGE_RE =
-      /(bỏ đi|rời đi|rời khỏi|đi ra ngoài|bước ra ngoài|chạy ra ngoài|chạy đi|bỏ chạy|quay lưng đi|đi thẳng ra|lên xe đi|về nhà|đi mất|biến mất|tan biến|khuất bóng|rút lui|đi khuất|rời bước)/iu;
+    const LIVING_WALK_IN_STAGE_RE =
+      /(đẩy cửa bước vào|mở cửa bước vào|bước vào phòng|bước vào nhà|đi vào phòng|đi vào nhà|chạy vào nhà|chạy vào phòng|lao vào nhà|xông vào nhà|xông vào phòng|từ ngoài bước vào|từ ngoài chạy vào|từ ngoài đi vào)/iu;
+    const LIVING_WALK_OUT_STAGE_RE =
+      /(bước ra khỏi phòng|bước ra khỏi nhà|đi ra khỏi phòng|đi ra khỏi nhà|chạy ra khỏi nhà|chạy ra khỏi phòng|bỏ đi ra ngoài|quay lưng bỏ đi|đứng dậy bỏ đi|bỏ chạy khỏi)/iu;
     const CROWD_DISPERSE_STAGE_RE =
       /(giải tán|tản đi|tản ra|bỏ về|về hết|vắng tanh|chẳng còn ai|không còn ai|mọi người đã về)/iu;
     const GHOST_STAGE_RE =
@@ -4100,21 +4100,33 @@ export const StickmanStage: React.FC<{
           const charName = [...namesSeen][0];
           const isGhost = GHOST_STAGE_RE.test(charName);
           const visSet = new Set(visPositions);
+          // ONLY ghosts/spirits are exempt: keep their exact beat window and animate with eerie fade!
+          if (isGhost) {
+            for (const pos of visPositions) {
+              const li = run[pos];
+              const curChar = beats[li][side];
+              if (curChar && !curChar.hidden) {
+                if (pos > 0 && !visSet.has(pos - 1) && !curChar.enter) curChar.enter = "fade";
+                if (pos < L - 1 && !visSet.has(pos + 1) && !curChar.exit) curChar.exit = "fade";
+              }
+            }
+            continue;
+          }
           const textAt = (pos: number) => String(actLines[run[pos]]?.text ?? "");
           const isExplicitEnter = (pos: number): boolean => {
             const c = rawBeats[run[pos]]?.[side];
-            if (c?.enter) return true;
+            if (c?.enter === "walk") return true;
             if (c?.pose && STATIC_STAGE_POSES.has(c.pose)) return false;
             if (c?.move === "near" || c?.pose === "travel") return true;
-            return STRONG_ENTER_STAGE_RE.test(textAt(pos));
+            return LIVING_WALK_IN_STAGE_RE.test(textAt(pos));
           };
           const isExplicitExit = (pos: number): boolean => {
             const c = rawBeats[run[pos]]?.[side];
-            if (c?.exit) return true;
+            if (c?.exit === "walk") return true;
             if (c?.pose && STATIC_STAGE_POSES.has(c.pose)) return false;
             if (c?.move === "far" || c?.pose === "travel" || c?.motion === "sink") return true;
-            if (STRONG_LEAVE_STAGE_RE.test(textAt(pos))) return true;
-            if (pos + 1 < L && !visSet.has(pos + 1) && STRONG_LEAVE_STAGE_RE.test(textAt(pos + 1))) return true;
+            if (LIVING_WALK_OUT_STAGE_RE.test(textAt(pos))) return true;
+            if (pos + 1 < L && !visSet.has(pos + 1) && LIVING_WALK_OUT_STAGE_RE.test(textAt(pos + 1))) return true;
             return false;
           };
 
