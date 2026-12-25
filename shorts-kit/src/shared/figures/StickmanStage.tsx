@@ -1082,9 +1082,9 @@ const renderSetting = (
           <Land sky="dusk" horizon={HORIZON_Y} treeLine grass={100} />
           <Sun x={540} y={lerp(HORIZON_Y - 120, HORIZON_Y - 50, p)} size={130} on={0.95} horizon={HORIZON_Y} />
           <Clouds sky="dusk" count={4} speed={0.35} seed={12} horizon={HORIZON_Y} />
-          <Birds count={5} y={650} seed={6} />
+          <Birds count={5} band={[560, 720]} />
           <svg width={W} height={H} style={{position: "absolute", left: 0, top: 0}}>
-            <Shade x={160} y={HORIZON_Y + 25} s={0.78} seed={4} />
+            <Shade x={160} y={HORIZON_Y + 25} s={0.78} />
             {/* Traditional Vietnamese Curved-Roof Communal Pavilion (Đình Làng) */}
             <g transform={`translate(${W / 2}, ${FLOOR_Y - 10})`}>
               <rect x={-140} y={-15} width={280} height={18} rx={4} fill="#78350F" />
@@ -1362,7 +1362,7 @@ const renderSetting = (
           <Sky sky="dusk" horizon={HORIZON_Y - 40} />
           <Sun x={540} y={lerp(HORIZON_Y - 140, HORIZON_Y - 60, p)} size={140} on={0.95} horizon={HORIZON_Y - 40} />
           <Clouds sky="dusk" count={4} speed={0.45} seed={9} horizon={HORIZON_Y - 40} />
-          <Birds count={5} y={640} seed={4} />
+          <Birds count={5} band={[550, 710]} />
           <Sea sky="dusk" horizon={HORIZON_Y - 40} glitter />
           <svg width={W} height={H} style={{position: "absolute", left: 0, top: 0}}>
             {/* Sandy beach foreground */}
@@ -2195,7 +2195,7 @@ const renderSetting = (
       return (
         <>
           <Land sky="dawn" horizon={HORIZON_Y} treeLine grass={100} />
-          <Stars count={35} seed={15} horizon={HORIZON_Y} fade={0.45} />
+          <Stars count={35} seed={15} horizon={HORIZON_Y} on={0.45} />
           <Sun x={540} y={lerp(HORIZON_Y - 30, HORIZON_Y - 130, p)} size={135} on={1} horizon={HORIZON_Y} />
           <Clouds sky="dawn" count={4} speed={0.4} seed={6} horizon={HORIZON_Y} />
           <svg width={W} height={H} style={{position: "absolute", left: 0, top: 0}}>
@@ -3071,7 +3071,7 @@ const resolveSceneSetting = (act: StickmanSceneAct | undefined, sceneText: strin
       text
     );
 
-  if (isShoppingScene && raw !== "cafe_table") {
+  if (isShoppingScene) {
     return "supermarket";
   }
   if (isScholarlyOrBookScene && (raw === "office_board" || raw === "coding_desk" || raw === "park_dawn")) {
@@ -3440,16 +3440,6 @@ export const StickmanStage: React.FC<{
         rightMood = isConflictLine ? "shock" : "happy";
         leftProp = "none";
         rightProp = "phone";
-        break;
-      case "chat_table":
-        leftX = 315;
-        rightX = 765;
-        leftPose = "sit_eat";
-        rightPose = !teoTurn ? "sit" : "sit_eat";
-        leftMood = subBeat === 0 || isCleverLine ? "scheming" : "happy";
-        rightMood = isConflictLine ? "shock" : "idea";
-        leftProp = "coffee";
-        rightProp = "coffee";
         break;
       case "charge_ev":
         leftX = 255;
