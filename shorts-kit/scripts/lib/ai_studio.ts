@@ -293,12 +293,6 @@ export const VIENEU_VOICES: VoiceOption[] = [
     label: "🎙️ [Train Mới] Quốc Bảo — Nam rõ tiếng · Kể chuyện",
   },
   {
-    id: "vieneu:Tấn Phát",
-    engine: "vieneu",
-    voice: "Tấn Phát",
-    label: "⭐ [Train Mới] Tấn Phát — Nam trung niên · Truyền cảm (Đã duyệt)",
-  },
-  {
     id: "vieneu:Hữu Nghĩa",
     engine: "vieneu",
     voice: "Hữu Nghĩa",
@@ -1164,7 +1158,7 @@ Hãy xử lý thông minh dựa trên nội dung người dùng nhập vào:
 QUY TẮC BẮT BUỘC:
 1. Mỗi phần tử (mỗi câu) trong mảng của từng phân cảnh ${style === "spirit" ? "dài từ 5 đến 22 chữ tiếng Việt (xen câu rất ngắn ở đoạn căng)" : "phải dài từ 14 đến 22 chữ tiếng Việt"}. TUYỆT ĐỐI KHÔNG dùng dấu hai chấm (:) hay dấu gạch ngang (-, —, –). DÙNG dấu phẩy (,) ở chỗ người kể tự nhiên sẽ ngắt hơi (liệt kê, sau cụm mở đầu, trước "nhưng/mà/nên"): 1–3 dấu phẩy mỗi câu dài, giọng đọc AI sẽ ngắt đúng ở đó thay vì đọc một mạch.
 2. Với độ dài hiện tại (${durationLabelOf(duration)} ≈ ${targetWords} chữ${style === "spirit" ? " — với truyện tâm linh: con số này chỉ để tham khảo, LUÔN giữ đủ toàn bộ kịch bản người dùng đưa, dài hay ngắn hơn đều được" : ""}), mỗi phân cảnh (hook, problem, layer1, layer2, hardest, payoff) hãy viết mảng gồm nhiều câu nối tiếp nhau thành mạch chuyện rõ ràng, có con số, tình huống đời thực và ví dụ cụ thể đúng theo yêu cầu: ${sentencesPerScene}.
-3. TIÊU ĐỀ & ẢNH BÌA PHẢI NÓI ĐÚNG NỘI DUNG CHÍNH: "caption" (dòng 1), "coverKicker", "coverLine1", "coverLine2" phải tóm đúng nhân vật/sự việc/hiện tượng trung tâm của TOÀN BỘ câu chuyện hoặc bài viết (ví dụ chuyện lục địa minh bị nghỉ xả hơi → tiêu đề nói về chuyện đó). TUYỆT ĐỐI KHÔNG lấy câu mở đầu, câu dẫn chuyện hay chi tiết phụ không liên quan làm tiêu đề, và không dùng tiêu đề chung chung kiểu "Sự thật về điều này".
+3. TIÊU ĐỀ & ẢNH BÌA PHẢI NÓI ĐÚNG NỘI DUNG CHÍNH VÀ TUYỆT ĐỐI TRÁNH TỪ NHẠY CẢM: "caption" (dòng 1), "coverKicker", "coverLine1", "coverLine2" phải gắn sát vật thể/địa điểm/sự việc trung tâm của TOÀN BỘ câu chuyện (ví dụ: xưởng nhang & cỗ máy trộn bột, rạch lục bình trôi ngược, ngôi làng ma ám…). TUYỆT ĐỐI KHÔNG dùng từ nhạy cảm dễ bị bóp tương tác/vàng tiền YouTube trên ảnh bìa như: xác người, xác chết, thi thể, tử thi, giết, sát hại, chết, máu, tội ác, tự tử, treo cổ, chặt, đâm, cắt cổ, án mạng, quan tài — thay bằng từ gợi tò mò an toàn như: bí ẩn, lời nguyền, oan hồn, ma ám, đêm khuya, sự thật, rùng rợn. TUYỆT ĐỐI KHÔNG dùng tiêu đề chung chung kiểu "Sự thật về điều này".
 4. Trả về DUY NHẤT 1 JSON object hợp lệ (không bọc markdown) gồm lời kịch bản theo đúng cấu trúc:
 {
   "caption": "Tiêu đề hấp dẫn dòng 1\\n\\nMô tả chi tiết và ${hashtagGuide}",
@@ -1439,7 +1433,7 @@ PHONG CÁCH "GIẢI MÃ TÂM LINH":
   · KHÔNG dùng "shake" (không rung lắc) và KHÔNG dùng pose "step_back": sợ hãi thể hiện bằng nét mặt (mood shock/sad), thân người đứng yên. TUYỆT ĐỐI KHÔNG dùng pose think / slump / crouch_inspect / analyze (tay đặt lên mặt, cằm, trán) trừ khi truyện nói rõ nhân vật đang suy nghĩ, ôm đầu hay cúi xuống xem xét thứ gì. Mọi di chuyển là ĐI BỘ từ điểm A tới điểm B (mặt hướng về đích): "move" left/right (ngang), "near" (đi lại gần, về phía người xem), "far" (đi ra xa, vào sâu trong cảnh); "back"/"forward" chỉ là đổi chỗ ngang.
   · NHỊP CHẬM, TỪ TỐN: mọi hành động chậm rãi, điềm đạm. CHỈ đổi chỗ ("move") khi truyện NÓI RÕ nhân vật đi/đến/lùi/ra cửa/vào nhà; không đi qua đi lại vô nghĩa, không đổi pose liên tục. Nhân vật chỉ đang nghe thì đứng yên, không đổi pose lung tung.
   · ĐỦ NGƯỜI: ai có mặt trong việc đang kể thì PHẢI có trên sân khấu. Câu nói về 3 người ("ba chị em", "mẹ và hai dì") → phân cảnh dùng "mode": "trio" với charThird (kèm thirdAge, thirdGender) và lineBeats có "third"; không được bỏ bớt người.
-  · NẰM TRÊN GIƯỜNG (NGỦ / ỐM vs CHẾT): đang sống nằm ngủ/ốm/sốt/nằm mơ → pose "lie_bed" (mood sad/serious = đang ngủ ấm áp nhắm mắt thở đều + chữ Zzz; happy = tỉnh mỉm cười; shock = giật mình ngồi bật dậy). ĐÃ CHẾT / TẮT THỞ TRÊN GIƯỜNG → pose "dead_bed" với mood "dead" (da xám tái, mắt X vô hồn, không thở, đắp vải trắng, một tay buông thõng khỏi mép giường — KHÁC HẲN lúc ngủ!). XÁC CHẾT DƯỚI ĐẤT / NGOÀI TRỜI → pose "lie_ground" với mood "dead" (nằm sõng soài trên đất trần, không giường, không chăn). Ông bà, em bé nằm đều tự đúng tỉ lệ.
+  · NẰM TRÊN GIƯỜNG (NGỦ / ỐM vs CHẾT): đang sống nằm ngủ/ốm/sốt/nằm mơ → pose "lie_bed" (mood sad/serious = đang ngủ ấm áp nhắm mắt thở đều + chữ Zzz; happy = tỉnh mỉm cười; confused/idea = tỉnh, nằm bình thường; shock = giật mình ngồi bật dậy). Người đang ở trên giường mà NÓI hoặc KHÓC → pose "sit_bed" (ngồi dậy), KHÔNG BAO GIỜ lie_bed + speak. ĐÃ CHẾT / TẮT THỞ TRÊN GIƯỜNG → pose "dead_bed" với mood "dead" (da xám tái, mắt X vô hồn, không thở, đắp vải trắng, một tay buông thõng khỏi mép giường — KHÁC HẲN lúc ngủ!). XÁC CHẾT DƯỚI ĐẤT / NGOÀI TRỜI → pose "lie_ground" với mood "dead" (nằm sõng soài trên đất trần, không giường, không chăn). Ông bà, em bé nằm đều tự đúng tỉ lệ.
   · BÓNG NGƯỜI NHÌN: câu có người đàn bà lạ / ma / bóng ai đó đứng nhìn, xuất hiện, cười, rình ngoài cửa → thêm vào lineBeats "shadow": "left" | "right" | "back" (bóng đen tóc dài hiện mờ, mắt sáng). Chỉ dùng ở đúng câu đó, không lạm dụng.
   · HÀNH ĐỘNG CỤ THỂ (bắt buộc): nhân vật phải LÀM đúng việc câu đang kể, không đứng chỉ tay. KHÔNG dùng "explain" và "point". Quét nhà/quét sân → "sweep" (cầm chổi); giặt giũ/rửa/vo gạo → "wash"; cuốc đất/làm ruộng → "hoe"; gánh nước/gánh hàng → "carry_pole"; nấu ăn → "cook_toss"; ăn cơm → "sit_eat"; ngồi nghỉ/ngồi kể → "sit"; cúi xem → "crouch_inspect"; QUỲ LẠY trước miếu/bàn thờ/mộ → "kneel_back" (nhìn từ sau lưng); quỳ nhìn từ trước → "kneel_pray"; thắp hương / chắp tay vái TRƯỚC miếu, bàn thờ, mộ → "bow_back" (nhìn từ sau lưng); chắp tay chào/vái một người → "bow_respect". ĐÚNG CHỖ: việc nhà (quét, giặt, nấu, ăn) chỉ diễn khi cảnh đang ở nhà/sân nhà; cuốc/cấy chỉ ở ruộng; vái/lạy chỉ ở miếu, bàn thờ, mộ. Một việc kéo dài nhiều câu thì GIỮ NGUYÊN pose đó liên tục các câu ấy.
   · NHÂN VẬT Ở LẠI TRÊN SÂN KHẤU: không bật/tắt "hidden" liên tục. Đã xuất hiện thì ở lại ít nhất 3 câu; chỉ ẩn khi cả đoạn từ 3 câu trở lên không liên quan tới họ.
@@ -1526,9 +1520,9 @@ QUY TẮC SÁNG TẠO HÌNH ẢNH MỚI THEO KỊCH BẢN:
 
 Trả về DUY NHẤT 1 JSON object hợp lệ (không bọc markdown):
 {
-  "coverKicker": "CHỦ ĐỀ NGẮN (<=20 ký tự)",
-  "coverLine1": "TIÊU ĐỀ DÒNG 1",
-  "coverLine2": "TIÊU ĐỀ DÒNG 2",
+  "coverKicker": "ĐỊA ĐIỂM / BÍ ẨN CHÍNH (<=20 ký tự, TRÁNH từ nhạy cảm máu/giết/xác/chết/tội ác)",
+  "coverLine1": "VẬT THỂ HOẶC ĐỊA DANH TRUNG TÂM TRUYỆN (an toàn YouTube)",
+  "coverLine2": "CỤM TỪ GỢI TÒ MÒ MA MỊ AN TOÀN (VD: CỖ MÁY MA ÁM, NGƯỢC DÒNG, ĐÊM KHUYA)",
   "chip1": "Nhãn ngắn cảnh 3 (<=20 ký tự)",
   "chip2": "Nhãn ngắn cảnh 5 (<=20 ký tự)",
   "headlineKicker": "ĐIỂM MẤU CHỐT",
@@ -2391,7 +2385,7 @@ export const Cover: React.FC<{safe: boolean}> = ({safe}) => (
 
   writeFileSync(join(dir, "World.tsx"), world);
   writeFileSync(join(dir, "scenes.tsx"), scenes);
-  // Ghost stories: no stick figures on the thumbnail; the title sits over the best (most tense) backdrop of the video itself.
+  // Ghost stories: cinematic Vietnamese folk-horror thumbnail (SpiritCover: blood moon, banyan tree, shrine, red lanterns, mist & dramatic horror typography).
   let coverOut = cover;
   if (minimalUi) {
     let g = 0;
@@ -2410,20 +2404,12 @@ export const Cover: React.FC<{safe: boolean}> = ({safe}) => (
       g += n;
     }
     totalLines = g;
-    if (bestLine < 0) bestLine = Math.floor(totalLines * 0.35); // nothing flagged tense: a scene a third of the way in
-    coverOut = cover
-      .replace(/^[ \t]*<Stickman [^\n]*\n/gm, "")
-      .replace(/^[ \t]*<ellipse [^\n]*\n/gm, "")
-      .replace(/^[ \t]*<rect x=\{0\} y=\{HORIZON_Y\}[^\n]*\n/gm, "")
-      .replace(/^[ \t]*<line x1=\{0\} y1=\{HORIZON_Y\}[^\n]*\n/gm, "")
-      .replace(
-        'import {AbsoluteFill} from "remotion";',
-        `import {AbsoluteFill, Img, staticFile} from "remotion";
-import {DrawnScene} from "../../shared/figures/scenery/DrawnScene";
+    if (bestLine < 0) bestLine = Math.floor(totalLines * 0.35);
+    coverOut = `import React from "react";
 import type {DrawnSpec} from "../../shared/figures/scenery/types";
+import {SpiritCover} from "../../shared/frame/SpiritCover";
 import backdropItems from "./backdrops.json";
 
-/** Long stories: the same moment, drawn by code. */
 const COVER_SCENE: DrawnSpec | null = (() => {
   const items = (backdropItems as unknown as {line: number; scene?: DrawnSpec}[]).filter((b) => b.scene);
   if (!items.length) return null;
@@ -2431,21 +2417,27 @@ const COVER_SCENE: DrawnSpec | null = (() => {
   return (at.length ? at[at.length - 1] : items[0]).scene as DrawnSpec;
 })();
 
-/** Backdrop of the most tense moment (else the first drawn one): the thumbnail shows a real scene of this video. */
 const COVER_IMG: string | null = (() => {
   const items = (backdropItems as {line: number; src: string | null}[]).filter((b) => b.src);
   if (!items.length) return null;
   const at = items.filter((b) => b.line <= ${bestLine});
   return (at.length ? at[at.length - 1] : items[0]).src;
-})();`,
-      )
-      .replace(
-        /(<SafeCheck safe=\{safe\} cover>\n[ \t]*<AbsoluteFill style=\{\{background:[^\n]*\n)/,
-        `$1      {COVER_SCENE ? <DrawnScene spec={COVER_SCENE} frame={40} /> : null}
-      {COVER_IMG ? <Img src={staticFile(COVER_IMG)} style={{position: "absolute", left: 0, top: 0, width: "100%", height: "100%", objectFit: "cover", transform: "scale(1.08)", transformOrigin: "30% 30%"}} /> : null}
-      {COVER_IMG || COVER_SCENE ? <AbsoluteFill style={{background: "linear-gradient(180deg, rgba(4,6,12,0.55) 0%, rgba(4,6,12,0.18) 38%, rgba(4,6,12,0.78) 100%)"}} /> : null}
-`,
-      );
+})();
+
+export const Cover: React.FC<{safe: boolean}> = ({safe}) => (
+  <SpiritCover
+    safe={safe}
+    wide={${aspectRatio === "16:9" ? "true" : "false"}}
+    kicker={${JSON.stringify(coverKickerText)}}
+    line1={${JSON.stringify(coverLine1Text)}}
+    line2={${JSON.stringify(coverLine2Text)}}
+    line1Size={${aspectRatio === "16:9" ? wideLine1Size : coverLine1Size}}
+    line2Size={${aspectRatio === "16:9" ? wideLine2Size : coverLine2Size}}
+    scene={COVER_SCENE}
+    img={COVER_IMG}
+  />
+);
+`;
   }
   else coverOut = classicCoverOnBackdrop(cover);
   writeFileSync(join(dir, "Cover.tsx"), coverOut);
@@ -3755,7 +3747,7 @@ export const startCreateAndRender = (opts: {
         voice: {
           engine: chosenVoice.engine,
           voice: chosenVoice.voice,
-          tempo: style === "spirit" ? 0.86 : 1.0,
+          tempo: 1.0, // never time-stretched: atempo smears the syllables
           // Keep natural unwarped pitch for all narrators (no asetrate pitch distortion)
         },
         pause: style === "spirit" ? { line: 0.6, scene: 1.0, adaptive: true } : { line: 0.35, scene: 0.65 },

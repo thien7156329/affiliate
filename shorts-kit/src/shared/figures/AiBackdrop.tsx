@@ -95,7 +95,7 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
           <AbsoluteFill key={`${b.line}-${b.src}`} style={{opacity: inW}}>
             {b.scene ? (
               <AbsoluteFill style={{transform: drawnScale === 1 ? undefined : `scale(${drawnScale})`, transformOrigin: "50% 86%"}}>
-                <DrawnScene spec={b.scene} />
+                <DrawnScene spec={b.scene} start={b.from} />
               </AbsoluteFill>
             ) : (
             // 112 % box anchored top-left crops the bottom-right corner (Gemini watermark)

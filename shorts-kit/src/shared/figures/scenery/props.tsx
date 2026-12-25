@@ -91,6 +91,54 @@ const Lantern: React.FC<{x: number; y: number; frame: number; uid: string}> = ({
   </g>
 );
 
+/** Banana-sheath cradle, gently rocking, with an AWAKE baby: it breathes, blinks and waves a hand. Origin: the ground under it. */
+const Cradle: React.FC<{x: number; y: number; s?: number; frame: number}> = ({x, y, s = 1, frame}) => {
+  const rock = Math.sin(frame / 22) * 4;
+  const breath = Math.sin(frame / 14) * 3;
+  const wave = Math.sin(frame / 9) * 14;
+  const shut = frame % 96 < 5;
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <ellipse cx={0} cy={4} rx={170} ry={13} fill="#000" opacity={0.28} />
+      <g transform={`rotate(${rock.toFixed(2)} 0 -10)`}>
+        {/* far rim and the cloth inside */}
+        <Path d="M -190 -128 Q 0 -176 190 -128 Q 160 -70 0 -66 Q -160 -70 -190 -128 Z" fill="#3f5a2c" />
+        <Path d="M -166 -122 Q 0 -158 166 -122 Q 130 -78 0 -76 Q -130 -78 -166 -122 Z" fill="#efe3c8" sw={3} />
+        {/* swaddled body */}
+        <Path d={`M -52 -100 Q -40 ${-166 - breath} 34 ${-164 - breath} Q 128 ${-154 - breath * 0.5} 142 -100 Z`} fill="#d98a6a" />
+        <path d={`M 8 ${-160 - breath} Q 22 -130 10 -104 M 70 ${-156 - breath} Q 84 -130 76 -104`} fill="none" stroke="#b5654a" strokeWidth={4} strokeLinecap="round" />
+        {/* waving arm */}
+        <g transform={`rotate(${wave.toFixed(2)} -26 -146)`}>
+          <path d="M -26 -146 Q -14 -176 -20 -196" fill="none" stroke={LINE} strokeWidth={20} strokeLinecap="round" />
+          <path d="M -26 -146 Q -14 -176 -20 -196" fill="none" stroke="#d98a6a" strokeWidth={13} strokeLinecap="round" />
+          <circle cx={-20} cy={-202} r={11} fill="#f3ede4" stroke={LINE} strokeWidth={4} />
+        </g>
+        {/* head on the pillow, turned to the viewer */}
+        <circle cx={-92} cy={-158} r={50} fill="#f3ede4" stroke={LINE} strokeWidth={5} />
+        <path d="M -98 -206 C -108 -226 -84 -232 -84 -216" fill="none" stroke={LINE} strokeWidth={5} strokeLinecap="round" />
+        {[-110, -72].map((ex) =>
+          shut ? (
+            <path key={ex} d={`M ${ex - 6} -160 q 6 5 12 0`} fill="none" stroke={LINE} strokeWidth={4} strokeLinecap="round" />
+          ) : (
+            <g key={ex}>
+              <ellipse cx={ex} cy={-160} rx={6} ry={8} fill={LINE} />
+              <circle cx={ex - 2} cy={-163} r={2.2} fill="#fff" />
+            </g>
+          ),
+        )}
+        <ellipse cx={-122} cy={-143} rx={9} ry={5} fill="#e79a8c" opacity={0.7} />
+        <ellipse cx={-60} cy={-143} rx={9} ry={5} fill="#e79a8c" opacity={0.7} />
+        <ellipse cx={-91} cy={-138} rx={6} ry={4.5 + Math.sin(frame / 11) * 1.5} fill="#8c3a3f" stroke={LINE} strokeWidth={2.5} />
+        {/* near side: banana sheaths bound with cord, curved rockers under it */}
+        <Path d="M -190 -128 Q 0 -84 190 -128 Q 176 -34 112 -18 H -112 Q -176 -34 -190 -128 Z" fill="#6f8f45" sw={5} />
+        <path d="M -150 -112 Q -132 -50 -104 -20 M -92 -100 Q -82 -50 -62 -20 M -30 -96 Q -28 -50 -20 -20 M 34 -96 Q 32 -50 24 -20 M 94 -100 Q 84 -50 66 -20 M 150 -112 Q 134 -50 106 -20" fill="none" stroke="#4d6a30" strokeWidth={5} strokeLinecap="round" />
+        <path d="M -176 -82 Q 0 -42 176 -82" fill="none" stroke="#c9ab6b" strokeWidth={7} strokeLinecap="round" />
+        <Path d="M -136 -16 Q 0 16 136 -16" stroke="#6b4a2c" sw={12} />
+      </g>
+    </g>
+  );
+};
+
 /** Props behind the cast. Positions stay clear of the middle where people stand. */
 export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, uid}) => {
   const left = rnd(spec.seed, `p${kind}`) > 0.5;
@@ -248,7 +296,7 @@ export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, ui
       );
     case "high_window_beam":
       // High wooden bedroom window frame / ceiling lintel where Đức tied the rope
-      return (
+      return !indoor ? null : (
         <g>
           <Box x={1060} y={40} w={340} h={210} fill="#2b211a" />
           <Box x={1082} y={62} w={296} h={166} fill={spec.time === "night" ? "#162038" : "#8ba8bd"} />
@@ -281,6 +329,12 @@ export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, ui
           <line x1={40} y1={-20} x2={96} y2={-150} stroke={LINE} strokeWidth={8} />
         </g>
       );
+    case "cradle": {
+      if (!spec.props?.includes("boat")) return <Cradle x={960} y={BASE + 108} s={1.3} frame={frame} />;
+      // in the boat: same place and same bobbing as the boat above
+      const bx = rnd(spec.seed, "pboat") > 0.5 ? 520 : 1390;
+      return <Cradle x={bx - 26} y={688 + Math.sin(frame / 24) * 5} s={0.72} frame={frame} />;
+    }
     case "banyan":
       return indoor ? null : <Tree x={left ? 250 : 1670} y={BASE - 20} s={1.55} frame={frame} leaf={spec.time === "night" ? "#17302a" : "#3f7340"} />;
     case "well":
@@ -296,7 +350,7 @@ export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, ui
     case "lantern":
       return <g><Lantern x={330} y={330} frame={frame} uid={`${uid}la`} /><Lantern x={1600} y={300} frame={frame} uid={`${uid}lb`} /></g>;
     case "blood_moon":
-      return (
+      return indoor ? null : (
         <g>
           {/* Placed in the open upper-left sky so it never overlaps the right-side kapok tree canopy or default sky moon */}
           <Glow id={`${uid}bm`} x={360} y={175} r={340} color="#d92b2b" opacity={0.58} />
@@ -307,7 +361,8 @@ export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, ui
         </g>
       );
     case "hyacinths":
-      return (
+      // These sets draw their own raft on the water, behind the stilts, ladder and palms; a second one here would float over the house.
+      return indoor || spec.set === "stilt_house" || spec.set === "mekong_canal" ? null : (
         <g>
           {/* Keep floating water hyacinths strictly on the canal surface (y=615..730), never on top of the wooden pier */}
           {Array.from({length: 7}, (_, i) => {
@@ -458,6 +513,59 @@ export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, ui
     case "chicken":
     case "duck":
       return <AnimalProp kind={kind} spec={spec} frame={frame} />;
+    case "mixer": {
+      // the incense powder mixer: hopper, horizontal drum on a steel frame, motor with a belt guard
+      const shake = Math.sin(frame * 0.9) * 0.8;
+      return (
+        <g transform={`translate(1440 ${BASE + 4})`}>
+          <ellipse cx={0} cy={4} rx={185} ry={14} fill="#000" opacity={0.28} />
+          <Path d="M -130 0 L -108 -120 M 130 0 L 108 -120 M -122 -42 H 122" stroke={LINE} sw={16} />
+          <Path d="M -130 0 L -108 -120 M 130 0 L 108 -120 M -122 -42 H 122" stroke="#4d5a63" sw={9} />
+          <g transform={`translate(0 ${shake.toFixed(2)})`}>
+            <Path d="M -66 -262 H 66 L 40 -206 H -40 Z" fill="#8b9299" />
+            <Path d="M -54 -262 Q 0 -286 54 -262 Z" fill="#a9743f" />
+            <Box x={-146} y={-212} w={292} h={112} fill="#6f7f78" r={54} sw={5} />
+            <path d="M -70 -209 V -103 M 70 -209 V -103" stroke="#4b5852" strokeWidth={7} />
+            <path d="M -118 -126 q 14 -18 30 -6 q 12 12 28 2" fill="none" stroke="#8a4b2a" strokeWidth={8} strokeLinecap="round" opacity={0.8} />
+            <circle cx={0} cy={-156} r={26} fill="#59665f" stroke={LINE} strokeWidth={4} />
+            <line x1={0} y1={-156} x2={Math.cos(frame * 0.12) * 20} y2={-156 + Math.sin(frame * 0.12) * 20} stroke="#c9d0cc" strokeWidth={6} strokeLinecap="round" />
+            <Path d="M -24 -100 H 24 L 16 -74 H -16 Z" fill="#5c6a63" />
+          </g>
+          <Box x={138} y={-84} w={72} h={56} fill="#7a3b2c" r={10} />
+          <Box x={-34} y={-30} w={68} h={30} fill="#b98a56" r={6} />
+        </g>
+      );
+    }
+    case "torch_drop": {
+      // a lit torch tumbles out of the hand, hits the water and sinks with its light; frame counts from the start of this backdrop
+      const k = Math.min(1, Math.max(0, frame - 50) / 24);
+      const sunk = Math.max(0, Math.min(1, (frame - 74) / 40));
+      const tx = 880 + 150 * k;
+      const ty = 470 + 236 * k * k + 26 * sunk;
+      if (frame < 50) return null;
+      return (
+        <g>
+          <g opacity={1 - sunk} transform={`translate(${tx} ${ty}) rotate(${20 + 300 * k})`}>
+            <path d="M 34 -14 L 190 -62 L 190 62 L 34 14 Z" fill="#ffe9a0" opacity={0.28} />
+            <Box x={-40} y={-11} w={56} h={22} fill="#4a4f57" r={6} sw={4} />
+            <Path d="M 16 -12 L 36 -18 V 18 L 16 12 Z" fill="#c8b25a" sw={4} />
+          </g>
+          {k >= 1 && sunk < 1 ? (
+            <g stroke="#e6f6f8" strokeWidth={6} strokeLinecap="round" fill="none" opacity={1 - sunk}>
+              {[-1, -0.45, 0.45, 1].map((d) => (
+                <line key={d} x1={1030 + d * 34} y1={700 - 40 * sunk} x2={1030 + d * (54 + 40 * sunk)} y2={668 - 70 * sunk} />
+              ))}
+            </g>
+          ) : null}
+          <g fill="none" stroke="#e6f6f8" strokeWidth={6}>
+            {k >= 1 ? [0, 1].map((i) => {
+              const r = Math.max(0, Math.min(1, (frame - 74 - i * 14) / 60));
+              return <ellipse key={i} cx={1030} cy={708} rx={30 + 170 * r} ry={5 + 22 * r} opacity={r > 0 ? 0.85 * (1 - r) : 0} />;
+            }) : null}
+          </g>
+        </g>
+      );
+    }
     default:
       return null; // rain / fog are weather layers, drawn by DrawnScene
   }

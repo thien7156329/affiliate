@@ -24,15 +24,15 @@ export const BLENDS: { name: string; gender: "female" | "male"; age: Age; a: str
 /** Story-suited presets per region and gender, best storytellers first. */
 const POOL: Record<Region, Record<Gender, string[]>> = {
   bac: {
-    m: ["Tấn Phát", "Thiện Minh", "Thiền Tâm Đức", "Minh Khang", "Hoàng Long", "Quốc Bảo", "Hữu Nghĩa", "Thanh Bình", "Anh Khôi", "Hải Đăng", "Quốc Tuấn", "Mạnh Dũng"],
+    m: ["Thiện Minh", "Thiền Tâm Đức", "Minh Khang", "Hoàng Long", "Quốc Bảo", "Hữu Nghĩa", "Thanh Bình", "Anh Khôi", "Hải Đăng", "Quốc Tuấn", "Mạnh Dũng"],
     f: ["Bích Ngọc", "Minh Thư", "Lan Anh", "Ngọc Linh", "Ngọc Hà", "Thanh Thảo", "Quỳnh Anh", "Trúc Ly", "Ngọc Huyền", "Đoan Trang", "Mai Anh"],
   },
   nam: {
-    m: ["Ông Tư Nam Bộ", "Tấn Phát", "Minh Khang", "Hoàng Long", "Đức Trí", "Hữu Nghĩa", "Quốc Bảo", "Quang Sơn", "Thiền Tâm Đức", "Adam"],
+    m: ["Ông Tư Nam Bộ", "Minh Khang", "Đức Trí", "Hoàng Long", "Quốc Bảo", "Hữu Nghĩa", "Quang Sơn", "Thiền Tâm Đức"],
     f: ["Bích Ngọc", "Minh Thư", "Lan Anh", "Thục Đoan", "Út Tiền Giang", "Kim Thanh", "Mỹ Duyên", "Ngọc Hà", "Thanh Thảo", "Thùy Dung", "Mai Bé Phương"],
   },
   trung: {
-    m: ["Tấn Phát", "Cố Đô Huế", "Quang Sơn", "Minh Khang", "Đức Trí", "Hữu Nghĩa"],
+    m: ["Cố Đô Huế", "Quang Sơn", "Minh Khang", "Đức Trí", "Hữu Nghĩa", "Quốc Bảo"],
     f: ["Bích Ngọc", "Minh Thư", "Lan Anh", "Ngọc Trân", "Thục Đoan", "Mỹ Duyên"],
   },
 };
@@ -47,6 +47,7 @@ export const regionOf = (voice: string): Region => {
 const words = (alts: string) => new RegExp(`(?:^|[\\s,.:;!?-])(?:${alts})(?=$|[\\s,.:;!?-])`, "iu");
 
 const FEMALE = words("má|mẹ|bà|cô|dì|chị|thím|mợ|vợ|con gái|bé gái|cô gái|nàng|nữ|em gái|o");
+const FEMALE_GIVEN = words("lan|vân|bích|ngọc|linh|hương|hoa|mai|nhung|thảo|trang|huyền|hà|thư|dung|phượng|hiền|hạnh|vy|nhi|nga|yến|oanh|liên|hồng|đào|sương|lệ|hằng|quỳnh|tuyền|my|trâm|thủy|thúy|ngân|diễm|kiều|duyên|nhài|cúc|huệ|tuyết|nhàn|chi|mận|xoan|sen|nguyệt");
 const MALE = words("ba|bố|cha|tía|ông|chú|bác|cậu|anh|thầy|chồng|con trai|lão|thằng|nam|dượng");
 const GHOST = words("ma|vong|hồn|quỷ|bóng|giọng lạ|giọng u ám|tiếng lạ|người lạ mặt|oan hồn|âm binh|áo đỏ");
 
@@ -68,15 +69,15 @@ const ADULT_MID = words("má|mẹ|chú|bác|ba|bố|cha|tía|cô|dì|thím|mợ|
 /** Curated clean voice rosters per role age & gender (NO asetrate/tremolo warp, only user-approved voices). */
 const ROLE_POOLS_NAM: Record<Gender, Record<Age, string[]>> = {
   m: {
-    elder: ["Ông Tư Nam Bộ", "Ông Ngoại Nam Bộ", "Thiền Tâm Đức", "Đức Trí", "Tấn Phát"],
-    adult: ["Tấn Phát", "Chú Nam Bộ", "Đức Trí", "Quang Sơn", "Minh Khang", "Hữu Nghĩa"],
-    young: ["Minh Khang", "Hoàng Long", "Tấn Phát", "Quốc Bảo", "Adam"],
-    child: ["Minh Khang", "Quốc Bảo", "Adam"],
+    elder: ["Ông Tư Nam Bộ", "Thiền Tâm Đức", "Đức Trí", "Quốc Bảo", "Hữu Nghĩa"],
+    adult: ["Minh Khang", "Đức Trí", "Quốc Bảo", "Hữu Nghĩa", "Hoàng Long", "Quang Sơn"],
+    young: ["Minh Khang", "Hoàng Long", "Quốc Bảo", "Hữu Nghĩa", "Đức Trí"],
+    child: ["Minh Khang", "Quốc Bảo", "Hoàng Long"],
   },
   f: {
-    elder: ["Bà Ngoại Trầm Ấm", "Cụ Bà Trầm Sâu", "Bà Ngoại Nam Bộ", "Kim Thanh", "Bích Ngọc", "Má Nam Bộ"],
-    adult: ["Má Nam Bộ", "Bích Ngọc", "Lan Anh", "Thục Đoan", "Minh Thư"],
-    young: ["Minh Thư", "Chị Nam Bộ", "Lan Anh", "Bích Ngọc", "Mỹ Duyên"],
+    elder: ["Bà Ngoại Trầm Ấm", "Cụ Bà Trầm Sâu", "Kim Thanh", "Bích Ngọc"],
+    adult: ["Bích Ngọc", "Lan Anh", "Thục Đoan", "Minh Thư", "Mỹ Duyên"],
+    young: ["Minh Thư", "Lan Anh", "Mỹ Duyên", "Bích Ngọc"],
     child: ["Mai Bé Phương", "Thùy Dung", "Minh Thư"],
   },
 };
@@ -87,12 +88,24 @@ export const castVoices = (
   genderOf: Record<string, string> = {},
 ): Record<string, { voice: string; fx?: "ghost" | "elder" | "child" }> => {
   const region = regionOf(narrator);
-  const used = new Set<string>([narrator]);
+  const usedCount = new Map<string, number>([[narrator, 999]]);
   const out: Record<string, { voice: string; fx?: "ghost" | "elder" | "child" }> = {};
   for (const role of [...new Set(roles)]) {
     const ghost = GHOST.test(role);
     const known = genderOf[role] ?? Object.entries(genderOf).find(([n]) => n.toLowerCase() === role.toLowerCase())?.[1];
-    const gender: Gender = FEMALE.test(role) ? "f" : MALE.test(role) ? "m" : known === "f" || known === "m" ? known : ghost ? "f" : "m";
+    const gender: Gender = FEMALE.test(role)
+      ? "f"
+      : MALE.test(role)
+        ? "m"
+        : known === "f"
+          ? "f"
+          : FEMALE_GIVEN.test(role)
+            ? "f"
+            : known === "m"
+              ? "m"
+              : ghost
+                ? "f"
+                : "m";
     // Ghosts like "Bà áo đỏ" are adult spirits, not frail grandmas, unless explicitly "cụ"/"ngoại"/"lão".
     const age: Age = CHILD.test(role)
       ? "child"
@@ -105,10 +118,14 @@ export const castVoices = (
             : "adult";
     const preferred = region === "nam" ? ROLE_POOLS_NAM[gender][age] : POOL[region][gender];
     const fallback = POOL[region][gender];
-    const voice = preferred.find((v) => !used.has(v)) ?? fallback.find((v) => !used.has(v)) ?? fallback[used.size % fallback.length];
-    used.add(voice);
-    // Never apply asetrate elder/child fx; only gentle clean echo for ghosts.
-    out[role] = ghost ? { voice, fx: "ghost" } : { voice };
+    // Pick unused voice from age-matched pool first, else least-used in preferred (keeps elders elder & spreads roles evenly!)
+    const voice =
+      preferred.find((v) => !usedCount.has(v)) ??
+      fallback.find((v) => !usedCount.has(v)) ??
+      [...preferred].sort((a, b) => (usedCount.get(a) ?? 0) - (usedCount.get(b) ?? 0))[0];
+    usedCount.set(voice, (usedCount.get(voice) ?? 0) + 1);
+    // Clean voices only: no pitch, tempo or echo effect on any role (ghosts included), no blended presets.
+    out[role] = { voice };
   }
   return out;
 };

@@ -1300,9 +1300,29 @@ const Cafe: SetFC = ({spec, frame, uid}) => (
 const Office: SetFC = ({spec, frame}) => (
   <g>
     <Room wall="#d6d0bd" low="#6f8296" floor="#8f857a" tiles />
-    <Box x={560} y={170} w={800} h={360} fill="#2d5446" />
-    <Box x={540} y={526} w={840} h={20} fill="#8b5e3c" />
-    {[240, 300, 360].map((y, i) => <path key={y} d={`M 640 ${y} q 90 -14 180 0 t 180 0 t ${130 - i * 40} 0`} fill="none" stroke="#e9f0ea" strokeWidth={5} opacity={0.7} />)}
+    {spec.plain ? (
+      <g>
+        {/* a wall of binders and filing cabinets instead of the blackboard */}
+        {[0, 1].map((r) => (
+          <g key={r}>
+            <Box x={600} y={300 + r * 130} w={720} h={18} fill="#8b5e3c" />
+            {Array.from({length: 15}, (_, i) => <Box key={i} x={616 + i * 46} y={214 + r * 130 + ((i * 7 + r * 3) % 4) * 5} w={38} h={86 - ((i * 7 + r * 3) % 4) * 5} fill={["#3f6f8f", "#9a4b3c", "#c9a24b", "#5c7f5a", "#6a6f7c"][(i * 3 + r) % 5]} sw={3} r={3} />)}
+          </g>
+        ))}
+        {[760, 960].map((x) => (
+          <g key={x}>
+            <Box x={x} y={BASE - 250} w={180} h={256} fill="#9aa1a8" />
+            {[0, 1, 2].map((r) => <g key={r}><Box x={x + 12} y={BASE - 238 + r * 80} w={156} h={70} fill="#b3b9bf" sw={3} /><Box x={x + 68} y={BASE - 210 + r * 80} w={44} h={10} fill="#5b626a" sw={2} /></g>)}
+          </g>
+        ))}
+      </g>
+    ) : (
+      <g>
+        <Box x={560} y={170} w={800} h={360} fill="#2d5446" />
+        <Box x={540} y={526} w={840} h={20} fill="#8b5e3c" />
+        {[240, 300, 360].map((y, i) => <path key={y} d={`M 640 ${y} q 90 -14 180 0 t 180 0 t ${130 - i * 40} 0`} fill="none" stroke="#e9f0ea" strokeWidth={5} opacity={0.7} />)}
+      </g>
+    )}
     <Window x={140} y={220} time={spec.time} frame={frame} />
     <Window x={1550} y={220} time={spec.time} frame={frame} />
     {[120, 1520].map((x) => <g key={x}><Table x={x} w={290} h={120} fill="#a77a4e" /><Box x={x + 90} y={BASE - 168} w={104} h={30} fill="#e9e4d4" /></g>)}
@@ -1458,6 +1478,7 @@ const HouseFront: SetFC = ({spec, frame, uid}) => {
         thatch={spec.era === "xua"}
         lit={night}
         base={BASE - 56}
+        oneWindow={spec.plain}
       />
       <Box x={470} y={BASE - 150} w={96} h={100} fill="#9c6b48" r={38} />
       <Plant x={1420} s={0.8} base={BASE - 50} />

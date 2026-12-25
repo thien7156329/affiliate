@@ -2486,5 +2486,166 @@
         ]
       }
     ]
+  },
+  {
+    "id": "f-studio-luc-binh-troi-n",
+    "claim": "https://truyenmacothat.net/truyen/luc-binh-troi-nguoc/\n\nMỞ ĐẦU: vào thẳng truyện, KHÔNG lời dẫn, KHÔNG tóm tắt, KHÔNG nhắc link. Các câu đầu",
+    "value": "luc-binh-troi-nguoc",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-08",
+    "usedIn": [
+      {
+        "video": "luc-binh-troi-nguoc",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-thay-co-boi-roi",
+    "claim": "Thầy cô bối rối chạy theo minh chứng KPI. Hai giờ sáng, cô Loan ngồi trước màn hình chờ tải minh chứng, loay hoay lấy ảnh khai giảng của tổ ",
+    "value": "thay-co-boi-roi-chay-theo-minh",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-14",
+    "usedIn": [
+      {
+        "video": "thay-co-boi-roi-chay-theo-minh",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-toi-ac-xuong-nh",
+    "claim": "https://truyenmacothat.net/truyen/toi-ac-xuong-nhang/\n\nMỞ ĐẦU: vào thẳng truyện, KHÔNG lời dẫn, KHÔNG tóm tắt, KHÔNG nhắc link. Các câu đầu ",
+    "value": "toi-ac-xuong-nhang",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-14",
+    "usedIn": [
+      {
+        "video": "toi-ac-xuong-nhang",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-vi-sao-co-benh-",
+    "claim": "Vì sao có bệnh nhân ung thư máu hôm trước tỉnh táo, hôm sau đã nguy kịch?. (Dân trí) - Có những bệnh nhân ung thư máu hôm trước vẫn tỉnh táo",
+    "value": "vi-sao-co-benh-nhan-ung-thu",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-19",
+    "usedIn": [
+      {
+        "video": "vi-sao-co-benh-nhan-ung-thu",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-sieu-trang-sang",
+    "claim": "Siêu trăng sáng nhất năm sẽ xuất hiện đêm Giáng sinh. Đợt trăng tròn cuối cùng của năm 2026 sẽ là kỳ trăng to và sáng nhất tính từ tháng 1/2",
+    "value": "sieu-trang-sang-nhat-nam-se-xuat",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-19",
+    "usedIn": [
+      {
+        "video": "sieu-trang-sang-nhat-nam-se-xuat",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-ma-am-lang-toi",
+    "claim": "https://truyenmacothat.net/truyen/ma-am-lang-toi/\n\nMỞ ĐẦU: vào thẳng truyện, KHÔNG lời dẫn, KHÔNG tóm tắt, KHÔNG nhắc link. Các câu đầu tiên",
+    "value": "ma-am-lang-toi",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-22",
+    "usedIn": [
+      {
+        "video": "ma-am-lang-toi",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-ngam-ngai-tim-t",
+    "claim": "https://truyenmacothat.net/truyen/ngam-ngai-tim-tram/\n\nMỞ ĐẦU: vào thẳng truyện, KHÔNG lời dẫn, KHÔNG tóm tắt, KHÔNG nhắc link. Các câu đầu ",
+    "value": "ngam-ngai-tim-tram",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-23",
+    "usedIn": [
+      {
+        "video": "ngam-ngai-tim-tram",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
   }
 ]

@@ -1,5 +1,7 @@
 import React from "react";
 import {AiBackdrop, type AiBackdropItem} from "./AiBackdrop";
+import {DrawnScene} from "./scenery/DrawnScene";
+import type {DrawnSpec} from "./scenery/types";
 import {blendKeys, groundKey, LOW_END_MOTIONS, LOW_START_MOTIONS, rigFromMotion, sampleMotion, standKey} from "./motion";
 import {MOTIONS} from "./motionLibrary";
 import {useCurrentFrame, useVideoConfig} from "remotion";
@@ -210,6 +212,9 @@ export type StickmanCharBeat = {
   customHatSvg?: string;
 };
 export type StickmanLineBeat = {
+  /** Story mode, landscape: split screen for a phone call. The left character keeps the line's backdrop in the left
+   *  half; the right character stands in THIS place in the right half. Put it on every line of the call. */
+  split?: DrawnSpec;
   left?: StickmanCharBeat;
   right?: StickmanCharBeat;
   third?: StickmanCharBeat;
@@ -4713,8 +4718,10 @@ export const StickmanStage: React.FC<{
     return rawPose;
   };
   const stripStaticWalk = (p?: StickPose) => (minimalUi && (p === "walk" || p === "run") ? "stand" : p);
-  const rawLeftBeatPose = keepSeatedPoseIfContinuous("left", stripStaticWalk(lineBeat?.left?.pose), leftSpeak);
-  const rawRightBeatPose = keepSeatedPoseIfContinuous("right", stripStaticWalk(lineBeat?.right?.pose), rightSpeak);
+  // nobody talks lying down with their eyes shut: whoever speaks from the bed sits up in it
+  const upToTalk = (p: StickPose | undefined, speaks: boolean) => (minimalUi && speaks && p === "lie_bed" ? "sit_bed" : p);
+  const rawLeftBeatPose = keepSeatedPoseIfContinuous("left", upToTalk(stripStaticWalk(lineBeat?.left?.pose), leftSpeak), leftSpeak);
+  const rawRightBeatPose = keepSeatedPoseIfContinuous("right", upToTalk(stripStaticWalk(lineBeat?.right?.pose), rightSpeak), rightSpeak);
   const finalLeftPose: StickPose = leftWalking
     ? "walk"
     : (minimalUi && leftSpeak && (!rawLeftBeatPose || rawLeftBeatPose === "stand") ? "explain" : rawLeftBeatPose) ?? (minimalUi ? "stand" : isAfterAllSpeech && dynamicLeftPose === "explain" ? "wave" : dynamicLeftPose);
@@ -4895,6 +4902,16 @@ export const StickmanStage: React.FC<{
       }
       return null;
     };
+    // ── Split screen (phone call): the other person's place slides in from the right, and out after the call ──
+    const splitSpec = minimalUi ? lineBeat?.split ?? prevLineBeat?.split : undefined;
+    const splitK = !splitSpec
+      ? 0
+      : lineBeat?.split
+        ? prevLineBeat?.split ? 1 : ease01(sentenceLocalFrame / 16)
+        : 1 - ease01(sentenceLocalFrame / 16);
+    const splitX = lw - (lw / 2) * splitK; // the dividing line
+    const castLeftX = wideLeftX + (lw / 4 - wideLeftX) * splitK;
+    const castRightX = splitK > 0 ? splitX + lw / 4 : wideRightX;
     const leftAct = act2("left");
     const rightAct = act2("right");
     const sunk = (leftAct && "under" in leftAct ? leftAct : null) ?? (rightAct && "under" in rightAct ? rightAct : null);
@@ -5226,7 +5243,20 @@ export const StickmanStage: React.FC<{
 
     return (
       <div style={{position: "absolute", inset: 0, overflow: "hidden", background: `linear-gradient(180deg, ${pal.top} 0%, ${pal.mid} 74%, ${pal.floor} 100%)`}}>
-        {hasAiBg ? <AiBackdrop items={backdrops ?? []} voice={voice} dim={0.22} still={minimalUi} stageFloor={(floorY - 6) / lh} /> : null}
+        {/* always the same two wrappers, so the backdrop never remounts when a split starts */}
+        <div style={{position: "absolute", left: 0, top: 0, width: splitX, height: lh, overflow: "hidden"}}>
+          <div style={{position: "absolute", left: (-lw / 4) * splitK, top: 0, width: lw, height: lh}}>
+            {hasAiBg ? <AiBackdrop items={backdrops ?? []} voice={voice} dim={0.22} still={minimalUi} stageFloor={(floorY - 6) / lh} /> : null}
+          </div>
+        </div>
+        {splitSpec && splitK > 0 ? (
+          <div style={{position: "absolute", left: splitX, top: 0, width: lw / 2, height: lh, overflow: "hidden"}}>
+            <div style={{position: "absolute", left: -lw / 4, top: 0, width: lw, height: lh}}>
+              <DrawnScene spec={splitSpec} />
+            </div>
+            <div style={{position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0) 82%, rgba(0,0,0,0.45) 100%)"}} />
+          </div>
+        ) : null}
         <svg
           width={lw}
           height={lh}
@@ -6638,29 +6668,42 @@ export const StickmanStage: React.FC<{
             />
           )}
           {(() => {
-            const autoTeaTable =
-              !setPieceNow &&
-              minimalUi &&
-              !leftInBed &&
-              !rightInBed &&
-              !lineBeat?.left?.hidden &&
-              showRightInStory &&
-              !lineBeat?.right?.hidden &&
-              activeLeftPose === "sit" &&
-              activeRightPose === "sit"
-                ? ("tea_table" as SetPieceKind)
-                : setPieceNow;
-            return autoTeaTable ? (
-              <SetPiece kind={autoTeaTable} x={(wideLeftX + wideRightX) / 2} y={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} />
-            ) : null;
+            const isChairPose = (p?: StickPose) => p === "sit" || p === "sit_eat" || p === "sit_type";
+            const leftVisNow = !leftInBed && !lineBeat?.left?.hidden;
+            const rightVisNow = !rightInBed && showRightInStory && !lineBeat?.right?.hidden;
+            const thirdVisNow = showThirdInStory && !lineBeat?.third?.hidden;
+            const leftSit = leftVisNow && isChairPose(activeLeftPose);
+            const rightSit = rightVisNow && isChairPose(activeRightPose);
+            const thirdSit = thirdVisNow && isChairPose(finalThirdPose);
+            if (setPieceNow) {
+              return <SetPiece kind={setPieceNow} x={(wideLeftX + wideRightX) / 2} y={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} />;
+            }
+            // Whenever ANY character sits on a chair in story mode, ALWAYS place a grounded wooden tea table in front of them (never floating on an empty chair!)
+            if (minimalUi && (leftSit || rightSit || thirdSit)) {
+              const tableX =
+                leftSit && rightSit
+                  ? (wideLeftX + wideRightX) / 2
+                  : leftSit
+                    ? rightVisNow
+                      ? (wideLeftX + wideRightX) / 2
+                      : wideLeftX + (leftFaceFlip ? -205 : 205)
+                    : rightSit
+                      ? leftVisNow
+                        ? (wideLeftX + wideRightX) / 2
+                        : wideRightX + (rightFaceFlip ? -205 : 205)
+                      : wideThirdX + (lineBeat?.third?.face === "left" ? -195 : 195);
+              return <SetPiece kind="tea_table" x={Math.max(220, Math.min(lw - 220, tableX))} y={floorY - 6} scale={1.75} frame={f} />;
+            }
+            return null;
           })()}
           {/* Expressive Widescreen Main Cast on Left & Right Sides (Open Stage, Clean 2-Speaker Layout) */}
+          {splitK > 0 ? <rect x={splitX - 6} y={-20} width={12} height={lh + 40} fill="#F8F1E3" stroke="#111827" strokeWidth={4} /> : null}
           <clipPath id="sink-left"><rect x={-400} y={-600} width={lw + 800} height={600 + (leftAct?.clipY ?? lh)} /></clipPath>
           <clipPath id="sink-right"><rect x={-400} y={-600} width={lw + 800} height={600 + (rightAct?.clipY ?? lh)} /></clipPath>
           {leftVis > 0.01 && (
           <g clipPath={leftAct?.clipY != null ? "url(#sink-left)" : undefined}>
           <BlendStickman
-            x={leftAct?.x ?? applyMotionDx(wideLeftX, leftRig, leftFaceFlip, (minimalUi ? 1.75 : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth), 150, lw - 150)}
+            x={leftAct?.x ?? applyMotionDx(castLeftX, leftRig, leftFaceFlip, (minimalUi ? 1.75 : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth), 150, lw - 150)}
             y={leftAct?.y ?? (floorY - 6) + leftDepth * 46}
             scale={(minimalUi ? 1.75 : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth)}
             pose={leftAct ? leftAct.pose : leftRig ? "stand" : activeLeftPose}
@@ -6705,7 +6748,7 @@ export const StickmanStage: React.FC<{
           {showRightInStory && rightVis > 0.01 && (
             <g clipPath={rightAct?.clipY != null ? "url(#sink-right)" : undefined}>
             <BlendStickman
-              x={rightAct?.x ?? applyMotionDx(wideRightX, rightRig, rightFaceFlip, (minimalUi ? 1.75 : 1.38) * (1 + 0.2 * rightDepth), 150, lw - 150)}
+              x={rightAct?.x ?? applyMotionDx(castRightX, rightRig, rightFaceFlip, (minimalUi ? 1.75 : 1.38) * (1 + 0.2 * rightDepth), 150, lw - 150)}
               y={rightAct?.y ?? (floorY - 6) + rightDepth * 46}
               scale={(minimalUi ? 1.75 : 1.38) * (1 + 0.2 * rightDepth)}
               pose={rightAct ? rightAct.pose : rightRig ? "stand" : activeRightPose}

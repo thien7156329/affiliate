@@ -440,7 +440,7 @@ export const Bush: React.FC<{x: number; y?: number; s?: number; fill?: string}> 
 );
 
 /** Country house seen from the front. */
-export const House: React.FC<{x: number; w?: number; h?: number; wall: string; roof: string; thatch?: boolean; lit?: boolean; base?: number}> = ({x, w = 640, h = 300, wall, roof, thatch, lit, base = BASE - 20}) => {
+export const House: React.FC<{x: number; w?: number; h?: number; wall: string; roof: string; thatch?: boolean; lit?: boolean; base?: number; /** Only the left window */ oneWindow?: boolean}> = ({x, w = 640, h = 300, wall, roof, thatch, lit, base = BASE - 20, oneWindow}) => {
   const top = base - h;
   const pane = lit ? "#ffd97f" : "#8fb3c2";
   return (
@@ -452,7 +452,7 @@ export const House: React.FC<{x: number; w?: number; h?: number; wall: string; r
         : [0.25, 0.5, 0.75].map((k) => <line key={k} x1={x - 40 + k * 80} y1={top + 14 - k * 164} x2={x + w + 40 - k * 80} y2={top + 14 - k * 164} stroke={LINE} strokeWidth={2.5} opacity={0.4} />)}
       <Box x={x + w / 2 - 74} y={base - 214} w={148} h={214} fill="#2b1d18" r={3} />
       <line x1={x + w / 2} y1={base - 214} x2={x + w / 2} y2={base} stroke="#6b4a32" strokeWidth={5} />
-      {[x + 60, x + w - 190].map((wx) => (
+      {(oneWindow ? [x + 60] : [x + 60, x + w - 190]).map((wx) => (
         <g key={wx}>
           <Box x={wx} y={base - 200} w={130} h={110} fill={pane} />
           <line x1={wx + 65} y1={base - 200} x2={wx + 65} y2={base - 90} stroke={LINE} strokeWidth={4} />

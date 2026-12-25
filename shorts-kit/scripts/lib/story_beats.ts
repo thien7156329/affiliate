@@ -431,7 +431,7 @@ export const buildStoryboard = async (
   };
   const cast: CastMember[] = (Array.isArray(castRaw?.cast) ? castRaw.cast : [])
     .filter((c: any) => typeof c?.name === "string" && c.name.trim())
-    .slice(0, 12)
+    .slice(0, 28)
     .map((c: any) => normalizeMember(c));
   // every speaking role is a cast member, even if the AI forgot it — with deterministic age/gender/outfit inference!
   for (const l of lines)
@@ -540,6 +540,12 @@ export const buildStoryboard = async (
   return { era, world: worldInfo.world, cast, beats };
 };
 
+const INTO_WATER = /(kéo|lôi|dìm|rơi|rớt|ngã|té|nhảy|lao|trượt|chìm)[^,.]{0,30}(xuống (dưới )?(sông|nước|ao|hồ|giếng|suối)|dưới (sông|nước))/;
+const IN_CRADLE = /trong (cái |chiếc )?nôi(\s|[,.]|$)/;
+const GOES_UNDER = /(kéo tuột|chìm nghỉm|chìm dần|chìm xuống)/;
+/** A clause whose subject is an object (vehicles excluded: whoever rides in them goes in too). */
+const THING_FIRST = /^(?:(?:và|rồi|thì|còn|làm|khiến)\s+)*(?:(?:cái|chiếc|cây|hòn|viên|cục|tấm|bọc|gói)\s+(?!xe|thuyền|ghe|xuồng|đò|tàu)|(?:đèn|điện thoại|dép|giày|nón|mũ|dao|gương)(?:\s|$))/;
+
 /**
  * Physical actions the AI tends to flatten, read straight from the narration (rules in docs/HANDOFF.md):
  * a body outdoors lies on the bare ground; someone chased runs IN FRONT of the chaser; going into the water is shown.
@@ -550,6 +556,7 @@ export const stageFromText = (
   world?: StoryWorld,
 ): number => {
   let n = 0;
+  let cradled: {name: string; place: string} | null = null;
   // Deterministic posture continuity: once seated (sit/eat/tea), kneeling, or lying in a place,
   // stay in that posture while talking/listening unless the text explicitly says they stand up or move!
   const STAND_UP_RE =
@@ -560,8 +567,8 @@ export const stageFromText = (
     const b = beats[biIdx];
     const prev = biIdx > 0 ? beats[biIdx - 1] : undefined;
     const t = String(texts[b.i] ?? "").toLowerCase();
-    const who = b.present;
     const before = JSON.stringify([
+      b.present,
       b.act,
       b.stumble,
       b.meal,
@@ -610,12 +617,30 @@ export const stageFromText = (
         else if (b.crowd === "kids") b.crowdAge = "child";
       }
     }
-    if (!who.length) {
+    if (!b.present.length) {
       if (
-        JSON.stringify([b.act, b.stumble, b.meal, b.crowd, b.crowdAge]) !==
+        JSON.stringify([b.present, b.act, b.stumble, b.meal, b.crowd, b.crowdAge]) !==
         before
       )
         n++;
+      continue;
+    }
+    // a baby in a cradle is alive: the cradle prop draws it, so it is never laid on the ground as a figure
+    const lies = (p: string) => ["lie", "wake", "corpse"].includes(b.act[p] ?? "");
+    const baby = IN_CRADLE.test(t)
+      ? b.present.find(lies)
+      : b.present.find((p) => cradled?.name === p && cradled.place === b.place && lies(p));
+    if (baby) {
+      cradled = {name: baby, place: b.place};
+      b.present = b.present.filter((p) => p !== baby);
+      delete b.act[baby];
+      delete b.mood[baby];
+      b.props = [...new Set(["cradle", ...(b.props ?? [])])];
+      b.empty = b.present.length === 0;
+    }
+    const who = b.present;
+    if (!who.length) {
+      n++;
       continue;
     }
     // Keep seated/kneeling/lying characters in their posture across dialogue lines in the same place
@@ -636,12 +661,15 @@ export const stageFromText = (
       }
       if (keptMealSeat && prev.meal && !b.meal) b.meal = true;
     }
-    // no beds outdoors: whoever "lies" there is a body on the ground; indoors, explicitly dead/stopped-breathing -> corpse (dead_bed / lie_ground), NEVER sleeping!
+    // no beds outdoors: whoever "lies" there is a body on the ground; whoever wakes up there is alive and on their feet;
+    // indoors, explicitly dead/stopped-breathing -> corpse (dead_bed / lie_ground), NEVER sleeping!
     const DEAD_TEXT_RE =
       /(đã chết|chết cứng|chết ngất|tắt thở|ngừng thở|không còn thở|hết thở|qua đời|tử vong|mất mạng|xác chết|thi thể|tử thi|cái xác)/;
     if (!b.indoor)
-      for (const p of who)
-        if (b.act[p] === "lie" || b.act[p] === "wake") b.act[p] = "corpse";
+      for (const p of who) {
+        if (b.act[p] === "lie") b.act[p] = "corpse";
+        else if (b.act[p] === "wake") b.act[p] = "scared";
+      }
     if (b.indoor && DEAD_TEXT_RE.test(t))
       for (const p of who) if (b.act[p] === "lie") b.act[p] = "corpse";
     if (
@@ -670,18 +698,27 @@ export const stageFromText = (
       b.act[chaser] = "chase";
       b.mood[victim] = "shock";
       b.stumble = /(ngã|té|vấp|trượt chân)/.test(t);
-    } else if (
-      /(kéo|lôi|dìm|rơi|rớt|ngã|té|nhảy|lao|trượt|chìm)[^,.]{0,30}(xuống (dưới )?(sông|nước|ao|hồ|giếng|suối)|dưới (sông|nước))/.test(
-        t,
-      ) ||
-      (b.set === "water" && /(kéo tuột|chìm nghỉm|chìm dần|chìm xuống)/.test(t))
-    ) {
-      const victim =
-        who.find((p) => ["sink", "fall", "scared"].includes(b.act[p] ?? "")) ??
-        who[0];
-      b.act[victim] = "sink";
-      b.mood[victim] = "shock";
     } else {
+      // sleepless = eyes open
+      if (/(không|chẳng|khó)( sao| tài nào| thể| thể nào)? (ngủ|chợp mắt)( được| nổi)?|thao thức|trằn trọc/.test(t))
+        for (const p of who) if (b.act[p] === "lie" && b.mood[p] !== "shock") b.mood[p] = "confused";
+      // judged clause by clause: "tôi ngã ngửa ra sau, cái đèn pin rơi tõm xuống nước" drops the torch, not the man
+      // indoors there is no water to fall into ("hạ giọng xuống nước nài nỉ" = gives in)
+      const wet = (b.indoor ? "" : t)
+        .split(/[,.;!?]/)
+        .map((c) => c.trim())
+        .filter((c) => INTO_WATER.test(c) || (b.set === "water" && GOES_UNDER.test(c)));
+      if (wet.some((c) => !THING_FIRST.test(c))) {
+        const victim =
+          who.find((p) => ["sink", "fall", "scared"].includes(b.act[p] ?? "")) ??
+          who[0];
+        b.act[victim] = "sink";
+        b.mood[victim] = "shock";
+      } else {
+        if (wet.length) {
+          // only an object went in: nobody goes under, even if the AI said so
+          for (const p of who) if (b.act[p] === "sink") b.act[p] = /(^|\s)(ngã|té)(\s|[,.]|$)/.test(t) ? "fall" : "scared";
+        }
     // Never overwrite dead/hanged/sinking characters with living action cues, and prevent one-shot motions from firing twice in a row!
     const PROTECTED_ACTS = new Set<Activity>(["corpse", "hanging", "sink"]);
     const ONE_SHOT_ACTS = new Set<Activity>(["collapse_faint", "knockback_fall", "fall", "startle_jump", "get_up", "heave_throw", "lift_heavy", "leap_joy"]);
@@ -769,9 +806,10 @@ export const stageFromText = (
         }
       }
     }
+      }
     }
     if (
-      JSON.stringify([b.act, b.stumble, b.meal, b.crowd, b.crowdAge]) !== before
+      JSON.stringify([b.present, b.act, b.stumble, b.meal, b.crowd, b.crowdAge]) !== before
     )
       n++;
   }
@@ -781,6 +819,7 @@ export const stageFromText = (
 // ───────────── step 4: beats → stage (code, deterministic) ─────────────
 const MODERN =
   /(office|hospital|school|apartment|cafe|phong_kham|benh_vien|chung_cu|van_phong|truong|xe_|quan_ca_phe)/;
+const OUTDOOR_BARE = /(road|duong|field|ruong|grave|nghia_dia|mo_|river|song|rach|water|forest|rung|beach|bien|bridge|cau|swamp|bung|shrine|mieu)/i;
 const poseFor = (
   a: Activity,
   b: Beat,
@@ -793,7 +832,7 @@ const poseFor = (
   speak?: boolean;
   lead?: boolean;
 } => {
-  const floor = sb.era !== "nay" && !MODERN.test(b.place);
+  const floor = OUTDOOR_BARE.test(b.place) || (sb.era !== "nay" && !MODERN.test(b.place));
   switch (a) {
     case "talk":
       return { pose: "stand", speak: true };
@@ -892,6 +931,22 @@ const poseFor = (
     default:
       return { pose: "stand" };
   }
+};
+
+/** Is `n` in bed on beat `k`, and sitting up in it? Talking or crying from the bed = sitting up, never lying asleep. */
+export const bedState = (beats: Beat[], k: number, n: string): "lying" | "up" | null => {
+  const here = (j: number) => beats[j]?.place === beats[k].place && beats[j].present.includes(n);
+  const lies = (j: number) => ["lie", "wake"].includes(beats[j].act[n] ?? "");
+  const voiced = (j: number) => here(j) && (beats[j].speaker === n || ["talk", "cry"].includes(beats[j].act[n] ?? ""));
+  if (lies(k)) {
+    if (voiced(k)) return "up";
+    // a silent line in the middle of the conversation: stays up
+    return (voiced(k - 1) || voiced(k - 2)) && (voiced(k + 1) || voiced(k + 2)) ? "up" : "lying";
+  }
+  if (!voiced(k)) return null;
+  let j = k;
+  while (j > 0 && here(j - 1) && !lies(j) && voiced(j)) j--;
+  return here(j) && lies(j) ? "up" : null;
 };
 
 /**
@@ -1035,6 +1090,7 @@ export const applyStoryboard = (
         "card",
         "ambience",
         "note",
+        "split",
       ])
         if (old[li]?.[k] !== undefined) keep[k] = old[li][k];
       // Prevent 1-line accidental empty-stage blink inside the same place when adjacent lines share the same cast (unless insert)
@@ -1082,11 +1138,12 @@ export const applyStoryboard = (
           return;
         }
         const a = b.act[n] ?? (b.speaker === n ? "talk" : "stand");
-        const p = poseFor(a, b, sb);
+        const bed = bedState(beats, li, n);
+        const p = bed === "up" ? { pose: "sit_bed", speak: a === "talk" } : poseFor(a, b, sb);
         let mood = b.mood[n] ?? "serious";
         if (spirit && mood === "happy") mood = "serious";
         if (a === "wake") mood = "shock";
-        if (a === "lie" && mood !== "shock") mood = "sad"; // asleep / resting = eyes shut + warm Zzz
+        if (a === "lie" && bed !== "up" && mood !== "shock" && mood !== "confused") mood = "sad"; // asleep / resting = eyes shut + warm Zzz (confused = lying awake)
         if (a === "corpse") mood = "dead"; // dead = pallid skin + X-slit dead eyes + zero breathing (distinct from sleeping!)
         if (["flee", "chase", "sink", "corpse"].includes(a))
           keep.camera = "wide"; // the whole action in the picture
