@@ -1,6 +1,6 @@
 /** Things the story mentions, standing in a set; and close-ups of one object. */
 import React from "react";
-import {BASE, Box, Calendar, Clock, Door, Flame, Glow, IncenseBowl, LINE, OilLamp, Path, Shirt, Smoke, Tree, rnd} from "./kit";
+import {BASE, BanyanTree, Box, Calendar, Clock, Door, Flame, Glow, IncenseBowl, LINE, OilLamp, Path, Shirt, Smoke, Tree, rnd} from "./kit";
 import {Altar, Grave} from "./sets";
 import {AnimalProp} from "./animals";
 import {INDOOR_SETS, type DrawnSpec, type InsertKind, type PropKind} from "./types";
@@ -351,7 +351,16 @@ export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, ui
       return <Cradle x={bx - 26} y={688 + Math.sin(frame / 24) * 5} s={0.72} frame={frame} />;
     }
     case "banyan":
-      return indoor ? null : <Tree x={left ? 250 : 1670} y={BASE - 20} s={1.55} frame={frame} leaf={spec.time === "night" ? "#17302a" : "#3f7340"} />;
+      return indoor ? null : (
+        <BanyanTree
+          x={left ? 380 : 1540}
+          y={BASE - 12}
+          s={0.95}
+          frame={frame}
+          night={spec.time === "night"}
+          dusk={spec.time === "dusk"}
+        />
+      );
     case "well":
       return (
         <g transform={`translate(${left ? 360 : 1560} ${BASE + 12})`}>

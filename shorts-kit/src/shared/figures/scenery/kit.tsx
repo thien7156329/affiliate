@@ -400,27 +400,431 @@ export const Ground: React.FC<{fill: string; y?: number}> = ({fill, y = BASE - 4
   </g>
 );
 
-export const Tree: React.FC<{x: number; y?: number; s?: number; frame: number; leaf?: string}> = ({x, y = BASE, s = 1, frame, leaf = "#4e8a45"}) => {
-  const sway = Math.sin(frame / 48 + x) * 5;
+/** Shift a hex colour lighter (+amt) or darker (-amt) for botanical foliage tonal layering. */
+const shadeHex = (hex: string, amt: number): string => {
+  const m = hex.match(/^#?([0-9a-f]{6})$/i);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const c = (ch: number) => Math.max(0, Math.min(255, Math.round(ch + amt)));
+  return `#${[c((n >> 16) & 255), c((n >> 8) & 255), c(n & 255)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+};
+
+/** Organic hand-inked scalloped leaf clusters (replaces geometric circles with botanical storybook silhouettes). */
+const FOLIAGE_PATHS = [
+  "M -96 14 C -114 4 -116 -22 -94 -34 C -100 -58 -76 -80 -50 -74 C -38 -96 -2 -102 18 -84 C 44 -96 76 -80 76 -54 C 102 -50 116 -24 100 -4 C 110 18 90 38 64 34 C 46 48 16 46 -2 36 C -26 48 -58 44 -72 28 C -86 30 -94 24 -96 14 Z",
+  "M -88 18 C -108 6 -104 -26 -80 -36 C -82 -62 -54 -84 -28 -74 C -12 -96 26 -96 42 -74 C 70 -78 96 -58 92 -32 C 112 -18 108 14 84 24 C 72 42 40 46 18 34 C -6 46 -38 44 -54 28 C -72 34 -82 28 -88 18 Z",
+  "M -78 12 C -96 -2 -90 -32 -66 -40 C -64 -64 -34 -80 -12 -68 C 8 -86 44 -82 54 -58 C 80 -56 96 -32 84 -8 C 94 14 74 34 48 30 C 28 42 -4 40 -22 28 C -46 38 -70 28 -78 12 Z",
+] as const;
+
+const FOLIAGE_TICKS = [
+  "M -68 -24 Q -54 -36 -38 -24 M -14 -44 Q 4 -56 22 -42 M 44 -20 Q 58 -30 70 -16 M -34 8 Q -18 18 -2 8 M 24 10 Q 40 18 54 6",
+  "M -56 -20 Q -42 -32 -26 -20 M 4 -42 Q 20 -52 36 -38 M 50 -10 Q 64 -18 74 -4 M -18 12 Q 0 22 18 10",
+  "M -48 -18 Q -34 -28 -20 -16 M 6 -36 Q 22 -44 36 -32 M -14 8 Q 4 16 20 6",
+] as const;
+
+const LeafCluster: React.FC<{
+  cx: number;
+  cy: number;
+  sx?: number;
+  sy?: number;
+  rot?: number;
+  variant?: 0 | 1 | 2;
+  fill: string;
+  hi?: string;
+  sh?: string;
+  sw?: number;
+}> = ({cx, cy, sx = 1, sy = 1, rot = 0, variant = 0, fill, hi, sh, sw = 3.2}) => (
+  <g transform={`translate(${cx} ${cy}) rotate(${rot}) scale(${sx} ${sy})`}>
+    <path d={FOLIAGE_PATHS[variant]} fill={fill} stroke={LINE} strokeWidth={sw} strokeLinejoin="round" />
+    {sh && (
+      <path
+        d="M -78 14 C -54 36 -18 38 6 28 C 30 40 66 36 86 14 C 72 34 40 42 12 34 C -14 44 -56 42 -78 14 Z"
+        fill={sh}
+        opacity={0.48}
+      />
+    )}
+    {hi && (
+      <path
+        d="M -62 -46 C -42 -76 -2 -82 22 -64 C 46 -72 68 -56 66 -34 C 48 -46 28 -48 12 -38 C -14 -54 -44 -48 -62 -46 Z"
+        fill={hi}
+        opacity={0.42}
+      />
+    )}
+    <path d={FOLIAGE_TICKS[variant]} fill="none" stroke={LINE} strokeWidth={2.2} strokeLinecap="round" opacity={0.38} />
+  </g>
+);
+
+/** Crisp illustrated village tree: flared root trunk, visible forked branches, bark hatching & organic multi-lobe foliage. */
+export const Tree: React.FC<{x: number; y?: number; s?: number; frame: number; leaf?: string}> = ({x, y = BASE, s = 1, frame, leaf = "#4b8042"}) => {
+  const sway = Math.sin(frame / 48 + x) * 3.5;
+  const dark = shadeHex(leaf, -26);
+  const light = shadeHex(leaf, 28);
+  const night = leaf.startsWith("#1") || leaf.startsWith("#2");
+  const bark = night ? "#3b2c23" : "#6b4b32";
+  const barkDark = night ? "#261b15" : "#4b3320";
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <Path d="M -20 0 L -11 -230 L 11 -230 L 22 0 Z" fill="#6c4a31" />
-      <g transform={`translate(${sway} 0)`} fill={leaf} stroke={LINE} strokeWidth={4}>
-        <circle cx={-72} cy={-250} r={70} />
-        <circle cx={74} cy={-262} r={74} />
-        <circle cx={0} cy={-326} r={96} />
+    <g transform={`translate(${x} ${y}) scale(${s})`} strokeLinecap="round" strokeLinejoin="round">
+      <ellipse cx={0} cy={4} rx={86} ry={12} fill="#1d1812" opacity={0.22} />
+      {/* Back shaded canopy layer behind the limbs */}
+      <g transform={`translate(${(sway * 0.65).toFixed(2)} 0)`}>
+        <LeafCluster cx={-66} cy={-262} sx={0.92} sy={0.86} variant={1} fill={dark} sw={3.2} />
+        <LeafCluster cx={68} cy={-268} sx={0.95} sy={0.88} variant={0} fill={dark} sw={3.2} />
+        <LeafCluster cx={2} cy={-338} sx={1.1} sy={0.96} variant={2} fill={dark} sw={3.2} />
+      </g>
+      {/* Flared root-buttress trunk & forked Y-branches visible beneath the foliage */}
+      <path
+        d="M -38 4 C -24 -12 -18 -56 -16 -138 C -16 -178 -24 -204 -68 -242 L -56 -254 C -24 -224 -12 -202 -8 -182 L -4 -264 L 12 -264 L 14 -194 C 24 -214 44 -232 68 -248 L 76 -235 C 46 -214 24 -190 18 -144 C 18 -64 26 -14 42 4 C 22 0 12 -4 2 4 C -10 -4 -22 0 -38 4 Z"
+        fill={bark}
+        stroke={LINE}
+        strokeWidth={3.6}
+      />
+      {/* Shadowed side + hand-inked bark grain & knothole */}
+      <path d="M 4 -248 C 6 -160 8 -70 28 2 L 42 4 C 24 -16 18 -66 18 -144 L 12 -252 Z" fill={barkDark} opacity={0.45} />
+      <path
+        d="M -10 -18 C -8 -62 -6 -112 -8 -154 M 2 -28 C 3 -84 4 -146 2 -198 M -12 -166 Q -28 -186 -44 -206 M 14 -168 Q 30 -188 48 -204 M -22 -6 C -16 -24 -12 -44 -12 -64"
+        fill="none"
+        stroke={LINE}
+        strokeWidth={2}
+        opacity={0.55}
+      />
+      <ellipse cx={-3} cy={-96} rx={4.5} ry={8} fill={barkDark} stroke={LINE} strokeWidth={1.6} opacity={0.85} />
+      {/* Sunlit & mid-tone sculpted foliage clusters with sky gaps between limbs */}
+      <g transform={`translate(${sway.toFixed(2)} 0)`}>
+        <LeafCluster cx={-74} cy={-246} sx={0.88} sy={0.8} rot={-6} variant={0} fill={leaf} hi={light} sh={dark} sw={3.2} />
+        <LeafCluster cx={76} cy={-252} sx={0.9} sy={0.82} rot={5} variant={1} fill={leaf} hi={light} sh={dark} sw={3.2} />
+        <LeafCluster cx={-12} cy={-318} sx={1.04} sy={0.9} variant={0} fill={leaf} hi={light} sh={dark} sw={3.2} />
+        <LeafCluster cx={24} cy={-292} sx={0.74} sy={0.68} rot={4} variant={2} fill={light} sw={2.6} />
       </g>
     </g>
   );
 };
 
-export const Palm: React.FC<{x: number; y?: number; s?: number; frame: number}> = ({x, y = BASE, s = 1, frame}) => {
-  const sway = Math.sin(frame / 42 + x) * 3;
+/** Tiny botanical leaf sprig cluster (3–5 pointed oval leaves) for natural lacy edges on gnarled branches. */
+const LeafSprig: React.FC<{x: number; y: number; rot?: number; s?: number; fill: string}> = ({x, y, rot = 0, s = 1, fill}) => (
+  <g transform={`translate(${x} ${y}) rotate(${rot}) scale(${s})`}>
+    <ellipse cx={-12} cy={-4} rx={11} ry={5} fill={fill} stroke={LINE} strokeWidth={1.8} transform="rotate(-28 -12 -4)" />
+    <ellipse cx={0} cy={-10} rx={12} ry={5.5} fill={fill} stroke={LINE} strokeWidth={1.8} transform="rotate(-4 0 -10)" />
+    <ellipse cx={13} cy={-4} rx={11} ry={5} fill={fill} stroke={LINE} strokeWidth={1.8} transform="rotate(26 13 -4)" />
+    <ellipse cx={-5} cy={5} rx={10} ry={4.6} fill={fill} stroke={LINE} strokeWidth={1.7} transform="rotate(14 -5 5)" />
+    <ellipse cx={8} cy={6} rx={10} ry={4.6} fill={fill} stroke={LINE} strokeWidth={1.7} transform="rotate(-18 8 6)" />
+  </g>
+);
+
+/**
+ * Century-old Vietnamese village banyan tree (Cây đa cổ thụ cuối làng) inspired by botanical ink sketches:
+ * asymmetric gnarled trunk & twisting limbs, braided intertwining surface roots gripping the ground,
+ * grounded prop-root pillars, dense swaying hanging aerial roots, bark-grain hatching, and layered leafy sprays.
+ */
+export const BanyanTree: React.FC<{x: number; y?: number; s?: number; frame: number; night?: boolean; dusk?: boolean}> = ({
+  x,
+  y = BASE,
+  s = 1,
+  frame,
+  night = false,
+  dusk = false,
+}) => {
+  const sway = Math.sin(frame / 46 + x * 0.01) * 3.8;
+  const rSway = (i: number) => Math.sin(frame / 28 + i * 1.45) * 6;
+  const bark = night ? "#3c322b" : dusk ? "#6d523c" : "#7b5e44";
+  const barkMid = night ? "#2f2620" : dusk ? "#58402e" : "#644933";
+  const barkDark = night ? "#1f1915" : dusk ? "#3d2b1e" : "#443021";
+  const barkHi = night ? "#54473e" : dusk ? "#9a7859" : "#a88868";
+  const leafDark = night ? "#142923" : dusk ? "#254929" : "#224a27";
+  const leafMid = night ? "#1e3d33" : dusk ? "#396936" : "#386f37";
+  const leafHi = night ? "#2d5346" : dusk ? "#5b8d45" : "#5d9949";
+
+  const rootSprays = [
+    {x: -472, y: -272, len: 158},
+    {x: -424, y: -268, len: 215},
+    {x: -368, y: -278, len: 185},
+    {x: -264, y: -286, len: 230},
+    {x: -186, y: -274, len: 175},
+    {x: 168, y: -294, len: 195},
+    {x: 238, y: -316, len: 240},
+    {x: 342, y: -328, len: 185},
+    {x: 416, y: -332, len: 225},
+    {x: 470, y: -334, len: 165},
+  ];
+
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <Path d="M -13 0 Q 10 -200 -2 -400 L 16 -400 Q 32 -200 15 0 Z" fill="#8a6a44" />
-      <g transform={`rotate(${sway} 7 -400)`}>
-        {[-185, -148, -110, -70, -32, 6].map((a) => <path key={a} d="M 7 -400 Q 90 -452 196 -396 Q 96 -416 7 -400 Z" fill="#4c8f4a" stroke={LINE} strokeWidth={3} transform={`rotate(${a} 7 -400)`} />)}
+    <g transform={`translate(${x} ${y}) scale(${s})`} strokeLinecap="round" strokeLinejoin="round">
+      {/* Wide dappled ground shadow beneath the banyan & roots */}
+      <ellipse cx={-10} cy={22} rx={615} ry={62} fill="#251d14" opacity={night ? 0.42 : 0.25} />
+
+      {/* 1) Deep background foliage layer behind limbs so gnarled twisting branches stay clearly visible */}
+      <g transform={`translate(${(sway * 0.45).toFixed(2)} 0)`}>
+        <LeafCluster cx={-495} cy={-355} sx={1.08} sy={0.86} rot={-12} variant={0} fill={leafDark} sw={3} />
+        <LeafCluster cx={-340} cy={-430} sx={1.2} sy={0.96} rot={-7} variant={1} fill={leafDark} sw={3} />
+        <LeafCluster cx={-150} cy={-492} sx={1.32} sy={1.02} rot={-4} variant={2} fill={leafDark} sw={3} />
+        <LeafCluster cx={72} cy={-516} sx={1.38} sy={1.08} rot={2} variant={0} fill={leafDark} sw={3} />
+        <LeafCluster cx={290} cy={-478} sx={1.26} sy={0.98} rot={6} variant={1} fill={leafDark} sw={3} />
+        <LeafCluster cx={468} cy={-416} sx={1.12} sy={0.9} rot={10} variant={0} fill={leafDark} sw={3} />
+      </g>
+
+      {/* 2) Grounded prop-root pillars (asymmetric braided pillars descending from sweeping boughs to flared root feet) */}
+      <g>
+        {/* Far-left heavy prop-root column */}
+        <path
+          d="M -342 -278 C -334 -200 -344 -105 -346 -10 C -364 6 -394 16 -420 24 C -382 22 -356 16 -332 22 C -312 16 -292 22 -268 24 C -298 12 -310 -2 -316 -18 C -320 -110 -312 -198 -308 -276 Z"
+          fill={barkMid}
+          stroke={LINE}
+          strokeWidth={3.2}
+        />
+        <path d="M -330 -266 C -328 -170 -332 -84 -334 10 M -322 -240 C -322 -152 -324 -76 -324 2" fill="none" stroke={LINE} strokeWidth={1.7} opacity={0.6} />
+        {/* Inner-left intertwined root rope */}
+        <path
+          d="M -218 -276 C -210 -192 -218 -96 -222 -6 C -234 6 -250 14 -264 18 C -238 16 -218 12 -198 16 C -206 4 -206 -6 -204 -20 C -200 -100 -196 -192 -194 -272 Z"
+          fill={bark}
+          stroke={LINE}
+          strokeWidth={2.9}
+        />
+        {/* Right grounded prop-root column (taller, under higher right limb) */}
+        <path
+          d="M 284 -322 C 290 -226 284 -120 286 -12 C 270 4 248 14 226 20 C 258 18 282 14 304 20 C 324 14 348 20 378 22 C 350 10 332 -2 324 -18 C 318 -122 322 -226 316 -328 Z"
+          fill={barkMid}
+          stroke={LINE}
+          strokeWidth={3.2}
+        />
+        <path d="M 298 -310 C 300 -198 302 -92 304 10 M 308 -274 C 310 -170 312 -82 312 2" fill="none" stroke={LINE} strokeWidth={1.7} opacity={0.6} />
+      </g>
+
+      {/* 3) Dense swaying hanging aerial roots (rễ khí sinh buông rủ tự nhiên nhiều độ dài) */}
+      <g>
+        {rootSprays.map((r, i) => {
+          const sdx = rSway(i);
+          return (
+            <g key={i}>
+              <path
+                d={`M ${r.x} ${r.y} Q ${r.x + sdx * 0.55} ${r.y + r.len * 0.52} ${r.x + sdx} ${r.y + r.len}`}
+                fill="none"
+                stroke={barkDark}
+                strokeWidth={i % 3 === 0 ? 3.8 : 2.3}
+                opacity={0.82}
+              />
+              <path
+                d={`M ${r.x + 8} ${r.y + 6} Q ${r.x + 8 + sdx * 0.72} ${r.y + r.len * 0.44} ${r.x + 12 + sdx * 1.1} ${r.y + r.len * 0.72}`}
+                fill="none"
+                stroke={barkMid}
+                strokeWidth={1.6}
+                opacity={0.72}
+              />
+            </g>
+          );
+        })}
+      </g>
+
+      {/* 4) Asymmetric ancient gnarled trunk + sweeping undulating limbs + forked secondary boughs */}
+      <path
+        d="M -292 20
+           C -226 4 -168 -14 -128 -48
+           C -98 -96 -90 -168 -96 -238
+           C -168 -268 -268 -272 -378 -266
+           C -442 -262 -498 -276 -548 -304
+           L -538 -324
+           C -484 -298 -428 -286 -364 -294
+           C -404 -328 -446 -362 -482 -390
+           L -464 -404
+           C -416 -368 -364 -326 -306 -296
+           C -232 -298 -156 -294 -102 -276
+           C -138 -336 -196 -398 -274 -448
+           L -252 -464
+           C -176 -412 -118 -350 -74 -286
+           C -64 -356 -68 -422 -74 -482
+           L -42 -484
+           C -32 -420 -24 -356 -8 -296
+           C 38 -366 96 -436 174 -492
+           L 198 -476
+           C 126 -422 72 -356 44 -292
+           C 116 -324 202 -346 296 -354
+           C 350 -392 400 -428 446 -460
+           L 462 -444
+           C 424 -412 384 -380 344 -350
+           C 418 -356 484 -366 544 -386
+           L 552 -362
+           C 494 -340 426 -328 352 -324
+           C 238 -318 152 -294 94 -250
+           C 98 -166 112 -84 152 -36
+           C 202 -6 266 10 330 22
+           C 262 24 206 18 160 10
+           C 128 24 98 30 62 32
+           C 34 18 8 16 -20 26
+           C -54 14 -86 18 -118 32
+           C -158 28 -190 20 -224 10
+           C -254 18 -274 20 -292 20 Z"
+        fill={bark}
+        stroke={LINE}
+        strokeWidth={3.8}
+      />
+
+      {/* Extra gnarled crooked upper twigs poking cleanly between foliage clusters */}
+      <path
+        d="M -212 -420 Q -250 -454 -288 -474 M -144 -362 Q -120 -406 -110 -448 M 112 -414 Q 146 -454 184 -482 M 234 -342 Q 268 -394 316 -432 M -352 -292 Q -386 -344 -418 -384 M 382 -344 Q 422 -384 468 -406"
+        fill="none"
+        stroke={barkMid}
+        strokeWidth={11}
+      />
+      <path
+        d="M -212 -420 Q -250 -454 -288 -474 M -144 -362 Q -120 -406 -110 -448 M 112 -414 Q 146 -454 184 -482 M 234 -342 Q 268 -394 316 -432 M -352 -292 Q -386 -344 -418 -384 M 382 -344 Q 422 -384 468 -406"
+        fill="none"
+        stroke={LINE}
+        strokeWidth={2.5}
+        opacity={0.7}
+      />
+
+      {/* Directional bark shading & sunlit left edge */}
+      <path
+        d="M 14 -296 C 42 -198 54 -94 108 -18 C 148 8 214 18 292 20 C 224 12 168 -4 134 -38 C 100 -84 90 -164 88 -248 C 148 -290 238 -314 352 -324 C 258 -320 152 -302 58 -270 Z"
+        fill={barkDark}
+        opacity={0.42}
+      />
+      <path
+        d="M -94 -236 C -90 -158 -100 -84 -136 -38 C -174 -14 -222 0 -272 14 C -212 4 -152 -12 -118 -44 C -84 -96 -74 -170 -74 -244 Z"
+        fill={barkHi}
+        opacity={0.34}
+      />
+
+      {/* Braided gnarled surface roots snaking organically over the village earth (like ref #2, #3, #4!) */}
+      <g>
+        {/* Far-left sinuous snake root */}
+        <path
+          d="M -112 -48 C -148 -14 -198 -2 -256 14 C -298 24 -342 22 -386 34 C -342 36 -296 34 -248 28 C -196 20 -150 18 -106 8 Z"
+          fill={bark}
+          stroke={LINE}
+          strokeWidth={3}
+        />
+        {/* Mid-left twisting arched root */}
+        <path
+          d="M -78 -36 C -106 -4 -142 12 -196 26 C -228 34 -264 36 -296 42 C -244 44 -196 40 -148 30 C -112 22 -84 18 -58 14 Z"
+          fill={barkHi}
+          stroke={LINE}
+          strokeWidth={2.8}
+        />
+        {/* Center-left braided root knot */}
+        <path
+          d="M -38 -26 C -52 2 -74 22 -116 36 C -84 38 -52 34 -24 22 C -10 16 -4 6 -6 -16 Z"
+          fill={barkMid}
+          stroke={LINE}
+          strokeWidth={2.8}
+        />
+        {/* Center-right knotted root */}
+        <path
+          d="M 28 -28 C 44 2 76 20 128 34 C 92 38 56 32 24 20 C 12 14 8 2 10 -18 Z"
+          fill={bark}
+          stroke={LINE}
+          strokeWidth={2.8}
+        />
+        {/* Far-right sprawling undulating root */}
+        <path
+          d="M 96 -46 C 138 -10 194 4 258 18 C 306 28 352 26 398 36 C 350 40 296 38 242 30 C 188 22 140 16 92 6 Z"
+          fill={barkMid}
+          stroke={LINE}
+          strokeWidth={3}
+        />
+        {/* Fine braided root striations */}
+        <path
+          d="M -132 -16 C -176 4 -228 16 -292 26 M -98 -6 C -132 14 -176 26 -232 34 M 116 -18 C 166 4 224 18 296 28 M 52 -4 C 82 14 118 24 166 30"
+          fill="none"
+          stroke={LINE}
+          strokeWidth={1.7}
+          opacity={0.62}
+        />
+      </g>
+
+      {/* Recessed gnarled trunk hollows & knotholes */}
+      <path d="M -28 -154 C -38 -100 -32 -40 -14 4 C 0 -32 2 -96 -6 -150 C -12 -166 -24 -166 -28 -154 Z" fill={barkDark} stroke={LINE} strokeWidth={2.4} opacity={0.78} />
+      <path d="M 38 -126 C 48 -80 60 -28 84 6 C 74 -38 66 -86 54 -128 Z" fill={barkDark} stroke={LINE} strokeWidth={2.1} opacity={0.66} />
+      <ellipse cx={-56} cy={-210} rx={9} ry={16} fill={barkDark} stroke={LINE} strokeWidth={2.1} opacity={0.84} />
+      <ellipse cx={48} cy={-236} rx={7} ry={12} fill={barkDark} stroke={LINE} strokeWidth={1.9} opacity={0.78} />
+
+      {/* Dense hand-inked bark grain & cross-hatch shading strokes (matching pen-and-ink style!) */}
+      <g fill="none" stroke={LINE} strokeWidth={1.9} opacity={0.58}>
+        <path d="M -76 -248 C -72 -174 -76 -98 -104 -36 M -52 -268 C -48 -182 -52 -96 -70 -26 M -16 -278 C -14 -216 -16 -160 -18 -108 M 20 -282 C 22 -196 26 -108 42 -26 M 56 -264 C 60 -178 72 -96 98 -32" />
+        <path d="M -104 -264 C -190 -280 -298 -282 -426 -282 M -154 -296 C -228 -324 -300 -358 -384 -404" />
+        <path d="M 96 -276 C 186 -306 292 -328 424 -342 M 148 -314 C 226 -344 298 -378 378 -420" />
+        <path d="M -56 -292 C -104 -356 -160 -410 -224 -452 M 42 -294 C 92 -358 144 -412 198 -458" />
+        {/* Crisp short cross-hatch bark dashes along trunk & boughs */}
+        <path
+          d="M -68 -164 l 14 2 M -64 -144 l 16 1 M -68 -122 l 15 2 M -62 -100 l 14 2 M -66 -78 l 16 1 M 30 -174 l 16 -2 M 34 -150 l 15 -2 M 38 -126 l 16 -2 M 44 -96 l 15 -1 M 50 -70 l 16 -2 M -176 -278 l 6 12 M -226 -282 l 6 12 M -282 -282 l 6 12 M -356 -280 l 6 12 M 182 -306 l -6 12 M 242 -320 l -6 12 M 316 -332 l -6 12 M 392 -340 l -6 12"
+          strokeWidth={1.5}
+          opacity={0.58}
+        />
+      </g>
+
+      {/* 5) Layered botanical scalloped leaf sprays + lacy outer leaf sprigs (airy negative space around twisting limbs!) */}
+      <g transform={`translate(${sway.toFixed(2)} 0)`}>
+        {/* Mid-tone irregular botanical clusters */}
+        <LeafCluster cx={-535} cy={-322} sx={0.94} sy={0.76} rot={-14} variant={2} fill={leafMid} hi={leafHi} sh={leafDark} sw={2.8} />
+        <LeafCluster cx={-425} cy={-388} sx={1.06} sy={0.86} rot={-8} variant={0} fill={leafMid} hi={leafHi} sh={leafDark} sw={2.8} />
+        <LeafCluster cx={-282} cy={-446} sx={1.12} sy={0.9} rot={-6} variant={1} fill={leafMid} hi={leafHi} sh={leafDark} sw={2.8} />
+        <LeafCluster cx={-122} cy={-494} sx={1.18} sy={0.94} rot={-3} variant={0} fill={leafMid} hi={leafHi} sh={leafDark} sw={2.8} />
+        <LeafCluster cx={64} cy={-510} sx={1.22} sy={0.96} rot={2} variant={1} fill={leafMid} hi={leafHi} sh={leafDark} sw={2.8} />
+        <LeafCluster cx={248} cy={-478} sx={1.16} sy={0.92} rot={5} variant={0} fill={leafMid} hi={leafHi} sh={leafDark} sw={2.8} />
+        <LeafCluster cx={418} cy={-428} sx={1.08} sy={0.86} rot={8} variant={1} fill={leafMid} hi={leafHi} sh={leafDark} sw={2.8} />
+        <LeafCluster cx={542} cy={-376} sx={0.92} sy={0.74} rot={12} variant={2} fill={leafMid} hi={leafHi} sh={leafDark} sw={2.8} />
+
+        {/* Smaller organic leaf sprays sprouting along mid-limbs & fork joints (like ref #1 & #3!) */}
+        <LeafCluster cx={-346} cy={-326} sx={0.52} sy={0.44} rot={-15} variant={2} fill={leafMid} hi={leafHi} sw={2.4} />
+        <LeafCluster cx={-186} cy={-356} sx={0.58} sy={0.48} rot={-8} variant={1} fill={leafMid} hi={leafHi} sw={2.4} />
+        <LeafCluster cx={-42} cy={-392} sx={0.62} sy={0.5} rot={-4} variant={2} fill={leafMid} hi={leafHi} sw={2.4} />
+        <LeafCluster cx={142} cy={-392} sx={0.6} sy={0.48} rot={7} variant={1} fill={leafMid} hi={leafHi} sw={2.4} />
+        <LeafCluster cx={314} cy={-368} sx={0.54} sy={0.45} rot={11} variant={2} fill={leafMid} hi={leafHi} sw={2.4} />
+
+        {/* Sunlit upper crown foliage highlights */}
+        <LeafCluster cx={-322} cy={-476} sx={0.72} sy={0.56} rot={-7} variant={2} fill={leafHi} sw={2.3} />
+        <LeafCluster cx={-136} cy={-536} sx={0.82} sy={0.64} rot={-3} variant={1} fill={leafHi} sw={2.3} />
+        <LeafCluster cx={56} cy={-554} sx={0.88} sy={0.68} rot={2} variant={2} fill={leafHi} sw={2.3} />
+        <LeafCluster cx={244} cy={-516} sx={0.78} sy={0.6} rot={6} variant={1} fill={leafHi} sw={2.3} />
+        <LeafCluster cx={406} cy={-462} sx={0.68} sy={0.54} rot={9} variant={2} fill={leafHi} sw={2.3} />
+
+        {/* Crisp lacy outer leaf sprigs around branch tips (breaks up solid silhouettes into real leaves!) */}
+        <LeafSprig x={-612} y={-326} rot={-35} s={1.15} fill={leafMid} />
+        <LeafSprig x={-525} y={-396} rot={-22} s={1.1} fill={leafHi} />
+        <LeafSprig x={-402} y={-466} rot={-18} s={1.15} fill={leafHi} />
+        <LeafSprig x={-224} y={-532} rot={-12} s={1.2} fill={leafHi} />
+        <LeafSprig x={-42} y={-578} rot={-4} s={1.2} fill={leafHi} />
+        <LeafSprig x={156} y={-566} rot={8} s={1.2} fill={leafHi} />
+        <LeafSprig x={338} y={-512} rot={18} s={1.15} fill={leafHi} />
+        <LeafSprig x={508} y={-446} rot={26} s={1.1} fill={leafHi} />
+        <LeafSprig x={614} y={-376} rot={34} s={1.15} fill={leafMid} />
+        <LeafSprig x={-246} y={-276} rot={-148} s={0.95} fill={leafDark} />
+        <LeafSprig x={228} y={-312} rot={142} s={0.95} fill={leafDark} />
+        <LeafSprig x={-442} y={-272} rot={-160} s={0.95} fill={leafMid} />
+        <LeafSprig x={456} y={-326} rot={155} s={0.95} fill={leafMid} />
+      </g>
+    </g>
+  );
+};
+
+/** Illustrated Vietnamese coconut palm (Cây dừa) with ringed curved trunk, coconuts & feathered fronds. */
+export const Palm: React.FC<{x: number; y?: number; s?: number; frame: number}> = ({x, y = BASE, s = 1, frame}) => {
+  const sway = Math.sin(frame / 42 + x) * 2.8;
+  const frondD = "M 7 -400 C 56 -442 128 -446 196 -394 C 174 -402 158 -394 146 -406 C 134 -396 118 -406 106 -398 C 92 -408 76 -400 62 -408 C 44 -402 26 -404 7 -400 Z";
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`} strokeLinecap="round" strokeLinejoin="round">
+      <ellipse cx={4} cy={4} rx={36} ry={7} fill="#1d1812" opacity={0.2} />
+      {/* Curved tapering coconut trunk with flared base */}
+      <path d="M -20 4 C -10 -12 -6 -88 0 -196 C 4 -286 2 -356 -2 -400 L 14 -400 C 20 -354 24 -282 22 -192 C 20 -88 18 -14 26 4 Z" fill="#8b6b46" stroke={LINE} strokeWidth={3.4} />
+      <path d="M 8 -398 C 14 -290 16 -140 16 2 L 26 4 C 18 -14 20 -88 22 -192 C 24 -282 20 -354 14 -400 Z" fill="#684d30" opacity={0.4} />
+      {/* Horizontal palm trunk ring scars */}
+      {[-36, -72, -108, -146, -184, -222, -260, -298, -336, -370].map((ry, i) => (
+        <path key={ry} d={`M ${-6 + (i > 4 ? 3 : 0)} ${ry} Q 8 ${ry + 5} ${19 - (i > 6 ? 3 : 0)} ${ry - 1}`} fill="none" stroke={LINE} strokeWidth={1.8} opacity={0.5} />
+      ))}
+      <g transform={`rotate(${sway.toFixed(2)} 7 -400)`}>
+        {/* Back shaded palm fronds */}
+        {[-168, -128, -52, -12].map((a) => (
+          <path key={`b${a}`} d={frondD} fill="#366c38" stroke={LINE} strokeWidth={2.8} transform={`rotate(${a} 7 -400)`} />
+        ))}
+        {/* Cluster of coconuts under the crown */}
+        <circle cx={-4} cy={-388} r={10} fill="#5e7f34" stroke={LINE} strokeWidth={2.4} />
+        <circle cx={14} cy={-385} r={11} fill="#4c6b29" stroke={LINE} strokeWidth={2.4} />
+        <circle cx={5} cy={-378} r={10} fill="#6c8d3b" stroke={LINE} strokeWidth={2.4} />
+        {/* Front sunlit palm fronds with central midrib */}
+        {[-190, -146, -96, -34, 14].map((a) => (
+          <g key={`f${a}`} transform={`rotate(${a} 7 -400)`}>
+            <path d={frondD} fill="#4d8f47" stroke={LINE} strokeWidth={2.8} />
+            <path d="M 7 -400 Q 98 -432 184 -398" fill="none" stroke="#7cb65d" strokeWidth={2.4} opacity={0.75} />
+          </g>
+        ))}
       </g>
     </g>
   );
@@ -433,11 +837,40 @@ export const Banana: React.FC<{x: number; y?: number; s?: number; frame: number}
   </g>
 );
 
-export const Bush: React.FC<{x: number; y?: number; s?: number; fill?: string}> = ({x, y = BASE, s = 1, fill = "#4f8444"}) => (
-  <g transform={`translate(${x} ${y}) scale(${s})`}>
-    <Path d="M -110 0 Q -130 -60 -62 -62 Q -52 -112 4 -92 Q 50 -122 74 -68 Q 132 -62 112 0 Z" fill={fill} />
-  </g>
-);
+/** Layered scalloped leafy village shrub with shadow underside, highlight crown & grass blades. */
+export const Bush: React.FC<{x: number; y?: number; s?: number; fill?: string}> = ({x, y = BASE, s = 1, fill = "#4b8042"}) => {
+  const dark = shadeHex(fill, -24);
+  const light = shadeHex(fill, 24);
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`} strokeLinecap="round" strokeLinejoin="round">
+      <ellipse cx={0} cy={3} rx={114} ry={10} fill="#1d1812" opacity={0.2} />
+      <path
+        d="M -114 0 C -124 -28 -106 -58 -76 -60 C -74 -92 -42 -114 -12 -98 C 8 -122 52 -118 68 -86 C 98 -88 124 -60 116 -28 C 122 -12 118 0 112 0 Z"
+        fill={dark}
+        stroke={LINE}
+        strokeWidth={3.4}
+      />
+      <path
+        d="M -102 0 C -106 -26 -88 -50 -62 -50 C -56 -78 -26 -96 2 -82 C 22 -102 58 -94 68 -66 C 94 -66 110 -42 104 -18 C 106 -8 104 0 98 0 Z"
+        fill={fill}
+        stroke={LINE}
+        strokeWidth={3}
+      />
+      <path
+        d="M -68 -44 C -54 -68 -26 -80 -2 -68 C 16 -84 48 -78 58 -56 C 40 -60 22 -58 6 -48 C -18 -60 -46 -54 -68 -44 Z"
+        fill={light}
+        opacity={0.5}
+      />
+      <path
+        d="M -62 -22 Q -48 -32 -34 -22 M -8 -44 Q 8 -54 24 -42 M 44 -24 Q 58 -32 70 -20 M -94 0 l -8 -16 M -86 0 l -2 -14 M 88 0 l 6 -16 M 98 0 l 10 -12"
+        fill="none"
+        stroke={LINE}
+        strokeWidth={2.2}
+        opacity={0.48}
+      />
+    </g>
+  );
+};
 
 /** Country house seen from the front. */
 export const House: React.FC<{x: number; w?: number; h?: number; wall: string; roof: string; thatch?: boolean; lit?: boolean; base?: number; /** Only the left window */ oneWindow?: boolean}> = ({x, w = 640, h = 300, wall, roof, thatch, lit, base = BASE - 20, oneWindow}) => {
