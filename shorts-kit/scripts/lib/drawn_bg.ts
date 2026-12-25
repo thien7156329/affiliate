@@ -285,26 +285,75 @@ const labelFor = (insert: InsertKind | undefined, line: string): string | undefi
 };
 
 /**
- * One drawn scene per narration line (identical neighbours are merged). `sb` null (no storyboard): the place is read
- * from the lines themselves and kept until a line names another one.
+ * Props that represent sudden dynamic events/apparitions (NOT standing fixtures of the place).
+ * Every other prop (trees, wells, coffins, vehicles, animals, lanterns, baskets, rain, fog…) is
+ * pre-rendered across the ENTIRE contiguous location stretch so nothing pops in or vanishes mid-scene!
+ */
+export const EPHEMERAL_SCENE_PROPS: ReadonlySet<PropKind> = new Set<PropKind>([
+  "dark_figure",
+  "dark_row",
+  "flames",
+  "bubbles",
+  "torch_drop",
+  "trung_bird",
+  "hex_circle_burning",
+  "red_altar_glow",
+  "eerie_green",
+]);
+const ALTAR_BUILT_IN_SETS: ReadonlySet<SetKind> = new Set<SetKind>([
+  "altar_room",
+  "rustic_altar",
+  "ancient_altar",
+  "funeral_tent",
+]);
+const APPARITION_END_RE =
+  /(biến mất|tan biến|không thấy đâu|chẳng thấy đâu|khuất bóng|không còn thấy|dập tắt|tắt lịm|lửa tắt|tắt ngấm)/iu;
+
+/**
+ * One drawn scene per narration line (identical neighbours are merged).
+ * Continuity rules (never pop objects in/out mid-scene):
+ *   1. Scene cut: objects/props only change cleanly when the location/set/time cuts (or on a close-up insert).
+ *   2. Pre-render: static environmental props (trees, animals, vehicles, coffins, wells, weather…) mentioned
+ *      anywhere inside a contiguous location stretch are pre-rendered from the FIRST line of that stretch to
+ *      the LAST line — bridging across brief close-up inserts inside the same room/place.
+ *   3. Dynamic events (flames, ghost silhouettes, bubbles) start on their cue line and persist smoothly without
+ *      1-line flickers until the event ends or the scene cuts.
+ * `sb` null (no storyboard): the place is read from the lines themselves and kept until a line names another one.
  */
 export const planDrawnScenes = (lines: string[], sb: Storyboard | null, topic = ""): DrawnItem[] => {
   const worldInfo = detectStoryWorld(topic, lines);
   const era: StoryEra = sb?.era ?? (worldInfo.world === "modern_urban" || /điện thoại|xe máy|bệnh viện|công ty/iu.test(lines.join(" ")) ? "nay" : "cu");
   const placeSet = new Map<string, SetKind>();
-  let set: SetKind = worldInfo.defaultIndoorSet(era);
-  let time: DrawnSpec["time"] = "night";
+  let curSet: SetKind = worldInfo.defaultIndoorSet(era);
+  let curTime: DrawnSpec["time"] = "night";
   let insertRun = 0;
-  const out: DrawnItem[] = [];
-  let lastKey = "";
-  lines.forEach((line, i) => {
+
+  type RawLinePlan = {
+    i: number;
+    line: string;
+    place: string;
+    placeKey: string;
+    set: SetKind;
+    time: DrawnSpec["time"];
+    seed: number;
+    insert?: InsertKind;
+    label?: string;
+    noBed: boolean;
+    rawProps: PropKind[];
+  };
+
+  // Pass 1: resolve per-line set, time, insert, and raw prop mentions
+  const raw: RawLinePlan[] = lines.map((line, i) => {
     const b = sb?.beats[i];
     const l = marked(line);
     let place: string;
+    let set = curSet;
+    let time = curTime;
+    let placeKey: string;
     if (b) {
       place = b.place;
       // Separate indoor vs outdoor cache keys so "nha_gia_lang" inside & outside yard NEVER lock each other!
-      const placeKey = `${place}::${b.indoor ? "in" : "out"}`;
+      placeKey = `${place}::${b.indoor ? "in" : "out"}`;
       const explicitValid = b.set && (SETS as readonly string[]).includes(b.set) && INDOOR_SETS.has(b.set as SetKind) === b.indoor;
       if (explicitValid) {
         set = adaptSetToWorld(b.set as SetKind, worldInfo.world, b.indoor);
@@ -318,22 +367,33 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null, topic = 
       const matched = matchSet(LINE_WORDS, l);
       set = matched ? adaptSetToWorld(matched, worldInfo.world, INDOOR_SETS.has(matched)) : set;
       place = set;
+      placeKey = `${place}::${INDOOR_SETS.has(set) ? "in" : "out"}`;
       if (has(l, "đêm|tối|khuya|nửa đêm")) time = "night";
       else if (has(l, "chiều|hoàng hôn|chạng vạng")) time = "dusk";
       else if (has(l, "sáng|trưa|ban ngày")) time = "day";
     }
+    curSet = set;
+    curTime = time;
+
     const lyingAlive = Boolean(b && Object.values(b.act).some((a) => a === "lie" || a === "wake"));
-    const lyingDeadInBed = Boolean(b && Object.values(b.act).some((a) => a === "corpse" && b.indoor && /(giuong|buong_ngu|phong_ngu|benh_vien|bedroom|hospital)/i.test(`${b.place} ${b.where}`)));
+    const lyingDeadInBed = Boolean(
+      b &&
+        Object.values(b.act).some(
+          (a) => a === "corpse" && b.indoor && /(giuong|buong_ngu|phong_ngu|benh_vien|bedroom|hospital)/i.test(`${b.place} ${b.where}`),
+        ),
+    );
     const lying = lyingAlive || lyingDeadInBed;
     // a bed never stands out in the yard: whoever lies in one is inside the house, even when the place is drawn from outside
     if (lyingAlive && !INDOOR_SETS.has(set)) {
-      set = set === "stilt_house" || set === "mekong_canal"
-        ? "stilt_interior"
-        : worldInfo.world === "highland"
-          ? "highland_interior"
-          : era === "xua"
-            ? "old_room"
-            : "bedroom";
+      set =
+        set === "stilt_house" || set === "mekong_canal"
+          ? "stilt_interior"
+          : worldInfo.world === "highland"
+            ? "highland_interior"
+            : era === "xua"
+              ? "old_room"
+              : "bedroom";
+      placeKey = `${place}::in`;
     }
     // a close-up only when nobody is on stage, and never more than two lines in a row
     let insert: InsertKind | undefined;
@@ -342,18 +402,128 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null, topic = 
       insert = b?.insert && (INSERTS as readonly string[]).includes(b.insert) ? (b.insert as InsertKind) : INSERT_LINE.find(([, a]) => has(l, a))?.[0];
     }
     insertRun = insert ? insertRun + 1 : 0;
-    const props = insert ? [] : propsFor(b?.see ?? "", line, b?.props);
-    if (time === "night" && !INDOOR_SETS.has(set) && !insert && seedOf(place) % 3 === 0 && !props.includes("fog")) props.push("fog");
-    const label = labelFor(insert, line);
-    const scene: DrawnSpec = {
+    const rawProps = insert
+      ? []
+      : propsFor(b?.see ?? "", line, b?.props).filter((p) => {
+          if (p === "altar" && ALTAR_BUILT_IN_SETS.has(set)) return false;
+          if (p === "rain" && INDOOR_SETS.has(set)) return false;
+          return true;
+        });
+    if (time === "night" && !INDOOR_SETS.has(set) && !insert && seedOf(place) % 3 === 0 && !rawProps.includes("fog")) {
+      rawProps.push("fog");
+    }
+    return {
+      i,
+      line,
+      place,
+      placeKey,
       set,
       time,
-      era,
       seed: seedOf(place),
+      insert,
+      label: labelFor(insert, line),
+      noBed: lying && set === "bedroom",
+      rawProps,
+    };
+  });
+
+  // Pass 2: group contiguous location stretches (bridging brief insert close-ups inside the same place)
+  // and pre-render all static environmental props + noBed state across the entire stretch.
+  const locKeyOf = (r: RawLinePlan) => `${r.placeKey}|${r.set}|${r.time}`;
+  const runs: number[][] = [];
+  let curRun: number[] = [];
+  let curRunKey = "";
+  for (let i = 0; i < raw.length; i++) {
+    const r = raw[i];
+    if (r.insert) {
+      // Peek ahead past consecutive inserts: if we return to the same location, keep the run unbroken!
+      let nextNonInsert = i + 1;
+      while (nextNonInsert < raw.length && raw[nextNonInsert].insert) nextNonInsert++;
+      if (!curRun.length || nextNonInsert >= raw.length || locKeyOf(raw[nextNonInsert]) !== curRunKey) {
+        if (curRun.length) {
+          runs.push(curRun);
+          curRun = [];
+          curRunKey = "";
+        }
+      }
+      continue;
+    }
+    const k = locKeyOf(r);
+    if (curRun.length && k === curRunKey) {
+      curRun.push(i);
+    } else {
+      if (curRun.length) runs.push(curRun);
+      curRun = [i];
+      curRunKey = k;
+    }
+  }
+  if (curRun.length) runs.push(curRun);
+
+  const finalProps: PropKind[][] = raw.map(() => []);
+  const finalNoBed: boolean[] = raw.map((r) => r.noBed);
+
+  for (const run of runs) {
+    // 2a. Unify bedroom noBed across the entire contiguous bedroom stretch (no popping background bed!)
+    if (run.some((idx) => raw[idx].noBed)) {
+      for (const idx of run) {
+        if (raw[idx].set === "bedroom") finalNoBed[idx] = true;
+      }
+    }
+
+    // 2b. Pre-render ALL static environmental props mentioned anywhere in this location stretch
+    const staticCount = new Map<PropKind, number>();
+    const staticFirst = new Map<PropKind, number>();
+    let hasAnyEphemeral = false;
+    run.forEach((idx, pos) => {
+      for (const p of raw[idx].rawProps) {
+        if (EPHEMERAL_SCENE_PROPS.has(p)) {
+          hasAnyEphemeral = true;
+        } else {
+          staticCount.set(p, (staticCount.get(p) ?? 0) + 1);
+          if (!staticFirst.has(p)) staticFirst.set(p, pos);
+        }
+      }
+    });
+    const maxStatic = hasAnyEphemeral ? 3 : 4;
+    const staticProps = [...staticCount.keys()]
+      .sort((a, b) => (staticCount.get(b)! - staticCount.get(a)!) || (staticFirst.get(a)! - staticFirst.get(b)!))
+      .slice(0, maxStatic);
+
+    // 2c. Dynamic event props (flames, dark_figure, dark_row, bubbles…) start on cue and persist smoothly
+    // without 1-line blinking until the event ends or the location cuts (torch_drop remains one-shot).
+    const activeEphemeral = new Set<PropKind>();
+    run.forEach((idx) => {
+      const lineEphemerals = raw[idx].rawProps.filter((p) => EPHEMERAL_SCENE_PROPS.has(p));
+      if (APPARITION_END_RE.test(raw[idx].line)) {
+        for (const p of [...activeEphemeral]) {
+          if (!lineEphemerals.includes(p)) activeEphemeral.delete(p);
+        }
+      }
+      // One-shot torch_drop stays only on lines that explicitly trigger it
+      activeEphemeral.delete("torch_drop");
+      for (const p of lineEphemerals) activeEphemeral.add(p);
+      if (activeEphemeral.has("dark_row")) activeEphemeral.delete("dark_figure");
+
+      const combined = [...new Set<PropKind>([...staticProps, ...activeEphemeral])];
+      const cleaned = combined.includes("dark_row") ? combined.filter((p) => p !== "dark_figure") : combined;
+      finalProps[idx] = cleaned.slice(0, 4).sort();
+    });
+  }
+
+  // Pass 3: emit deduplicated DrawnItems
+  const out: DrawnItem[] = [];
+  let lastKey = "";
+  raw.forEach((r, i) => {
+    const props = r.insert ? [] : finalProps[i];
+    const scene: DrawnSpec = {
+      set: r.set,
+      time: r.time,
+      era,
+      seed: r.seed,
       ...(props.length ? {props} : {}),
-      ...(insert ? {insert} : {}),
-      ...(label ? {label} : {}),
-      ...(lying && set === "bedroom" ? {noBed: true} : {}),
+      ...(r.insert ? {insert: r.insert} : {}),
+      ...(r.label ? {label: r.label} : {}),
+      ...(finalNoBed[i] ? {noBed: true} : {}),
     };
     const key = JSON.stringify(scene);
     if (key !== lastKey) out.push({line: i, src: null, scene});

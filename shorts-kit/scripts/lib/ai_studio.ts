@@ -1291,23 +1291,40 @@ const STORY_SFX_IDS = new Set(["stinger","footsteps","knock","creak","scream","h
 const STORY_AMB_IDS = new Set(["crickets","rain","wind","clock","none"]);
 
 /** Keep only known values so a creative AI answer can never break the render. */
-/** A character stays on stage: gaps shorter than 3 lines are filled, appearances shorter than 2 lines are dropped. */
+/** A character stays on stage: pre-render within the act and close internal absence gaps (unless explicit enter/exit). */
 export const stabilizePresence = <T extends Record<string, any>>(beats: T[]): T[] => {
   for (const side of ["left", "right", "third"] as const) {
     const on = beats.map((b) => Boolean(b?.[side]) && !b[side].hidden);
-    if (!beats.some((b) => b?.[side])) continue;
-    const runs = (value: boolean, shorterThan: number) => {
-      for (let i = 0; i < on.length; ) {
-        let j = i;
-        while (j < on.length && on[j] === on[i]) j++;
-        if (on[i] === value && j - i < shorterThan && !(i === 0 && j === on.length)) for (let k = i; k < j; k++) on[k] = !value;
-        i = j;
+    if (!on.some(Boolean)) continue;
+    const firstOn = on.indexOf(true);
+    const lastOn = on.lastIndexOf(true);
+    // Close ALL internal absence gaps between first and last appearance unless an explicit exit/enter occurred
+    for (let i = firstOn; i <= lastOn; i++) {
+      if (!on[i]) {
+        const prevExited = i > 0 && Boolean(beats[i - 1]?.[side]?.exit || beats[i - 1]?.[side]?.move === "far");
+        const nextEntered = i < lastOn && Boolean(beats[i + 1]?.[side]?.enter || beats[i + 1]?.[side]?.move === "near");
+        if (!prevExited && !nextEntered) on[i] = true;
       }
-    };
-    runs(false, 3);
-    runs(true, 2);
+    }
+    // Pre-render from start of act if first appearance isn't an explicit arrival/walk-in
+    const firstBeat = beats[firstOn]?.[side];
+    if (firstOn > 0 && !firstBeat?.enter && firstBeat?.move !== "near" && firstBeat?.pose !== "travel") {
+      for (let i = 0; i < firstOn; i++) on[i] = true;
+    }
+    // Keep through end of act if last appearance isn't an explicit exit/walk-out
+    const lastBeat = beats[lastOn]?.[side];
+    if (lastOn < beats.length - 1 && !lastBeat?.exit && lastBeat?.move !== "far" && lastBeat?.pose !== "travel") {
+      for (let i = lastOn + 1; i < beats.length; i++) on[i] = true;
+    }
+    const refBeat = firstBeat ?? lastBeat ?? {};
     beats.forEach((b, i) => {
-      if (b?.[side]) (b as any)[side] = { ...b[side], hidden: !on[i] };
+      if (!b) return;
+      if (on[i]) {
+        if (b[side]) (b as any)[side] = { ...b[side], hidden: false };
+        else (b as any)[side] = { pose: "stand", mood: refBeat.mood ?? "serious" };
+      } else if (b[side]) {
+        (b as any)[side] = { ...b[side], hidden: true };
+      }
     });
   }
   return beats;
@@ -1350,6 +1367,8 @@ const sanitizeLineBeats = (raw: unknown, smooth = true): StickmanSceneAct["lineB
     if (c.hidden === true) o.hidden = true;
     if (c.speak === true) o.speak = true;
     if (c.lead === true) o.lead = true;
+    if (c.enter === "walk" || c.enter === "fade") o.enter = c.enter;
+    if (c.exit === "walk" || c.exit === "fade") o.exit = c.exit;
     if (["left", "right", "front", "back"].includes(c.face)) o.face = c.face;
     if (typeof c.motion === "string" && (c.motion === "sink" || MOTION_NAME_SET.has(c.motion))) o.motion = c.motion;
     return Object.keys(o).length ? o : undefined;

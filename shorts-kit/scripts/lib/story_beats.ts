@@ -264,7 +264,11 @@ ${worldSummary}
 Với MỖI câu bên dưới, ghi đúng sự thật trong câu (không bịa, không thêm việc truyện không nói):
 - "place": mã nơi chốn ngắn, KHÔNG DẤU, giữ NGUYÊN mã mỗi lần truyện quay lại nơi đó (vd "nha_ba_tu_gian_giua", "vuon_sau", "duong_lang")
 - "where": nơi đó trông thế nào (vài chữ tiếng Việt), "time": day | dusk | night, "indoor": true/false
-- "present": tên những người ĐANG CÓ MẶT ở cảnh của câu này (lấy đúng tên trong danh sách nhân vật). Ai có mặt trong việc đang kể thì phải có. Câu tả cảnh vật, đọc thư, tiếng động, việc ở nơi khác → "empty": true và "present": [].
+- "present": tên những người ĐANG CÓ MẶT ở cảnh của câu này (lấy đúng tên trong danh sách nhân vật).
+  QUY TẮC LIỀN MẠCH NHÂN VẬT (TUYỆT ĐỐI KHÔNG NHẢY RA GIỮA CHỪNG / CHỚP ẨN HIỆN):
+  • Trong CÙNG MỘT NƠI CHỐN liên tục, ai đã ở trong cảnh thì PHẢI có mặt NGAY TỪ CÂU ĐẦU của nơi đó và GIỮ NGUYÊN cho tới khi CHUYỂN CẢNH sang nơi khác (KHÔNG bỏ bớt người nghe khi người kia nói, KHÔNG để nhân vật tự dưng hiện ra ở câu giữa!).
+  • CHỈ thêm nhân vật vào giữa cảnh khi câu truyện THỰC SỰ kể họ mới bước vào / chạy tới / vừa về / hiện ra (lúc đó đặt act của họ là "arrive"), và CHỈ bỏ nhân vật khỏi giữa cảnh khi câu truyện THỰC SỰ kể họ bỏ đi / rời khỏi / chạy đi / biến mất (đặt act là "leave" hoặc "flee").
+  • Chỉ đặt "empty": true và "present": [] khi câu đó là cảnh quay cận đồ vật ("insert") hoặc cả phân đoạn là cảnh thiên nhiên không có ai.
 - "speaker": tên người nói nếu câu là lời thoại của người đó (câu có {Tên vai} ở đầu là lời của vai đó), còn lại null
 - "act": mỗi người có mặt đang làm gì, CHỈ chọn trong: ${ACTIVITIES.join(", ")}
   (đang ăn cơm → eat; ngồi uống trà → tea; ngồi nói chuyện / ngồi nghe → sit; ĐANG SỐNG ngủ / ốm nằm trên giường → lie; giật mình tỉnh dậy → wake; ĐÃ CHẾT / tắt thở / xác chết nằm trên giường hoặc dưới đất / ngoài trời → corpse (PHẢI tách bạch rõ: ngủ còn sống = lie, đã chết / xác = corpse, TUYỆT ĐỐI KHÔNG dùng lie cho người đã chết!); treo cổ / xác treo lơ lửng → hanging; chắp tay vái → bow; quỳ khấn → kneel; quỳ lạy rạp xuống → kneel_bow; ngã → fall; trúng đòn văng ngửa / bị hất văng → knockback_fall; lồm cồm chống tay đứng dậy → get_up; choáng váng khuỵu gối ngất xỉu → collapse_faint; giật bắn mình nhảy lùi → startle_jump; ngã ngồi lết lùi sợ hãi → crawl_scramble; cúi thấp bò tới rình mò → crouch_crawl; cúi nhặt vật soi xét → pickup_inspect; nâng vật nặng qua đầu → lift_heavy; bê chồng đồ nặng đặt xuống → carry_putdown; nhấc đá quăng đập → heave_throw; xô đẩy / đẩy cửa nặng → push_shove; bổ củi / đào đất / chặt cây → dig_chop; nhảy bật vui sướng → leap_joy; ăn mừng chiến thắng → cheer_victory; đi đường → travel; bị đuổi đánh / bỏ chạy → flee, người đuổi theo → chase; rơi / bị kéo chìm XUỐNG NƯỚC → sink; đi vào / lại gần → arrive; bỏ đi → leave; người đang đứng nói → talk; người đang đứng nghe → stand).
@@ -279,9 +283,9 @@ Với MỖI câu bên dưới, ghi đúng sự thật trong câu (không bịa, 
   • Trong nhà (indoor=true): main_room (nhà hiện đại/thường), old_room (nhà gỗ xưa), rural_tiled_house (ngôi nhà làng quê lót gạch men/gạch bông, ốp gạch chân tường, có tủ thờ & cửa mở ra sân vườn), rural_mud_interior (bên trong nhà tranh vách đất nền đất nện xưa), highland_interior (trong nhà sàn dân tộc có bếp lửa/thổ cẩm), stilt_interior (trong nhà sàn miền Tây), rustic_altar (bàn thờ gỗ mộc đơn sơ của nhà nghèo / nhà nông bình thường ngày xưa — gỗ mộc mộc mạc, vách đất/ván gỗ, đèn dầu hột vịt, bát nhang gốm, mâm chuối), ancient_altar (bàn thờ cổ nhà giàu / địa chủ / từ đường / nhà thờ họ — cột gỗ lim, cửa võng thếp vàng, bài vị, đỉnh đồng, đôi hạc đồng), altar_room (phòng thờ/bàn thờ trung lưu/hiện đại), bedroom (buồng ngủ), kitchen (nhà bếp), hallway, stairs, cellar (hầm/kho), hospital (bệnh viện/phòng khám), cafe, office, vehicle_cab (trong xe).
   • Ngoài trời (indoor=false): mountain_village (bản làng vùng cao/nhà sàn sườn núi/ruộng bậc thang), deep_jungle (rừng già/rừng thiêng/tìm trầm/Trường Sơn), mountain_stream (suối đá/thác nước rừng), mountain_cave (hang đá/vách núi/miếu đá), rural_red_yard (sân trước nhà làng quê lót gạch men đỏ, mái ngói 3 gian, giàn hoa giấy & hàng cau), rural_mud_yard (sân đất nện trước ngôi nhà tranh vách đất xưa có cây rơm vàng, hàng rào tre, cửa chống nạng & lu nước), house_front (sân trước nhà), back_yard (vườn sau), village_road (đường làng), forest_road (đường rừng cao su/đèo), city_street, bridge, field, water (sông/ao), graveyard (nghĩa địa/mộ), shrine (miếu/đình/chùa), funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine.
   (QUAN TRỌNG: cùng 1 nơi nhưng đi từ ngoài sân vào trong nhà phải đổi indoor & đổi "set" tương ứng, không giữ set ngoài trời khi đã vào nhà!)
-- "props": 0–4 thứ câu này làm xuất hiện trong cảnh, CHỈ chọn trong: ${PROPS.join(", ")} (vật nuôi làng quê — BẮT BUỘC gắn khi câu nhắc tới: pig = con heo/lợn, cow = con bò vàng, buffalo = con trâu, dog = con chó, cat = con mèo, chicken = đàn gà trống mái con, duck = cặp vịt; đạo cụ rừng/tâm linh: campfire = đống lửa rừng, bamboo_torch = đuốc tre, spirit_totem = cột nêu/bùa vải đỏ, agarwood_tree = cây dó bầu trầm hương, gui_basket = gùi mây, dark_figure = bóng người lạ / ma, dark_row = nhiều bóng đứng hàng)
+- "props": 0–4 thứ thuộc bối cảnh này, CHỈ chọn trong: ${PROPS.join(", ")} (vật nuôi làng quê — BẮT BUỘC gắn khi câu nhắc tới: pig = con heo/lợn, cow = con bò vàng, buffalo = con trâu, dog = con chó, cat = con mèo, chicken = đàn gà trống mái con, duck = cặp vịt; đạo cụ rừng/tâm linh: campfire = đống lửa rừng, bamboo_torch = đuốc tre, spirit_totem = cột nêu/bùa vải đỏ, agarwood_tree = cây dó bầu trầm hương, gui_basket = gùi mây, dark_figure = bóng người lạ / ma, dark_row = nhiều bóng đứng hàng). QUY TẮC ĐỒ VẬT: mọi vật cố định của nơi chốn (cây đa, giếng, quan tài, xe cộ, con vật, mâm cơm "meal", đám đông "crowd"…) phải GIỮ XUYÊN SUỐT TỪ CÂU ĐẦU ĐẾN CÂU CUỐI của nơi đó, chỉ thay đổi khi CHUYỂN CẢNH, không bật tắt giữa chừng!
 - "insert": CHỈ khi "empty": true và câu nói về MỘT đồ vật cần quay cận: ${INSERTS.join(", ")}; còn lại null
-Giữ mạch: nơi chốn và người có mặt không đổi nếu truyện không nói đã chuyển; một việc kéo dài nhiều câu thì giữ nguyên.
+Giữ mạch: nơi chốn, người có mặt, đồ vật tĩnh, mâm cơm và đám đông KHÔNG chớp ẩn hiện giữa chừng trong cùng một cảnh — 1 là chuyển cảnh hẳn, 2 là render sẵn từ đầu cảnh.
 
 THỜI ĐẠI: ${era}
 NHÂN VẬT: ${cast.map((c) => `${c.name} (${c.age}, ${c.gender})`).join("; ")}
@@ -299,7 +303,7 @@ const checkPrompt = (
 ) => `Bạn là người KIỂM TRA bảng phân cảnh của một phim hoạt hình kể chuyện. So từng câu truyện với dòng phân cảnh của nó.
 ${worldSummary}
 Tìm những dòng SAI so với câu:
-1) Nhân vật & hành động: thiếu người đang có mặt hoặc thừa người không có mặt; sai người nói; hành động không khớp động từ trong câu; nhân vật đang ngồi (sit/eat/tea) hay nằm/quỳ mà tự dưng đổi sang "talk"/"stand" khi nói chuyện dù truyện không nói đứng dậy (PHẢI giữ nguyên sit/eat/tea/lie/kneel); tránh chớp tắt "empty: true" ở 1 câu lẻ giữa 2 câu cùng nơi có cùng nhân vật (trừ khi câu đó thật sự là cảnh quay cận đồ vật / cảnh thiên nhiên); kiểm tra độ tuổi đám đông ("crowd" & "crowdAge"): nhóm bạn trẻ/thanh niên/sinh viên PHẢI dùng crowd="friends" hoặc crowdAge="young" (KHÔNG lẫn người già), nhóm các cụ/bô lão PHẢI dùng crowd="elders" hoặc crowdAge="elder" (KHÔNG lẫn người trẻ), lũ trẻ con PHẢI dùng crowd="kids" hoặc crowdAge="child".
+1) Nhân vật & hành động: thiếu người đang có mặt hoặc thừa người không có mặt; nhân vật bị chớp ẩn/hiện hoặc nhảy ra giữa chừng trong cùng 1 nơi chốn dù truyện không nói họ mới bước vào/rời đi (PHẢI có mặt sẵn từ câu đầu của nơi đó và giữ xuyên suốt tới khi chuyển cảnh, trừ khi thực sự arrive/leave); sai người nói; hành động không khớp động từ trong câu; nhân vật đang ngồi (sit/eat/tea) hay nằm/quỳ mà tự dưng đổi sang "talk"/"stand" khi nói chuyện dù truyện không nói đứng dậy (PHẢI giữ nguyên sit/eat/tea/lie/kneel); tránh chớp tắt "empty: true" ở câu lẻ giữa cùng 1 nơi có nhân vật (trừ cảnh quay cận "insert"); kiểm tra độ tuổi đám đông ("crowd" & "crowdAge"): nhóm bạn trẻ/thanh niên/sinh viên PHẢI dùng crowd="friends" hoặc crowdAge="young" (KHÔNG lẫn người già), nhóm các cụ/bô lão PHẢI dùng crowd="elders" hoặc crowdAge="elder" (KHÔNG lẫn người trẻ), lũ trẻ con PHẢI dùng crowd="kids" hoặc crowdAge="child", và giữ crowd/meal xuyên suốt cảnh ở nơi đó.
 2) Khung cảnh & bố cục ("set", "indoor", "time", "props"): "set" KHÔNG KHỚP nội dung câu (vd truyện ở bản làng/rừng già/hang đá/suối/bệnh viện mà lại chọn old_room hay village_road; nếu địa điểm đặc thù không có trong danh sách thì đặt "set": "custom" để hệ thống tự vẽ riêng); "indoor" trái ngược với "set" (nhân vật ở trong nhà mà set ngoài trời hoặc ngược lại); sai giờ (đêm/chiều/sáng); thiếu props quan trọng (lửa trại, đuốc, cây dó bầu, quan tài, bóng ma, hoặc con vật được nhắc tới: pig, cow, buffalo, dog, cat, chicken, duck…).
 Hoạt động hợp lệ: ${ACTIVITIES.join(", ")}.
 Cảnh vẽ sẵn ("set") hợp lệ: ${SETS.join(", ")}, custom.
@@ -614,6 +618,15 @@ export const buildStoryboard = async (
     log(
       `[Storyboard] dàn lại ${staged} câu theo lời kể (rượt đuổi, rơi xuống nước, xác ngoài trời)`,
     );
+  const stabilized = stabilizeStoryboardContinuity(
+    beats,
+    lines.map((l) => l.text),
+    cast,
+  );
+  if (stabilized)
+    log(
+      `[Storyboard] khóa liền mạch ${stabilized} câu (nhân vật, mâm cơm, đám đông render sẵn từ đầu cảnh, không hiện ẩn giữa chừng)`,
+    );
   log(
     `[Storyboard] ${beats.length} câu, kiểm tra sửa ${fixed} câu; ${new Set(beats.map((b) => b.place)).size} nơi chốn`,
   );
@@ -896,6 +909,242 @@ export const stageFromText = (
   return n;
 };
 
+const STATIC_PRESENCE_ACTS = new Set<Activity>([
+  "sit",
+  "eat",
+  "tea",
+  "kneel",
+  "lie",
+  "corpse",
+  "hanging",
+]);
+const STRONG_ENTER_RE =
+  /(bước vào|đi vào|chạy vào|lao vào|xông vào|đẩy cửa vào|mở cửa bước|vừa về|trở về|về tới|ghé sang|ghé qua|bước ra từ|chui ra|từ ngoài bước|từ ngoài chạy|chạy tới|đi tới nơi|đến nơi|tới nơi|hiện ra|xuất hiện|lù lù|thình lình|bất ngờ đứng|hiện về)/iu;
+const STRONG_LEAVE_RE =
+  /(bỏ đi|rời đi|rời khỏi|đi ra ngoài|bước ra ngoài|chạy ra ngoài|chạy đi|bỏ chạy|quay lưng đi|đi thẳng ra|lên xe đi|về nhà|đi mất|biến mất|tan biến|khuất bóng|rút lui|đi khuất|rời bước)/iu;
+const CROWD_DISPERSE_RE =
+  /(giải tán|tản đi|tản ra|bỏ về|về hết|vắng tanh|chẳng còn ai|không còn ai|mọi người đã về)/iu;
+const GHOST_NAME_RE =
+  /(hồn|ma|vong|bóng đen|bóng người|cô hồn|oan hồn|linh hồn|ma nữ|bóng trắng)/iu;
+
+const beatLocationKey = (b: Beat) => `${b.place}::${b.indoor ? "in" : "out"}::${b.time}`;
+
+/** Group beats into contiguous location stretches (bridging brief close-up insert cutaways inside the same place). */
+const groupLocationRuns = (beats: Beat[]): number[][] => {
+  const runs: number[][] = [];
+  let cur: number[] = [];
+  let curKey = "";
+  for (let i = 0; i < beats.length; i++) {
+    const b = beats[i];
+    if (b.insert && b.empty) {
+      let nextNonInsert = i + 1;
+      while (nextNonInsert < beats.length && beats[nextNonInsert].insert && beats[nextNonInsert].empty) {
+        nextNonInsert++;
+      }
+      if (!cur.length || nextNonInsert >= beats.length || beatLocationKey(beats[nextNonInsert]) !== curKey) {
+        if (cur.length) {
+          runs.push(cur);
+          cur = [];
+          curKey = "";
+        }
+      }
+      continue;
+    }
+    const k = beatLocationKey(b);
+    if (cur.length && k === curKey) {
+      cur.push(i);
+    } else {
+      if (cur.length) runs.push(cur);
+      cur = [i];
+      curKey = k;
+    }
+  }
+  if (cur.length) runs.push(cur);
+  return runs;
+};
+
+/**
+ * Enforce visual continuity across every contiguous location stretch:
+ *   - Rule 1 (Scene cut): cast, meal trays, and crowds change cleanly at location cuts — NEVER blinking mid-scene.
+ *   - Rule 2 (Pre-render): anyone in a location stretch is rendered from the FIRST line of that stretch through the
+ *     LAST line unless the narration/beat explicitly says they arrive/enter or leave/exit mid-scene.
+ */
+export const stabilizeStoryboardContinuity = (
+  beats: Beat[],
+  texts: string[],
+  cast: CastMember[] = [],
+): number => {
+  if (!beats.length) return 0;
+  const castOrder = new Map(cast.map((c, idx) => [c.name, idx]));
+  const castByName = new Map(cast.map((c) => [c.name, c]));
+  const isGhost = (name: string) =>
+    castByName.get(name)?.ghost === true || GHOST_NAME_RE.test(name);
+
+  let changed = 0;
+  const runs = groupLocationRuns(beats);
+
+  for (const run of runs) {
+    const L = run.length;
+    if (L === 0) continue;
+    const beforeSnap = run.map((idx) => {
+      const b = beats[idx];
+      return JSON.stringify([b.present, b.act, b.empty, b.meal, b.crowd, b.crowdAge]);
+    });
+
+    const origPresent = run.map((idx) => new Set(beats[idx].empty ? [] : beats[idx].present));
+    const origAct = run.map((idx) => ({ ...beats[idx].act }));
+    const origMood = run.map((idx) => ({ ...beats[idx].mood }));
+    const textAt = (pos: number) => String(texts[beats[run[pos]].i] ?? "");
+
+    const isExplicitArrival = (pos: number, name: string): boolean => {
+      const act = origAct[pos][name];
+      // A person already seated / lying / kneeling / dead on their first line could NOT have just walked in!
+      if (act && STATIC_PRESENCE_ACTS.has(act)) return false;
+      if (act === "arrive") return true;
+      const txt = textAt(pos);
+      if (isGhost(name) && /(hiện ra|xuất hiện|bỗng thấy|thình lình|lù lù|hiện về|bóng.*đứng)/iu.test(txt)) {
+        return true;
+      }
+      return STRONG_ENTER_RE.test(txt);
+    };
+
+    const isExplicitDeparture = (pos: number, name: string): boolean => {
+      const act = origAct[pos][name];
+      if (act === "leave" || act === "flee" || act === "sink") return true;
+      if (act && STATIC_PRESENCE_ACTS.has(act)) return false;
+      if (STRONG_LEAVE_RE.test(textAt(pos))) return true;
+      if (pos + 1 < L && !origPresent[pos + 1].has(name) && STRONG_LEAVE_RE.test(textAt(pos + 1))) {
+        return true;
+      }
+      return false;
+    };
+
+    // Rank characters appearing in this location stretch so speakers & main cast get priority within the 3 visible slots
+    const appearCount = new Map<string, number>();
+    const speakCount = new Map<string, number>();
+    for (let pos = 0; pos < L; pos++) {
+      const b = beats[run[pos]];
+      for (const nm of origPresent[pos]) {
+        appearCount.set(nm, (appearCount.get(nm) ?? 0) + 1);
+        if (b.speaker === nm) speakCount.set(nm, (speakCount.get(nm) ?? 0) + 1);
+      }
+    }
+    const runChars = [...appearCount.keys()].sort((a, b) => {
+      const sa = (speakCount.get(a) ?? 0) > 0 ? 1 : 0;
+      const sb = (speakCount.get(b) ?? 0) > 0 ? 1 : 0;
+      if (sb !== sa) return sb - sa;
+      const ca = appearCount.get(a) ?? 0;
+      const cb = appearCount.get(b) ?? 0;
+      if (cb !== ca) return cb - ca;
+      return (castOrder.get(a) ?? 99) - (castOrder.get(b) ?? 99);
+    });
+
+    for (const nm of runChars) {
+      const posList: number[] = [];
+      for (let pos = 0; pos < L; pos++) if (origPresent[pos].has(nm)) posList.push(pos);
+      if (!posList.length) continue;
+
+      const firstPos = posList[0];
+      const lastPos = posList[posList.length - 1];
+      const enterPos = firstPos > 0 && isExplicitArrival(firstPos, nm) ? firstPos : 0;
+      const exitPos = lastPos < L - 1 && isExplicitDeparture(lastPos, nm) ? lastPos : L - 1;
+
+      const want = new Array<boolean>(L).fill(false);
+      for (let p = enterPos; p <= exitPos; p++) want[p] = true;
+
+      // Only preserve an internal absence gap if the character genuinely left AND later genuinely re-entered
+      for (let k = 0; k < posList.length - 1; k++) {
+        const a = posList[k];
+        const bPos = posList[k + 1];
+        if (bPos - a > 1 && isExplicitDeparture(a, nm) && isExplicitArrival(bPos, nm)) {
+          for (let p = a + 1; p < bPos; p++) want[p] = false;
+        }
+      }
+
+      for (let pos = 0; pos < L; pos++) {
+        if (!want[pos]) continue;
+        const beat = beats[run[pos]];
+        if (beat.present.includes(nm)) {
+          beat.empty = false;
+          continue;
+        }
+        if (beat.present.length >= 3) continue;
+        // Find nearest originally-present beat of this character in this run (prefer preceding, else following)
+        let refPos = posList[0];
+        for (const p of posList) {
+          if (p <= pos) refPos = p;
+          else {
+            if (refPos > pos) refPos = p;
+            break;
+          }
+        }
+        const refAct = origAct[refPos][nm];
+        const calmAct: Activity =
+          refAct === "eat" || refAct === "tea"
+            ? "sit"
+            : refAct && STATIC_PRESENCE_ACTS.has(refAct)
+              ? refAct
+              : "stand";
+        beat.present.push(nm);
+        beat.act[nm] = calmAct;
+        beat.mood[nm] = origMood[refPos][nm] ?? "serious";
+        beat.empty = false;
+      }
+    }
+
+    // Stabilize meal tray across the entire location stretch (never pop meal tray out mid-conversation!)
+    const hasMeal = run.some((idx) => beats[idx].meal || Object.values(beats[idx].act).includes("eat"));
+    if (hasMeal) {
+      for (const idx of run) {
+        if (!beats[idx].empty) beats[idx].meal = true;
+      }
+    }
+
+    // Stabilize crowd & crowdAge across the entire location stretch until explicit dispersal
+    const crowdEntries = run
+      .map((idx, pos) => ({ pos, crowd: beats[idx].crowd, age: beats[idx].crowdAge }))
+      .filter((x) => Boolean(x.crowd));
+    if (crowdEntries.length) {
+      const countMap = new Map<string, number>();
+      for (const e of crowdEntries) countMap.set(e.crowd!, (countMap.get(e.crowd!) ?? 0) + 1);
+      const domCrowd = [...countMap.entries()].sort((a, b) => b[1] - a[1])[0][0] as NonNullable<Beat["crowd"]>;
+      const ageEntries = crowdEntries.map((e) => e.age).filter(Boolean) as NonNullable<Beat["crowdAge"]>[];
+      const ageMap = new Map<string, number>();
+      for (const a of ageEntries) ageMap.set(a, (ageMap.get(a) ?? 0) + 1);
+      const domCrowdAge =
+        (ageEntries.length
+          ? ([...ageMap.entries()].sort((a, b) => b[1] - a[1])[0][0] as NonNullable<Beat["crowdAge"]>)
+          : domCrowd === "friends"
+            ? "young"
+            : domCrowd === "elders"
+              ? "elder"
+              : domCrowd === "kids"
+                ? "child"
+                : null) ?? null;
+      const firstCrowdPos = crowdEntries[0].pos;
+      let dispersed = false;
+      for (let pos = 0; pos < L; pos++) {
+        const beat = beats[run[pos]];
+        if (pos > firstCrowdPos && !beat.crowd && CROWD_DISPERSE_RE.test(textAt(pos))) {
+          dispersed = true;
+        }
+        if (!dispersed) {
+          beat.crowd = domCrowd;
+          if (domCrowdAge) beat.crowdAge = domCrowdAge;
+        }
+      }
+    }
+
+    run.forEach((idx, pos) => {
+      const b = beats[idx];
+      if (JSON.stringify([b.present, b.act, b.empty, b.meal, b.crowd, b.crowdAge]) !== beforeSnap[pos]) {
+        changed++;
+      }
+    });
+  }
+  return changed;
+};
+
 // ───────────── step 4: beats → stage (code, deterministic) ─────────────
 const MODERN =
   /(office|hospital|school|apartment|cafe|phong_kham|benh_vien|chung_cu|van_phong|truong|xe_|quan_ca_phe)/;
@@ -1156,24 +1405,86 @@ export const applyStoryboard = (
       delete act.crowdAge;
     }
     // per line: keep the director's camera / sound / cards / notes, replace the acting
-    // Dynamic slot mapping: if a beat features characters outside the scene's top-3 `chosen` (common in 30-line acts!),
-    // assign them into free slots via per-line cast overrides so NO speaker or active character ever disappears!
+    // Lock slot mapping & setPiece per contiguous location run so NO character ever swaps sides mid-room
+    // and NO meal tray / tea table / altar ever flickers in or out mid-scene!
     const old: any[] = Array.isArray(act.lineBeats) ? act.lineBeats : [];
-    act.lineBeats = beats.map((b, li) => {
-      const keep: any = {};
-      for (const k of [
-        "sfx",
-        "sfxPause",
-        "camera",
-        "tension",
-        "shadow",
-        "card",
-        "ambience",
-        "note",
-        "split",
-      ])
-        if (old[li]?.[k] !== undefined) keep[k] = old[li][k];
-      // Prevent 1-line accidental empty-stage blink inside the same place when adjacent lines share the same cast (unless insert)
+    const locRuns = groupLocationRuns(beats);
+    const runIdByLine = new Array<number>(beats.length).fill(-1);
+    const runSlotMap = new Map<number, Map<string, number>>();
+    const runPieceMap = new Map<number, string | null>();
+
+    const pieceForBeat = (b: Beat): string | null => {
+      if (b.empty && b.insert) return null;
+      const doing = Object.values(b.act);
+      const floor = sb.era !== "nay" && !MODERN.test(b.place);
+      const teaAllowed =
+        b.indoor ||
+        /(house_front|back_yard|rural_red_yard|rural_mud_yard|cafe|san_|hien_|vuon_|quan_)/i.test(
+          `${b.set ?? ""} ${b.place} ${b.where}`,
+        );
+      if (b.meal || doing.includes("eat")) return floor ? "meal_floor" : "meal_table";
+      if (doing.includes("tea") && teaAllowed) return b.indoor && floor ? "tea_floor" : "tea_table";
+      if (b.target === "altar" && (doing.includes("bow") || doing.includes("kneel"))) return "altar";
+      return null;
+    };
+
+    locRuns.forEach((run, rIdx) => {
+      for (const li of run) runIdByLine[li] = rIdx;
+      // Stable slot assignment for the entire contiguous location stretch
+      const runFreq = new Map<string, number>();
+      const runSpeaks = new Map<string, number>();
+      for (const li of run) {
+        const b = beats[li];
+        const pres = b.empty ? [] : b.present;
+        for (const nm of pres) {
+          runFreq.set(nm, (runFreq.get(nm) ?? 0) + 1);
+          if (b.speaker === nm) runSpeaks.set(nm, (runSpeaks.get(nm) ?? 0) + 1);
+        }
+      }
+      const assigned = new Map<string, number>();
+      const takenSlots = new Set<number>();
+      // First pin any act-level `chosen` cast members who appear in this run to their canonical slot
+      for (const nm of runFreq.keys()) {
+        const ci = chosen.indexOf(nm);
+        if (ci >= 0 && ci < 3) {
+          assigned.set(nm, ci);
+          takenSlots.add(ci);
+        }
+      }
+      // Next pin any extra cast members in this run into remaining free slots (fixed across the whole run!)
+      const extraInRun = [...runFreq.keys()]
+        .filter((nm) => !assigned.has(nm))
+        .sort((a, b) => {
+          const sa = (runSpeaks.get(a) ?? 0) > 0 ? 1 : 0;
+          const sb = (runSpeaks.get(b) ?? 0) > 0 ? 1 : 0;
+          if (sb !== sa) return sb - sa;
+          const fa = runFreq.get(a) ?? 0;
+          const fb = runFreq.get(b) ?? 0;
+          if (fb !== fa) return fb - fa;
+          return (byName.get(a)?.order ?? 99) - (byName.get(b)?.order ?? 99);
+        });
+      for (const nm of extraInRun) {
+        const free = [0, 1, 2].find((si) => !takenSlots.has(si));
+        if (free !== undefined) {
+          assigned.set(nm, free);
+          takenSlots.add(free);
+        }
+      }
+      runSlotMap.set(rIdx, assigned);
+
+      // Stable setPiece across the entire contiguous location stretch (meal > tea > altar)
+      const piecesInRun = run.map((li) => pieceForBeat(beats[li])).filter(Boolean) as string[];
+      if (piecesInRun.length) {
+        const mealP = piecesInRun.find((p) => p.startsWith("meal_"));
+        const teaP = piecesInRun.find((p) => p.startsWith("tea_"));
+        runPieceMap.set(rIdx, mealP ?? teaP ?? piecesInRun[0]);
+      } else {
+        runPieceMap.set(rIdx, null);
+      }
+    });
+
+    // Resolve each line's effective present list & locked slot assignment first so we can annotate genuine mid-scene enter/exit
+    const resolvedPresent: string[][] = beats.map((b, li) => {
       let presentNow = b.empty ? [] : [...b.present];
       if (
         presentNow.length === 0 &&
@@ -1193,24 +1504,57 @@ export const applyStoryboard = (
           prevB.present.length > 0 &&
           nextB.present.length > 0
         ) {
-          const shared = prevB.present.filter((nm) =>
-            nextB.present.includes(nm),
-          );
+          const shared = prevB.present.filter((nm) => nextB.present.includes(nm));
           if (shared.length > 0) presentNow = shared;
         }
       }
-      // Map each slot: keep default `chosen` members in their stable slot when present, fill free slots with extra present cast
+      return presentNow;
+    });
+
+    const isGhostCast = (nm: string) =>
+      byName.get(nm)?.ghost === true || GHOST_NAME_RE.test(nm);
+
+    act.lineBeats = beats.map((b, li) => {
+      const keep: any = {};
+      for (const k of [
+        "sfx",
+        "sfxPause",
+        "camera",
+        "tension",
+        "shadow",
+        "card",
+        "ambience",
+        "note",
+        "split",
+      ])
+        if (old[li]?.[k] !== undefined) keep[k] = old[li][k];
+
+      const presentNow = resolvedPresent[li];
+      const rIdx = runIdByLine[li];
+      const lockedSlots = rIdx >= 0 ? runSlotMap.get(rIdx) : undefined;
       const slotAssign: (string | null)[] = [null, null, null];
-      const extras: string[] = [];
+      const overflow: string[] = [];
       for (const nm of presentNow) {
-        const defaultIdx = chosen.indexOf(nm);
-        if (defaultIdx >= 0 && defaultIdx < 3) slotAssign[defaultIdx] = nm;
-        else extras.push(nm);
+        const fixedIdx = lockedSlots?.get(nm);
+        if (fixedIdx !== undefined && slotAssign[fixedIdx] === null) {
+          slotAssign[fixedIdx] = nm;
+        } else {
+          const defaultIdx = chosen.indexOf(nm);
+          if (defaultIdx >= 0 && defaultIdx < 3 && slotAssign[defaultIdx] === null) {
+            slotAssign[defaultIdx] = nm;
+          } else {
+            overflow.push(nm);
+          }
+        }
       }
-      for (const nm of extras) {
+      for (const nm of overflow) {
         const freeIdx = slotAssign.indexOf(null);
         if (freeIdx >= 0) slotAssign[freeIdx] = nm;
       }
+
+      const sameRunPrev = li > 0 && rIdx >= 0 && runIdByLine[li - 1] === rIdx;
+      const sameRunNext = li < beats.length - 1 && rIdx >= 0 && runIdByLine[li + 1] === rIdx;
+
       slots.forEach((s, si) => {
         const n = slotAssign[si];
         if (!n) {
@@ -1229,6 +1573,12 @@ export const applyStoryboard = (
           keep.camera = "wide"; // the whole action in the picture
         const isDynamicCast = chosen[si] !== n;
         const member = byName.get(n);
+        // Genuine mid-scene entrance / exit inside the SAME location stretch:
+        // living characters walk in/out from off-screen edge; ghosts fade eerily; scene cuts hard-cut cleanly!
+        const enteringMidScene = sameRunPrev && !resolvedPresent[li - 1].includes(n);
+        const exitingMidScene = sameRunNext && !resolvedPresent[li + 1].includes(n);
+        const enterKind = enteringMidScene ? (isGhostCast(n) ? "fade" : "walk") : undefined;
+        const exitKind = exitingMidScene ? (isGhostCast(n) ? "fade" : "walk") : undefined;
         keep[s] = {
           ...(isDynamicCast && member
             ? {
@@ -1255,39 +1605,28 @@ export const applyStoryboard = (
           ...(p.lead ? { lead: true } : {}),
           ...(p.face ? { face: p.face } : {}),
           ...(p.move && !spirit ? { move: p.move } : {}),
+          ...(enterKind ? { enter: enterKind } : {}),
+          ...(exitKind ? { exit: exitKind } : {}),
           ...(b.speaker === n || p.speak ? { speak: true } : {}),
         };
       });
-      // set piece for this line: a meal, a tea tray (ONLY indoors or in a house yard with a table — NEVER out on the road!), an altar
-      const doing = Object.values(b.act);
-      const floor = sb.era !== "nay" && !MODERN.test(b.place);
-      const teaAllowed =
-        b.indoor ||
-        /(house_front|back_yard|rural_red_yard|rural_mud_yard|cafe|san_|hien_|vuon_|quan_)/i.test(`${b.set ?? ""} ${b.place} ${b.where}`);
-      const piece =
-        b.meal || doing.includes("eat")
-          ? floor
-            ? "meal_floor"
-            : "meal_table"
-          : doing.includes("tea") && teaAllowed
-            ? b.indoor && floor
-              ? "tea_floor"
-              : "tea_table"
-            : b.target === "altar" &&
-                (doing.includes("bow") || doing.includes("kneel"))
-              ? "altar"
-              : null;
-      if (piece) keep.setPiece = piece;
+      // Pre-rendered set piece for the entire contiguous location stretch (never flickers mid-room or leaks onto other places!)
+      const piece = rIdx >= 0 ? runPieceMap.get(rIdx) ?? null : pieceForBeat(b);
+      if (piece && !b.insert) keep.setPiece = piece;
       // Per-line crowd & crowdAge override so indoor scenes hide crowd and young/elder/cadre crowds never mix!
       if (act.crowd || b.crowd) keep.crowd = b.crowd ?? "none";
       if (b.crowdAge) keep.crowdAge = b.crowdAge;
       return keep;
     });
-    // a set piece shared by most lines of the scene becomes the scene's own (people gather round it)
-    const pieces = act.lineBeats.map((x: any) => x.setPiece).filter(Boolean);
-    if (pieces.length && pieces.length >= act.lineBeats.length / 2)
-      act.setPiece = pieces[0];
-    else delete act.setPiece;
+    // Only promote act.setPiece when EVERY non-insert line in this act shares the exact same setPiece;
+    // otherwise keep it strictly per-line so a room's meal tray NEVER leaks onto a road in the same act!
+    const nonInsertBeats = act.lineBeats.filter((_: any, i: number) => !beats[i]?.insert);
+    const firstPiece = nonInsertBeats[0]?.setPiece;
+    if (firstPiece && nonInsertBeats.length > 0 && nonInsertBeats.every((x: any) => x.setPiece === firstPiece)) {
+      act.setPiece = firstPiece;
+    } else {
+      delete act.setPiece;
+    }
   }
   return acts;
 };

@@ -7,7 +7,20 @@ import React from "react";
 import {AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
 import type {Voice} from "../timings";
 import {DrawnScene} from "./scenery/DrawnScene";
-import type {DrawnSpec} from "./scenery/types";
+import {INDOOR_SETS, type DrawnSpec, type PropKind} from "./scenery/types";
+
+/** Sudden event/apparition props that should NOT be backfilled before they happen; all other props are pre-rendered across the room stretch. */
+const EPHEMERAL_SCENE_PROPS: ReadonlySet<PropKind> = new Set<PropKind>([
+  "dark_figure",
+  "dark_row",
+  "flames",
+  "bubbles",
+  "torch_drop",
+  "trung_bird",
+  "hex_circle_burning",
+  "red_altar_glow",
+  "eerie_green",
+]);
 
 export type AiBackdropItem = {
   /** Global index into voice.lines where this backdrop starts. */
@@ -42,18 +55,88 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
   const timed = React.useMemo(() => {
     const normalizeSpec = (s?: DrawnSpec): DrawnSpec | undefined => {
       if (!s) return s;
-      // Strip redundant "altar" prop on sets that already render an altar (prevents pointless re-fades/flicker)
+      // Strip redundant "altar" prop on sets that already render an altar, and "rain" on indoor sets
       const props = s.props
-        ? s.props.filter((p) => !(p === "altar" && (s.set === "altar_room" || s.set === "rustic_altar" || s.set === "ancient_altar" || s.set === "funeral_tent")))
+        ? s.props.filter(
+            (p) =>
+              !(p === "altar" && (s.set === "altar_room" || s.set === "rustic_altar" || s.set === "ancient_altar" || s.set === "funeral_tent")) &&
+              !(p === "rain" && INDOOR_SETS.has(s.set)),
+          )
         : undefined;
-      return {...s, props: props?.length ? [...props].sort() : undefined};
+      return {...s, props: props?.length ? [...new Set(props)].sort() : undefined};
     };
     const specKey = (it: AiBackdropItem) => (it.scene ? JSON.stringify(normalizeSpec(it.scene)) : `img:${it.src ?? ""}`);
-    const sorted = [...items].sort((a, b) => a.line - b.line);
+    const roomKeyOf = (it: AiBackdropItem) =>
+      it.scene && !it.scene.insert ? `${it.scene.set}|${it.scene.seed}|${it.scene.time}|${it.scene.customSvg ?? ""}` : null;
+    const sorted = [...items].sort((a, b) => a.line - b.line).map((raw) => (raw.scene ? {...raw, scene: normalizeSpec(raw.scene)} : raw));
+
+    // Render-time continuity guard (also fixes already-generated backdrops.json!):
+    // Within any contiguous same-room stretch (even bridging brief insert cutaways), pre-render the union of
+    // static environmental props & bedroom noBed state from the FIRST item of that stretch to the LAST item
+    // so objects NEVER fade in/out mid-scene!
+    const roomGroups: number[][] = [];
+    let curGroup: number[] = [];
+    let curKey: string | null = null;
+    for (let i = 0; i < sorted.length; i++) {
+      const it = sorted[i];
+      if (it.scene?.insert) {
+        let nextNonInsert = i + 1;
+        while (nextNonInsert < sorted.length && sorted[nextNonInsert].scene?.insert) nextNonInsert++;
+        if (!curGroup.length || nextNonInsert >= sorted.length || roomKeyOf(sorted[nextNonInsert]) !== curKey) {
+          if (curGroup.length) {
+            roomGroups.push(curGroup);
+            curGroup = [];
+            curKey = null;
+          }
+        }
+        continue;
+      }
+      const rk = roomKeyOf(it);
+      if (rk && curGroup.length && rk === curKey) {
+        curGroup.push(i);
+      } else {
+        if (curGroup.length) roomGroups.push(curGroup);
+        curGroup = rk ? [i] : [];
+        curKey = rk;
+      }
+    }
+    if (curGroup.length) roomGroups.push(curGroup);
+
+    const stabilized = sorted.map((it) => (it.scene ? {...it, scene: {...it.scene}} : it));
+    for (const grp of roomGroups) {
+      if (grp.length < 2) continue;
+      const staticSet = new Set<PropKind>();
+      let hasAnyEphemeral = false;
+      let anyNoBed = false;
+      for (const idx of grp) {
+        const sc = stabilized[idx].scene!;
+        if (sc.set === "bedroom" && sc.noBed) anyNoBed = true;
+        for (const p of sc.props ?? []) {
+          if (EPHEMERAL_SCENE_PROPS.has(p)) hasAnyEphemeral = true;
+          else staticSet.add(p);
+        }
+      }
+      const staticProps = [...staticSet].slice(0, hasAnyEphemeral ? 3 : 4);
+      for (const idx of grp) {
+        const sc = stabilized[idx].scene!;
+        const ephem = (sc.props ?? []).filter((p) => EPHEMERAL_SCENE_PROPS.has(p));
+        const merged = [...new Set<PropKind>([...staticProps, ...ephem])];
+        const cleaned = merged.includes("dark_row") ? merged.filter((p) => p !== "dark_figure") : merged;
+        const nextProps = cleaned.slice(0, 4).sort();
+        stabilized[idx] = {
+          ...stabilized[idx],
+          scene: {
+            ...sc,
+            props: nextProps.length ? nextProps : undefined,
+            ...(anyNoBed && sc.set === "bedroom" ? {noBed: true} : {}),
+          },
+        };
+      }
+    }
+
     // Merge adjacent identical backdrops so the same room/altar NEVER cross-fades onto itself and flickers
     const deduped: AiBackdropItem[] = [];
-    for (const raw of sorted) {
-      const it = raw.scene ? {...raw, scene: normalizeSpec(raw.scene)} : raw;
+    for (const it of stabilized) {
       const prev = deduped[deduped.length - 1];
       if (prev && specKey(prev) === specKey(it)) continue;
       deduped.push(it);
