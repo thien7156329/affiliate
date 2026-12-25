@@ -231,7 +231,8 @@ Script writer + auditor prompts in `src/promptGenerator.ts` (`generatePromptsWit
   running jobs. Same before `git pull` on a machine that is rendering.
 - Never commit `.env`, tokens, the database or other secrets (the repo is public).
 - AI roles: see `AGENTS.md`. When Gemini is down, the storyboard / checks / fixes run on Claude.
-- Answers to the user in Vietnamese; keep updates short; push to `main` when a change is verified.
+- Answers to the user in Vietnamese; keep updates short.
+- Always work directly on `main` (do not create/stay on separate feature branches; pull and resolve any conflicts directly on `main`, and push to `main` when a change is verified).
 
 ## 6. Open items
 
