@@ -1,6 +1,6 @@
 /** The sets. Each draws a 1920×1080 empty place; people are drawn on top, standing at DRAWN_FEET. */
 import React from "react";
-import {Banana, BASE, Box, Bush, Calendar, Candle, Clock, Door, Flame, Glow, Ground, HangLamp, Hills, House, IncenseBowl, LINE, OilLamp, Palm, Path, Plant, Room, Shirt, Sky, Smoke, Table, Tree, Wardrobe, Window, pick, rnd} from "./kit";
+import {BambooFence, BambooGrove, Banana, BASE, Box, Bush, Calendar, Candle, Clock, Door, Flame, Glow, GrassTuft, Ground, HangLamp, Haystack, Hills, House, IncenseBowl, LINE, OilLamp, Palm, Path, Plant, Room, Shirt, Sky, Smoke, Table, Tree, Wardrobe, WaterJar, Window, pick, rnd} from "./kit";
 import type {DrawnSpec, SetKind} from "./types";
 
 export type SetProps = {spec: DrawnSpec; frame: number; uid: string};
@@ -1364,25 +1364,130 @@ const ForestRoad: SetFC = ({spec, frame, uid}) => (
   </g>
 );
 
+/**
+ * Authentic Vietnamese countryside village lane (Đường làng quê Việt Nam):
+ * misty distant mountains, golden-green rice paddies, swaying bamboo groves & coconut palms,
+ * mud-wall thatched/tiled rural cottages with kitchen smoke, rustic bamboo fences, earthen water jars,
+ * haystacks, and a sunlit winding perspective dirt lane framed by lush grassy verges.
+ */
 const VillageRoad: SetFC = ({spec, frame, uid}) => {
   const night = spec.time === "night";
+  const dusk = spec.time === "dusk";
+  const mtnFar = night ? "#121d33" : dusk ? "#6d5f78" : "#8aa8b0";
+  const mtnNear = night ? "#17273b" : dusk ? "#5d6a54" : "#7ca078";
+  const paddyFar = night ? "#192b24" : dusk ? "#a88d42" : "#b8b954";
+  const paddyMid = night ? "#1c3127" : dusk ? "#8b8338" : "#8ca84c";
+  const verge = night ? "#1a3026" : dusk ? "#4e6d36" : "#5c8c3e";
+  const vergeDark = night ? "#13241c" : dusk ? "#3b5428" : "#446e2e";
+  const dirt = night ? "#33281f" : dusk ? "#a87a50" : "#c79a6b";
+  const dirtLight = night ? "#423428" : dusk ? "#c69666" : "#deb888";
+  const houseWall = night ? "#4c433b" : dusk ? "#c9b18a" : "#d8c39c";
+  const houseRoof = night ? "#332924" : spec.era === "nay" ? "#9d4e3a" : "#8a6844";
+
   return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-      <Hills y={600} color={night ? "#17243a" : "#7da878"} seed={spec.seed} k="h" />
-      <Ground y={640} fill={night ? "#1c2d28" : "#7f9c4e"} />
-      {[140, 560, 1380, 1790].map((x, i) => (i % 2 === spec.seed % 2 ? <Palm key={x} x={x} y={690} s={0.85} frame={frame} /> : <Tree key={x} x={x} y={700} s={0.8 + rnd(spec.seed, `t${i}`) * 0.35} frame={frame} leaf={night ? "#1e3b34" : "#4e8a45"} />))}
-      <House x={830} w={300} h={150} wall={night ? "#4b4640" : "#d6c49a"} roof={night ? "#33282a" : "#9a6a46"} thatch={spec.era !== "nay"} lit={night} base={690} />
-      <rect x={-60} y={BASE - 66} width={2040} height={340} fill={night ? "#34291f" : "#b3855a"} />
-      <line x1={-60} y1={BASE - 66} x2={1980} y2={BASE - 66} stroke={LINE} strokeWidth={4} />
+    <g strokeLinecap="round" strokeLinejoin="round">
+      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} noMoon={Boolean(spec.props?.includes("blood_moon"))} />
+
+      {/* 1) Layered distant misty mountains (atmospheric depth like Vietnamese northern/midland countryside) */}
+      <path
+        d="M -40 580 Q 160 490 360 538 Q 560 442 780 520 Q 980 458 1190 518 Q 1410 436 1640 508 Q 1810 462 1980 530 V 640 H -40 Z"
+        fill={mtnFar}
+        opacity={night ? 0.9 : 0.72}
+      />
+      <Hills y={585} color={mtnNear} seed={spec.seed} k="h" />
+
+      {/* 2) Golden-green rice paddy fields stretching toward the horizon */}
+      <rect x={-40} y={608} width={2000} height={260} fill={paddyFar} />
+      <path d="M -40 658 Q 480 644 960 662 Q 1440 676 1960 652 V 860 H -40 Z" fill={paddyMid} />
+      {/* Subtle paddy dikes (bờ ruộng) */}
+      <path d="M -40 638 Q 520 628 960 642 Q 1420 652 1960 634 M 420 636 L 640 735 M 1480 640 L 1260 735" fill="none" stroke={night ? "#15241e" : "#6c7c34"} strokeWidth={3} opacity={0.6} />
+
+      {/* 3) Village skyline: swaying bamboo groves, coconut palms, thatched cottages, haystack & hearth smoke */}
+      <BambooGrove x={125} y={718} s={0.82} frame={frame} night={night} />
+      <Palm x={315} y={705} s={0.86} frame={frame} />
+      <Haystack x={515} y={716} s={0.72} night={night} />
+      <Tree x={645} y={712} s={0.74} frame={frame} leaf={night ? "#1b362f" : "#4b7f3e"} />
+
+      <BambooGrove x={1425} y={715} s={0.86} frame={frame} night={night} />
+      <Palm x={1785} y={712} s={0.9} frame={frame} />
+      <Tree x={1655} y={718} s={0.78} frame={frame} leaf={night ? "#1b362f" : "#477b3c"} />
+
+      {/* Cozy thatched/tiled mud-wall cottage on the left roadside + wispy kitchen hearth smoke */}
+      <Smoke x={335} y={536} h={160} frame={frame} phase={1.2} color={night ? "#95a0b2" : "#f4eee2"} sw={5} />
+      <House x={175} w={330} h={165} wall={houseWall} roof={houseRoof} thatch={spec.era !== "nay"} lit={night} base={738} />
+      <Banana x={102} y={765} s={0.84} frame={frame} />
+      <Banana x={522} y={752} s={0.68} frame={frame} />
+
+      {/* Second thatched village cottage on the right side of the lane */}
+      <House x={1445} w={340} h={168} wall={houseWall} roof={houseRoof} thatch={spec.era !== "nay"} lit={night} base={744} />
+      <Banana x={1835} y={768} s={0.82} frame={frame} />
+
+      {/* 4) Lush village grass banks + perspective winding dirt lane (no flat brown strip!) */}
+      <rect x={-40} y={732} width={2000} height={360} fill={verge} />
+      {/* Winding earthen village path widening organically toward the foreground */}
+      <path
+        d="M 852 732
+           C 875 760 800 792 650 822
+           C 460 848 160 856 -40 864
+           L -40 1090 L 1960 1090 L 1960 868
+           C 1750 858 1450 848 1265 820
+           C 1110 790 1030 760 1052 732 Z"
+        fill={dirt}
+        stroke={LINE}
+        strokeWidth={3.2}
+      />
+      {/* Warm sunlit center path & subtle earth footpaths */}
+      <path
+        d="M 902 734 C 912 768 855 808 740 846 C 590 890 420 936 310 1090 L 1600 1090 C 1495 942 1320 892 1175 846 C 1060 808 1002 768 1010 734 Z"
+        fill={dirtLight}
+        opacity={night ? 0.18 : 0.44}
+      />
+      {/* Soft organic sunlit patches dappled across the village dirt road */}
+      {!night && [420, 760, 1140, 1490].map((sx, i) => (
+        <ellipse key={sx} cx={sx} cy={925 + (i % 2) * 48} rx={125 + (i % 2) * 35} ry={22} fill="#f7dfb4" opacity={dusk ? 0.18 : 0.28} />
+      ))}
+
+      {/* Rustic bamboo fences, earthen water jars & leaning straw sheaves lining the village cottages */}
+      <BambooFence x={-10} y={848} w={420} h={82} night={night} />
+      <WaterJar x={442} y={848} s={0.78} night={night} />
+      <WaterJar x={502} y={850} s={0.58} night={night} />
+
+      <BambooFence x={1500} y={852} w={430} h={84} night={night} />
+      <WaterJar x={1452} y={850} s={0.76} night={night} />
+      {/* Leaning bamboo/straw sheaves by the right fence (like ref #5) */}
+      <g transform="translate(1785 866)">
+        {[-16, 0, 16].map((dx) => (
+          <path key={dx} d={`M ${dx - 16} 0 L ${dx + 4} -118 L ${dx + 18} -114 L ${dx + 4} 0 Z`} fill={night ? "#5c4a32" : "#c79e54"} stroke={LINE} strokeWidth={2.4} />
+        ))}
+        <path d="M -24 -44 Q 6 -38 28 -46" fill="none" stroke="#6b4b28" strokeWidth={4} />
+      </g>
+
+      {/* Soft uneven grassy verges & wildflower tufts hugging the edges of the dirt lane */}
+      <path d="M -40 856 Q 160 842 360 856 Q 540 842 665 858 L 620 874 Q 440 864 260 872 Q 110 866 -40 876 Z" fill={vergeDark} opacity={0.55} />
+      <path d="M 1265 858 Q 1410 844 1590 856 Q 1780 844 1960 860 L 1960 878 Q 1790 868 1610 874 Q 1430 866 1305 874 Z" fill={vergeDark} opacity={0.55} />
+
+      {/* Occasional rustic wooden utility pole for era !== "xua" */}
       {spec.era !== "xua" && (
         <g>
-          <line x1={1620} y1={760} x2={1620} y2={150} stroke="#5b4b3e" strokeWidth={14} />
-          <line x1={1565} y1={190} x2={1675} y2={190} stroke="#5b4b3e" strokeWidth={10} />
-          <path d="M 1565 190 Q 760 330 -60 230 M 1675 190 Q 1820 240 1980 215" fill="none" stroke={LINE} strokeWidth={3} />
+          <line x1={1640} y1={780} x2={1640} y2={165} stroke="#5b4b3e" strokeWidth={12} />
+          <line x1={1590} y1={202} x2={1690} y2={202} stroke="#5b4b3e" strokeWidth={8} />
+          <path d="M 1590 202 Q 780 330 -60 232 M 1690 202 Q 1830 245 1980 220" fill="none" stroke={LINE} strokeWidth={2.6} opacity={0.75} />
         </g>
       )}
-      {[90, 410, 1500, 1860].map((x, i) => <Bush key={x} x={x} y={BASE - 60} s={0.7 + rnd(spec.seed, `b${i}`) * 0.5} fill={night ? "#1f3a30" : "#5c8c41"} />)}
+
+      {/* Drifting fireflies at night */}
+      {night && [260, 640, 1080, 1460].map((fx, i) => (
+        <circle key={fx} cx={fx + Math.sin(frame / 28 + i * 2) * 32} cy={680 + Math.cos(frame / 22 + i) * 18} r={3.5} fill="#e8ff8c" opacity={0.35 + 0.45 * Math.sin(frame / 14 + i * 1.9)} />
+      ))}
+
+      {/* Roadside leafy shrubs & grass tufts softening the village border */}
+      <Bush x={75} y={856} s={0.86} fill={night ? "#1f3a30" : "#4b7e3c"} />
+      <Bush x={565} y={842} s={0.62} fill={night ? "#1c342b" : "#568a42"} />
+      <Bush x={1355} y={844} s={0.64} fill={night ? "#1c342b" : "#528640"} />
+      <Bush x={1865} y={860} s={0.88} fill={night ? "#1f3a30" : "#4b7e3c"} />
+      {[175, 345, 595, 730, 1210, 1390, 1615, 1740].map((gx, i) => (
+        <GrassTuft key={gx} x={gx} y={862 + (i % 2) * 8} s={0.85 + (i % 3) * 0.14} night={night} flower={i % 2 === 0} />
+      ))}
     </g>
   );
 };

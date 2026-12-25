@@ -872,26 +872,260 @@ export const Bush: React.FC<{x: number; y?: number; s?: number; fill?: string}> 
   );
 };
 
-/** Country house seen from the front. */
+/** Swaying Vietnamese village bamboo grove (Lũy tre làng cao vút uốn cong). */
+export const BambooGrove: React.FC<{x: number; y?: number; s?: number; frame: number; night?: boolean}> = ({x, y = BASE, s = 1, frame, night = false}) => {
+  const sway = Math.sin(frame / 40 + x * 0.02) * 3.5;
+  const stalk = night ? "#283e32" : "#6b8848";
+  const stalkDark = night ? "#1b2b23" : "#4b6633";
+  const leaf = night ? "#1b3930" : "#4b8340";
+  const leafHi = night ? "#274e42" : "#6da452";
+  const culms = [
+    {dx: -42, h: 350, bend: -44},
+    {dx: -18, h: 420, bend: -24},
+    {dx: 6, h: 465, bend: 14},
+    {dx: 30, h: 405, bend: 42},
+    {dx: 54, h: 330, bend: 62},
+  ];
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`} strokeLinecap="round" strokeLinejoin="round">
+      {culms.map((c, i) => {
+        const tx = c.dx + c.bend + sway * (0.6 + i * 0.14);
+        const ty = -c.h;
+        return (
+          <g key={i}>
+            <path d={`M ${c.dx} 0 Q ${c.dx + c.bend * 0.35} ${-c.h * 0.55} ${tx} ${ty}`} fill="none" stroke={LINE} strokeWidth={11} />
+            <path d={`M ${c.dx} 0 Q ${c.dx + c.bend * 0.35} ${-c.h * 0.55} ${tx} ${ty}`} fill="none" stroke={i % 2 === 0 ? stalk : stalkDark} strokeWidth={7} />
+            {/* Bamboo culm joint rings */}
+            {[0.22, 0.44, 0.66, 0.84].map((k) => {
+              const nx = c.dx + c.bend * (k * k * 0.65 + k * 0.35) + sway * k * 0.7;
+              const ny = -c.h * k;
+              return <line key={k} x1={nx - 5} y1={ny} x2={nx + 5} y2={ny} stroke={LINE} strokeWidth={2.2} opacity={0.65} />;
+            })}
+            {/* Feathery bamboo leaf sprays along upper joints */}
+            {[0.58, 0.78, 0.96].map((k, li) => {
+              const lx = c.dx + c.bend * (k * k * 0.65 + k * 0.35) + sway * k * 0.85;
+              const ly = -c.h * k;
+              const dir = (i + li) % 2 === 0 ? -1 : 1;
+              return (
+                <g key={li} transform={`translate(${lx.toFixed(1)} ${ly.toFixed(1)})`}>
+                  {[-38, -12, 14, 38].map((a) => (
+                    <path
+                      key={a}
+                      d={`M 0 0 Q ${dir * 26} -12 ${dir * 52} 4 Q ${dir * 24} 6 0 0 Z`}
+                      fill={li === 2 ? leafHi : leaf}
+                      stroke={LINE}
+                      strokeWidth={1.6}
+                      transform={`rotate(${a * dir})`}
+                    />
+                  ))}
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+    </g>
+  );
+};
+
+/** Golden Vietnamese village haystack (Cây rơm vàng). */
+export const Haystack: React.FC<{x: number; y?: number; s?: number; night?: boolean}> = ({x, y = BASE, s = 1, night = false}) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} strokeLinecap="round" strokeLinejoin="round">
+    <ellipse cx={0} cy={4} rx={82} ry={11} fill="#1f1812" opacity={0.22} />
+    <path d="M -72 0 C -84 -54 -62 -118 0 -158 C 62 -118 84 -54 72 0 Z" fill={night ? "#5c4c34" : "#d4a957"} stroke={LINE} strokeWidth={3.4} />
+    <path d="M 8 -152 C 56 -112 78 -52 68 0 L 72 0 C 84 -54 62 -118 0 -158 Z" fill={night ? "#3e3322" : "#a97d36"} opacity={0.48} />
+    <line x1={0} y1={-158} x2={0} y2={-186} stroke="#5c3e26" strokeWidth={6} />
+    <path
+      d="M -46 -32 Q -34 -74 -16 -122 M -16 -18 Q -10 -76 -2 -140 M 18 -22 Q 20 -74 10 -132 M 46 -34 Q 40 -76 24 -116 M -60 -10 Q -20 -24 20 -16 Q 48 -12 64 -20"
+      fill="none"
+      stroke={night ? "#362b1c" : "#8c6525"}
+      strokeWidth={2.1}
+      opacity={0.62}
+    />
+  </g>
+);
+
+/** Glazed Vietnamese terracotta water jar (Chum nước sành) with wooden lid. */
+export const WaterJar: React.FC<{x: number; y?: number; s?: number; night?: boolean}> = ({x, y = BASE, s = 1, night = false}) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} strokeLinecap="round" strokeLinejoin="round">
+    <ellipse cx={0} cy={3} rx={36} ry={7} fill="#1c1510" opacity={0.28} />
+    <path d="M -30 0 C -44 -22 -46 -64 -28 -88 L 28 -88 C 46 -64 44 -22 30 0 Z" fill={night ? "#4a3222" : "#7e4d2e"} stroke={LINE} strokeWidth={3.2} />
+    <path d="M 10 -86 C 34 -62 34 -22 22 0 L 30 0 C 44 -22 46 -64 28 -88 Z" fill="#3a2112" opacity={0.4} />
+    <ellipse cx={0} cy={-88} rx={31} ry={7.5} fill={night ? "#3b2518" : "#643a20"} stroke={LINE} strokeWidth={2.8} />
+    <ellipse cx={0} cy={-92} rx={26} ry={5.5} fill={night ? "#6e5338" : "#b38352"} stroke={LINE} strokeWidth={2.4} />
+    <rect x={-6} y={-100} width={12} height={8} rx={2.5} fill="#5e3e24" stroke={LINE} strokeWidth={2} />
+    <path d="M -26 -64 C -31 -46 -30 -28 -20 -14" fill="none" stroke="#ffecd4" strokeWidth={3.4} opacity={0.34} />
+  </g>
+);
+
+/** Rustic bamboo stake village fence (Hàng rào tre mộc). */
+export const BambooFence: React.FC<{x: number; y?: number; w: number; h?: number; night?: boolean}> = ({x, y = BASE, w, h = 84, night = false}) => {
+  const count = Math.max(4, Math.floor(w / 24));
+  const step = w / count;
+  const col = night ? "#4a3e2e" : "#9c7c4e";
+  const dark = night ? "#332a1e" : "#785d37";
+  return (
+    <g strokeLinecap="round" strokeLinejoin="round">
+      {/* Horizontal lashing rails */}
+      <rect x={x} y={y - h * 0.72} width={w} height={8} rx={3} fill={dark} stroke={LINE} strokeWidth={2.2} />
+      <rect x={x} y={y - h * 0.32} width={w} height={8} rx={3} fill={dark} stroke={LINE} strokeWidth={2.2} />
+      {/* Vertical slightly uneven bamboo stakes */}
+      {Array.from({length: count + 1}, (_, i) => {
+        const px = x + i * step;
+        const dh = ((i * 17) % 13) - 6;
+        const tilt = (((i * 7) % 5) - 2) * 0.8;
+        return (
+          <g key={i} transform={`translate(${px.toFixed(1)} ${y}) rotate(${tilt.toFixed(1)})`}>
+            <rect x={-5} y={-(h + dh)} width={10} height={h + dh} rx={3} fill={i % 2 === 0 ? col : dark} stroke={LINE} strokeWidth={2.2} />
+          </g>
+        );
+      })}
+    </g>
+  );
+};
+
+/** Roadside wild grass tuft with tiny country flowers. */
+export const GrassTuft: React.FC<{x: number; y?: number; s?: number; night?: boolean; flower?: boolean}> = ({x, y = BASE, s = 1, night = false, flower = false}) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} strokeLinecap="round">
+    <path
+      d="M -18 0 Q -26 -20 -34 -28 M -10 0 Q -14 -26 -16 -36 M -2 0 Q -1 -28 3 -40 M 6 0 Q 12 -24 20 -34 M 14 0 Q 24 -18 32 -24"
+      fill="none"
+      stroke={night ? "#1f3c2e" : "#4b7f36"}
+      strokeWidth={4.2}
+    />
+    <path d="M -8 0 Q -10 -18 -11 -26 M 3 0 Q 6 -20 12 -28" fill="none" stroke={night ? "#2d5240" : "#71a94b"} strokeWidth={2.4} />
+    {flower && !night && (
+      <>
+        <circle cx={-15} cy={-36} r={3.6} fill="#fff3b0" stroke={LINE} strokeWidth={1.2} />
+        <circle cx={19} cy={-33} r={3.2} fill="#f7b2c4" stroke={LINE} strokeWidth={1.2} />
+      </>
+    )}
+  </g>
+);
+
+/**
+ * Authentic Vietnamese country house (Nhà tranh vách đất / Nhà ngói 3 gian có hiên cột gỗ & mành tre).
+ * All proportions scale cleanly with `w` and `h` so both hero front houses and distant village cottages read naturally.
+ */
 export const House: React.FC<{x: number; w?: number; h?: number; wall: string; roof: string; thatch?: boolean; lit?: boolean; base?: number; /** Only the left window */ oneWindow?: boolean}> = ({x, w = 640, h = 300, wall, roof, thatch, lit, base = BASE - 20, oneWindow}) => {
   const top = base - h;
-  const pane = lit ? "#ffd97f" : "#8fb3c2";
+  const pane = lit ? "#ffd97f" : "#56686e";
+  const roofH = Math.min(156, h * 0.56);
+  const overhang = Math.min(58, w * 0.11);
+  const doorW = Math.min(136, w * 0.23);
+  const doorH = Math.min(204, h * 0.72);
+  const winW = Math.min(116, w * 0.18);
+  const winH = Math.min(96, h * 0.36);
+  const winY = base - h * 0.68;
+  const leftWinX = x + w * 0.11;
+  const rightWinX = x + w * 0.89 - winW;
+  const thatchDark = shadeHex(roof, -24);
+  const thatchHi = shadeHex(roof, 24);
+
   return (
-    <g>
-      <Box x={x} y={top} w={w} h={h} fill={wall} r={3} />
-      <Path d={`M ${x - 60} ${top + 14} L ${x + w * 0.2} ${top - 150} L ${x + w * 0.8} ${top - 150} L ${x + w + 60} ${top + 14} Z`} fill={roof} />
-      {thatch
-        ? Array.from({length: 22}, (_, i) => <line key={i} x1={x + 30 + (i * (w - 60)) / 21} y1={top - 140} x2={x - 30 + (i * (w + 60)) / 21} y2={top + 8} stroke={LINE} strokeWidth={2.5} opacity={0.4} />)
-        : [0.25, 0.5, 0.75].map((k) => <line key={k} x1={x - 40 + k * 80} y1={top + 14 - k * 164} x2={x + w + 40 - k * 80} y2={top + 14 - k * 164} stroke={LINE} strokeWidth={2.5} opacity={0.4} />)}
-      <Box x={x + w / 2 - 74} y={base - 214} w={148} h={214} fill="#2b1d18" r={3} />
-      <line x1={x + w / 2} y1={base - 214} x2={x + w / 2} y2={base} stroke="#6b4a32" strokeWidth={5} />
-      {(oneWindow ? [x + 60] : [x + 60, x + w - 190]).map((wx) => (
+    <g strokeLinecap="round" strokeLinejoin="round">
+      {/* Ground foundation plinth & shadow */}
+      <ellipse cx={x + w / 2} cy={base + 14} rx={w * 0.56} ry={14} fill="#1f1812" opacity={0.22} />
+      <Box x={x - 16} y={base - 6} w={w + 32} h={20} fill="#8a7965" r={3} sw={3.2} />
+
+      {/* Mud/plaster wall with subtle aged plaster weathering & under-eaves veranda shadow */}
+      <Box x={x} y={top} w={w} h={h - 4} fill={wall} r={3} sw={3.6} />
+      <rect x={x + 2} y={top + 2} width={w - 4} height={h * 0.24} fill="#261911" opacity={0.22} />
+
+      {/* Rolled bamboo porch blind (mành tre cuốn dưới mái hiên — signature detail from Vietnamese rural cottages!) */}
+      <rect x={x + w * 0.06} y={top + h * 0.06} width={w * 0.88} height={Math.max(10, h * 0.07)} rx={5} fill="#b5925d" stroke={LINE} strokeWidth={2.4} />
+      <line x1={x + w * 0.08} y1={top + h * 0.095} x2={x + w * 0.92} y2={top + h * 0.095} stroke="#785a32" strokeWidth={1.8} opacity={0.65} />
+
+      {/* Double wooden rustic plank door with crossbar bracing */}
+      <Box x={x + w / 2 - doorW / 2} y={base - doorH - 4} w={doorW} h={doorH} fill="#362218" r={2} sw={3.2} />
+      <Box x={x + w / 2 - doorW * 0.44} y={base - doorH + 4} w={doorW * 0.41} h={doorH - 12} fill="#5c3c28" sw={2.2} />
+      <Box x={x + w / 2 + doorW * 0.03} y={base - doorH + 4} w={doorW * 0.41} h={doorH - 12} fill="#5c3c28" sw={2.2} />
+      <line x1={x + w / 2 - doorW * 0.42} y1={base - doorH * 0.52} x2={x + w / 2 + doorW * 0.42} y2={base - doorH * 0.52} stroke="#362218" strokeWidth={2.5} />
+
+      {/* Barred wooden village windows */}
+      {(oneWindow ? [leftWinX] : [leftWinX, rightWinX]).map((wx) => (
         <g key={wx}>
-          <Box x={wx} y={base - 200} w={130} h={110} fill={pane} />
-          <line x1={wx + 65} y1={base - 200} x2={wx + 65} y2={base - 90} stroke={LINE} strokeWidth={4} />
+          <Box x={wx - 4} y={winY - 4} w={winW + 8} h={winH + 8} fill="#4d3221" r={2} sw={2.6} />
+          <Box x={wx} y={winY} w={winW} h={winH} fill={pane} sw={2.2} />
+          {[0.25, 0.5, 0.75].map((k) => (
+            <line key={k} x1={wx + winW * k} y1={winY} x2={wx + winW * k} y2={winY + winH} stroke="#3a2518" strokeWidth={2.6} />
+          ))}
+          {lit && <rect x={wx - 6} y={winY - 6} width={winW + 12} height={winH + 12} rx={6} fill="#ffd275" opacity={0.18} />}
         </g>
       ))}
-      <Box x={x - 20} y={base} w={w + 40} h={20} fill="#8d7e6c" />
+
+      {/* Wooden veranda columns (hàng cột gỗ hiên) */}
+      {[x + 12, x + w * 0.33, x + w * 0.67, x + w - 24].map((px, i) => (
+        <rect key={i} x={px} y={top + 8} width={Math.max(10, w * 0.022)} height={h - 14} fill="#5a3e28" stroke={LINE} strokeWidth={2.4} />
+      ))}
+
+      {/* Roof: rugged layered Vietnamese thatch (mái tranh dày có tua rạ) OR weathered red tiles (mái ngói âm dương) */}
+      {thatch ? (
+        <g>
+          <path
+            d={`M ${x - overhang} ${top + 18}
+                Q ${x + w * 0.06} ${top - roofH * 0.55} ${x + w * 0.18} ${top - roofH}
+                L ${x + w * 0.82} ${top - roofH}
+                Q ${x + w * 0.94} ${top - roofH * 0.55} ${x + w + overhang} ${top + 18}
+                Q ${x + w * 0.84} ${top + 28} ${x + w * 0.66} ${top + 18}
+                Q ${x + w * 0.5} ${top + 29} ${x + w * 0.34} ${top + 18}
+                Q ${x + w * 0.16} ${top + 28} ${x - overhang} ${top + 18} Z`}
+            fill={roof}
+            stroke={LINE}
+            strokeWidth={3.8}
+          />
+          {/* Sunlit upper thatch crest + shaded lower overhang */}
+          <path
+            d={`M ${x + w * 0.18} ${top - roofH} L ${x + w * 0.82} ${top - roofH} L ${x + w * 0.92} ${top - roofH * 0.42} L ${x + w * 0.08} ${top - roofH * 0.42} Z`}
+            fill={thatchHi}
+            opacity={0.28}
+          />
+          <path d={`M ${x - overhang + 8} ${top + 10} Q ${x + w * 0.5} ${top + 24} ${x + w + overhang - 8} ${top + 10}`} fill="none" stroke={thatchDark} strokeWidth={8} opacity={0.55} />
+          {/* Dense straw thatch lines */}
+          {Array.from({length: 20}, (_, i) => {
+            const k = i / 19;
+            return (
+              <line
+                key={i}
+                x1={x + w * 0.18 + k * w * 0.64}
+                y1={top - roofH + 8}
+                x2={x - overhang * 0.7 + k * (w + overhang * 1.4)}
+                y2={top + 16}
+                stroke={LINE}
+                strokeWidth={2}
+                opacity={0.36}
+              />
+            );
+          })}
+          {/* Bamboo ridge cap */}
+          <line x1={x + w * 0.16} y1={top - roofH} x2={x + w * 0.84} y2={top - roofH} stroke={thatchDark} strokeWidth={8} />
+        </g>
+      ) : (
+        <g>
+          <Path d={`M ${x - overhang} ${top + 14} L ${x + w * 0.18} ${top - roofH} L ${x + w * 0.82} ${top - roofH} L ${x + w + overhang} ${top + 14} Z`} fill={roof} sw={3.8} />
+          {[0.22, 0.44, 0.66, 0.84].map((k) => {
+            const ry = top + 14 - k * (roofH + 14);
+            const inset = k * (overhang + w * 0.18);
+            return <line key={k} x1={x - overhang + inset} y1={ry} x2={x + w + overhang - inset} y2={ry} stroke={LINE} strokeWidth={2.2} opacity={0.42} />;
+          })}
+          {Array.from({length: 14}, (_, i) => {
+            const k = (i + 0.5) / 14;
+            return (
+              <line
+                key={i}
+                x1={x + w * 0.18 + k * w * 0.64}
+                y1={top - roofH + 4}
+                x2={x - overhang + k * (w + overhang * 2)}
+                y2={top + 12}
+                stroke={LINE}
+                strokeWidth={1.8}
+                opacity={0.28}
+              />
+            );
+          })}
+          <line x1={x + w * 0.17} y1={top - roofH} x2={x + w * 0.83} y2={top - roofH} stroke={thatchDark} strokeWidth={7} />
+        </g>
+      )}
     </g>
   );
 };

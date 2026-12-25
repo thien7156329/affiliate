@@ -1178,16 +1178,21 @@ export const applyStoryboard = (
           ...(b.speaker === n || p.speak ? { speak: true } : {}),
         };
       });
-      // set piece for this line: a meal, a tea tray, an altar
+      // set piece for this line: a meal, a tea tray (ONLY indoors or in a house yard with a table — NEVER out on the road!), an altar
       const doing = Object.values(b.act);
       const floor = sb.era !== "nay" && !MODERN.test(b.place);
+      const teaAllowed =
+        b.indoor ||
+        /(house_front|back_yard|rural_red_yard|rural_mud_yard|cafe|san_|hien_|vuon_|quan_)/i.test(`${b.set ?? ""} ${b.place} ${b.where}`);
       const piece =
         b.meal || doing.includes("eat")
           ? floor
             ? "meal_floor"
             : "meal_table"
-          : doing.includes("tea")
-            ? "tea_floor"
+          : doing.includes("tea") && teaAllowed
+            ? b.indoor && floor
+              ? "tea_floor"
+              : "tea_table"
             : b.target === "altar" &&
                 (doing.includes("bow") || doing.includes("kneel"))
               ? "altar"
