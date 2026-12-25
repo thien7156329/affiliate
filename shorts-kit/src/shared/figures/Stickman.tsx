@@ -408,6 +408,20 @@ const enforceRigidLimb = (
 };
 
 /**
+ * True 2-Bone Forward Kinematics for articulated human arms (exact `ARM_UPPER=33`, `ARM_FORE=31`):
+ * - `upperDeg`: shoulder rotation from straight down (+y). `0°` = straight down, `+deg` = forward/right (+x), `-deg` = back/left (-x).
+ * - `bendDeg`: true 1-DOF elbow hinge rotation added to `upperDeg`.
+ * Guarantees 0.00px bone stretching/shrinking (ZERO piston/telescoping arms!) and natural shoulder + elbow joint rotation.
+ */
+const armFK = (root: P2, upperDeg: number, bendDeg: number): {el: P2; ha: P2} => {
+  const u = (upperDeg * Math.PI) / 180;
+  const fRad = ((upperDeg + bendDeg) * Math.PI) / 180;
+  const el: P2 = [root[0] + ARM_UPPER * Math.sin(u), root[1] + ARM_UPPER * Math.cos(u)];
+  const ha: P2 = [el[0] + ARM_FORE * Math.sin(fRad), el[1] + ARM_FORE * Math.cos(fRad)];
+  return {el, ha};
+};
+
+/**
  * 4-Frame Shaped Blinking (`[0.5, 1, 1, 0.5]`) + Automatic Blink Across Expression Swaps
  * (ported from claude-animated-shorts `lidAt` in motion.md):
  * - Blinks every 0.65 - 2.3s (20 - 69 frames at 30fps) with a 4-frame half/shut/shut/half profile.
@@ -723,22 +737,28 @@ export const Stickman: React.FC<{
     const mouth: [number, number] = [sh[0] + 40, sh[1] - 2]; // hand below the chin; the chopstick tips reach the mouth
     const dip = floorEat ? biteDip(f + seed * 23) * 6 : 0;
     const rest: [number, number] = [bowl[0] + 14, bowl[1] - 22 + dip];
-    const floorTalkWave = !floorEat && talking ? Math.sin(f * 0.085 + seed) * 4 : 0;
+    const floorTalkPh = f * 0.105 + seed;
+    const floorLeanX = sh[0] + (!isFrontalFloor && talking && !floorEat ? 3 : 0);
+    const [, flShR] = shoulderRoots(hipY, floorLeanX, shY);
+    const flTalkArm =
+      !floorEat && talking && !isSadKneeHug
+        ? isFrontalFloor
+          ? armFK([24, sh[1] + 10], 14 + Math.sin(floorTalkPh) * 6, 60 + Math.sin(floorTalkPh - 0.5) * 20)
+          : armFK(flShR, 14 + Math.sin(floorTalkPh) * 6, 78 + Math.sin(floorTalkPh - 0.5) * 22)
+        : null;
     const rHandP: [number, number] = floorEat
       ? [rest[0] + (mouth[0] - rest[0]) * eat, rest[1] + (mouth[1] - rest[1]) * eat]
       : isSadKneeHug
         ? [33, -38]
-        : isFrontalFloor
-          ? talking
-            ? [34 + floorTalkWave * 0.6, sh[1] + 32 - floorTalkWave * 0.4]
-            : [25, -18]
-          : talking
-            ? [sh[0] + 44 + floorTalkWave, sh[1] + 24 - floorTalkWave * 0.5]
+        : flTalkArm
+          ? flTalkArm.ha
+          : isFrontalFloor
+            ? [25, -18]
             : [sh[0] + 28, -20];
     customRig = {
       ...customRig,
       joints: true,
-      leanX: sh[0] + (!isFrontalFloor && talking && !floorEat ? 3 : 0),
+      leanX: floorLeanX,
       hipY,
       shY,
       head: isSadKneeHug
@@ -757,10 +777,10 @@ export const Stickman: React.FC<{
         ? [sh[0] + 10, sh[1] + 36 - eat * 14]
         : isSadKneeHug
           ? [sh[0] + 8, sh[1] + 38]
-          : isFrontalFloor
-            ? [32, sh[1] + 36]
-            : talking
-              ? [sh[0] + 12, sh[1] + 34]
+          : flTalkArm
+            ? flTalkArm.el
+            : isFrontalFloor
+              ? [32, sh[1] + 36]
               : [sh[0] + 6, sh[1] + 40],
       rHand: rHandP,
       // Authentic floor-sit poses (Image 4 Row 2/5 & Image 7 Top-center / Row 3):
@@ -840,7 +860,10 @@ export const Stickman: React.FC<{
   // front / back views: symmetric chair sit (Image 3, including proper back-view chair backrest!), front/back walk & run (Image 2)
   const frontal = view === "front" || view === "back";
   if (frontal && !customRig?.joints && (pose === "sit" || pose === "sit_eat" || pose === "sit_type")) {
-    const gentleTalk = talking ? Math.sin(f * 0.08 + seed) * 3 : 0;
+    const frontSitPh = f * 0.105 + seed;
+    const frontSitTalk = talking
+      ? armFK([24, -122 + 10], 14 + Math.sin(frontSitPh) * 6, 62 + Math.sin(frontSitPh - 0.55) * 22)
+      : null;
     customRig = {
       ...customRig,
       leanX: 0,
@@ -857,8 +880,8 @@ export const Stickman: React.FC<{
             headTiltDeg: talking ? Math.sin(f * 0.08 + seed) * 1.8 : 0,
             lElbow: [-31, -86],
             lHand: [-15, -46],
-            rElbow: [31, -86],
-            rHand: talking ? [36 + gentleTalk, -82 - gentleTalk * 0.5] : [15, -46],
+            rElbow: frontSitTalk ? frontSitTalk.el : [31, -86],
+            rHand: frontSitTalk ? frontSitTalk.ha : [15, -46],
           }
         : {}),
     };
@@ -871,31 +894,52 @@ export const Stickman: React.FC<{
     const fRad = (((f * (isFrontalRun ? 0.052 : 0.036) + fSeed * 0.17) % 1) + 1) % 1 * Math.PI * 2;
     const lLift = isFrontalLoc ? Math.max(0, Math.sin(fRad)) * (isFrontalRun ? 15 : 8.5) : 0;
     const rLift = isFrontalLoc ? Math.max(0, -Math.sin(fRad)) * (isFrontalRun ? 15 : 8.5) : 0;
-    const fBounce = isFrontalLoc ? -Math.abs(Math.sin(fRad)) * (isFrontalRun ? 5.0 : 2.6) : 0;
+    const fChuckle = pose === "laugh_belly" ? Math.sin(f * 0.36 + fSeed) : 0;
+    const fBounce = isFrontalLoc
+      ? -Math.abs(Math.sin(fRad)) * (isFrontalRun ? 5.0 : 2.6)
+      : pose === "laugh_belly"
+        ? fChuckle * 1.8
+        : 0;
     const armF = isFrontalLoc ? Math.sin(fRad) * (isFrontalRun ? 14 : 6) : 0;
     const sway = isFrontalLoc ? 0 : Math.sin(f * 0.06 + fSeed) * 1.5;
+    const fShY = -144 + fBounce;
     const isFrontExpressive = view === "front" && pose === "stand" && !talking && prop === "none" && !customPropSvg;
+    const isFrontLaugh = view === "front" && pose === "laugh_belly";
+    const isFrontExplain = view === "front" && (pose === "explain" || pose === "point" || pose === "point-right") && prop === "none" && !customPropSvg;
     const frontArms =
-      isFrontExpressive && mood === "shock"
-        ? {lElbow: [-32, -118] as [number, number], lHand: [-22, -162] as [number, number], rElbow: [32, -118] as [number, number], rHand: [22, -162] as [number, number]}
-        : isFrontExpressive && mood === "angry"
-          ? {lElbow: [-30, -114] as [number, number], lHand: [14, -114] as [number, number], rElbow: [30, -114] as [number, number], rHand: [-14, -112] as [number, number]}
-          : isFrontExpressive && mood === "cry"
-            ? {lElbow: [-26, -114] as [number, number], lHand: [-8, -118] as [number, number], rElbow: [26, -114] as [number, number], rHand: [8, -118] as [number, number]}
-            : {
-                lElbow: [-33, -112 + fBounce + armF * 0.4] as [number, number],
-                lHand: [-36 - sway, -76 + fBounce + armF] as [number, number],
-                rElbow: [33, -112 + fBounce - armF * 0.4] as [number, number],
-                rHand: [36 + sway, -76 + fBounce - armF] as [number, number],
-              };
+      isFrontLaugh
+        ? (() => {
+            const lB = armFK([-24, fShY + 10], -20 - fChuckle * 2.5, 82 + fChuckle * 5);
+            const rB = armFK([24, fShY + 10], 20 + fChuckle * 2.5, -82 - fChuckle * 5);
+            return {lElbow: lB.el, lHand: lB.ha, rElbow: rB.el, rHand: rB.ha};
+          })()
+        : isFrontExplain
+          ? (() => {
+              const tp = f * 0.115 + fSeed;
+              const lE = armFK([-24, fShY + 10], -12 + Math.sin(f * 0.055 + fSeed) * 2, 8);
+              const rE = armFK([24, fShY + 10], 14 + (talking ? Math.sin(tp) * 7 : 0), talking ? 64 + Math.sin(tp - 0.55) * 24 : 46);
+              return {lElbow: lE.el, lHand: lE.ha, rElbow: rE.el, rHand: rE.ha};
+            })()
+          : isFrontExpressive && mood === "shock"
+            ? {lElbow: [-32, -118] as [number, number], lHand: [-22, -162] as [number, number], rElbow: [32, -118] as [number, number], rHand: [22, -162] as [number, number]}
+            : isFrontExpressive && mood === "angry"
+              ? {lElbow: [-30, -114] as [number, number], lHand: [14, -114] as [number, number], rElbow: [30, -114] as [number, number], rHand: [-14, -112] as [number, number]}
+              : isFrontExpressive && mood === "cry"
+                ? {lElbow: [-26, -114] as [number, number], lHand: [-8, -118] as [number, number], rElbow: [26, -114] as [number, number], rHand: [8, -118] as [number, number]}
+                : {
+                    lElbow: [-33, -112 + fBounce + armF * 0.4] as [number, number],
+                    lHand: [-36 - sway, -76 + fBounce + armF] as [number, number],
+                    rElbow: [33, -112 + fBounce - armF * 0.4] as [number, number],
+                    rHand: [36 + sway, -76 + fBounce - armF] as [number, number],
+                  };
     customRig = {
       ...customRig,
       joints: true,
       leanX: 0,
       hipY: -70 + fBounce,
-      shY: -144 + fBounce,
+      shY: fShY,
       head: [0, -188 + fBounce],
-      headTiltDeg: 0,
+      headTiltDeg: isFrontLaugh ? fChuckle * 4.2 : isFrontExplain && talking ? Math.sin(f * 0.085 + fSeed) * 2.0 : 0,
       ...frontArms,
       lKnee: [-12, -34 - lLift * 0.85],
       lFoot: [-14, -lLift],
@@ -1190,7 +1234,7 @@ export const Stickman: React.FC<{
                         : pose === "step_back"
                           ? -12
                           : pose === "laugh_belly"
-                            ? -8 + Math.sin(f * 0.4) * 2.5
+                            ? -8 + Math.sin(f * 0.36 + seed) * 2.5
                 : pose === "think" || pose === "analyze" || pose === "read_book" || pose === "write_note" || pose === "check_phone"
                   ? 14
                   : pose === "tired"
@@ -1311,7 +1355,7 @@ export const Stickman: React.FC<{
             : isBow
               ? 11 + Math.sin(f * 0.025 + seed) * 1.0
               : pose === "laugh_belly"
-                ? -11 + Math.sin(f * 0.4) * 4.5
+                ? -10 + Math.sin(f * 0.36 + seed) * 4.2
                 : isLocomotion
                   ? (isRunPose ? 6 + Math.sin(2 * walkRad - 0.5) * 3.0 : isSadWalk ? 8 + Math.sin(2 * walkRad - 0.5) * 1.4 : Math.sin(2 * walkRad - 0.5) * 1.8)
                   : talking
@@ -1671,8 +1715,10 @@ export const Stickman: React.FC<{
     lGesture = "open";
     lHandAngle = 14;
     if (talking) {
-      rElbow = [shX + 14, shY + 34];
-      rHand = [shX + 44 + gentleMove, shY + 20 - gentleMove * 0.45];
+      const sitTalkPh = f * 0.105 + seed;
+      const rTalk = armFK(armRootR, 14 + Math.sin(sitTalkPh) * 6, 78 + Math.sin(sitTalkPh - 0.55) * 22);
+      rElbow = rTalk.el;
+      rHand = rTalk.ha;
       rGesture = prop !== "none" ? "grip" : "open";
       rHandAngle = -12;
     } else if (mood === "shock") {
@@ -1814,26 +1860,30 @@ export const Stickman: React.FC<{
     lHand = [shX + 16, shY + 42];
     lHandAngle = 15;
   } else if (pose === "point" || pose === "point-right") {
-    const pointArc = talking ? Math.sin(f * 0.1) * 10 : 0;
-    rElbow = [shX + 32, shY + 10];
-    rHand = [shX + 70 + pointArc * 0.6, shY - 6 - pointArc * 0.5];
+    const ptPh = f * 0.1 + seed;
+    const lA = armFK(armRootL, -18 + Math.sin(f * 0.055 + seed) * 2, 20);
+    const rA = armFK(armRootR, 42 + (talking ? Math.sin(ptPh) * 6 : 0), 38 + (talking ? Math.sin(ptPh - 0.5) * 14 : 0));
+    lElbow = lA.el;
+    lHand = lA.ha;
+    lGesture = "open";
+    lHandAngle = 70;
+    rElbow = rA.el;
+    rHand = rA.ha;
     rGesture = prop !== "none" || Boolean(customPropSvg) ? "grip" : "point";
     rHandAngle = -12;
-    lElbow = [shX - 24, shY + 26];
-    lHand = [-16, hipY - 8];
-    lGesture = "chest";
-    lHandAngle = 45;
   } else if (pose === "reach") {
-    // Expressive reaching / presenting gesture: back hand grounded on hip, front arm sweeping smoothly from chest out toward partner/board
-    const sweep = talking ? (Math.sin(f * 0.09 + seed) + 1) * 0.5 : 0.35;
-    lElbow = [shX - 24, shY + 26];
-    lHand = [-16, hipY - 8];
-    lGesture = "chest";
-    lHandAngle = 45;
-    rElbow = [shX + 28 + sweep * 14, shY + 18 - sweep * 12];
-    rHand = [shX + 54 + sweep * 28, shY + 16 - sweep * 26];
-    rGesture = prop !== "none" || Boolean(customPropSvg) ? "grip" : sweep > 0.6 ? "point" : "open";
-    rHandAngle = -8 - sweep * 14;
+    // Expressive reaching / presenting gesture using true 2-bone FK shoulder + elbow rotation (ZERO telescoping!)
+    const rcPh = f * 0.095 + seed;
+    const lA = armFK(armRootL, -18 + Math.sin(f * 0.055 + seed) * 2, 20);
+    const rA = armFK(armRootR, 24 + (talking ? Math.sin(rcPh) * 10 : 4), 56 + (talking ? Math.sin(rcPh - 0.5) * 20 : 10));
+    lElbow = lA.el;
+    lHand = lA.ha;
+    lGesture = "open";
+    lHandAngle = 70;
+    rElbow = rA.el;
+    rHand = rA.ha;
+    rGesture = prop !== "none" || Boolean(customPropSvg) ? "grip" : Math.sin(rcPh) > 0.35 ? "point" : "open";
+    rHandAngle = -10 - (talking ? Math.sin(rcPh - 0.5) * 10 : 0);
   } else if (pose === "slump") {
     // Exhausted / broke / defeated slouching pose: one hand on forehead/chest, other arm hanging heavy
     lElbow = [shX - 18, shY + 28];
@@ -1884,26 +1934,29 @@ export const Stickman: React.FC<{
     rHand = [headX + 20, headY + 14 + sob];
     rGesture = "open";
   } else if (pose === "explain") {
-    // Natural multi-phase human storytelling cadence (NO two-hand vertical bobbing in place!):
-    // Back hand rests on hip or gestures gently at waist; Front hand arcs smoothly between chest, partner, and visual board
-    const phase = talking ? Math.sin(f * 0.085 + seed) : -0.4;
-    const lift = talking ? Math.cos(f * 0.085 + seed) : 0;
-    lElbow = [shX - 24, shY + 26];
-    lHand = talking && phase > 0.35 ? [shX + 22, shY + 28 - phase * 10] : [-16, hipY - 8];
-    lGesture = talking && phase > 0.35 ? "open" : "chest";
-    lHandAngle = talking && phase > 0.35 ? -6 : 45;
-    rElbow = [shX + 28 + Math.max(0, phase) * 10, shY + 20 - Math.max(0, lift) * 8];
-    rHand = [
-      shX + 54 + (talking ? (phase + 1) * 12 : 4),
-      shY + 14 - (talking ? lift * 16 : 0),
-    ];
+    // True 2-bone FK speaking gesture: upper arm stays anchored with gentle shoulder swing while forearm hinges smoothly at the elbow (ZERO telescoping or snapping!)
+    const lBreath = Math.sin(f * 0.055 + seed);
+    const lA = armFK(armRootL, -20 + lBreath * 2.5, 22 + lBreath * 3.5);
+    const talkPh = f * 0.115 + seed;
+    const talkLift = talking ? Math.sin(talkPh - 0.55) : -0.4;
+    const rA = armFK(
+      armRootR,
+      talking ? 10 + Math.sin(talkPh) * 9 : 8,
+      talking ? 78 + talkLift * 26 : 54,
+    );
+    lElbow = lA.el;
+    lHand = lA.ha;
+    lGesture = "open";
+    lHandAngle = 72;
+    rElbow = rA.el;
+    rHand = rA.ha;
     rGesture =
       prop !== "none" || Boolean(customPropSvg)
         ? "grip"
-        : lift > 0.45
+        : talkLift > 0.55
           ? "point"
           : "open";
-    rHandAngle = -10 - (talking ? lift * 12 : 0);
+    rHandAngle = -8 - (talking ? talkLift * 14 : 0);
   } else if (pose === "tired") {
     // Exhausted / catching breath (Image 5 Row 1 Col 6): leaning forward with both hands resting tiredly on thighs/knees!
     const pant = Math.sin(f * 0.08 + seed) * 1.4;
@@ -2112,14 +2165,18 @@ export const Stickman: React.FC<{
     lGesture = "grip";
     rGesture = "grip";
   } else if (pose === "laugh_belly") {
-    // Holding belly with left hand while pointing/laughing with right hand
-    const laughShake = Math.sin(f * 0.4) * 4;
-    lElbow = [shX - 12, shY + 28];
-    lHand = [shX + 10, hipY - 14 + laughShake];
+    // True belly-laugh ("ôm bụng cười"): both elbows bent naturally at sides, both hands cradling stomach & chuckling (ZERO awkward outstretched arms!)
+    const chuckle = Math.sin(f * 0.36 + seed);
+    const lA = armFK(armRootL, -26 - chuckle * 2.5, 84 + chuckle * 5);
+    const rA = armFK(armRootR, 38 + chuckle * 2.5, -84 - chuckle * 5);
+    lElbow = lA.el;
+    lHand = lA.ha;
     lGesture = "chest";
-    rElbow = [shX + 28, shY + 16];
-    rHand = [shX + 58, shY + 4 - laughShake];
-    rGesture = "point";
+    lHandAngle = 20;
+    rElbow = rA.el;
+    rHand = rA.ha;
+    rGesture = "chest";
+    rHandAngle = 160;
   } else if (pose === "walk" || pose === "run" || pose === "dribble_ball") {
     if (isRunPose) {
       // Authentic 90° contralateral pumping athletic run arms (Ref Image 1 Basic Run Cycle):
@@ -2259,8 +2316,16 @@ export const Stickman: React.FC<{
       rHand = [shX + 28, hipY - 10];
     }
   }
+  const isFkArmPose =
+    !isHoldingAnyProp &&
+    (pose === "explain" ||
+      pose === "laugh_belly" ||
+      pose === "point" ||
+      pose === "point-right" ||
+      pose === "reach" ||
+      (pose === "sit" && talking));
   // Story-mode living idle breath drift (applied AFTER base standing posture so standing figures breathe naturally instead of freezing!)
-  if (look && !isLocomotion && !isSeated && !isClimb && !holdsTool && !isSideActionPose) {
+  if (look && !isLocomotion && !isSeated && !isClimb && !holdsTool && !isSideActionPose && !isFkArmPose) {
     const a = f * 0.048 + seed * 1.7;
     lHand = [lHand[0] + Math.sin(a) * 1.5, lHand[1] + Math.sin(a * 0.8 + 1) * 1.2];
     rHand = [rHand[0] + Math.sin(a + 2.1) * 1.6, rHand[1] + Math.sin(a * 0.8 + 3) * 1.3];
@@ -2272,6 +2337,7 @@ export const Stickman: React.FC<{
   const keepBothHandsFront =
     isBow ||
     isSideActionPose ||
+    isFkArmPose ||
     pose === "bow_respect" ||
     pose === "crouch_inspect" ||
     pose === "tired" ||
@@ -2363,10 +2429,11 @@ export const Stickman: React.FC<{
       pose === "recoil_hit" ||
       pose === "step_back" ||
       pose === "reach" ||
+      pose === "explain" ||
       pose === "point" ||
       pose === "point-right" ||
       pose === "carry");
-  if (!customRig?.joints && !armsInFront) {
+  if (!customRig?.joints && !armsInFront && !isFkArmPose) {
     // Side view: both human arms face +X → elbow ALWAYS bends +1 (bicep flexion, never broken backwards!).
     // Front/back view: left arm mirrors (-1), right arm (+1) for natural symmetry!
     const lRig = enforceRigidLimb(armRootL, lElbow, lHand, ARM_UPPER, ARM_FORE, useRigidArmIK, frontal ? -1 : 1);
@@ -3660,8 +3727,9 @@ export const Stickman: React.FC<{
     const dy = hand[1] - elbow[1];
     const ang = (Math.atan2(dy, dx) * 180) / Math.PI;
     const handFill = isBack ? mixHex(color, "#241A16", 0.08) : color;
+    const flipThumb = (pose === "laugh_belly" || isAngryCrossed) && dx < -4 ? " scale(1 -1)" : "";
     return (
-      <g transform={`translate(${hand[0].toFixed(1)} ${hand[1].toFixed(1)}) rotate(${ang.toFixed(1)})`}>
+      <g transform={`translate(${hand[0].toFixed(1)} ${hand[1].toFixed(1)}) rotate(${ang.toFixed(1)})${flipThumb}`}>
         {/* Warm sculpted storybook mitten palm with natural tucked thumb */}
         <path
           d="M -6 -5.5 C -2 -8.5, 8.5 -7, 10 0 C 10.5 6.5, 2 8.5, -5.5 6 C -8.5 4, -8.5 -3, -6 -5.5 Z"
@@ -3792,6 +3860,7 @@ export const Stickman: React.FC<{
     Boolean(customRig?.joints) ||
     (isRunPose && !frontal) ||
     useRigidArmIK ||
+    isFkArmPose ||
     pose === "panic" ||
     pose === "despair" ||
     pose === "shrug" ||
