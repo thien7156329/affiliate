@@ -139,7 +139,8 @@ export type StickProp =
   | "microphone"
   | "trophy"
   | "soda_can"
-  | "water_bottle";
+  | "water_bottle"
+  | "thermos";
 
 export type StickHat =
   | "none"
@@ -6690,6 +6691,30 @@ export const Stickman: React.FC<{
             {/* Pure Blue Label Band */}
             <rect x={-12} y={-1} width={24} height={10} fill="#4A6FA5" stroke="#111827" strokeWidth={2} />
             <circle cx={0} cy={4} r={2.8} fill="#FFFFFF" />
+          </g>
+        )}
+        {activeProp === "thermos" && (
+          <g transform={`translate(${propX + 14} ${propY + 14}) rotate(-5)`} strokeLinejoin="round" strokeLinecap="round">
+            {/* Iconic Vietnamese Rạng Đông vacuum thermos (Phích nước Rạng Đông cầm tay) */}
+            {/* Top carry handle loop attached to hand */}
+            <path d="M -9 -25 C -9 -36 9 -36 9 -25" fill="none" stroke="#E8DEC8" strokeWidth={4} />
+            <path d="M -9 -25 C -9 -36 9 -36 9 -25" fill="none" stroke="#241A16" strokeWidth={2.2} />
+            {/* Side pouring handle */}
+            <path d="M 12 -15 C 23 -12 23 12 12 15" fill="none" stroke="#241A16" strokeWidth={5.2} />
+            <path d="M 12 -15 C 23 -12 23 12 12 15" fill="none" stroke="#EDE4D0" strokeWidth={2.6} />
+            {/* Cream plastic lid / drinking cup & cork neck */}
+            <rect x={-10} y={-28} width={20} height={10} rx={3} fill="#EFE7D5" stroke="#241A16" strokeWidth={2.4} />
+            <path d="M -11 -18 L -13 -13 H 13 L 11 -18 Z" fill="#D4C7AE" stroke="#241A16" strokeWidth={2.2} />
+            {/* Classic crimson metal cylinder body */}
+            <rect x={-13} y={-13} width={26} height={38} rx={4} fill="#B83228" stroke="#241A16" strokeWidth={2.8} />
+            {/* Golden floral band & specular highlight */}
+            <rect x={-12} y={-2} width={24} height={11} fill="#E6BE5A" opacity={0.9} />
+            <circle cx={0} cy={3.5} r={3} fill="#C94532" />
+            <circle cx={-7} cy={3.5} r={1.8} fill="#5E8C4A" />
+            <circle cx={7} cy={3.5} r={1.8} fill="#5E8C4A" />
+            <line x1={-8} y1={-10} x2={-8} y2={21} stroke="rgba(255,255,255,0.34)" strokeWidth={2.4} />
+            {/* Cream plastic base rim */}
+            <rect x={-13} y={22} width={26} height={5} rx={2} fill="#E8DEC8" stroke="#241A16" strokeWidth={2.2} />
           </g>
         )}
         {activeProp === "laptop" && (

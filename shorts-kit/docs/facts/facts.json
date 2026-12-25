@@ -2647,5 +2647,28 @@
         ]
       }
     ]
+  },
+  {
+    "id": "f-studio-chiec-vay-quy-a",
+    "claim": "https://truyenmacothat.net/truyen/chiec-vay-quy-am/\n\nĐÂY LÀ PHẦN 1/2 của một truyện chia tập. Dừng ở chỗ đang gay cấn, KHÔNG kết truyện. KHÔ",
+    "value": "chiec-vay-quy-am-tap-1",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-24",
+    "usedIn": [
+      {
+        "video": "chiec-vay-quy-am-tap-2",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
   }
 ]
