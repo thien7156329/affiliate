@@ -1806,32 +1806,60 @@ const Beach: SetFC = ({spec, frame, uid}) => {
   );
 };
 
-/** Inside a car, seen through the windscreen: the road runs away behind the passengers. */
-const VehicleCab: SetFC = ({spec, frame, uid}) => (
-  <g>
-    <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-    <Ground y={560} fill={spec.time === "night" ? "#1b1a20" : "#8c5238"} />
-    <path d="M 915 560 L 1005 560 L 1560 800 L 360 800 Z" fill={spec.time === "night" ? "#23252d" : "#55565c"} stroke={LINE} strokeWidth={4} />
-    {[0, 1, 2, 3].map((i) => {
-      const k = ((i + (frame % 40) / 40) / 4) ** 2;
-      return <rect key={i} x={960 - 9 * k - 1} y={564 + 200 * k} width={18 * k + 2} height={36 * k + 3} fill="#e9e5d2" />;
-    })}
-    <Rows frame={frame} time={spec.time} leaf={leafOf(spec.time)} />
-    <rect x={-60} y={-60} width={2040} height={1200} fill="#1c1a1f" opacity={0.12} />
-    <path d="M -60 -60 H 1980 V 1140 H -60 Z M 250 110 H 1670 L 1770 760 H 150 Z" fillRule="evenodd" fill="#4a474c" />
-    <Path d="M 250 110 H 1670 L 1770 760 H 150 Z" sw={14} />
-    <Box x={850} y={118} w={220} h={70} fill="#2b2a2e" r={18} />
-    <g transform={`rotate(${Math.sin(frame / 14) * 7} 960 188)`}>
-      <line x1={960} y1={188} x2={960} y2={268} stroke="#d8b25a" strokeWidth={3} />
-      <path d="M 960 262 l 24 26 -24 30 -24 -30 Z" fill="#b8322c" stroke={LINE} strokeWidth={3} />
+/** Inside a car, seen from behind the two front seats looking out the windscreen (Vietnam LHD: steering wheel on the left). */
+const VehicleCab: SetFC = ({spec, frame, uid}) => {
+  const steerDeg = Math.sin(frame * 0.14) * 5;
+  return (
+    <g>
+      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
+      <Ground y={560} fill={spec.time === "night" ? "#1b1a20" : "#8c5238"} />
+      <path d="M 915 560 L 1005 560 L 1560 800 L 360 800 Z" fill={spec.time === "night" ? "#23252d" : "#55565c"} stroke={LINE} strokeWidth={4} />
+      {[0, 1, 2, 3].map((i) => {
+        const k = ((i + (frame % 40) / 40) / 4) ** 2;
+        return <rect key={i} x={960 - 9 * k - 1} y={564 + 200 * k} width={18 * k + 2} height={36 * k + 3} fill="#e9e5d2" />;
+      })}
+      <Rows frame={frame} time={spec.time} leaf={leafOf(spec.time)} />
+      <rect x={-60} y={-60} width={2040} height={1200} fill="#1c1a1f" opacity={0.1} />
+      {/* Cabin roof, A-pillars & windshield frame */}
+      <path d="M -60 -60 H 1980 V 1140 H -60 Z M 240 105 H 1680 L 1785 758 H 135 Z" fillRule="evenodd" fill="#3f3c42" />
+      <Path d="M 240 105 H 1680 L 1785 758 H 135 Z" sw={14} />
+      {/* Rear-view mirror & dangling red luck charm */}
+      <Box x={850} y={114} w={220} h={66} fill="#252428" r={18} />
+      <g transform={`rotate(${Math.sin(frame / 14) * 7} 960 180)`}>
+        <line x1={960} y1={180} x2={960} y2={258} stroke="#d8b25a" strokeWidth={3} />
+        <path d="M 960 252 l 22 24 -22 28 -22 -28 Z" fill="#b8322c" stroke={LINE} strokeWidth={3} />
+      </g>
+      {/* Full-width automotive dashboard cleanly below windshield */}
+      <Box x={-60} y={DASH} w={2040} h={390} fill="#2e2b31" r={36} />
+      <path d={`M 80 ${DASH + 18} H 1840`} stroke="#45414a" strokeWidth={6} strokeLinecap="round" />
+      {/* Driver-side instrument cluster hood (left, Vietnam LHD) */}
+      <path d={`M 435 ${DASH + 10} Q 455 ${DASH - 42} 610 ${DASH - 44} Q 765 ${DASH - 42} 785 ${DASH + 10} Z`} fill="#242227" stroke={LINE} strokeWidth={5} />
+      <circle cx={555} cy={DASH - 4} r={26} fill="#14161c" stroke="#4d5260" strokeWidth={3} />
+      <circle cx={665} cy={DASH - 4} r={26} fill="#14161c" stroke="#4d5260" strokeWidth={3} />
+      <line x1={555} y1={DASH - 4} x2={568} y2={DASH - 18} stroke="#e0664a" strokeWidth={3} strokeLinecap="round" />
+      <line x1={665} y1={DASH - 4} x2={676} y2={DASH - 14} stroke="#6bc59c" strokeWidth={3} strokeLinecap="round" />
+      {/* Center radio / console & gear lever */}
+      <Box x={855} y={DASH + 34} w={210} h={62} fill="#1f1d22" r={10} />
+      <circle cx={890} cy={DASH + 65} r={10} fill="#3a3740" stroke={LINE} strokeWidth={2} />
+      <circle cx={1030} cy={DASH + 65} r={10} fill="#3a3740" stroke={LINE} strokeWidth={2} />
+      <rect x={918} y={DASH + 52} width={84} height={26} rx={4} fill="#18272e" stroke="#49545e" strokeWidth={2} />
+      {/* Passenger-side glovebox */}
+      <Box x={1150} y={DASH + 44} w={420} h={98} fill="#27242a" r={14} />
+      <rect x={1315} y={DASH + 60} width={90} height={14} rx={5} fill="#46424c" stroke={LINE} strokeWidth={2.5} />
+      {/* Driver steering wheel on LEFT (cx=610, cy=835, r=104) — directly aligned with left driver's hands! */}
+      <g transform={`rotate(${steerDeg.toFixed(2)} 610 835)`}>
+        <circle cx={610} cy={835} r={104} fill="none" stroke="#151419" strokeWidth={24} />
+        <circle cx={610} cy={835} r={104} fill="none" stroke="#36333c" strokeWidth={5} strokeDasharray="110 550" strokeDashoffset={-30} />
+        {/* 3 steering spokes + horn hub */}
+        <line x1={516} y1={842} x2={704} y2={842} stroke="#19181d" strokeWidth={20} strokeLinecap="round" />
+        <line x1={610} y1={845} x2={610} y2={932} stroke="#19181d" strokeWidth={20} strokeLinecap="round" />
+        <circle cx={610} cy={840} r={30} fill="#1f1d24" stroke="#3c3944" strokeWidth={4} />
+        <circle cx={610} cy={840} r={10} fill="#5c5866" />
+      </g>
     </g>
-    <Box x={-60} y={DASH} w={2040} h={380} fill="#332f35" r={40} />
-    <Box x={820} y={DASH + 34} w={300} h={56} fill="#222025" />
-    <circle cx={1380} cy={DASH + 150} r={170} fill="none" stroke="#17151a" strokeWidth={42} />
-    <circle cx={1380} cy={DASH + 150} r={44} fill="#17151a" />
-  </g>
-);
-const DASH = 900;
+  );
+};
+const DASH = 758;
 
 /** Floating purple water hyacinths (bè lục bình tím) drifting UPSTREAM (right -> left). */
 const HyacinthRaft: React.FC<{y: number; frame: number; seed: number; count?: number; night: boolean}> = ({y, frame, seed, count = 9, night}) => (
@@ -4463,6 +4491,12 @@ const LonganCrossroads: SetFC = ({spec, frame, uid}) => {
           d="M -48 -360 C -145 -398 -255 -448 -395 -434 C -530 -420 -665 -452 -835 -498 L -825 -524 C -660 -482 -528 -454 -392 -468 C -246 -482 -140 -436 -38 -406 Z"
           fill={trunkC}
           sw={4.5}
+        />
+        {/* Sturdy gnarled lower left fork (chạc nhãn) projecting from mid-trunk — matches authentic Vietnamese longan tree */}
+        <Path
+          d="M -54 -112 C -126 -112 -196 -98 -276 -80 L -268 -54 C -188 -70 -122 -78 -50 -70 Z"
+          fill={trunkC}
+          sw={4.2}
         />
         {/* Secondary gnarled left-upper fork */}
         <Path

@@ -70,6 +70,8 @@ export const ACTIVITIES = [
   "cry",
   "scared",
   "hanging", // hanged figure suspended by rope (horror / tragedy)
+  "reach_up", // reaches both hands high overhead (e.g. looping cloth/rope over a high tree branch)
+  "climb", // climbs up a tree trunk, ledge or wall
   "lift_heavy", // bends, squats, and hoists a heavy weight/object overhead
   "heave_throw", // picks up a heavy rock/object and slams/throws it down
   "carry_putdown", // lifts a heavy bundle, carries it leaning back, and puts it down
@@ -275,7 +277,7 @@ Với MỖI câu bên dưới, ghi đúng sự thật trong câu (không bịa, 
   (đang ăn cơm → eat; ngồi uống trà → tea; ngồi nói chuyện / ngồi nghe → sit; ĐANG SỐNG ngủ / ốm nằm trên giường → lie; giật mình tỉnh dậy → wake; ĐÃ CHẾT / tắt thở / xác chết nằm trên giường hoặc dưới đất / ngoài trời → corpse (PHẢI tách bạch rõ: ngủ còn sống = lie, đã chết / xác = corpse, TUYỆT ĐỐI KHÔNG dùng lie cho người đã chết!); treo cổ / xác treo lơ lửng → hanging; chắp tay vái → bow; quỳ khấn → kneel; quỳ lạy rạp xuống → kneel_bow; ngã → fall; trúng đòn văng ngửa / bị hất văng → knockback_fall; lồm cồm chống tay đứng dậy → get_up; choáng váng khuỵu gối ngất xỉu → collapse_faint; giật bắn mình nhảy lùi → startle_jump; ngã ngồi lết lùi sợ hãi → crawl_scramble; cúi thấp bò tới rình mò → crouch_crawl; cúi nhặt vật soi xét → pickup_inspect; nâng vật nặng qua đầu → lift_heavy; bê chồng đồ nặng đặt xuống → carry_putdown; nhấc đá quăng đập → heave_throw; xô đẩy / đẩy cửa nặng → push_shove; bổ củi / đào đất / chặt cây → dig_chop; nhảy bật vui sướng → leap_joy; ăn mừng chiến thắng → cheer_victory; đi đường → travel; bị đuổi đánh / bỏ chạy → flee, người đuổi theo → chase; rơi / bị kéo chìm XUỐNG NƯỚC → sink; đi vào / lại gần → arrive; bỏ đi → leave; người đang đứng nói → talk; người đang đứng nghe → stand).
   QUAN TRỌNG VỀ TƯ THẾ NGỒI / NẰM / QUỲ: nếu câu trước nhân vật đang ngồi (sit / eat / tea), đang nằm (lie) hay đang quỳ (kneel), mà sang câu này họ NÓI CHUYỆN hoặc NGHE trong cùng căn phòng và truyện KHÔNG nói đứng dậy → PHẢI GIỮ NGUYÊN sit / eat / tea / lie / kneel (chỉ đặt "speaker": tên họ để mở miệng nói), KHÔNG đổi sang "talk" hay "stand"!
 - "mood": mỗi người có mặt: serious | sad | shock | confused | scheming | happy | angry | cry | shy | sleepy | tired | celebrate | love
-- "target": nếu có bow / kneel: altar (bàn thờ, miếu) | grave (mộ) | person ; còn lại null
+- "target": nếu có bow / kneel: altar (bàn thờ, miếu, vong linh) | grave (nghĩa địa, mộ) | person (cha mẹ, ông bà, người còn sống — KHÔNG cầm nhang, chỉ chắp tay bái/chào!) ; còn lại null
 - "meal": true nếu cảnh đang có mâm cơm / bữa ăn
 - "crowd": village | funeral | market | highland | cadre | friends | elders | kids nếu cảnh đông người (nhóm bạn trẻ / sinh viên / thanh niên / đồng nghiệp → friends, các cụ già / bô lão → elders, lũ trẻ con / học sinh nhỏ → kids, cả làng đủ lứa tuổi → village, dân bản vùng cao → highland, đoàn cán bộ/công an/kiểm lâm → cadre, đám tang → funeral, chợ → market), còn lại null
 - "crowdAge" (khi có "crowd"): young (chỉ người trẻ, KHÔNG lẫn người già) | adult (trung niên/trưởng thành) | elder (chỉ người già, KHÔNG lẫn người trẻ) | child (chỉ trẻ con) | mixed (đủ lứa tuổi). BẮT BUỘC chọn khớp nội dung: bạn bè/thanh niên → "young", các cụ/bô lão → "elder", lũ trẻ → "child"!
@@ -755,13 +757,15 @@ export const stageFromText = (
       }
       if (keptMealSeat && prev.meal && !b.meal) b.meal = true;
     }
-    // no beds outdoors: whoever "lies" there is a body on the ground; whoever wakes up there is alive and on their feet;
+    // no beds outdoors: whoever "lies" there is a body on the ground (UNLESS drunk/fainted alive -> collapse_faint);
     // indoors, explicitly dead/stopped-breathing -> corpse (dead_bed / lie_ground), NEVER sleeping!
     const DEAD_TEXT_RE =
       /(đã chết|chết cứng|chết ngất|tắt thở|ngừng thở|không còn thở|hết thở|qua đời|tử vong|mất mạng|xác chết|thi thể|tử thi|cái xác)/;
+    const ALIVE_FAINT_RE =
+      /(say khướt|say rượu|uống rượu say|ngất lịm|ngất xỉu|thôi miên|co giật|tiếng ú ớ|còn thở|nhắm chặt mắt ngất|nằm cuộn tròn)/;
     if (!b.indoor)
       for (const p of who) {
-        if (b.act[p] === "lie") b.act[p] = "corpse";
+        if (b.act[p] === "lie") b.act[p] = ALIVE_FAINT_RE.test(t) ? "collapse_faint" : "corpse";
         else if (b.act[p] === "wake") b.act[p] = "scared";
       }
     if (b.indoor && DEAD_TEXT_RE.test(t))
@@ -769,6 +773,7 @@ export const stageFromText = (
     if (
       !b.indoor &&
       /(^|\s)(xác|thi thể|tử thi)(\s|[,.]|$)/.test(t) &&
+      !/(treo lơ lửng|treo cổ|thắt cổ|đung đưa.*cành)/i.test(t) &&
       who.length === 1 &&
       b.act[who[0]] === "stand"
     )
@@ -776,7 +781,7 @@ export const stageFromText = (
     if (
       !b.indoor &&
       who.length >= 2 &&
-      /(đuổi (đánh|theo|bắt|giết|chém)|bị[^,.]{0,24}đuổi|rượt)/.test(t)
+      /(đuổi (đánh|theo|bắt|giết|chém)|bị[^,.]{0,24}đuổi|(?<![\p{L}])rượt)/u.test(t)
     ) {
       const bi = t.indexOf(" bị ");
       const named =
@@ -819,6 +824,7 @@ export const stageFromText = (
     const samePlaceAsPrev = Boolean(prev && prev.place === b.place && prev.indoor === b.indoor);
     const pickActor = (preferred: Activity[], avoidRepeat?: Activity): string | undefined => {
       const eligible = who.filter((p) => {
+        if (GHOST_NAME_RE.test(p)) return false;
         const cur = b.act[p];
         if (cur && PROTECTED_ACTS.has(cur)) return false;
         if (avoidRepeat && samePlaceAsPrev && prev?.act[p] === avoidRepeat) return false;
@@ -826,8 +832,18 @@ export const stageFromText = (
       });
       return eligible.find((p) => preferred.includes((b.act[p] ?? "stand") as Activity)) ?? eligible[0];
     };
-    if (/(treo cổ|thắt cổ|lủng lẳng trên xà|lơ lửng trên cành)/.test(t)) {
-      const victim = who.find((p) => b.act[p] === "corpse" || b.act[p] === "hanging") ?? who[0];
+    if (/(vắt ngang cành|vung lên.*cành|buộc.*dây.*cành|buộc.*khăn.*cành|trèo lên xà.*buộc)/i.test(t)) {
+      const actor = pickActor(["stand", "talk", "cry"]);
+      if (actor) b.act[actor] = "reach_up";
+    } else if (/(trèo lên chạc|trèo lên cành|trèo lên cây|vịn thân cây trèo)/i.test(t)) {
+      const actor = pickActor(["stand", "talk", "reach_up"]);
+      if (actor) b.act[actor] = "climb";
+    } else if (/(vùng vẫy.*(khăn|dây)|cào cấu gỡ chiếc khăn|giãy giụa.*(khăn|dây)|siết chặt.*treo lơ lửng)/i.test(t)) {
+      const victim = who.find((p) => b.act[p] === "hanging" || b.act[p] === "fall" || b.act[p] === "scared") ?? who[0];
+      b.act[victim] = "hanging";
+      b.mood[victim] = "shock";
+    } else if (/(treo cổ|thắt cổ|lủng lẳng trên xà|lơ lửng trên cành|treo lơ lửng.*cành|đung đưa.*cành|cành.*đung đưa.*(thi thể|bóng|xác))/i.test(t) && !/(chắc chắn có con ma|kể lại|nhắc tới|nói về)/i.test(t)) {
+      const victim = who.find((p) => b.act[p] === "corpse" || b.act[p] === "hanging" || GHOST_NAME_RE.test(p)) ?? who[0];
       b.act[victim] = "hanging";
       b.mood[victim] = "dead";
     } else if (/(ngất xỉu|ngất lịm|khuỵu gối|khuỵu xuống|đổ gục|xỉu ngang|lả đi)/.test(t)) {
@@ -1069,7 +1085,7 @@ export const stabilizeStoryboardContinuity = (
           beat.empty = false;
           continue;
         }
-        if (beat.present.length >= 3) continue;
+        if (beat.present.length >= 5) continue;
         // Find nearest originally-present beat of this character in this run (prefer preceding, else following)
         let refPos = posList[0];
         for (const p of posList) {
@@ -1230,6 +1246,10 @@ const poseFor = (
       return {pose: "despair"};
     case "hanging":
       return {pose: "hanging"};
+    case "reach_up":
+      return {pose: "reach_up"};
+    case "climb":
+      return {pose: "climb"};
     case "lift_heavy":
       return {pose: "stand", motion: "lift-heavy"};
     case "heave_throw":
@@ -1297,18 +1317,18 @@ export const applyStoryboard = (
     const beats = sb.beats.slice(g, g + sc.count);
     g += sc.count;
     if (!act || !beats.length) continue;
-    // the up-to-three people most present in this scene; sides follow the story order (stable across scenes)
+    // Up to 7 named cast members per scene (supports full 5-kid group + both grandparents simultaneously!)
     const count = new Map<string, number>();
     for (const b of beats)
       for (const n of b.present) count.set(n, (count.get(n) ?? 0) + 1);
     const chosen = [...count.entries()]
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
+      .slice(0, 7)
       .map(([n]) => n)
       .sort(
         (a, b) => (byName.get(a)?.order ?? 99) - (byName.get(b)?.order ?? 99),
       );
-    const slots = ["left", "right", "third"] as const;
+    const slots = ["left", "right", "third", "fourth", "fifth", "sixth", "seventh"] as const;
     const slotOf = new Map(chosen.map((n, k) => [n, slots[k]]));
     act.fromStoryboard = true; // who is on stage per line is decided here: no "stay on stage" smoothing later
     act.mode =
@@ -1327,6 +1347,10 @@ export const applyStoryboard = (
         delete act[`${s}${k}`];
     }
     delete act.charThird;
+    delete act.charFourth;
+    delete act.charFifth;
+    delete act.charSixth;
+    delete act.charSeventh;
     // Helper to derive appropriate headwear for any cast member in this scene
     const hatForMember = (c: CastMember & { order: number }, n: string) => {
       if (c.customHatSvg) return "none";
@@ -1370,7 +1394,11 @@ export const applyStoryboard = (
       const s = slots[k];
       if (s === "left") act.charLeft = n;
       else if (s === "right") act.charRight = n;
-      else act.charThird = n;
+      else if (s === "third") act.charThird = n;
+      else if (s === "fourth") act.charFourth = n;
+      else if (s === "fifth") act.charFifth = n;
+      else if (s === "sixth") act.charSixth = n;
+      else act.charSeventh = n;
       act[`${s}Age`] = c.age;
       act[`${s}Gender`] = c.gender;
       if (c.outfit) act[`${s}Outfit`] = c.outfit;
@@ -1447,7 +1475,7 @@ export const applyStoryboard = (
       // First pin any act-level `chosen` cast members who appear in this run to their canonical slot
       for (const nm of runFreq.keys()) {
         const ci = chosen.indexOf(nm);
-        if (ci >= 0 && ci < 3) {
+        if (ci >= 0 && ci < 7) {
           assigned.set(nm, ci);
           takenSlots.add(ci);
         }
@@ -1465,7 +1493,7 @@ export const applyStoryboard = (
           return (byName.get(a)?.order ?? 99) - (byName.get(b)?.order ?? 99);
         });
       for (const nm of extraInRun) {
-        const free = [0, 1, 2].find((si) => !takenSlots.has(si));
+        const free = [0, 1, 2, 3, 4, 5, 6].find((si) => !takenSlots.has(si));
         if (free !== undefined) {
           assigned.set(nm, free);
           takenSlots.add(free);
@@ -1533,7 +1561,7 @@ export const applyStoryboard = (
       const presentNow = resolvedPresent[li];
       const rIdx = runIdByLine[li];
       const lockedSlots = rIdx >= 0 ? runSlotMap.get(rIdx) : undefined;
-      const slotAssign: (string | null)[] = [null, null, null];
+      const slotAssign: (string | null)[] = [null, null, null, null, null, null, null];
       const overflow: string[] = [];
       for (const nm of presentNow) {
         const fixedIdx = lockedSlots?.get(nm);
@@ -1541,7 +1569,7 @@ export const applyStoryboard = (
           slotAssign[fixedIdx] = nm;
         } else {
           const defaultIdx = chosen.indexOf(nm);
-          if (defaultIdx >= 0 && defaultIdx < 3 && slotAssign[defaultIdx] === null) {
+          if (defaultIdx >= 0 && defaultIdx < 7 && slotAssign[defaultIdx] === null) {
             slotAssign[defaultIdx] = nm;
           } else {
             overflow.push(nm);
@@ -1565,6 +1593,14 @@ export const applyStoryboard = (
         const a = b.act[n] ?? (b.speaker === n ? "talk" : "stand");
         const bed = bedState(beats, li, n);
         const p = bed === "up" ? { pose: "sit_bed", speak: a === "talk" } : poseFor(a, b, sb);
+        // Incense ONLY for altar / grave / cemetery / spirit worship (NEVER when bowing/kneeling to living parents/people!)
+        const isSacredBow =
+          (a === "bow" || a === "kneel") &&
+          b.target !== "person" &&
+          (b.target === "altar" ||
+            b.target === "grave" ||
+            ["altar_room", "rustic_altar", "ancient_altar", "graveyard", "shrine", "funeral_tent", "khmer_pagoda", "swamp_shrine"].includes(b.set ?? "") ||
+            presentNow.some((nm) => isGhostCast(nm)));
         let mood = b.mood[n] ?? "serious";
         if (spirit && mood === "happy") mood = "serious";
         if (a === "wake") mood = "shock";
@@ -1575,11 +1611,12 @@ export const applyStoryboard = (
         const isDynamicCast = chosen[si] !== n;
         const member = byName.get(n);
         // Genuine mid-scene entrance / exit inside the SAME location stretch:
-        // living characters walk in/out from off-screen edge; ghosts fade eerily; scene cuts hard-cut cleanly!
+        // living mobile characters walk in/out from off-screen edge; ghosts fade eerily; static corpses/hanging bodies NEVER walk in!
         const enteringMidScene = sameRunPrev && !resolvedPresent[li - 1].includes(n);
         const exitingMidScene = sameRunNext && !resolvedPresent[li + 1].includes(n);
-        const enterKind = enteringMidScene ? (isGhostCast(n) ? "fade" : "walk") : undefined;
-        const exitKind = exitingMidScene ? (isGhostCast(n) ? "fade" : "walk") : undefined;
+        const isImmobileBody = a === "hanging" || a === "corpse" || a === "lie";
+        const enterKind = enteringMidScene ? (isGhostCast(n) ? "fade" : isImmobileBody ? undefined : "walk") : undefined;
+        const exitKind = exitingMidScene ? (isGhostCast(n) ? "fade" : isImmobileBody ? undefined : "walk") : undefined;
         keep[s] = {
           ...(isDynamicCast && member
             ? {
@@ -1601,6 +1638,7 @@ export const applyStoryboard = (
               }
             : {}),
           ...(p.pose ? { pose: p.pose } : {}),
+          ...(isSacredBow ? { prop: "incense" } : {}),
           mood,
           ...(p.motion ? { motion: p.motion } : {}),
           ...(p.lead ? { lead: true } : {}),

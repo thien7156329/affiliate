@@ -1286,9 +1286,9 @@ QUY TẮC BẮT BUỘC:
   };
 };
 
-const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","reach","lie_ground","lie_bed","dead_bed","sit_bed","sit_floor","sit_floor_eat","laugh_belly"]);
-const MOOD_SET = new Set(["happy","shock","serious","sad","cool","idea","celebrate","confused","scheming","dead"]);
-const PROP_SET = new Set(["none","phone","money","coffee","laptop","chart","question","bulb","peach","scroll","fan","sword","checklist","magnifier","pointer","gold","bowl","wheel","book","notebook","megaphone","soccer_ball","frying_pan","dumbbell","microphone","trophy","soda_can","water_bottle"]);
+const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","ride_bike","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","reach_up","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","slap","punch","recoil_hit","martial_kick","dodge_low","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","lie_ground","lie_bed","dead_bed","sit_bed","sit_floor","sit_floor_eat","laugh_belly","hanging","panic","despair","fall_sit","trip"]);
+const MOOD_SET = new Set(["happy","shock","serious","sad","cool","idea","celebrate","confused","scheming","dead","angry","cry","shy","sleepy","tired","love"]);
+const PROP_SET = new Set(["none","phone","money","coffee","laptop","chart","question","bulb","peach","scroll","fan","sword","checklist","magnifier","pointer","gold","bowl","wheel","book","notebook","megaphone","soccer_ball","frying_pan","dumbbell","microphone","trophy","soda_can","water_bottle","thermos","incense","chainsaw","axe"]);
 const MOVE_SET = new Set(["stay","forward","back","left","right","near","far"]);
 const STORY_SFX_IDS = new Set(["stinger","footsteps","knock","creak","scream","howl","owl","bell","whisper","heartbeat","thud"]);
 const STORY_AMB_IDS = new Set(["crickets","rain","wind","clock","none"]);
@@ -1297,7 +1297,7 @@ const STORY_AMB_IDS = new Set(["crickets","rain","wind","clock","none"]);
 /** Living characters stay on stage across the act (pre-rendered, zero gap blinks); ONLY ghosts may appear/vanish mid-scene! */
 const GHOST_CHAR_NAME_RE = /(hồn|ma|vong|bóng đen|bóng người|cô hồn|oan hồn|linh hồn|ma nữ|bóng trắng)/iu;
 export const stabilizePresence = <T extends Record<string, any>>(beats: T[]): T[] => {
-  for (const side of ["left", "right", "third"] as const) {
+  for (const side of ["left", "right", "third", "fourth", "fifth", "sixth", "seventh"] as const) {
     const on = beats.map((b) => Boolean(b?.[side]) && !b[side].hidden);
     if (!on.some(Boolean)) continue;
     const isGhostSlot = beats.some((b) => typeof b?.[side]?.name === "string" && GHOST_CHAR_NAME_RE.test(b[side].name));
@@ -1383,6 +1383,10 @@ const sanitizeLineBeats = (raw: unknown, smooth = true): StickmanSceneAct["lineB
     left: one(b?.left),
     right: one(b?.right),
     third: one(b?.third),
+    ...(one(b?.fourth) ? { fourth: one(b?.fourth) } : {}),
+    ...(one(b?.fifth) ? { fifth: one(b?.fifth) } : {}),
+    ...(one(b?.sixth) ? { sixth: one(b?.sixth) } : {}),
+    ...(one(b?.seventh) ? { seventh: one(b?.seventh) } : {}),
     ...(typeof b?.sfx === "string" && STORY_SFX_IDS.has(b.sfx) ? { sfx: b.sfx, sfxPause: Math.min(3, Math.max(0, Number(b.sfxPause) || 0)) } : {}),
     ...(["push", "medium_left", "medium_right", "medium_center", "closeup_left", "closeup_right", "closeup_center"].includes(b?.camera) ? { camera: b.camera } : {}),
     ...(Number.isFinite(Number(b?.tension)) && Number(b.tension) > 0 ? { tension: Math.min(3, Math.round(Number(b.tension))) } : {}),

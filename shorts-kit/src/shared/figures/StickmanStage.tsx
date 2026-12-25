@@ -21,6 +21,7 @@ import {
   type StickOutfit,
   type StickPose,
   type StickProp,
+  type StickGaze,
   type StickAge,
   type StickGender,
 } from "./Stickman";
@@ -154,12 +155,52 @@ export type StickmanSceneAct = {
   speakers?: ("left" | "right")[];
   /** Scene character composition: "solo" (1), "duo" (2), "trio" (3), or "crowd" (4 characters interacting) */
   mode?: "solo" | "duo" | "trio" | "crowd";
-  /** Optional 3rd character name (e.g., "Khách Mua", "Chú Hàng Nước", "Đoàn Kiểm Tra") */
+  /** Optional 3rd–5th named characters (supports full 4–5 person friend groups on 1920×1080 widescreen!) */
   charThird?: string;
   thirdHat?: StickHat;
   /** Third character outfit (era clothes: ao_ba_ba, ao_dai, ao_the…) */
   thirdOutfit?: StickOutfit;
   thirdProp?: StickProp;
+  charFourth?: string;
+  fourthAge?: StickAge;
+  fourthGender?: StickGender;
+  fourthHair?: StickHair;
+  fourthHat?: StickHat;
+  fourthOutfit?: StickOutfit;
+  fourthProp?: StickProp;
+  fourthCustomOutfitColor?: string;
+  fourthCustomOutfitSvg?: string;
+  fourthCustomHatSvg?: string;
+  charFifth?: string;
+  fifthAge?: StickAge;
+  fifthGender?: StickGender;
+  fifthHair?: StickHair;
+  fifthHat?: StickHat;
+  fifthOutfit?: StickOutfit;
+  fifthProp?: StickProp;
+  fifthCustomOutfitColor?: string;
+  fifthCustomOutfitSvg?: string;
+  fifthCustomHatSvg?: string;
+  charSixth?: string;
+  sixthAge?: StickAge;
+  sixthGender?: StickGender;
+  sixthHair?: StickHair;
+  sixthHat?: StickHat;
+  sixthOutfit?: StickOutfit;
+  sixthProp?: StickProp;
+  sixthCustomOutfitColor?: string;
+  sixthCustomOutfitSvg?: string;
+  sixthCustomHatSvg?: string;
+  charSeventh?: string;
+  seventhAge?: StickAge;
+  seventhGender?: StickGender;
+  seventhHair?: StickHair;
+  seventhHat?: StickHat;
+  seventhOutfit?: StickOutfit;
+  seventhProp?: StickProp;
+  seventhCustomOutfitColor?: string;
+  seventhCustomOutfitSvg?: string;
+  seventhCustomHatSvg?: string;
   /** AI-generated custom SVG markup (<rect>, <circle>, <path>, <polygon>, <text>, <g>) centered at (0,0) on the floor for any novel object/vehicle/item */
   customSvg?: string;
   /** Optional array of AI-generated custom SVG illustrations per beat (every 2 sentences) within this scene so visuals evolve continuously with the script */
@@ -222,6 +263,10 @@ export type StickmanLineBeat = {
   left?: StickmanCharBeat;
   right?: StickmanCharBeat;
   third?: StickmanCharBeat;
+  fourth?: StickmanCharBeat;
+  fifth?: StickmanCharBeat;
+  sixth?: StickmanCharBeat;
+  seventh?: StickmanCharBeat;
   /** Story mode: per-line background crowd override ("none" hides any act-level crowd on this line). */
   crowd?: CrowdKind | "none";
   /** Story mode: per-line crowd age composition override ("young" | "adult" | "elder" | "child" | "mixed"). */
@@ -240,6 +285,10 @@ export type StickmanLineBeat = {
   ambience?: string;
   /** StoryCamera: 0 calm … 3 terrifying → darker, sepia, vignette. */
   tension?: number;
+  /** StoryCamera: optional shadow apparition cue. */
+  shadow?: "left" | "right" | "back";
+  /** Optional director note or on-screen letter/diary card. */
+  note?: string | {title: string; lines: string[]};
   /** StoryCamera: time/place title written into the scene ("Rằm tháng Bảy – 2022"). */
   card?: string;
 };
@@ -4054,12 +4103,16 @@ export const StickmanStage: React.FC<{
       ...(b?.left ? {left: {...b.left}} : {}),
       ...(b?.right ? {right: {...b.right}} : {}),
       ...(b?.third ? {third: {...b.third}} : {}),
+      ...(b?.fourth ? {fourth: {...b.fourth}} : {}),
+      ...(b?.fifth ? {fifth: {...b.fifth}} : {}),
+      ...(b?.sixth ? {sixth: {...b.sixth}} : {}),
+      ...(b?.seventh ? {seventh: {...b.seventh}} : {}),
     }));
-    const runMeta = new Array<{hasLeft: boolean; hasRight: boolean; hasThird: boolean; autoTable: boolean}>(rawBeats.length)
+    const runMeta = new Array<{hasLeft: boolean; hasRight: boolean; hasThird: boolean; hasFourth: boolean; hasFifth: boolean; hasSixth: boolean; hasSeventh: boolean; autoTable: boolean}>(rawBeats.length)
       .fill(null as any)
-      .map(() => ({hasLeft: false, hasRight: false, hasThird: false, autoTable: false}));
+      .map(() => ({hasLeft: false, hasRight: false, hasThird: false, hasFourth: false, hasFifth: false, hasSixth: false, hasSeventh: false, autoTable: false}));
 
-    const sides = ["left", "right", "third"] as const;
+    const sides = ["left", "right", "third", "fourth", "fifth", "sixth", "seventh"] as const;
     for (const run of runs) {
       const L = run.length;
       if (!L) continue;
@@ -4067,6 +4120,10 @@ export const StickmanStage: React.FC<{
         const isVisAt = (pos: number): boolean => {
           const c = rawBeats[run[pos]]?.[side];
           if (side === "third") return Boolean(c && !c.hidden && (activeAct.charThird || c.name));
+          if (side === "fourth") return Boolean(c && !c.hidden && (activeAct.charFourth || c.name));
+          if (side === "fifth") return Boolean(c && !c.hidden && (activeAct.charFifth || c.name));
+          if (side === "sixth") return Boolean(c && !c.hidden && (activeAct.charSixth || c.name));
+          if (side === "seventh") return Boolean(c && !c.hidden && (activeAct.charSeventh || c.name));
           if (c) return !c.hidden;
           if (activeAct.fromStoryboard) return false;
           if (side === "right" && activeAct.mode === "solo") return false;
@@ -4079,7 +4136,19 @@ export const StickmanStage: React.FC<{
             visPositions.push(pos);
             const nm =
               rawBeats[run[pos]]?.[side]?.name ??
-              (side === "left" ? activeAct.charLeft : side === "right" ? activeAct.charRight : activeAct.charThird) ??
+              (side === "left"
+                ? activeAct.charLeft
+                : side === "right"
+                  ? activeAct.charRight
+                  : side === "third"
+                    ? activeAct.charThird
+                    : side === "fourth"
+                      ? activeAct.charFourth
+                      : side === "fifth"
+                        ? activeAct.charFifth
+                        : side === "sixth"
+                          ? activeAct.charSixth
+                          : activeAct.charSeventh) ??
               side;
             namesSeen.add(nm);
           }
@@ -4220,6 +4289,10 @@ export const StickmanStage: React.FC<{
       const hasLeft = run.some((li) => Boolean(beats[li]?.left && !beats[li].left!.hidden));
       const hasRight = run.some((li) => Boolean(beats[li]?.right && !beats[li].right!.hidden));
       const hasThird = run.some((li) => Boolean(beats[li]?.third && !beats[li].third!.hidden && (activeAct.charThird || beats[li].third!.name)));
+      const hasFourth = run.some((li) => Boolean(beats[li]?.fourth && !beats[li].fourth!.hidden && (activeAct.charFourth || beats[li].fourth!.name)));
+      const hasFifth = run.some((li) => Boolean(beats[li]?.fifth && !beats[li].fifth!.hidden && (activeAct.charFifth || beats[li].fifth!.name)));
+      const hasSixth = run.some((li) => Boolean(beats[li]?.sixth && !beats[li].sixth!.hidden && (activeAct.charSixth || beats[li].sixth!.name)));
+      const hasSeventh = run.some((li) => Boolean(beats[li]?.seventh && !beats[li].seventh!.hidden && (activeAct.charSeventh || beats[li].seventh!.name)));
       const anyChairSit =
         !domPiece &&
         autoTableAllowed &&
@@ -4228,11 +4301,15 @@ export const StickmanStage: React.FC<{
           return (
             (b?.left && !b.left.hidden && CHAIR_STAGE_POSES.has(b.left.pose ?? "")) ||
             (b?.right && !b.right.hidden && CHAIR_STAGE_POSES.has(b.right.pose ?? "")) ||
-            (b?.third && !b.third.hidden && CHAIR_STAGE_POSES.has(b.third.pose ?? ""))
+            (b?.third && !b.third.hidden && CHAIR_STAGE_POSES.has(b.third.pose ?? "")) ||
+            (b?.fourth && !b.fourth.hidden && CHAIR_STAGE_POSES.has(b.fourth.pose ?? "")) ||
+            (b?.fifth && !b.fifth.hidden && CHAIR_STAGE_POSES.has(b.fifth.pose ?? "")) ||
+            (b?.sixth && !b.sixth.hidden && CHAIR_STAGE_POSES.has(b.sixth.pose ?? "")) ||
+            (b?.seventh && !b.seventh.hidden && CHAIR_STAGE_POSES.has(b.seventh.pose ?? ""))
           );
         });
       for (const li of run) {
-        runMeta[li] = {hasLeft, hasRight, hasThird, autoTable: anyChairSit};
+        runMeta[li] = {hasLeft, hasRight, hasThird, hasFourth, hasFifth, hasSixth, hasSeventh, autoTable: anyChairSit};
       }
     }
 
@@ -4296,6 +4373,10 @@ export const StickmanStage: React.FC<{
   const leftVis = visOf(lineBeat?.left, prevLineBeat?.left, false, lineBeat?.left?.name ?? finalCharLeft);
   const rightVis = visOf(lineBeat?.right, prevLineBeat?.right, false, lineBeat?.right?.name ?? finalCharRight);
   const thirdVis = visOf(lineBeat?.third, prevLineBeat?.third, true, lineBeat?.third?.name ?? activeAct?.charThird);
+  const fourthVis = visOf(lineBeat?.fourth, prevLineBeat?.fourth, true, lineBeat?.fourth?.name ?? activeAct?.charFourth);
+  const fifthVis = visOf(lineBeat?.fifth, prevLineBeat?.fifth, true, lineBeat?.fifth?.name ?? activeAct?.charFifth);
+  const sixthVis = visOf(lineBeat?.sixth, prevLineBeat?.sixth, true, lineBeat?.sixth?.name ?? activeAct?.charSixth);
+  const seventhVis = visOf(lineBeat?.seventh, prevLineBeat?.seventh, true, lineBeat?.seventh?.name ?? activeAct?.charSeventh);
   const leftSpeak = Boolean(lineBeat?.left?.speak);
   const rightSpeak = Boolean(lineBeat?.right?.speak);
   const finalLeftProp: StickProp = lineBeat?.left?.prop ?? (minimalUi ? "none" : resolvedLeftProp);
@@ -4727,8 +4808,82 @@ export const StickmanStage: React.FC<{
     : (minimalUi && (prevLineBeat?.right?.pose === "walk" || prevLineBeat?.right?.pose === "run") ? "stand" : prevLineBeat?.right?.pose) ?? (minimalUi ? "stand" : undefined);
   const hasBeats = minimalUi && Boolean(activeAct?.lineBeats?.length);
   const portraitGain = minimalUi ? 1.8 : 1;
+  // Incense & sacred worship check: ONLY hold burning incense when bowing/kneeling at an altar, graveyard/grave, shrine, funeral, or spirit/ghost.
+  // Bowing/kneeling/greeting living parents or living people uses EMPTY clasped hands (chỉ bái tay không, KHÔNG cầm nhang) AND faces the living person!
+  const SACRED_BOW_SETS = new Set([
+    "altar_room",
+    "rustic_altar",
+    "ancient_altar",
+    "graveyard",
+    "shrine",
+    "funeral_tent",
+    "khmer_pagoda",
+    "swamp_shrine",
+  ]);
+  const SACRED_BOW_TEXT_RE =
+    /(bàn thờ|bát hương|bát nhang|thắp hương|thắp nhang|cắm nhang|bó nhang|cây nhang|nén nhang|nén hương|khấn|cúng|nghĩa địa|nghĩa trang|bia mộ|ngôi mộ|phần mộ|nấm mộ|mồ mả|miếu|đình|chùa|đền|am thờ|vong linh|hồn ma|oan hồn|linh hồn|người khuất|tổ tiên|đám tang|quan tài|nhà mồ|lập đàn|cầu siêu)/i;
+  const LIVING_BOW_TEXT_RE =
+    /(chào (ông|bà|bố|mẹ|cha|chú|bác|cô|thầy|cụ)|khoanh tay chào|lạy (cha|mẹ|bố|má|tía|ông chủ|bà chủ|ông bà chủ|ngài|thầy|cậu|mợ|bác|chú|anh|chị)|quỳ gối van xin|quỳ xuống van xin|quỳ lạy (cha|mẹ|bố|ông|bà)|van xin|van nài|xin tha|tạ lỗi|cầu xin ông|cầu xin bà|bái sư)/i;
+  const curSpokenText = String(currentSpokenLine?.text ?? "");
+  const isExplicitLivingBow =
+    LIVING_BOW_TEXT_RE.test(curSpokenText) &&
+    !/(nhang|hương|bàn thờ|nghĩa địa|nghĩa trang|bia mộ|ngôi mộ|nấm mộ|vong|hồn ma|cúng|khấn)/i.test(curSpokenText);
+  const stageHasGhostOrDeceased = Boolean(
+    (!lineBeat?.left?.hidden &&
+      (isGhostName(lineBeat?.left?.name ?? finalCharLeft) ||
+        lineBeat?.left?.pose === "hanging" ||
+        lineBeat?.left?.pose === "lie_ground" ||
+        lineBeat?.left?.pose === "dead_bed")) ||
+      (!lineBeat?.right?.hidden &&
+        (isGhostName(lineBeat?.right?.name ?? finalCharRight) ||
+          lineBeat?.right?.pose === "hanging" ||
+          lineBeat?.right?.pose === "lie_ground" ||
+          lineBeat?.right?.pose === "dead_bed")) ||
+      (!lineBeat?.third?.hidden &&
+        (isGhostName(lineBeat?.third?.name ?? activeAct?.charThird) ||
+          lineBeat?.third?.pose === "hanging" ||
+          lineBeat?.third?.pose === "lie_ground" ||
+          lineBeat?.third?.pose === "dead_bed")) ||
+      (!lineBeat?.fourth?.hidden &&
+        (isGhostName(lineBeat?.fourth?.name ?? activeAct?.charFourth) ||
+          lineBeat?.fourth?.pose === "hanging" ||
+          lineBeat?.fourth?.pose === "lie_ground" ||
+          lineBeat?.fourth?.pose === "dead_bed")) ||
+      (!lineBeat?.fifth?.hidden &&
+        (isGhostName(lineBeat?.fifth?.name ?? activeAct?.charFifth) ||
+          lineBeat?.fifth?.pose === "hanging" ||
+          lineBeat?.fifth?.pose === "lie_ground" ||
+          lineBeat?.fifth?.pose === "dead_bed")) ||
+      (!lineBeat?.sixth?.hidden &&
+        (isGhostName(lineBeat?.sixth?.name ?? activeAct?.charSixth) ||
+          lineBeat?.sixth?.pose === "hanging" ||
+          lineBeat?.sixth?.pose === "lie_ground" ||
+          lineBeat?.sixth?.pose === "dead_bed")) ||
+      (!lineBeat?.seventh?.hidden &&
+        (isGhostName(lineBeat?.seventh?.name ?? activeAct?.charSeventh) ||
+          lineBeat?.seventh?.pose === "hanging" ||
+          lineBeat?.seventh?.pose === "lie_ground" ||
+          lineBeat?.seventh?.pose === "dead_bed")),
+  );
+  const isSacredBowContext =
+    !isExplicitLivingBow &&
+    Boolean(
+      backdropHasAltar ||
+        (activeBackdropScene && SACRED_BOW_SETS.has(activeBackdropScene.set)) ||
+        activeBackdropScene?.props?.some((p) => p === "altar" || p === "grave" || p === "coffin") ||
+        SACRED_BOW_TEXT_RE.test(curSpokenText) ||
+        stageHasGhostOrDeceased ||
+        lineBeat?.left?.prop === "incense" ||
+        lineBeat?.right?.prop === "incense" ||
+        lineBeat?.third?.prop === "incense" ||
+        lineBeat?.fourth?.prop === "incense" ||
+        lineBeat?.fifth?.prop === "incense" ||
+        lineBeat?.sixth?.prop === "incense" ||
+        lineBeat?.seventh?.prop === "incense",
+    );
+
   // Facing: two people look at each other only WHILE they are talking (a quoted line, or the narrator saying one
-  // asks / tells / answers the other); otherwise, on the road or praying, everyone faces the same way.
+  // asks / tells / answers the other); otherwise, on the road or praying to an altar/grave, everyone faces the same way.
   const shot = (() => {
     if (!minimalUi) return {talks: true, travels: false, prays: false};
     const beatOf = (i: number) => {
@@ -4759,8 +4914,8 @@ export const StickmanStage: React.FC<{
         return talking(now) || (talking(now - 1) && talking(now + 1));
       })(),
       travels: posesAt(now).includes("travel"),
-      // Only treat the CURRENT line as praying (previously scanning `srcOf(i) === null` matched all 600+ lines of drawn scenes and broke facing for the entire video!)
-      prays: posesAt(now).some((p) => p === "bow_respect" || p === "bow_back" || p === "kneel_pray"),
+      // Only treat the CURRENT line as altar/shrine praying when it's a sacred worship context (bowing to living parents faces the parent instead!)
+      prays: isSacredBowContext && posesAt(now).some((p) => p === "bow_respect" || p === "bow_back" || p === "kneel_pray"),
     };
   })();
   // ── Facing ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -4846,7 +5001,7 @@ export const StickmanStage: React.FC<{
   const fpsV = FPS;
   const STAY_LOW_POSES = new Set<string>(["lie_ground", "lie_bed", "dead_bed", "sit_bed", "sit", "sit_eat", "sit_floor", "sit_floor_eat", "kneel_pray", "kneel_back", "despair", "hanging"]);
   const ONE_SHOT_HOLD_MOTIONS = new Set<string>(["collapse-faint", "knockback-fall", "fall", "startle-jump", "get-up"]);
-  const motionRig = (side: "left" | "right" | "third", walking: boolean, view: string) => {
+  const motionRig = (side: "left" | "right" | "third" | "fourth" | "fifth" | "sixth" | "seventh", walking: boolean, view: string) => {
     if (!minimalUi || view !== "side") return undefined;
     // walking keeps the drawn walk cycle (reads better on a stickman than the captured one)
     if (walking) return undefined;
@@ -4854,7 +5009,7 @@ export const StickmanStage: React.FC<{
     const pb = prevLineBeat?.[side];
     const sameContinuousScene =
       sceneLineIdx > 0 && !backdropLocationChanged && !(b?.name && pb?.name && b.name !== pb.name);
-    const moved = side === "third" ? false : Math.abs(beatDx(b, side === "right") - beatDx(pb, side === "right")) > 10 || beatDepth(b) !== beatDepth(pb);
+    const moved = side !== "left" && side !== "right" ? false : Math.abs(beatDx(b, side === "right") - beatDx(pb, side === "right")) > 10 || beatDepth(b) !== beatDepth(pb);
     const lf = Math.max(0, sentenceLocalFrame - (moved ? walkFrames : 0));
     const smooth = (k: number) => k * k * (3 - 2 * k);
     const clip = b?.motion ? MOTIONS[b.motion] : undefined;
@@ -4896,6 +5051,14 @@ export const StickmanStage: React.FC<{
   const rightRig = motionRig("right", rightWalking, rightFace.view);
   const thirdView = gathered ? "front" : lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side";
   const thirdRig = motionRig("third", false, thirdView);
+  const fourthView = gathered ? "front" : lineBeat?.fourth?.face === "front" || lineBeat?.fourth?.face === "back" ? lineBeat.fourth.face : "side";
+  const fourthRig = motionRig("fourth", false, fourthView);
+  const fifthView = gathered ? "front" : lineBeat?.fifth?.face === "front" || lineBeat?.fifth?.face === "back" ? lineBeat.fifth.face : "side";
+  const fifthRig = motionRig("fifth", false, fifthView);
+  const sixthView = gathered ? "front" : lineBeat?.sixth?.face === "front" || lineBeat?.sixth?.face === "back" ? lineBeat.sixth.face : "side";
+  const sixthRig = motionRig("sixth", false, sixthView);
+  const seventhView = gathered ? "front" : lineBeat?.seventh?.face === "front" || lineBeat?.seventh?.face === "back" ? lineBeat.seventh.face : "side";
+  const seventhRig = motionRig("seventh", false, seventhView);
   const applyMotionDx = (baseX: number, rig: {rootDx?: number} | undefined, flipDir: boolean, sc: number, minX: number, maxX: number) => {
     const dx = rig?.rootDx;
     if (!dx) return baseX;
@@ -4906,15 +5069,31 @@ export const StickmanStage: React.FC<{
   const effLeftName = (minimalUi && lineBeat?.left?.name) || finalCharLeft;
   const effRightName = (minimalUi && lineBeat?.right?.name) || finalCharRight;
   const effThirdName = (minimalUi && lineBeat?.third?.name) || thirdLabel;
+  const effFourthName = (minimalUi && lineBeat?.fourth?.name) || activeAct?.charFourth || fourthLabel;
+  const effFifthName = (minimalUi && lineBeat?.fifth?.name) || activeAct?.charFifth || "";
+  const effSixthName = (minimalUi && lineBeat?.sixth?.name) || activeAct?.charSixth || "";
+  const effSeventhName = (minimalUi && lineBeat?.seventh?.name) || activeAct?.charSeventh || "";
   const effLeftAge = (minimalUi && lineBeat?.left?.age) || activeAct?.leftAge;
   const effRightAge = (minimalUi && lineBeat?.right?.age) || activeAct?.rightAge;
   const effThirdAge = (minimalUi && lineBeat?.third?.age) || activeAct?.thirdAge;
+  const effFourthAge = (minimalUi && lineBeat?.fourth?.age) || activeAct?.fourthAge;
+  const effFifthAge = (minimalUi && lineBeat?.fifth?.age) || activeAct?.fifthAge;
+  const effSixthAge = (minimalUi && lineBeat?.sixth?.age) || activeAct?.sixthAge;
+  const effSeventhAge = (minimalUi && lineBeat?.seventh?.age) || activeAct?.seventhAge;
   const effLeftGender = (minimalUi && lineBeat?.left?.gender) || activeAct?.leftGender;
   const effRightGender = (minimalUi && lineBeat?.right?.gender) || activeAct?.rightGender;
   const effThirdGender = (minimalUi && lineBeat?.third?.gender) || activeAct?.thirdGender;
+  const effFourthGender = (minimalUi && lineBeat?.fourth?.gender) || activeAct?.fourthGender;
+  const effFifthGender = (minimalUi && lineBeat?.fifth?.gender) || activeAct?.fifthGender;
+  const effSixthGender = (minimalUi && lineBeat?.sixth?.gender) || activeAct?.sixthGender;
+  const effSeventhGender = (minimalUi && lineBeat?.seventh?.gender) || activeAct?.seventhGender;
   const effLeftHair = (minimalUi && lineBeat?.left?.hair) || activeAct?.leftHair;
   const effRightHair = (minimalUi && lineBeat?.right?.hair) || activeAct?.rightHair;
   const effThirdHair = (minimalUi && lineBeat?.third?.hair) || activeAct?.thirdHair;
+  const effFourthHair = (minimalUi && lineBeat?.fourth?.hair) || activeAct?.fourthHair;
+  const effFifthHair = (minimalUi && lineBeat?.fifth?.hair) || activeAct?.fifthHair;
+  const effSixthHair = (minimalUi && lineBeat?.sixth?.hair) || activeAct?.sixthHair;
+  const effSeventhHair = (minimalUi && lineBeat?.seventh?.hair) || activeAct?.seventhHair;
   const autoHatForName = (nm: string): StickHat => {
     const low = nm.toLowerCase();
     if (/(công an|cảnh sát|điều tra viên|thiếu úy|trung úy|đại úy|thiếu tá|trung tá)/i.test(low)) return "mu_kepi";
@@ -4938,6 +5117,22 @@ export const StickmanStage: React.FC<{
     (minimalUi && lineBeat?.third?.name && lineBeat.third.name !== thirdLabel
       ? resolveAutoOutfit(effThirdName.toLowerCase(), (lineBeat?.third?.hat ?? autoHatForName(effThirdName)) as StickHat, "none", false, false)
       : activeAct?.thirdOutfit || resolveAutoOutfit(effThirdName.toLowerCase(), thirdHat, "none", false, false));
+  const effFourthOutfit: StickOutfit =
+    (minimalUi && lineBeat?.fourth?.outfit) ||
+    activeAct?.fourthOutfit ||
+    resolveAutoOutfit(effFourthName.toLowerCase(), (lineBeat?.fourth?.hat ?? activeAct?.fourthHat ?? autoHatForName(effFourthName)) as StickHat, "none", false, false);
+  const effFifthOutfit: StickOutfit =
+    (minimalUi && lineBeat?.fifth?.outfit) ||
+    activeAct?.fifthOutfit ||
+    resolveAutoOutfit(effFifthName.toLowerCase(), (lineBeat?.fifth?.hat ?? activeAct?.fifthHat ?? autoHatForName(effFifthName)) as StickHat, "none", false, true);
+  const effSixthOutfit: StickOutfit =
+    (minimalUi && lineBeat?.sixth?.outfit) ||
+    activeAct?.sixthOutfit ||
+    resolveAutoOutfit(effSixthName.toLowerCase(), (lineBeat?.sixth?.hat ?? activeAct?.sixthHat ?? autoHatForName(effSixthName)) as StickHat, "none", false, false);
+  const effSeventhOutfit: StickOutfit =
+    (minimalUi && lineBeat?.seventh?.outfit) ||
+    activeAct?.seventhOutfit ||
+    resolveAutoOutfit(effSeventhName.toLowerCase(), (lineBeat?.seventh?.hat ?? activeAct?.seventhHat ?? autoHatForName(effSeventhName)) as StickHat, "none", false, true);
   const effLeftHat: StickHat =
     (minimalUi && lineBeat?.left?.hat) ||
     (minimalUi && lineBeat?.left?.name && lineBeat.left.name !== finalCharLeft ? autoHatForName(effLeftName) : finalLeftHat);
@@ -4947,27 +5142,63 @@ export const StickmanStage: React.FC<{
   const effThirdHat: StickHat =
     (minimalUi && lineBeat?.third?.hat) ||
     (minimalUi && lineBeat?.third?.name && lineBeat.third.name !== thirdLabel ? autoHatForName(effThirdName) : thirdHat !== "none" ? thirdHat : autoHatForName(effThirdName));
+  const effFourthHat: StickHat =
+    (minimalUi && lineBeat?.fourth?.hat) || activeAct?.fourthHat || autoHatForName(effFourthName);
+  const effFifthHat: StickHat =
+    (minimalUi && lineBeat?.fifth?.hat) || activeAct?.fifthHat || autoHatForName(effFifthName);
+  const effSixthHat: StickHat =
+    (minimalUi && lineBeat?.sixth?.hat) || activeAct?.sixthHat || autoHatForName(effSixthName);
+  const effSeventhHat: StickHat =
+    (minimalUi && lineBeat?.seventh?.hat) || activeAct?.seventhHat || autoHatForName(effSeventhName);
   const effLeftCustomOutfitColor = (minimalUi && lineBeat?.left?.customOutfitColor) || activeAct?.leftCustomOutfitColor;
   const effRightCustomOutfitColor = (minimalUi && lineBeat?.right?.customOutfitColor) || activeAct?.rightCustomOutfitColor;
   const effThirdCustomOutfitColor = (minimalUi && lineBeat?.third?.customOutfitColor) || activeAct?.thirdCustomOutfitColor;
+  const effFourthCustomOutfitColor = (minimalUi && lineBeat?.fourth?.customOutfitColor) || activeAct?.fourthCustomOutfitColor;
+  const effFifthCustomOutfitColor = (minimalUi && lineBeat?.fifth?.customOutfitColor) || activeAct?.fifthCustomOutfitColor;
+  const effSixthCustomOutfitColor = (minimalUi && lineBeat?.sixth?.customOutfitColor) || activeAct?.sixthCustomOutfitColor;
+  const effSeventhCustomOutfitColor = (minimalUi && lineBeat?.seventh?.customOutfitColor) || activeAct?.seventhCustomOutfitColor;
   const effLeftCustomOutfitSvg = (minimalUi && lineBeat?.left?.customOutfitSvg) || activeAct?.leftCustomOutfitSvg;
   const effRightCustomOutfitSvg = (minimalUi && lineBeat?.right?.customOutfitSvg) || activeAct?.rightCustomOutfitSvg;
   const effThirdCustomOutfitSvg = (minimalUi && lineBeat?.third?.customOutfitSvg) || activeAct?.thirdCustomOutfitSvg;
+  const effFourthCustomOutfitSvg = (minimalUi && lineBeat?.fourth?.customOutfitSvg) || activeAct?.fourthCustomOutfitSvg;
+  const effFifthCustomOutfitSvg = (minimalUi && lineBeat?.fifth?.customOutfitSvg) || activeAct?.fifthCustomOutfitSvg;
+  const effSixthCustomOutfitSvg = (minimalUi && lineBeat?.sixth?.customOutfitSvg) || activeAct?.sixthCustomOutfitSvg;
+  const effSeventhCustomOutfitSvg = (minimalUi && lineBeat?.seventh?.customOutfitSvg) || activeAct?.seventhCustomOutfitSvg;
   const effLeftCustomHatSvg = (minimalUi && lineBeat?.left?.customHatSvg) || activeAct?.leftCustomHatSvg;
   const effRightCustomHatSvg = (minimalUi && lineBeat?.right?.customHatSvg) || activeAct?.rightCustomHatSvg;
   const effThirdCustomHatSvg = (minimalUi && lineBeat?.third?.customHatSvg) || activeAct?.thirdCustomHatSvg;
+  const effFourthCustomHatSvg = (minimalUi && lineBeat?.fourth?.customHatSvg) || activeAct?.fourthCustomHatSvg;
+  const effFifthCustomHatSvg = (minimalUi && lineBeat?.fifth?.customHatSvg) || activeAct?.fifthCustomHatSvg;
+  const effSixthCustomHatSvg = (minimalUi && lineBeat?.sixth?.customHatSvg) || activeAct?.sixthCustomHatSvg;
+  const effSeventhCustomHatSvg = (minimalUi && lineBeat?.seventh?.customHatSvg) || activeAct?.seventhCustomHatSvg;
   const showRightInStory = !isSolo || Boolean(minimalUi && (rightVis > 0.01) && (lineBeat?.right?.name || prevLineBeat?.right?.name));
   const showThirdInStory = Boolean(minimalUi && (activeAct?.charThird || lineBeat?.third?.name) && thirdVis > 0.01);
+  const showFourthInStory = Boolean(minimalUi && (activeAct?.charFourth || lineBeat?.fourth?.name) && fourthVis > 0.01);
+  const showFifthInStory = Boolean(minimalUi && (activeAct?.charFifth || lineBeat?.fifth?.name) && fifthVis > 0.01);
+  const showSixthInStory = Boolean(minimalUi && (activeAct?.charSixth || lineBeat?.sixth?.name) && sixthVis > 0.01);
+  const showSeventhInStory = Boolean(minimalUi && (activeAct?.charSeventh || lineBeat?.seventh?.name) && seventhVis > 0.01);
   const thirdSpeak = Boolean(lineBeat?.third?.speak);
+  const fourthSpeak = Boolean(lineBeat?.fourth?.speak);
+  const fifthSpeak = Boolean(lineBeat?.fifth?.speak);
+  const sixthSpeak = Boolean(lineBeat?.sixth?.speak);
+  const seventhSpeak = Boolean(lineBeat?.seventh?.speak);
+  const fourthMood: StickMood = lineBeat?.fourth?.mood ?? "serious";
+  const fifthMood: StickMood = lineBeat?.fifth?.mood ?? "serious";
+  const sixthMood: StickMood = lineBeat?.sixth?.mood ?? "serious";
+  const seventhMood: StickMood = lineBeat?.seventh?.mood ?? "serious";
+  const fourthProp: StickProp = lineBeat?.fourth?.prop ?? "none";
+  const fifthProp: StickProp = lineBeat?.fifth?.prop ?? "none";
+  const sixthProp: StickProp = lineBeat?.sixth?.prop ?? "none";
+  const seventhProp: StickProp = lineBeat?.seventh?.prop ?? "none";
 
   // ── Colours: each person in the video gets a different shirt / trouser colour (cast order) ──────────────
   const castOrder = Array.from(
     new Set([
-      ...acts.flatMap((a: any) => [a.charLeft, a.charRight, a.charThird]),
-      ...acts.flatMap((a: any) => (a.lineBeats || []).flatMap((b: any) => [b?.left?.name, b?.right?.name, b?.third?.name])),
+      ...acts.flatMap((a: any) => [a.charLeft, a.charRight, a.charThird, a.charFourth, a.charFifth, a.charSixth, a.charSeventh]),
+      ...acts.flatMap((a: any) => (a.lineBeats || []).flatMap((b: any) => [b?.left?.name, b?.right?.name, b?.third?.name, b?.fourth?.name, b?.fifth?.name, b?.sixth?.name, b?.seventh?.name])),
     ].filter(Boolean)),
   ) as string[];
-  const sceneCast = [effLeftName, effRightName, effThirdName];
+  const sceneCast = [effLeftName, effRightName, effThirdName, effFourthName, effFifthName, effSixthName, effSeventhName];
   const slotOf = (n?: string) => {
     if (!n) return undefined;
     const i = castOrder.indexOf(n);
@@ -4982,7 +5213,7 @@ export const StickmanStage: React.FC<{
   // Walk back within the current act & same backdrop location so even already-generated scripts never stand up mid-conversation.
   const STAND_UP_LINE_RE = /(đứng dậy|đứng lên|đứng phắt|bật dậy|vùng dậy|nhổm dậy|bước tới|bước ra|bước đi|bước vào|bước xuống|đi ra|đi vào|chạy|lao tới|lao ra|rời khỏi|ra khỏi|nhảy xuống|vội chạy|xông tới)/i;
   const keepSeatedPoseIfContinuous = (
-    side: "left" | "right" | "third",
+    side: "left" | "right" | "third" | "fourth" | "fifth" | "sixth" | "seventh",
     rawPose: StickPose | undefined,
     isSpeaking: boolean,
   ): StickPose | undefined => {
@@ -5023,6 +5254,18 @@ export const StickmanStage: React.FC<{
     ? "walk"
     : (minimalUi && rightSpeak && (!rawRightBeatPose || rawRightBeatPose === "stand") ? "explain" : rawRightBeatPose) ?? (minimalUi ? "stand" : isAfterAllSpeech && dynamicRightPose === "explain" ? "stand" : dynamicRightPose);
   const finalThirdPose: StickPose = keepSeatedPoseIfContinuous("third", thirdPose, thirdSpeak) ?? thirdPose;
+  const rawFourthPose = lineBeat?.fourth?.pose;
+  const cleanFourthPose: StickPose = (minimalUi && (rawFourthPose === "walk" || rawFourthPose === "run") ? "stand" : rawFourthPose) ?? "stand";
+  const finalFourthPose: StickPose = keepSeatedPoseIfContinuous("fourth", cleanFourthPose, fourthSpeak) ?? cleanFourthPose;
+  const rawFifthPose = lineBeat?.fifth?.pose;
+  const cleanFifthPose: StickPose = (minimalUi && (rawFifthPose === "walk" || rawFifthPose === "run") ? "stand" : rawFifthPose) ?? "stand";
+  const finalFifthPose: StickPose = keepSeatedPoseIfContinuous("fifth", cleanFifthPose, fifthSpeak) ?? cleanFifthPose;
+  const rawSixthPose = lineBeat?.sixth?.pose;
+  const cleanSixthPose: StickPose = (minimalUi && (rawSixthPose === "walk" || rawSixthPose === "run") ? "stand" : rawSixthPose) ?? "stand";
+  const finalSixthPose: StickPose = keepSeatedPoseIfContinuous("sixth", cleanSixthPose, sixthSpeak) ?? cleanSixthPose;
+  const rawSeventhPose = lineBeat?.seventh?.pose;
+  const cleanSeventhPose: StickPose = (minimalUi && (rawSeventhPose === "walk" || rawSeventhPose === "run") ? "stand" : rawSeventhPose) ?? "stand";
+  const finalSeventhPose: StickPose = keepSeatedPoseIfContinuous("seventh", cleanSeventhPose, seventhSpeak) ?? cleanSeventhPose;
 
   const {width: stageW, height: stageH} = useVideoConfig();
   const isLandscapeStage = stageW > stageH;
@@ -5056,14 +5299,26 @@ export const StickmanStage: React.FC<{
     // story mode: cast closer to the centre and kept inside 10–90 % of the width, whatever the moves add up to
     const clampX = (x: number) => (minimalUi ? Math.min(lw * 0.9, Math.max(lw * 0.1, x)) : x);
     const moveGain = minimalUi ? 3.2 : 1.4; // story mode: steps you can actually see across a 1920 px stage
-    // Per-character travel translation: ONLY the character whose own pose is "travel" (and not hidden/rigged)
-    // walks across the floor — standing, sitting, or watching characters NEVER drift sideways like statues!
-    const travelDxFor = (side: "left" | "right"): number | null => {
+    // Constant-speed travel translation (NO acceleration spikes!):
+    // Walking stays strictly constant at 115 px/s; riding electric bike / bicycle glides smoothly at 210 px/s!
+    const BIKE_RIDE_TEXT_RE =
+      /(xe đạp điện|phi xe|phóng xe|vặn ga|vặn hết ga|vít ga|tăng ga|đạp xe|chạy xe|cầm lái|tay lái|yên xe|lên xe đạp|dắt xe đạp điện chạy|bám đuôi)/i;
+    const NOT_RIDING_NOW_RE =
+      /(dừng xe|xuống xe|bỏ xe|vứt phăng xe|dựng chình ình|mất lái hất văng|nhấc bổng|bệnh viện|ngồi ghé|kể lại|thuật lại|trình độ|hơn năm năm|nằng nặc đòi|chưa từng tập|tai nạn đều do|xe hoa|lên xe chở gấp|chở đi cấp cứu|chở tao với)/i;
+    const isBikeRideLine =
+      minimalUi &&
+      activeBackdropScene?.set !== "vehicle_cab" &&
+      (!activeBackdropScene || !INDOOR_SETS.has(activeBackdropScene.set)) &&
+      BIKE_RIDE_TEXT_RE.test(curSpokenText) &&
+      !NOT_RIDING_NOW_RE.test(curSpokenText);
+    const WALK_PX_PER_SEC = 115;
+    const BIKE_PX_PER_SEC = 210;
+    const travelDxFor = (side: "left" | "right" | "third" | "fourth" | "fifth" | "sixth" | "seventh"): number | null => {
       if (!minimalUi) return null;
       const beats = effectiveActBeats ?? [];
       const on = (i: number) => {
         const s = (beats[i] as any)?.[side];
-        return Boolean(s && !s.hidden && s.pose === "travel" && !s.lead);
+        return Boolean(s && !s.hidden && (s.pose === "travel" || s.pose === "ride_bike") && !s.lead);
       };
       if (!on(sceneLineIdx)) return null;
       let a = sceneLineIdx;
@@ -5073,14 +5328,19 @@ export const StickmanStage: React.FC<{
       const t0 = sceneLines[a]?.start ?? 0;
       const t1 = sceneLines[b + 1]?.start ?? (sceneLines[b]?.end ?? t0 + 1) + 1.2;
       const dur = Math.max(0.5, t1 - t0);
-      const p = Math.min(1, Math.max(0, (sec - t0) / dur));
-      const maxSpan = Math.min(920, dur * 145);
+      const elapsed = Math.max(0, Math.min(dur, sec - t0));
+      const speed = isBikeRideLine ? BIKE_PX_PER_SEC : WALK_PX_PER_SEC;
+      const maxSpan = Math.min(920, dur * speed);
       const from = -maxSpan * 0.5;
-      const to = maxSpan * 0.5;
-      return from + (to - from) * p;
+      return from + (maxSpan / dur) * elapsed;
     };
     const leftTravelDx = !leftRig ? travelDxFor("left") : null;
     const rightTravelDx = !rightRig ? travelDxFor("right") : null;
+    const thirdTravelDx = !thirdRig ? travelDxFor("third") : null;
+    const fourthTravelDx = !fourthRig ? travelDxFor("fourth") : null;
+    const fifthTravelDx = !fifthRig ? travelDxFor("fifth") : null;
+    const sixthTravelDx = !sixthRig ? travelDxFor("sixth") : null;
+    const seventhTravelDx = !seventhRig ? travelDxFor("seventh") : null;
     // at a shrine / altar on the right, shift cast slightly left unless praying over a left body or explicitly facing left toward a left grave/shrine
     const prayingOverBody =
       minimalUi &&
@@ -5118,94 +5378,362 @@ export const StickmanStage: React.FC<{
         lineBeat?.right?.pose === "slap" ||
         lineBeat?.right?.pose === "punch" ||
         lineBeat?.right?.pose === "recoil_hit");
-    // Balanced cinematic composition locked to the contiguous location stretch:
-    // auto-center a lone character when they're alone for the whole scene, or keep stable duo/trio anchors so
-    // nobody teleports sideways when another character walks in or out mid-scene!
+    // Balanced cinematic composition locked to the contiguous location stretch (supports 1..7 named cast slots!):
+    type CastSlot = "left" | "right" | "third" | "fourth" | "fifth" | "sixth" | "seventh";
+    const ALL_SLOTS: readonly CastSlot[] = ["left", "right", "third", "fourth", "fifth", "sixth", "seventh"];
     const runHasL = activeRunMeta ? activeRunMeta.hasLeft : leftVis > 0.01;
     const runHasR = activeRunMeta ? activeRunMeta.hasRight : showRightInStory && rightVis > 0.01;
     const runHasT = activeRunMeta ? activeRunMeta.hasThird : showThirdInStory;
-    const onlyLeftVisible = minimalUi && runHasL && !runHasR && !runHasT;
-    const onlyRightVisible = minimalUi && runHasR && !runHasL && !runHasT;
-    const trioVisible = minimalUi && runHasL && runHasR && runHasT;
-    const staticLeftBase = onlyLeftVisible ? 960 : trioVisible ? 640 : 770;
-    const staticRightBase = onlyRightVisible ? 960 : trioVisible ? 1280 : 1150;
+    const runHas4 = activeRunMeta ? activeRunMeta.hasFourth : showFourthInStory;
+    const runHas5 = activeRunMeta ? activeRunMeta.hasFifth : showFifthInStory;
+    const runHas6 = activeRunMeta ? activeRunMeta.hasSixth : showSixthInStory;
+    const runHas7 = activeRunMeta ? activeRunMeta.hasSeventh : showSeventhInStory;
+    const isVehicleCab = minimalUi && activeBackdropScene?.set === "vehicle_cab";
+    const isLonganSet = minimalUi && activeBackdropScene?.set === "longan_crossroads";
+
+    // Auto-equip chainsaw & axe props on tree-cutting scenes so workers actually hold real tools!
+    const isChainsawLine = minimalUi && /(máy cưa|cưa máy|lưỡi cưa|giật nổ|cưa phăng|cưa đổ|cỗ máy lại đột ngột|chiếc máy thứ hai)/i.test(curSpokenText);
+    const isAxeLine = minimalUi && /(chiếc rìu|rìu sắt|lưỡi rìu|lưỡi sắt|nhát chém|giật mạnh chiếc rìu|bổ thẳng)/i.test(curSpokenText);
+    const autoStoryPropFor = (name: string, baseProp: StickProp): StickProp => {
+      if (baseProp !== "none") return baseProp;
+      if (isChainsawLine && /thợ cưa/i.test(name)) return "chainsaw";
+      if (isAxeLine && /công an/i.test(name)) return "axe";
+      return baseProp;
+    };
+
+    // Slot-agnostic Longan-tree hanging preparation & scarf continuity (works in ANY slot — e.g. Cô Lan in slot "third"!)
+    const longanBranchX = 1230;
+    const longanBranchY = 348;
+    const longanForkX = 1275;
+    const longanForkY = 716;
+    const poseOfSlot = (s: CastSlot): StickPose =>
+      s === "left"
+        ? finalLeftPose
+        : s === "right"
+          ? finalRightPose
+          : s === "third"
+            ? finalThirdPose
+            : s === "fourth"
+              ? finalFourthPose
+              : s === "fifth"
+                ? finalFifthPose
+                : s === "sixth"
+                  ? finalSixthPose
+                  : finalSeventhPose;
+    const isVisSlotNow = (s: CastSlot): boolean => {
+      if (s === "left") return leftVis > 0.01 && !lineBeat?.left?.hidden;
+      if (s === "right") return showRightInStory && rightVis > 0.01 && !lineBeat?.right?.hidden;
+      if (s === "third") return showThirdInStory && thirdVis > 0.01 && !lineBeat?.third?.hidden;
+      if (s === "fourth") return showFourthInStory && fourthVis > 0.01 && !lineBeat?.fourth?.hidden;
+      if (s === "fifth") return showFifthInStory && fifthVis > 0.01 && !lineBeat?.fifth?.hidden;
+      if (s === "sixth") return showSixthInStory && sixthVis > 0.01 && !lineBeat?.sixth?.hidden;
+      return showSeventhInStory && seventhVis > 0.01 && !lineBeat?.seventh?.hidden;
+    };
+    const hangingSlots = ALL_SLOTS.filter((s) => minimalUi && isVisSlotNow(s) && lineBeat?.[s]?.pose === "hanging");
+    const leftIsHanging = hangingSlots.includes("left");
+    const rightIsHanging = hangingSlots.includes("right");
+    const thirdIsHanging = hangingSlots.includes("third");
+    const fourthIsHanging = hangingSlots.includes("fourth");
+    const fifthIsHanging = hangingSlots.includes("fifth");
+    const sixthIsHanging = hangingSlots.includes("sixth");
+    const seventhIsHanging = hangingSlots.includes("seventh");
+    const anyHanging = hangingSlots.length > 0;
+    const reachUpSlot = isLonganSet ? ALL_SLOTS.find((s) => isVisSlotNow(s) && poseOfSlot(s) === "reach_up") : undefined;
+    const climbLonganSlot = isLonganSet ? ALL_SLOTS.find((s) => isVisSlotNow(s) && poseOfSlot(s) === "climb") : undefined;
+    const prevClimbLonganSlot = isLonganSet ? ALL_SLOTS.find((s) => prevLineBeat?.[s]?.pose === "climb") : undefined;
+    const recentScarfPrepSlot = (() => {
+      if (!isLonganSet || !effectiveActBeats) return undefined;
+      for (let li = Math.max(0, sceneLineIdx - 4); li < sceneLineIdx; li++) {
+        const b = effectiveActBeats[li];
+        for (const s of ALL_SLOTS) {
+          if (b?.[s]?.pose === "hanging") return undefined;
+          if (b?.[s]?.pose === "reach_up") return s;
+        }
+      }
+      return undefined;
+    })();
+    const recentBeatHadHanging = (() => {
+      if (!isLonganSet || !effectiveActBeats) return false;
+      for (let li = Math.max(0, sceneLineIdx - 3); li < sceneLineIdx; li++) {
+        const b = effectiveActBeats[li];
+        if (ALL_SLOTS.some((s) => b?.[s]?.pose === "hanging")) return true;
+      }
+      return false;
+    })();
+    const loneVisSlot = ALL_SLOTS.filter((s) => isVisSlotNow(s)).length === 1 ? ALL_SLOTS.find((s) => isVisSlotNow(s)) : undefined;
+    const longanScarfPhase: "none" | "throw_drape" | "tied_below" | "perched_noose" | "empty_scarf" =
+      !isLonganSet
+        ? "none"
+        : reachUpSlot
+          ? "throw_drape"
+          : climbLonganSlot
+            ? "perched_noose"
+            : !anyHanging && ((recentScarfPrepSlot && isVisSlotNow(recentScarfPrepSlot)) || (loneVisSlot && /buộc chặt đầu khăn|không cam tâm làm vợ/i.test(curSpokenText)))
+              ? "tied_below"
+              : !anyHanging && (recentBeatHadHanging || /gỡ cơ thể|nhìn cành nhãn vừa còn đung đưa/i.test(curSpokenText))
+                ? "empty_scarf"
+                : "none";
+    const longanScarfSlot: CastSlot | undefined =
+      longanScarfPhase === "throw_drape"
+        ? reachUpSlot
+        : longanScarfPhase === "perched_noose"
+          ? climbLonganSlot
+          : longanScarfPhase === "tied_below"
+            ? recentScarfPrepSlot ?? loneVisSlot
+            : undefined;
+    const isLonganScarfFocal = Boolean(longanScarfSlot);
+
+    // Mathematically ZERO-OVERLAP dynamic slot anchor distribution based on the EXACT ordered subset of active slots in this run!
+    const runHasMap: Record<CastSlot, boolean> = {
+      left: runHasL,
+      right: runHasR,
+      third: runHasT,
+      fourth: runHas4,
+      fifth: runHas5,
+      sixth: runHas6,
+      seventh: runHas7,
+    };
+    const DISPLAY_ORDER: readonly CastSlot[] = ["left", "third", "fourth", "fifth", "sixth", "seventh", "right"];
+    const runSlotsOrdered = DISPLAY_ORDER.filter((s) => runHasMap[s]);
+    const runSlotCount = runSlotsOrdered.length;
+    const onlyLeftVisible = minimalUi && runHasL && runSlotCount === 1;
+    const onlyRightVisible = minimalUi && runHasR && runSlotCount === 1;
+    const trioVisible = minimalUi && runSlotCount === 3;
+    const fourPlusVisible = minimalUi && runSlotCount >= 4;
+    const storyCharScale =
+      runSlotCount >= 7 ? 1.38 : runSlotCount === 6 ? 1.46 : runSlotCount === 5 ? 1.56 : runSlotCount === 4 ? 1.64 : runSlotCount === 3 ? 1.72 : 1.75;
+
+    const SLOT_X_PRESETS: Record<number, number[]> = {
+      1: [960],
+      2: [770, 1150],
+      3: [640, 960, 1280],
+      4: [430, 780, 1140, 1490],
+      5: [310, 635, 960, 1285, 1610],
+      6: [230, 520, 810, 1110, 1400, 1690],
+      7: [195, 450, 705, 960, 1215, 1470, 1725],
+    };
+    const presetXs = SLOT_X_PRESETS[Math.min(7, Math.max(1, runSlotCount))] ?? SLOT_X_PRESETS[5];
+    const staticAnchors: Record<CastSlot, number> = {
+      left: 770,
+      right: 1150,
+      third: 960,
+      fourth: 635,
+      fifth: 1285,
+      sixth: 1470,
+      seventh: 1690,
+    };
+    runSlotsOrdered.forEach((s, idx) => {
+      staticAnchors[s] = presetXs[idx] ?? 960;
+    });
+    const staticLeftBase = staticAnchors.left;
+    const staticRightBase = staticAnchors.right;
+
+    // Non-overlapping witness X positions when someone is hanging at x = 1230
+    const hangWitnessSlots = ALL_SLOTS.filter((s) => isVisSlotNow(s) && !hangingSlots.includes(s));
+    const hangWitnessX = (slot: CastSlot) => {
+      const idx = hangWitnessSlots.indexOf(slot);
+      const n = hangWitnessSlots.length;
+      if (n <= 1) return 600;
+      if (n === 2) return idx === 0 ? 470 : 770;
+      if (n === 3) return [360, 620, 880][idx] ?? 620;
+      if (n === 4) return [260, 485, 710, 935][idx] ?? 620;
+      return [210, 390, 570, 750, 930, 1060][idx] ?? 620;
+    };
+
+    // Vehicle cab seating: driver (Mộc / tài xế / left) on LEFT steering wheel (x=610), passenger on RIGHT (x=1290)!
+    const cabVisibleSlots = ALL_SLOTS.filter((s) => isVisSlotNow(s));
+    const cabNameOf = (s: CastSlot) =>
+      s === "left"
+        ? effLeftName
+        : s === "right"
+          ? effRightName
+          : s === "third"
+            ? effThirdName
+            : s === "fourth"
+              ? effFourthName
+              : s === "fifth"
+                ? effFifthName
+                : s === "sixth"
+                  ? effSixthName
+                  : effSeventhName;
+    const cabDriverSlot =
+      cabVisibleSlots.find((s) => /(tài xế|lái xe|\bmộc\b)/i.test(cabNameOf(s))) ?? cabVisibleSlots[0] ?? "left";
+    const cabSeatX = (s: CastSlot) => {
+      if (s === cabDriverSlot) return 610;
+      const others = cabVisibleSlots.filter((k) => k !== cabDriverSlot);
+      const idx = others.indexOf(s);
+      return idx <= 0 ? 1290 : idx === 1 ? 950 : 1510;
+    };
+
+    // Longan tree-cutting operator position: put whoever holds the chainsaw/axe right beside the trunk (x=1265 facing right),
+    // and cleanly spread all other witnesses to the left (ZERO overlap with the tree cutter!)
+    const longanCutterSlot: CastSlot | undefined =
+      isLonganSet && (isChainsawLine || isAxeLine)
+        ? ALL_SLOTS.find((s) => isVisSlotNow(s) && (isChainsawLine ? /thợ cưa/i.test(cabNameOf(s)) : /công an/i.test(cabNameOf(s))))
+        : undefined;
+    const cutterOtherSlots = longanCutterSlot ? DISPLAY_ORDER.filter((s) => isVisSlotNow(s) && s !== longanCutterSlot) : [];
+    const cutterOtherX = (slot: CastSlot) => {
+      const idx = cutterOtherSlots.indexOf(slot);
+      const n = cutterOtherSlots.length;
+      if (n <= 1) return 720;
+      if (n === 2) return idx === 0 ? 520 : 880;
+      return [380, 660, 940][idx] ?? 660;
+    };
+
+    const longanSlotXOverride = (slot: CastSlot): number | null => {
+      if (hangingSlots.includes(slot)) return longanBranchX;
+      if (longanScarfSlot === slot) {
+        return longanScarfPhase === "perched_noose" ? longanForkX : longanBranchX;
+      }
+      if (longanCutterSlot === slot) return 1265;
+      if (longanCutterSlot) return cutterOtherX(slot);
+      if (anyHanging) return hangWitnessX(slot);
+      return null;
+    };
+
     const wideLeftX =
-      minimalUi && lineBeat?.left?.pose === "hanging"
-        ? 1230
-        : isCloseCombat
-          ? 835
-          : bedX(
-              leftInBed,
-              rightInBed,
-              walkXFor(
-                leftTravelDx,
-                leftFaceFlip,
-                staticLeftBase,
-                clampX((minimalUi ? staticLeftBase : isSolo ? 460 : 295) + leftBeatX * moveGain + (shot.prays ? prayDx + 40 : 0)),
-              ),
-              430,
-            );
+      isVehicleCab
+        ? cabSeatX("left")
+        : longanSlotXOverride("left") ??
+          (isCloseCombat
+            ? 835
+            : bedX(
+                leftInBed,
+                rightInBed,
+                walkXFor(
+                  leftTravelDx,
+                  leftFaceFlip,
+                  staticLeftBase,
+                  clampX((minimalUi ? staticLeftBase : isSolo ? 460 : 295) + leftBeatX * moveGain + (shot.prays ? prayDx + 40 : 0)),
+                ),
+                430,
+              ));
     const wideRightX =
-      minimalUi && lineBeat?.right?.pose === "hanging"
-        ? 1230
-        : isCloseCombat
-          ? 1095
-          : bedX(
-              rightInBed,
-              leftInBed,
-              walkXFor(
-                rightTravelDx,
-                rightFaceFlip,
-                staticRightBase,
-                clampX((minimalUi ? staticRightBase : 1625) + rightBeatX * moveGain + prayDx),
-              ),
-              1440,
-            );
-    // Keep 3rd character anchored to static layout (NEVER dragged along when left character walks!)
+      isVehicleCab
+        ? cabSeatX("right")
+        : longanSlotXOverride("right") ??
+          (isCloseCombat
+            ? 1095
+            : bedX(
+                rightInBed,
+                leftInBed,
+                walkXFor(
+                  rightTravelDx,
+                  rightFaceFlip,
+                  staticRightBase,
+                  clampX((minimalUi ? staticRightBase : 1625) + rightBeatX * moveGain + prayDx),
+                ),
+                1440,
+              ));
     const wideThirdX =
-      minimalUi && lineBeat?.third?.pose === "hanging"
-        ? 1230
-        : minimalUi && lineBeat?.left?.pose === "lie_ground"
-          ? Math.max(150, staticLeftBase - 510)
-          : trioVisible
-            ? 960
-            : Math.max(210, staticLeftBase - 310);
-    // ── Actions over one line: a chase (victim IN FRONT), going under water, and natural walk-in/walk-out ──
+      isVehicleCab
+        ? cabSeatX("third")
+        : longanSlotXOverride("third") ??
+          (thirdTravelDx !== null
+            ? walkXFor(thirdTravelDx, shot.travels || isBikeRideLine ? false : lineBeat?.third?.face === "left", staticAnchors.third, staticAnchors.third)
+            : minimalUi && lineBeat?.left?.pose === "lie_ground" && !fourPlusVisible
+              ? Math.max(150, staticLeftBase - 510)
+              : staticAnchors.third);
+    const wideFourthX =
+      isVehicleCab
+        ? cabSeatX("fourth")
+        : longanSlotXOverride("fourth") ??
+          (fourthTravelDx !== null
+            ? walkXFor(fourthTravelDx, shot.travels || isBikeRideLine ? false : lineBeat?.fourth?.face === "left", staticAnchors.fourth, staticAnchors.fourth)
+            : staticAnchors.fourth);
+    const wideFifthX =
+      isVehicleCab
+        ? cabSeatX("fifth")
+        : longanSlotXOverride("fifth") ??
+          (fifthTravelDx !== null
+            ? walkXFor(fifthTravelDx, shot.travels || isBikeRideLine ? false : lineBeat?.fifth?.face === "left", staticAnchors.fifth, staticAnchors.fifth)
+            : staticAnchors.fifth);
+    const wideSixthX =
+      isVehicleCab
+        ? cabSeatX("sixth")
+        : longanSlotXOverride("sixth") ??
+          (sixthTravelDx !== null
+            ? walkXFor(sixthTravelDx, shot.travels || isBikeRideLine ? false : lineBeat?.sixth?.face === "left", staticAnchors.sixth, staticAnchors.sixth)
+            : staticAnchors.sixth);
+    const wideSeventhX =
+      isVehicleCab
+        ? cabSeatX("seventh")
+        : longanSlotXOverride("seventh") ??
+          (seventhTravelDx !== null
+            ? walkXFor(seventhTravelDx, shot.travels || isBikeRideLine ? false : lineBeat?.seventh?.face === "left", staticAnchors.seventh, staticAnchors.seventh)
+            : staticAnchors.seventh);
+
+    // ── Actions over one line: chase (on bike OR foot!), water sink, and CONSTANT-SPEED calm walk-in / walk-out (ZERO acceleration!) ──
     const leadSide = !minimalUi ? null : lineBeat?.left?.lead && !lineBeat.left.hidden ? "left" : lineBeat?.right?.lead && !lineBeat.right.hidden ? "right" : null;
     const stumbles = leadSide ? lineBeat?.[leadSide]?.motion === "fall" : false;
     const FALL_AT = 0.6;
+    const lineDurFrames = Math.max(48, Math.round(((lineT1 - lineT0) || 4.5) * FPS));
+    const isBikeArriveShot =
+      isBikeRideLine && /nối đuôi nhau phóng|chạy tới|đạp xe tới|phóng xe tới|chạy xe tới|phóng ào ào tới/i.test(curSpokenText);
     const entryExitAct = (
-      side: "left" | "right" | "third",
+      side: CastSlot,
       targetX: number,
       stageWidth: number,
-    ): {x: number; pose: StickPose; flip: boolean; view: "side"} | null => {
-      if (!minimalUi) return null;
+    ): {x: number; pose: StickPose; flip: boolean; view: "side"; opacityMul: number} | null => {
+      if (!minimalUi || isVehicleCab || longanScarfSlot === side) return null;
       const me = lineBeat?.[side];
       if (!me || me.hidden) return null;
-      if (me.enter === "walk" && !backdropLocationChanged && sceneLineIdx > 0 && sentenceLocalFrame < 28) {
-        const k = ease01(sentenceLocalFrame / 28);
-        const edgeX = side === "right" ? stageWidth + 140 : -140;
-        return {x: edgeX + (targetX - edgeX) * k, pose: "walk", flip: side === "right", view: "side"};
+      if (me.pose === "hanging" || me.pose === "lie_ground" || me.pose === "lie_bed" || me.pose === "dead_bed") return null;
+      const movePose: StickPose = isBikeRideLine ? "ride_bike" : "walk";
+      const pxPerFrame = (isBikeRideLine ? BIKE_PX_PER_SEC : WALK_PX_PER_SEC) / FPS;
+      if ((me.enter === "walk" && !backdropLocationChanged && sceneLineIdx > 0) || isBikeArriveShot) {
+        // Strictly CONSTANT linear speed (~115 px/s walking, ~210 px/s e-bike — ZERO acceleration / speeding up!)
+        const enterDur = Math.min(72, Math.max(48, Math.round(lineDurFrames * 0.52)));
+        if (sentenceLocalFrame < enterDur) {
+          const dist = Math.min(isBikeRideLine ? 420 : 250, pxPerFrame * enterDur);
+          const fromRight = isBikeArriveShot ? false : targetX > stageWidth * 0.52;
+          const startX = fromRight ? Math.min(stageWidth + 110, targetX + dist) : Math.max(-110, targetX - dist);
+          const t = Math.max(0, Math.min(1, sentenceLocalFrame / enterDur));
+          return {
+            x: startX + (targetX - startX) * t,
+            pose: movePose,
+            flip: fromRight,
+            view: "side",
+            opacityMul: Math.min(1, sentenceLocalFrame / 16),
+          };
+        }
       }
-      if (me.exit === "walk" && lineP > 0.6) {
-        const k = ease01((lineP - 0.6) / 0.4);
-        const edgeX = side === "right" ? stageWidth + 160 : -160;
-        return {x: targetX + (edgeX - targetX) * k, pose: "walk", flip: side !== "right", view: "side"};
+      if (me.exit === "walk" && lineP > 0.52) {
+        const exitFrames = Math.max(36, Math.round(lineDurFrames * 0.48));
+        const dist = Math.min(isBikeRideLine ? 420 : 250, pxPerFrame * exitFrames);
+        const t = Math.max(0, Math.min(1, (lineP - 0.52) / 0.48));
+        const toRight = targetX >= stageWidth * 0.5;
+        const endX = toRight ? Math.min(stageWidth + 140, targetX + dist) : Math.max(-140, targetX - dist);
+        return {
+          x: targetX + (endX - targetX) * t,
+          pose: movePose,
+          flip: !toRight,
+          view: "side",
+          opacityMul: t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1,
+        };
       }
       return null;
     };
-    const act2 = (side: "left" | "right") => {
+    const act2 = (side: CastSlot) => {
       const me = lineBeat?.[side];
-      if (leadSide && me && !me.hidden && (side === leadSide || me.pose === "travel")) {
+      if (leadSide && me && !me.hidden && (side === leadSide || me.pose === "travel" || me.pose === "run")) {
         const isLead = side === leadSide;
-        const x = isLead ? 640 + (stumbles ? 640 * Math.min(1, lineP / FALL_AT) : 860 * lineP) : 200 + 760 * lineP;
+        const bikeChase = isBikeRideLine && !stumbles;
+        const chaserAlsoBike = bikeChase && /(tăng ga đuổi theo|chạy xe phía sau|nối đuôi|phóng xe|xe đạp điện)/i.test(curSpokenText);
+        const x = isLead
+          ? 720 + (stumbles ? 620 * Math.min(1, lineP / FALL_AT) : (bikeChase ? 780 : 660) * lineP)
+          : 260 + (chaserAlsoBike ? 620 : bikeChase ? 420 : 580) * lineP;
         const down = isLead && stumbles && lineP >= FALL_AT;
         const k = (lineP - FALL_AT) * (lineT1 - lineT0);
         const rig = down ? rigFromMotion(groundKey(blendKeys(standKey(), sampleMotion(MOTIONS.fall, k * 1.8), ease01(k * 4)))) : undefined;
-        return {x, y: floorY - 6, pose: (down ? "stand" : "run") as StickPose, rig, flip: false, view: "side" as const, clipY: null as number | null};
+        const movePose: StickPose = down
+          ? "stand"
+          : bikeChase && (isLead || chaserAlsoBike)
+            ? "ride_bike"
+            : "run";
+        return {x, y: floorY - 6, pose: movePose, rig, flip: false, view: "side" as const, clipY: null as number | null};
       }
-      if (minimalUi && me?.motion === "sink" && !me.hidden) {
-        // dragged back off the bank into the water, then down until only ripples are left
+      if ((side === "left" || side === "right") && minimalUi && me?.motion === "sink" && !me.hidden) {
         const slide = ease01(lineP / 0.32);
         const under = ease01((lineP - 0.3) / 0.62);
         const base = side === "left" ? wideLeftX : wideRightX;
@@ -5213,22 +5741,100 @@ export const StickmanStage: React.FC<{
       }
       return null;
     };
-    // ── Split screen (phone call): the other person's place slides in from the right, and out after the call ──
     const splitSpec = minimalUi ? lineBeat?.split ?? prevLineBeat?.split : undefined;
     const splitK = !splitSpec
       ? 0
       : lineBeat?.split
         ? prevLineBeat?.split ? 1 : ease01(sentenceLocalFrame / 16)
         : 1 - ease01(sentenceLocalFrame / 16);
-    const splitX = lw - (lw / 2) * splitK; // the dividing line
+    const splitX = lw - (lw / 2) * splitK;
     const castLeftX = wideLeftX + (lw / 4 - wideLeftX) * splitK;
     const castRightX = splitK > 0 ? splitX + lw / 4 : wideRightX;
     const leftAct = act2("left");
     const rightAct = act2("right");
+    const thirdAct = act2("third");
+    const fourthAct = act2("fourth");
+    const fifthAct = act2("fifth");
+    const sixthAct = act2("sixth");
+    const seventhAct = act2("seventh");
     const leftEntryExit = leftAct ? null : entryExitAct("left", castLeftX, lw);
     const rightEntryExit = rightAct ? null : entryExitAct("right", castRightX, lw);
-    const thirdEntryExit = entryExitAct("third", wideThirdX, lw);
+    const thirdEntryExit = thirdAct ? null : entryExitAct("third", wideThirdX, lw);
+    const fourthEntryExit = fourthAct ? null : entryExitAct("fourth", wideFourthX, lw);
+    const fifthEntryExit = fifthAct ? null : entryExitAct("fifth", wideFifthX, lw);
+    const sixthEntryExit = sixthAct ? null : entryExitAct("sixth", wideSixthX, lw);
+    const seventhEntryExit = seventhAct ? null : entryExitAct("seventh", wideSeventhX, lw);
     const sunk = (leftAct && "under" in leftAct ? leftAct : null) ?? (rightAct && "under" in rightAct ? rightAct : null);
+
+    // ── Speaker-directed facing & eye gaze across ALL 7 slots ("đứa nào nói thì các đứa khác hướng mắt vào đứa nói") ──
+    const visibleSlotCoords: {slot: CastSlot; x: number; speak: boolean; hanging: boolean}[] = [];
+    if (leftVis > 0.01) visibleSlotCoords.push({slot: "left", x: castLeftX, speak: Boolean(leftSpeak), hanging: leftIsHanging});
+    if (showRightInStory && rightVis > 0.01) visibleSlotCoords.push({slot: "right", x: castRightX, speak: Boolean(rightSpeak), hanging: rightIsHanging});
+    if (showThirdInStory && thirdVis > 0.01) visibleSlotCoords.push({slot: "third", x: wideThirdX, speak: Boolean(thirdSpeak), hanging: thirdIsHanging});
+    if (showFourthInStory && fourthVis > 0.01) visibleSlotCoords.push({slot: "fourth", x: wideFourthX, speak: Boolean(fourthSpeak), hanging: fourthIsHanging});
+    if (showFifthInStory && fifthVis > 0.01) visibleSlotCoords.push({slot: "fifth", x: wideFifthX, speak: Boolean(fifthSpeak), hanging: fifthIsHanging});
+    if (showSixthInStory && sixthVis > 0.01) visibleSlotCoords.push({slot: "sixth", x: wideSixthX, speak: Boolean(sixthSpeak), hanging: sixthIsHanging});
+    if (showSeventhInStory && seventhVis > 0.01) visibleSlotCoords.push({slot: "seventh", x: wideSeventhX, speak: Boolean(seventhSpeak), hanging: seventhIsHanging});
+
+    const activeSpeakerEntry = minimalUi ? visibleSlotCoords.find((v) => v.speak) : undefined;
+    const hangingTargetEntry = minimalUi ? visibleSlotCoords.find((v) => v.hanging) : undefined;
+    const resolveGroupFacingAndGaze = (
+      slot: CastSlot,
+      myX: number,
+      fallbackFlip: boolean,
+      fallbackView: "side" | "front" | "back",
+    ): {flip: boolean; view: "side" | "front" | "back"; gaze: StickGaze} => {
+      if (!minimalUi || isVehicleCab || fallbackView === "back") {
+        return {flip: fallbackFlip, view: fallbackView, gaze: "auto"};
+      }
+      if (shot.travels || (isBikeRideLine && (poseOfSlot(slot) === "travel" || poseOfSlot(slot) === "ride_bike" || poseOfSlot(slot) === "walk" || poseOfSlot(slot) === "run"))) {
+        // Travelers & bike riders ALWAYS face forward along the road direction together (NEVER turning backwards into each other!)
+        return {flip: false, view: "side", gaze: "forward"};
+      }
+      if (shot.prays) {
+        return {flip: fallbackFlip, view: fallbackView, gaze: "auto"};
+      }
+      if (longanCutterSlot === slot) {
+        // Tree cutter faces right directly toward the longan tree trunk!
+        return {flip: false, view: "side", gaze: "forward"};
+      }
+      if (longanCutterSlot && !activeSpeakerEntry) {
+        return {flip: myX > 1265, view: "side", gaze: "forward"};
+      }
+      if (longanScarfSlot === slot && (longanScarfPhase === "throw_drape" || longanScarfPhase === "perched_noose")) {
+        return {flip: false, view: "side", gaze: longanScarfPhase === "throw_drape" ? "up" : "forward"};
+      }
+      if (hangingTargetEntry && hangingTargetEntry.slot !== slot) {
+        return {flip: myX > hangingTargetEntry.x, view: "side", gaze: "up"};
+      }
+      if (activeSpeakerEntry && visibleSlotCoords.length >= 2) {
+        if (activeSpeakerEntry.slot !== slot) {
+          return {flip: myX > activeSpeakerEntry.x, view: "side", gaze: "forward"};
+        }
+        const listeners = visibleSlotCoords.filter((v) => v.slot !== slot);
+        if (listeners.length > 0) {
+          const avgLX = listeners.reduce((s, v) => s + v.x, 0) / listeners.length;
+          return {flip: myX > avgLX, view: "side", gaze: "forward"};
+        }
+      }
+      if (visibleSlotCoords.length >= 3) {
+        const avgX = visibleSlotCoords.reduce((s, v) => s + v.x, 0) / visibleSlotCoords.length;
+        return {flip: myX > avgX + 10, view: "side", gaze: "forward"};
+      }
+      return {flip: fallbackFlip, view: fallbackView, gaze: "auto"};
+    };
+    const leftDir = resolveGroupFacingAndGaze("left", castLeftX, leftFaceFlip, leftFace.view);
+    const rightDir = resolveGroupFacingAndGaze("right", castRightX, rightFaceFlip, rightFace.view);
+    const thirdRawView: "side" | "front" | "back" = lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side";
+    const thirdDir = resolveGroupFacingAndGaze("third", wideThirdX, lineBeat?.third?.face === "left", thirdRawView);
+    const fourthRawView: "side" | "front" | "back" = lineBeat?.fourth?.face === "front" || lineBeat?.fourth?.face === "back" ? lineBeat.fourth.face : "side";
+    const fourthDir = resolveGroupFacingAndGaze("fourth", wideFourthX, lineBeat?.fourth?.face === "left" || wideFourthX > lw / 2, fourthRawView);
+    const fifthRawView: "side" | "front" | "back" = lineBeat?.fifth?.face === "front" || lineBeat?.fifth?.face === "back" ? lineBeat.fifth.face : "side";
+    const fifthDir = resolveGroupFacingAndGaze("fifth", wideFifthX, lineBeat?.fifth?.face === "left" || wideFifthX > lw / 2, fifthRawView);
+    const sixthRawView: "side" | "front" | "back" = lineBeat?.sixth?.face === "front" || lineBeat?.sixth?.face === "back" ? lineBeat.sixth.face : "side";
+    const sixthDir = resolveGroupFacingAndGaze("sixth", wideSixthX, lineBeat?.sixth?.face === "left" || wideSixthX > lw / 2, sixthRawView);
+    const seventhRawView: "side" | "front" | "back" = lineBeat?.seventh?.face === "front" || lineBeat?.seventh?.face === "back" ? lineBeat.seventh.face : "side";
+    const seventhDir = resolveGroupFacingAndGaze("seventh", wideSeventhX, lineBeat?.seventh?.face === "left" || wideSeventhX > lw / 2, seventhRawView);
 
     const badgeText = activeAct?.badge || `PHẦN ${activeSceneIdx + 1}`;
     const badgeW = Math.max(240, Math.min(440, badgeText.length * 14 + 48));
@@ -6962,7 +7568,7 @@ export const StickmanStage: React.FC<{
 
           {!isInsertBackdrop && (
           <g>
-          {crowdKind && (
+          {crowdKind && !isVehicleCab && (
             <StickCrowd
               kind={crowdKind}
               ageGroup={crowdAgeGroup}
@@ -6972,18 +7578,35 @@ export const StickmanStage: React.FC<{
               count={(lineBeat as any)?.crowdCount ?? activeAct?.crowdCount ?? (minimalUi ? 6 : 12)}
               width={lw}
               floorY={floorY - 6}
-              scale={minimalUi ? 1.75 : 1.4}
+              scale={minimalUi ? storyCharScale : 1.4}
               frame={f}
               altarRight={Boolean(shot.prays && !prayingOverBody && !prayingLeft && backdropHasAltar)}
               clear={[
-                Math.min(wideLeftX, showThirdInStory ? wideThirdX : wideLeftX) - (lineBeat?.left?.pose === "lie_ground" ? 260 : 130),
-                Math.max(wideLeftX, showRightInStory ? wideRightX : wideLeftX) + (lineBeat?.right?.pose === "lie_ground" ? 260 : 130),
+                Math.min(
+                  wideLeftX,
+                  showRightInStory ? wideRightX : wideLeftX,
+                  showThirdInStory ? wideThirdX : wideLeftX,
+                  showFourthInStory ? wideFourthX : wideLeftX,
+                  showFifthInStory ? wideFifthX : wideLeftX,
+                  showSixthInStory ? wideSixthX : wideLeftX,
+                  showSeventhInStory ? wideSeventhX : wideLeftX,
+                ) - (lineBeat?.left?.pose === "lie_ground" ? 260 : 140),
+                Math.max(
+                  wideLeftX,
+                  showRightInStory ? wideRightX : wideLeftX,
+                  showThirdInStory ? wideThirdX : wideLeftX,
+                  showFourthInStory ? wideFourthX : wideLeftX,
+                  showFifthInStory ? wideFifthX : wideLeftX,
+                  showSixthInStory ? wideSixthX : wideLeftX,
+                  showSeventhInStory ? wideSeventhX : wideLeftX,
+                ) + (lineBeat?.right?.pose === "lie_ground" ? 260 : 140),
               ]}
               eerie={minimalUi}
             />
           )}
-          {(() => {
+          {!isVehicleCab && (() => {
             const isChairPose = (p?: StickPose) => p === "sit" || p === "sit_eat" || p === "sit_type";
+            const isFloorSitPose = (p?: StickPose) => p === "sit_floor" || p === "sit_floor_eat" || isChairPose(p);
             const setNow = activeBackdropScene?.set;
             const allowsTeaTable =
               !setNow ||
@@ -6991,17 +7614,37 @@ export const StickmanStage: React.FC<{
             const leftVisNow = !leftInBed && !lineBeat?.left?.hidden;
             const rightVisNow = !rightInBed && showRightInStory && !lineBeat?.right?.hidden;
             const thirdVisNow = showThirdInStory && !lineBeat?.third?.hidden;
+            const fourthVisNow = showFourthInStory && !lineBeat?.fourth?.hidden;
+            const fifthVisNow = showFifthInStory && !lineBeat?.fifth?.hidden;
+            const sixthVisNow = showSixthInStory && !lineBeat?.sixth?.hidden;
+            const seventhVisNow = showSeventhInStory && !lineBeat?.seventh?.hidden;
             const leftSit = leftVisNow && isChairPose(activeLeftPose);
             const rightSit = rightVisNow && isChairPose(activeRightPose);
             const thirdSit = thirdVisNow && isChairPose(finalThirdPose);
-            const someoneHoldsThermos = wideLeftProp === "thermos" || wideRightProp === "thermos" || thirdProp === "thermos";
+            const fourthSit = fourthVisNow && isChairPose(finalFourthPose);
+            const fifthSit = fifthVisNow && isChairPose(finalFifthPose);
+            const sixthSit = sixthVisNow && isChairPose(finalSixthPose);
+            const seventhSit = seventhVisNow && isChairPose(finalSeventhPose);
+            const anyoneSeatedNow =
+              (leftVisNow && isFloorSitPose(activeLeftPose)) ||
+              (rightVisNow && isFloorSitPose(activeRightPose)) ||
+              (thirdVisNow && isFloorSitPose(finalThirdPose)) ||
+              (fourthVisNow && isFloorSitPose(finalFourthPose)) ||
+              (fifthVisNow && isFloorSitPose(finalFifthPose)) ||
+              (sixthVisNow && isFloorSitPose(finalSixthPose)) ||
+              (seventhVisNow && isFloorSitPose(finalSeventhPose));
+            const someoneHoldsThermos =
+              wideLeftProp === "thermos" || wideRightProp === "thermos" || thirdProp === "thermos" || fourthProp === "thermos" || fifthProp === "thermos" || sixthProp === "thermos" || seventhProp === "thermos";
             const anchorCenterX = (staticLeftBase + staticRightBase) / 2;
-            if (setPieceNow) {
-              return <SetPiece kind={setPieceNow} x={minimalUi ? anchorCenterX : (wideLeftX + wideRightX) / 2} y={floorY - 6} scale={minimalUi ? 1.75 : 1.4} frame={f} hideThermos={someoneHoldsThermos} />;
+            // Never draw a tea_floor / meal_floor mat under people who are all standing & bowing (fixes L327!)
+            const effectiveSetPiece =
+              (setPieceNow === "tea_floor" || setPieceNow === "meal_floor") && !anyoneSeatedNow ? undefined : setPieceNow;
+            if (effectiveSetPiece) {
+              return <SetPiece kind={effectiveSetPiece} x={minimalUi ? anchorCenterX : (wideLeftX + wideRightX) / 2} y={floorY - 6} scale={minimalUi ? storyCharScale : 1.4} frame={f} hideThermos={someoneHoldsThermos} />;
             }
             // Pre-render the wooden tea table across the entire room/yard stretch whenever anyone sits on a chair
-            // (NEVER pops in/out mid-scene, and NEVER placed on village/forest roads or bare outdoor fields!)
-            const showAutoTable = minimalUi && allowsTeaTable && (Boolean(activeRunMeta?.autoTable) || leftSit || rightSit || thirdSit);
+            // (NEVER pops in/out mid-scene, and NEVER placed on village/forest roads or inside cars!)
+            const showAutoTable = minimalUi && allowsTeaTable && (Boolean(activeRunMeta?.autoTable) || leftSit || rightSit || thirdSit || fourthSit || fifthSit || sixthSit || seventhSit);
             if (showAutoTable) {
               const tableX =
                 runHasL && runHasR
@@ -7011,103 +7654,242 @@ export const StickmanStage: React.FC<{
                     : onlyRightVisible
                       ? staticRightBase + (rightFaceFlip ? -205 : 205)
                       : anchorCenterX;
-              return <SetPiece kind="tea_table" x={Math.max(220, Math.min(lw - 220, tableX))} y={floorY - 6} scale={1.75} frame={f} hideThermos={someoneHoldsThermos} />;
+              return <SetPiece kind="tea_table" x={Math.max(220, Math.min(lw - 220, tableX))} y={floorY - 6} scale={storyCharScale} frame={f} hideThermos={someoneHoldsThermos} />;
             }
             return null;
           })()}
-          {/* Expressive Widescreen Main Cast on Left & Right Sides (Open Stage, Clean 2-Speaker Layout) */}
+
+          {/* World-anchored crimson scarf draped over the longan tree branch during hanging preparation (L144-L150 & L164-L165) */}
+          {longanScarfPhase !== "none" && (() => {
+            const bx = longanBranchX;
+            const by = longanBranchY;
+            const breeze = Math.sin(f * 0.055) * 6;
+            if (longanScarfPhase === "throw_drape") {
+              // L144: Smoothly lifts crimson scarf up and drapes it OVER the longan branch (bx, by)
+              const k = ease01(lineP / 0.55);
+              const apexY = 620 + (by - 18 - 620) * k;
+              const handX = bx + 28;
+              const handY = 655;
+              return (
+                <g strokeLinecap="round" strokeLinejoin="round">
+                  {/* Scarf strand rising from her hands up & arcing over the brown longan bough */}
+                  <path
+                    d={`M ${handX - 18} ${handY} Q ${bx - 22} ${(handY + apexY) * 0.5} ${bx - 8} ${apexY} Q ${bx + 2} ${apexY - 12} ${bx + 12} ${apexY + 6} Q ${bx + 28} ${(handY + apexY) * 0.55} ${handX + 8} ${handY}`}
+                    fill="none"
+                    stroke="#7A2D28"
+                    strokeWidth={13}
+                  />
+                  <path
+                    d={`M ${handX - 18} ${handY} Q ${bx - 22} ${(handY + apexY) * 0.5} ${bx - 8} ${apexY} Q ${bx + 2} ${apexY - 12} ${bx + 12} ${apexY + 6} Q ${bx + 28} ${(handY + apexY) * 0.55} ${handX + 8} ${handY}`}
+                    fill="none"
+                    stroke="#C04F46"
+                    strokeWidth={5}
+                    strokeDasharray="10 8"
+                  />
+                  {k > 0.72 && (
+                    <g opacity={ease01((k - 0.72) / 0.28)}>
+                      <rect x={bx - 16} y={by - 16} width={32} height={32} rx={7} fill="#6E2520" stroke="#1E1412" strokeWidth={3.5} />
+                      <line x1={bx - 11} y1={by - 4} x2={bx + 11} y2={by - 4} stroke="#B84B42" strokeWidth={3} />
+                      <line x1={bx - 11} y1={by + 6} x2={bx + 11} y2={by + 6} stroke="#B84B42" strokeWidth={3} />
+                    </g>
+                  )}
+                </g>
+              );
+            }
+            if (longanScarfPhase === "tied_below") {
+              // L145-L146: Crimson scarf already knotted tightly over the longan branch, dangling as a noose right above weeping Cô Lan
+              return (
+                <g strokeLinecap="round" strokeLinejoin="round">
+                  <rect x={bx - 16} y={by - 16} width={32} height={32} rx={7} fill="#6E2520" stroke="#1E1412" strokeWidth={3.5} />
+                  <line x1={bx - 11} y1={by - 4} x2={bx + 11} y2={by - 4} stroke="#B84B42" strokeWidth={3} />
+                  <line x1={bx - 11} y1={by + 6} x2={bx + 11} y2={by + 6} stroke="#B84B42" strokeWidth={3} />
+                  <path d={`M ${bx} ${by + 16} Q ${bx + breeze * 0.5} ${by + 115} ${bx + breeze} ${by + 195}`} fill="none" stroke="#7A2D28" strokeWidth={13} />
+                  <path d={`M ${bx} ${by + 16} Q ${bx + breeze * 0.5} ${by + 115} ${bx + breeze} ${by + 195}`} fill="none" stroke="#C04F46" strokeWidth={5} strokeDasharray="10 8" />
+                  {/* Hanging knotted cloth loop swaying gently */}
+                  <ellipse cx={bx + breeze} cy={by + 235} rx={24} ry={40} fill="none" stroke="#7A2D28" strokeWidth={11} />
+                  <ellipse cx={bx + breeze} cy={by + 235} rx={24} ry={40} fill="none" stroke="#C04F46" strokeWidth={4} strokeDasharray="8 6" />
+                  <circle cx={bx + breeze} cy={by + 195} r={10} fill="#6E2520" stroke="#1E1412" strokeWidth={3} />
+                </g>
+              );
+            }
+            if (longanScarfPhase === "empty_scarf") {
+              // L164-L165: Loosened empty crimson scarf fluttering silently on the branch after the body is taken down
+              return (
+                <g strokeLinecap="round" strokeLinejoin="round">
+                  <rect x={bx - 16} y={by - 16} width={32} height={32} rx={7} fill="#6E2520" stroke="#1E1412" strokeWidth={3.5} />
+                  <path d={`M ${bx - 4} ${by + 15} Q ${bx - 18 + breeze} ${by + 110} ${bx - 6 + breeze * 1.4} ${by + 215}`} fill="none" stroke="#7A2D28" strokeWidth={11} />
+                  <path d={`M ${bx + 5} ${by + 15} Q ${bx + 20 + breeze * 0.8} ${by + 95} ${bx + 12 + breeze * 1.3} ${by + 182}`} fill="none" stroke="#8A322C" strokeWidth={9} />
+                </g>
+              );
+            }
+            return null;
+          })()}
+
+          {/* Expressive Widescreen Main Cast (supports 1..5 named characters + vehicle_cab back-view + longan perch!) */}
           {splitK > 0 ? <rect x={splitX - 6} y={-20} width={12} height={lh + 40} fill="#F8F1E3" stroke="#111827" strokeWidth={4} /> : null}
           <clipPath id="sink-left"><rect x={-400} y={-600} width={lw + 800} height={600 + (leftAct?.clipY ?? lh)} /></clipPath>
           <clipPath id="sink-right"><rect x={-400} y={-600} width={lw + 800} height={600 + (rightAct?.clipY ?? lh)} /></clipPath>
-          {leftVis > 0.01 && (
-          <g clipPath={leftAct?.clipY != null ? "url(#sink-left)" : undefined}>
-          <BlendStickman
-            x={leftAct?.x ?? leftEntryExit?.x ?? applyMotionDx(castLeftX, leftRig, leftFaceFlip, (minimalUi ? 1.75 : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth), 150, lw - 150)}
-            y={leftAct?.y ?? (floorY - 6) + leftDepth * 46}
-            scale={(minimalUi ? 1.75 : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth)}
-            pose={leftAct ? leftAct.pose : leftEntryExit ? leftEntryExit.pose : leftRig ? "stand" : activeLeftPose}
-            walkDist={leftAct || leftEntryExit || leftTravelDx !== null || leftWalking ? ((leftAct?.flip ?? leftEntryExit?.flip ?? leftFaceFlip) ? -1 : 1) * (leftAct?.x ?? leftEntryExit?.x ?? wideLeftX) : undefined}
-            mood={leftMood}
-            prop={wideLeftProp}
-            hat={effLeftHat}
-            hair={effLeftHair}
-            flip={leftAct?.flip ?? leftEntryExit?.flip ?? leftFaceFlip}
-            colorKey={effLeftName}
-            colorSlot={slotOf(effLeftName)}
-            view={leftAct?.view ?? leftEntryExit?.view ?? leftFace.view}
-            squash={leftAct || leftEntryExit ? 1 : leftFace.squash}
-            customRig={leftAct ? leftAct.rig : leftEntryExit ? undefined : leftRig}
-            age={effLeftAge}
-            gender={effLeftGender}
-            accessory={finalLeftAccessory}
-            outfit={effLeftOutfit}
-            talking={leftEntryExit ? false : minimalUi ? leftSpeak : isVoiceSpeakingNow && (isSolo ? true : teoTurn)}
-            color="#FFFFFF"
-            accent="#FFD60A"
-            label={minimalUi ? undefined : effLeftName}
-            bubble={minimalUi ? undefined : isAfterAllSpeech ? undefined : isSolo ? activeDialogue : bubble1}
-            bubbleOpacity={bubbleFadeOpacity}
-            bubbleLocalFrame={sentenceLocalFrame}
-            seed={1}
-            swapFrames={swapFrames}
-            eerie={minimalUi}
-            storyLook
-            moodFx={!minimalUi}
-            opacity={leftVis}
-            customPropSvg={effectiveLeftCustomPropSvg}
-            customOutfitColor={effLeftCustomOutfitColor}
-            customOutfitSvg={effLeftCustomOutfitSvg}
-            customHatSvg={effLeftCustomHatSvg}
-            prevPose={prevLeftPose}
-            blend={poseBlend}
-          />
-          </g>
-          )}
+          {leftVis > 0.01 && (() => {
+            const isCabDriver = isVehicleCab && cabDriverSlot === "left";
+            const isMyPerched = longanScarfSlot === "left" && longanScarfPhase === "perched_noose";
+            const climbAscendK = isMyPerched ? (prevClimbLonganSlot === "left" ? 1 : ease01(lineP / 0.42)) : 0;
+            const dropHangK = leftIsHanging && prevClimbLonganSlot === "left" ? ease01(lineP / 0.28) : 1;
+            const leftScreenY =
+              isVehicleCab
+                ? 1095
+                : isMyPerched
+                  ? (floorY - 6) + (longanForkY - (floorY - 6)) * climbAscendK
+                  : leftIsHanging && prevClimbLonganSlot === "left"
+                    ? 860 + ((floorY - 6) - 860) * dropHangK
+                    : leftAct?.y ?? (floorY - 6) + leftDepth * 46;
+            const leftScreenX =
+              isVehicleCab
+                ? wideLeftX
+                : isMyPerched
+                  ? longanBranchX + (longanForkX - longanBranchX) * climbAscendK
+                  : leftAct?.x ?? leftEntryExit?.x ?? applyMotionDx(castLeftX, leftRig, leftDir.flip, (minimalUi ? storyCharScale : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth), 150, lw - 150);
+            const leftScaleNow = isVehicleCab ? 1.95 : (minimalUi ? storyCharScale : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth);
+            const leftPoseRaw: StickPose =
+              isVehicleCab
+                ? isCabDriver ? "drive" : "sit"
+                : isMyPerched
+                  ? "stand"
+                  : leftAct ? leftAct.pose : leftEntryExit ? leftEntryExit.pose : leftRig ? "stand" : activeLeftPose;
+            const leftPoseNow: StickPose =
+              isBikeRideLine && (leftPoseRaw === "travel" || leftPoseRaw === "walk" || leftPoseRaw === "run")
+                ? "ride_bike"
+                : leftPoseRaw;
+            const leftOpacityNow = leftVis * (leftEntryExit?.opacityMul ?? 1);
+            const leftPropNow = isVehicleCab ? "none" : autoStoryPropFor(effLeftName, wideLeftProp);
+            return (
+              <g clipPath={leftAct?.clipY != null ? "url(#sink-left)" : undefined}>
+                <BlendStickman
+                  x={leftScreenX}
+                  y={leftScreenY}
+                  scale={leftScaleNow}
+                  pose={leftPoseNow}
+                  walkDist={!isVehicleCab && (leftAct || leftEntryExit || leftTravelDx !== null || leftWalking) ? ((leftAct?.flip ?? leftEntryExit?.flip ?? leftDir.flip) ? -1 : 1) * leftScreenX : undefined}
+                  mood={leftMood}
+                  prop={leftPropNow}
+                  holdIncense={leftPropNow === "incense" || isSacredBowContext}
+                  carSeat={isVehicleCab}
+                  lineLocalFrame={sentenceLocalFrame}
+                  gaze={leftDir.gaze}
+                  hat={effLeftHat}
+                  hair={effLeftHair}
+                  flip={isVehicleCab ? false : leftAct?.flip ?? leftEntryExit?.flip ?? leftDir.flip}
+                  colorKey={effLeftName}
+                  colorSlot={slotOf(effLeftName)}
+                  view={isVehicleCab ? "back" : leftAct?.view ?? leftEntryExit?.view ?? leftDir.view}
+                  squash={isVehicleCab || leftAct || leftEntryExit ? 1 : leftFace.squash}
+                  customRig={isVehicleCab || isMyPerched ? undefined : leftAct ? leftAct.rig : leftEntryExit ? undefined : leftRig}
+                  age={effLeftAge}
+                  gender={effLeftGender}
+                  accessory={finalLeftAccessory}
+                  outfit={effLeftOutfit}
+                  talking={leftEntryExit ? false : minimalUi ? leftSpeak : isVoiceSpeakingNow && (isSolo ? true : teoTurn)}
+                  color="#FFFFFF"
+                  accent="#FFD60A"
+                  label={minimalUi ? undefined : effLeftName}
+                  bubble={minimalUi ? undefined : isAfterAllSpeech ? undefined : isSolo ? activeDialogue : bubble1}
+                  bubbleOpacity={bubbleFadeOpacity}
+                  bubbleLocalFrame={sentenceLocalFrame}
+                  seed={1}
+                  swapFrames={swapFrames}
+                  eerie={minimalUi}
+                  storyLook
+                  moodFx={!minimalUi}
+                  opacity={leftOpacityNow}
+                  customPropSvg={effectiveLeftCustomPropSvg}
+                  customOutfitColor={effLeftCustomOutfitColor}
+                  customOutfitSvg={effLeftCustomOutfitSvg}
+                  customHatSvg={effLeftCustomHatSvg}
+                  prevPose={prevLeftPose}
+                  blend={poseBlend}
+                />
+                {isMyPerched && (() => {
+                  const bx = longanBranchX;
+                  const by = longanBranchY;
+                  const neckX = leftScreenX - 2;
+                  const neckY = leftScreenY - 208;
+                  const looped = prevClimbLonganSlot === "left" || lineP > 0.42;
+                  return (
+                    <g strokeLinecap="round" strokeLinejoin="round">
+                      <rect x={bx - 16} y={by - 16} width={32} height={32} rx={7} fill="#6E2520" stroke="#1E1412" strokeWidth={3.5} />
+                      <line x1={bx - 11} y1={by - 4} x2={bx + 11} y2={by - 4} stroke="#B84B42" strokeWidth={3} />
+                      <line x1={bx - 11} y1={by + 6} x2={bx + 11} y2={by + 6} stroke="#B84B42" strokeWidth={3} />
+                      <path d={looped ? `M ${bx} ${by + 16} Q ${bx - 22} ${(by + neckY) * 0.56} ${neckX - 10} ${neckY}` : `M ${bx} ${by + 16} Q ${bx + 4} ${by + 100} ${bx + 4} ${by + 180}`} fill="none" stroke="#7A2D28" strokeWidth={11} />
+                      <path d={looped ? `M ${bx} ${by + 16} Q ${bx - 22} ${(by + neckY) * 0.56} ${neckX - 10} ${neckY}` : `M ${bx} ${by + 16} Q ${bx + 4} ${by + 100} ${bx + 4} ${by + 180}`} fill="none" stroke="#C04F46" strokeWidth={4.5} strokeDasharray="10 7" />
+                      {looped && (<><ellipse cx={neckX} cy={neckY + 2} rx={21} ry={8.5} fill="#6E2520" stroke="#1E1412" strokeWidth={3.2} /><circle cx={neckX - 15} cy={neckY} r={7.5} fill="#9E3B33" stroke="#1E1412" strokeWidth={2.6} /></>)}
+                    </g>
+                  );
+                })()}
+              </g>
+            );
+          })()}
 
-          {showRightInStory && rightVis > 0.01 && (
-            <g clipPath={rightAct?.clipY != null ? "url(#sink-right)" : undefined}>
-            <BlendStickman
-              x={rightAct?.x ?? rightEntryExit?.x ?? applyMotionDx(castRightX, rightRig, rightFaceFlip, (minimalUi ? 1.75 : 1.38) * (1 + 0.2 * rightDepth), 150, lw - 150)}
-              y={rightAct?.y ?? (floorY - 6) + rightDepth * 46}
-              scale={(minimalUi ? 1.75 : 1.38) * (1 + 0.2 * rightDepth)}
-              pose={rightAct ? rightAct.pose : rightEntryExit ? rightEntryExit.pose : rightRig ? "stand" : activeRightPose}
-              walkDist={rightAct || rightEntryExit || rightTravelDx !== null || rightWalking ? ((rightAct?.flip ?? rightEntryExit?.flip ?? rightFaceFlip) ? -1 : 1) * (rightAct?.x ?? rightEntryExit?.x ?? wideRightX) : undefined}
-              mood={rightMood}
-              prop={wideRightProp}
-              hat={effRightHat}
-              hair={effRightHair}
-            colorKey={effRightName}
-            colorSlot={slotOf(effRightName)}
-            view={rightAct?.view ?? rightEntryExit?.view ?? rightFace.view}
-            squash={rightAct || rightEntryExit ? 1 : rightFace.squash}
-            customRig={rightAct ? rightAct.rig : rightEntryExit ? undefined : rightRig}
-            age={effRightAge}
-            gender={effRightGender}
-              accessory={finalRightAccessory}
-              outfit={effRightOutfit}
-              talking={rightEntryExit ? false : minimalUi ? rightSpeak : isVoiceSpeakingNow && !teoTurn}
-              color="#FFFFFF"
-              accent="#30D5C8"
-              flip={rightAct?.flip ?? rightEntryExit?.flip ?? rightFaceFlip}
-              label={minimalUi ? undefined : effRightName}
-              bubble={minimalUi ? undefined : bubble2}
-              bubbleOpacity={bubbleFadeOpacity}
-              bubbleLocalFrame={sentenceLocalFrame}
-              seed={2}
-              swapFrames={swapFrames}
-            eerie={minimalUi}
-            storyLook
-            moodFx={!minimalUi}
-            opacity={rightVis}
-              customPropSvg={effectiveRightCustomPropSvg}
-              customOutfitColor={effRightCustomOutfitColor}
-              customOutfitSvg={effRightCustomOutfitSvg}
-              customHatSvg={effRightCustomHatSvg}
-              prevPose={prevRightPose}
-            blend={poseBlend}
-          />
-            </g>
-          )}
+          {showRightInStory && rightVis > 0.01 && (() => {
+            const isCabDriver = isVehicleCab && cabDriverSlot === "right";
+            const rightScaleNow = isVehicleCab ? 1.95 : (minimalUi ? storyCharScale : 1.38) * (1 + 0.2 * rightDepth);
+            const rightScreenX = isVehicleCab
+              ? wideRightX
+              : rightAct?.x ?? rightEntryExit?.x ?? applyMotionDx(castRightX, rightRig, rightDir.flip, rightScaleNow, 150, lw - 150);
+            const rightOpacityNow = rightVis * (rightEntryExit?.opacityMul ?? 1);
+            const rightPoseRaw: StickPose = isVehicleCab ? (isCabDriver ? "drive" : "sit") : rightAct ? rightAct.pose : rightEntryExit ? rightEntryExit.pose : rightRig ? "stand" : activeRightPose;
+            const rightPoseNow: StickPose =
+              isBikeRideLine && (rightPoseRaw === "travel" || rightPoseRaw === "walk" || rightPoseRaw === "run")
+                ? "ride_bike"
+                : rightPoseRaw;
+            const rightPropNow = isVehicleCab ? "none" : autoStoryPropFor(effRightName, wideRightProp);
+            return (
+              <g clipPath={rightAct?.clipY != null ? "url(#sink-right)" : undefined}>
+                <BlendStickman
+                  x={rightScreenX}
+                  y={isVehicleCab ? 1095 : rightAct?.y ?? (floorY - 6) + rightDepth * 46}
+                  scale={rightScaleNow}
+                  pose={rightPoseNow}
+                  walkDist={!isVehicleCab && (rightAct || rightEntryExit || rightTravelDx !== null || rightWalking) ? ((rightAct?.flip ?? rightEntryExit?.flip ?? rightDir.flip) ? -1 : 1) * rightScreenX : undefined}
+                  mood={rightMood}
+                  prop={rightPropNow}
+                  holdIncense={rightPropNow === "incense" || isSacredBowContext}
+                  carSeat={isVehicleCab}
+                  lineLocalFrame={sentenceLocalFrame}
+                  gaze={rightDir.gaze}
+                  hat={effRightHat}
+                  hair={effRightHair}
+                  colorKey={effRightName}
+                  colorSlot={slotOf(effRightName)}
+                  view={isVehicleCab ? "back" : rightAct?.view ?? rightEntryExit?.view ?? rightDir.view}
+                  squash={isVehicleCab || rightAct || rightEntryExit ? 1 : rightFace.squash}
+                  customRig={isVehicleCab ? undefined : rightAct ? rightAct.rig : rightEntryExit ? undefined : rightRig}
+                  age={effRightAge}
+                  gender={effRightGender}
+                  accessory={finalRightAccessory}
+                  outfit={effRightOutfit}
+                  talking={rightEntryExit ? false : minimalUi ? rightSpeak : isVoiceSpeakingNow && !teoTurn}
+                  color="#FFFFFF"
+                  accent="#30D5C8"
+                  flip={isVehicleCab ? false : rightAct?.flip ?? rightEntryExit?.flip ?? rightDir.flip}
+                  label={minimalUi ? undefined : effRightName}
+                  bubble={minimalUi ? undefined : bubble2}
+                  bubbleOpacity={bubbleFadeOpacity}
+                  bubbleLocalFrame={sentenceLocalFrame}
+                  seed={2}
+                  swapFrames={swapFrames}
+                  eerie={minimalUi}
+                  storyLook
+                  moodFx={!minimalUi}
+                  opacity={rightOpacityNow}
+                  customPropSvg={effectiveRightCustomPropSvg}
+                  customOutfitColor={effRightCustomOutfitColor}
+                  customOutfitSvg={effRightCustomOutfitSvg}
+                  customHatSvg={effRightCustomHatSvg}
+                  prevPose={prevRightPose}
+                  blend={poseBlend}
+                />
+              </g>
+            );
+          })()}
 
           {sunk && "slide" in sunk && (sunk.slide ?? 0) > 0.6 && (
             <g opacity={ease01(((sunk.slide ?? 0) - 0.6) * 2.5)} fill="none" stroke="#dff2f6" strokeLinecap="round">
@@ -7122,20 +7904,21 @@ export const StickmanStage: React.FC<{
             </g>
           )}
 
-          {family.map((m, i) => {
+          {!isVehicleCab && family.map((m, i) => {
             const x = FAMILY_X[i % FAMILY_X.length];
             const fromRight = x > BED_X;
-            // on the line they appear, they run in from their side a moment after the scream
-            const t = familyArriving ? Math.min(1, Math.max(0, (sentenceLocalFrame - 30 - i * 7) / 26)) : 1;
+            // Constant linear walking speed for arriving family members (ZERO acceleration!)
+            const t = familyArriving ? Math.min(1, Math.max(0, (sentenceLocalFrame - 16 - i * 12) / 60)) : 1;
             if (t <= 0) return null;
-            const edge = fromRight ? lw + 160 : -160;
+            const startX = fromRight ? Math.min(lw + 120, x + 230) : Math.max(-120, x - 230);
+            const famRuns = /chạy|lao vào|xông vào/i.test(curSpokenText);
             return (
               <BlendStickman
                 key={m.name}
-                x={edge + (x - edge) * t}
+                x={startX + (x - startX) * t}
                 y={floorY - 6}
                 scale={m.age === "child" ? 1.7 : 1.75}
-                pose={t < 1 ? "run" : m.speak ? "reach" : "stand"}
+                pose={t < 1 ? (famRuns ? "run" : "walk") : m.speak ? "reach" : "stand"}
                 mood={m.mood ?? "shock"}
                 age={m.age}
                 gender={m.gender}
@@ -7145,9 +7928,11 @@ export const StickmanStage: React.FC<{
                 colorSlot={i + 3}
                 view="side"
                 flip={fromRight}
+                gaze="forward"
                 talking={Boolean(m.speak) && t >= 1}
                 color="#FFFFFF"
                 accent="#A78BFA"
+                opacity={familyArriving ? Math.min(1, t * 3) : 1}
                 seed={10 + i}
                 swapFrames={swapFrames}
                 eerie
@@ -7175,42 +7960,312 @@ export const StickmanStage: React.FC<{
             })()
           )}
 
-          {showThirdInStory && thirdVis > 0.01 && (
-            // third person of the group: centered slightly behind when trio is visible, or beside left
-            <BlendStickman
-              x={thirdEntryExit?.x ?? applyMotionDx(wideThirdX, thirdRig, lineBeat?.third?.face === "left", trioVisible ? 1.62 : 1.7, 150, lw - 150)}
-              y={trioVisible ? floorY - 30 : floorY - 6}
-              scale={trioVisible ? 1.62 : 1.7}
-              pose={thirdEntryExit ? thirdEntryExit.pose : thirdRig ? "stand" : thirdSpeak && finalThirdPose === "stand" ? "explain" : finalThirdPose}
-              walkDist={thirdEntryExit ? (thirdEntryExit.flip ? -1 : 1) * thirdEntryExit.x : undefined}
-              customRig={thirdEntryExit ? undefined : thirdRig}
-              mood={thirdMood}
-              prop={thirdProp}
-              hat={effThirdHat}
-              hair={effThirdHair}
-              colorKey={effThirdName}
-              colorSlot={slotOf(effThirdName)}
-              view={thirdEntryExit?.view ?? (lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side")}
-              age={effThirdAge}
-              gender={effThirdGender}
-              outfit={effThirdOutfit}
-              talking={thirdEntryExit ? false : thirdSpeak}
-              color="#FFFFFF"
-              accent="#A78BFA"
-              flip={thirdEntryExit?.flip ?? (lineBeat?.third?.face === "left")}
-              seed={3}
-              swapFrames={swapFrames}
-              eerie
-              storyLook
-              moodFx={false}
-              opacity={thirdVis}
-              customOutfitColor={effThirdCustomOutfitColor}
-              customOutfitSvg={effThirdCustomOutfitSvg}
-              customHatSvg={effThirdCustomHatSvg}
-              prevPose={(prevLineBeat?.third?.pose as StickPose | undefined) ?? "stand"}
-              blend={poseBlend}
-            />
-          )}
+          {showThirdInStory && thirdVis > 0.01 && (() => {
+            const isCabDriver = isVehicleCab && cabDriverSlot === "third";
+            const isMyPerched = longanScarfSlot === "third" && longanScarfPhase === "perched_noose";
+            const climbAscendK = isMyPerched ? (prevClimbLonganSlot === "third" ? 1 : ease01(lineP / 0.42)) : 0;
+            const dropHangK = thirdIsHanging && prevClimbLonganSlot === "third" ? ease01(lineP / 0.28) : 1;
+            const thirdScaleNow = isVehicleCab ? 1.95 : thirdIsHanging || isMyPerched ? 1.75 : fourPlusVisible ? storyCharScale : trioVisible ? 1.62 : 1.7;
+            const thirdScreenX = isVehicleCab
+              ? wideThirdX
+              : isMyPerched
+                ? longanBranchX + (longanForkX - longanBranchX) * climbAscendK
+                : thirdAct?.x ?? thirdEntryExit?.x ?? applyMotionDx(wideThirdX, thirdRig, thirdDir.flip, thirdScaleNow, 150, lw - 150);
+            const thirdScreenY = isVehicleCab
+              ? 1095
+              : isMyPerched
+                ? (floorY - 6) + (longanForkY - (floorY - 6)) * climbAscendK
+                : thirdIsHanging && prevClimbLonganSlot === "third"
+                  ? 860 + ((floorY - 6) - 860) * dropHangK
+                  : thirdIsHanging || !trioVisible || fourPlusVisible
+                    ? floorY - 6
+                    : floorY - 30;
+            const thirdOpacityNow = thirdVis * (thirdEntryExit?.opacityMul ?? 1);
+            const thirdPoseRaw: StickPose = isVehicleCab
+              ? isCabDriver ? "drive" : "sit"
+              : isMyPerched
+                ? "stand"
+                : thirdEntryExit ? thirdEntryExit.pose : thirdRig ? "stand" : thirdSpeak && finalThirdPose === "stand" ? "explain" : finalThirdPose;
+            const thirdPoseNow: StickPose =
+              isBikeRideLine && (thirdPoseRaw === "travel" || thirdPoseRaw === "walk" || thirdPoseRaw === "run")
+                ? "ride_bike"
+                : thirdPoseRaw;
+            const thirdPropNow = isVehicleCab ? "none" : autoStoryPropFor(effThirdName, thirdProp);
+            return (
+              <g>
+                <BlendStickman
+                  x={thirdScreenX}
+                  y={thirdScreenY}
+                  scale={thirdScaleNow}
+                  pose={thirdPoseNow}
+                  walkDist={!isVehicleCab && (thirdEntryExit || thirdTravelDx !== null) ? ((thirdEntryExit?.flip ?? thirdDir.flip) ? -1 : 1) * thirdScreenX : undefined}
+                  customRig={isVehicleCab || isMyPerched || thirdEntryExit ? undefined : thirdRig}
+                  mood={thirdMood}
+                  prop={thirdPropNow}
+                  holdIncense={thirdPropNow === "incense" || isSacredBowContext}
+                  carSeat={isVehicleCab}
+                  lineLocalFrame={sentenceLocalFrame}
+                  gaze={thirdDir.gaze}
+                  hat={effThirdHat}
+                  hair={effThirdHair}
+                  colorKey={effThirdName}
+                  colorSlot={slotOf(effThirdName)}
+                  view={isVehicleCab ? "back" : thirdEntryExit?.view ?? thirdDir.view}
+                  age={effThirdAge}
+                  gender={effThirdGender}
+                  outfit={effThirdOutfit}
+                  talking={thirdEntryExit ? false : thirdSpeak}
+                  color="#FFFFFF"
+                  accent="#A78BFA"
+                  flip={isVehicleCab ? false : thirdEntryExit?.flip ?? thirdDir.flip}
+                  seed={3}
+                  swapFrames={swapFrames}
+                  eerie
+                  storyLook
+                  moodFx={false}
+                  opacity={thirdOpacityNow}
+                  customOutfitColor={effThirdCustomOutfitColor}
+                  customOutfitSvg={effThirdCustomOutfitSvg}
+                  customHatSvg={effThirdCustomHatSvg}
+                  prevPose={(prevLineBeat?.third?.pose as StickPose | undefined) ?? "stand"}
+                  blend={poseBlend}
+                />
+                {isMyPerched && (() => {
+                  const bx = longanBranchX;
+                  const by = longanBranchY;
+                  const neckX = thirdScreenX - 2;
+                  const neckY = thirdScreenY - 208;
+                  const looped = prevClimbLonganSlot === "third" || lineP > 0.42;
+                  return (
+                    <g strokeLinecap="round" strokeLinejoin="round">
+                      <rect x={bx - 16} y={by - 16} width={32} height={32} rx={7} fill="#6E2520" stroke="#1E1412" strokeWidth={3.5} />
+                      <line x1={bx - 11} y1={by - 4} x2={bx + 11} y2={by - 4} stroke="#B84B42" strokeWidth={3} />
+                      <line x1={bx - 11} y1={by + 6} x2={bx + 11} y2={by + 6} stroke="#B84B42" strokeWidth={3} />
+                      <path d={looped ? `M ${bx} ${by + 16} Q ${bx - 22} ${(by + neckY) * 0.56} ${neckX - 10} ${neckY}` : `M ${bx} ${by + 16} Q ${bx + 4} ${by + 100} ${bx + 4} ${by + 180}`} fill="none" stroke="#7A2D28" strokeWidth={11} />
+                      <path d={looped ? `M ${bx} ${by + 16} Q ${bx - 22} ${(by + neckY) * 0.56} ${neckX - 10} ${neckY}` : `M ${bx} ${by + 16} Q ${bx + 4} ${by + 100} ${bx + 4} ${by + 180}`} fill="none" stroke="#C04F46" strokeWidth={4.5} strokeDasharray="10 7" />
+                      {looped && (<><ellipse cx={neckX} cy={neckY + 2} rx={21} ry={8.5} fill="#6E2520" stroke="#1E1412" strokeWidth={3.2} /><circle cx={neckX - 15} cy={neckY} r={7.5} fill="#9E3B33" stroke="#1E1412" strokeWidth={2.6} /></>)}
+                    </g>
+                  );
+                })()}
+              </g>
+            );
+          })()}
+
+          {showFourthInStory && fourthVis > 0.01 && (() => {
+            const isCabDriver = isVehicleCab && cabDriverSlot === "fourth";
+            const fourthScaleNow = isVehicleCab ? 1.95 : fourthIsHanging ? 1.75 : storyCharScale;
+            const fourthScreenX = isVehicleCab
+              ? wideFourthX
+              : fourthAct?.x ?? fourthEntryExit?.x ?? applyMotionDx(wideFourthX, fourthRig, fourthDir.flip, fourthScaleNow, 150, lw - 150);
+            const fourthOpacityNow = fourthVis * (fourthEntryExit?.opacityMul ?? 1);
+            const fourthPoseRaw: StickPose = isVehicleCab ? (isCabDriver ? "drive" : "sit") : fourthEntryExit ? fourthEntryExit.pose : fourthRig ? "stand" : fourthSpeak && finalFourthPose === "stand" ? "explain" : finalFourthPose;
+            const fourthPoseNow: StickPose =
+              isBikeRideLine && (fourthPoseRaw === "travel" || fourthPoseRaw === "walk" || fourthPoseRaw === "run")
+                ? "ride_bike"
+                : fourthPoseRaw;
+            const fourthPropNow = isVehicleCab ? "none" : autoStoryPropFor(effFourthName, fourthProp);
+            return (
+              <BlendStickman
+                x={fourthScreenX}
+                y={isVehicleCab ? 1095 : floorY - 6}
+                scale={fourthScaleNow}
+                pose={fourthPoseNow}
+                walkDist={!isVehicleCab && (fourthEntryExit || fourthTravelDx !== null) ? ((fourthEntryExit?.flip ?? fourthDir.flip) ? -1 : 1) * fourthScreenX : undefined}
+                customRig={isVehicleCab || fourthEntryExit ? undefined : fourthRig}
+                mood={fourthMood}
+                prop={fourthPropNow}
+                holdIncense={fourthPropNow === "incense" || isSacredBowContext}
+                carSeat={isVehicleCab}
+                lineLocalFrame={sentenceLocalFrame}
+                gaze={fourthDir.gaze}
+                hat={effFourthHat}
+                hair={effFourthHair}
+                colorKey={effFourthName}
+                colorSlot={slotOf(effFourthName)}
+                view={isVehicleCab ? "back" : fourthEntryExit?.view ?? fourthDir.view}
+                age={effFourthAge}
+                gender={effFourthGender}
+                outfit={effFourthOutfit}
+                talking={fourthEntryExit ? false : fourthSpeak}
+                color="#FFFFFF"
+                accent="#F472B6"
+                flip={isVehicleCab ? false : fourthEntryExit?.flip ?? fourthDir.flip}
+                seed={4}
+                swapFrames={swapFrames}
+                eerie
+                storyLook
+                moodFx={false}
+                opacity={fourthOpacityNow}
+                customOutfitColor={effFourthCustomOutfitColor}
+                customOutfitSvg={effFourthCustomOutfitSvg}
+                customHatSvg={effFourthCustomHatSvg}
+                prevPose={(prevLineBeat?.fourth?.pose as StickPose | undefined) ?? "stand"}
+                blend={poseBlend}
+              />
+            );
+          })()}
+
+          {showFifthInStory && fifthVis > 0.01 && (() => {
+            const isCabDriver = isVehicleCab && cabDriverSlot === "fifth";
+            const fifthScaleNow = isVehicleCab ? 1.95 : fifthIsHanging ? 1.75 : storyCharScale;
+            const fifthScreenX = isVehicleCab
+              ? wideFifthX
+              : fifthAct?.x ?? fifthEntryExit?.x ?? applyMotionDx(wideFifthX, fifthRig, fifthDir.flip, fifthScaleNow, 150, lw - 150);
+            const fifthOpacityNow = fifthVis * (fifthEntryExit?.opacityMul ?? 1);
+            const fifthPoseRaw: StickPose = isVehicleCab ? (isCabDriver ? "drive" : "sit") : fifthAct ? fifthAct.pose : fifthEntryExit ? fifthEntryExit.pose : fifthRig ? "stand" : fifthSpeak && finalFifthPose === "stand" ? "explain" : finalFifthPose;
+            const fifthPoseNow: StickPose =
+              isBikeRideLine && (fifthPoseRaw === "travel" || fifthPoseRaw === "walk" || fifthPoseRaw === "run")
+                ? "ride_bike"
+                : fifthPoseRaw;
+            const fifthPropNow = isVehicleCab ? "none" : autoStoryPropFor(effFifthName, fifthProp);
+            return (
+              <BlendStickman
+                x={fifthScreenX}
+                y={isVehicleCab ? 1095 : floorY - 6}
+                scale={fifthScaleNow}
+                pose={fifthPoseNow}
+                walkDist={!isVehicleCab && (fifthEntryExit || fifthTravelDx !== null) ? ((fifthEntryExit?.flip ?? fifthDir.flip) ? -1 : 1) * fifthScreenX : undefined}
+                customRig={isVehicleCab || fifthEntryExit ? undefined : fifthRig}
+                mood={fifthMood}
+                prop={fifthPropNow}
+                holdIncense={fifthPropNow === "incense" || isSacredBowContext}
+                carSeat={isVehicleCab}
+                lineLocalFrame={sentenceLocalFrame}
+                gaze={fifthDir.gaze}
+                hat={effFifthHat}
+                hair={effFifthHair}
+                colorKey={effFifthName}
+                colorSlot={slotOf(effFifthName)}
+                view={isVehicleCab ? "back" : fifthEntryExit?.view ?? fifthDir.view}
+                age={effFifthAge}
+                gender={effFifthGender}
+                outfit={effFifthOutfit}
+                talking={fifthEntryExit ? false : fifthSpeak}
+                color="#FFFFFF"
+                accent="#38BDF8"
+                flip={isVehicleCab ? false : fifthEntryExit?.flip ?? fifthDir.flip}
+                seed={5}
+                swapFrames={swapFrames}
+                eerie
+                storyLook
+                moodFx={false}
+                opacity={fifthOpacityNow}
+                customOutfitColor={effFifthCustomOutfitColor}
+                customOutfitSvg={effFifthCustomOutfitSvg}
+                customHatSvg={effFifthCustomHatSvg}
+                prevPose={(prevLineBeat?.fifth?.pose as StickPose | undefined) ?? "stand"}
+                blend={poseBlend}
+              />
+            );
+          })()}
+
+          {showSixthInStory && sixthVis > 0.01 && (() => {
+            const isCabDriver = isVehicleCab && cabDriverSlot === "sixth";
+            const sixthScaleNow = isVehicleCab ? 1.95 : sixthIsHanging ? 1.75 : storyCharScale;
+            const sixthScreenX = isVehicleCab
+              ? wideSixthX
+              : sixthAct?.x ?? sixthEntryExit?.x ?? applyMotionDx(wideSixthX, sixthRig, sixthDir.flip, sixthScaleNow, 150, lw - 150);
+            const sixthOpacityNow = sixthVis * (sixthEntryExit?.opacityMul ?? 1);
+            const sixthPoseRaw: StickPose = isVehicleCab ? (isCabDriver ? "drive" : "sit") : sixthEntryExit ? sixthEntryExit.pose : sixthRig ? "stand" : sixthSpeak && finalSixthPose === "stand" ? "explain" : finalSixthPose;
+            const sixthPoseNow: StickPose =
+              isBikeRideLine && (sixthPoseRaw === "travel" || sixthPoseRaw === "walk" || sixthPoseRaw === "run")
+                ? "ride_bike"
+                : sixthPoseRaw;
+            const sixthPropNow = isVehicleCab ? "none" : autoStoryPropFor(effSixthName, sixthProp);
+            return (
+              <BlendStickman
+                x={sixthScreenX}
+                y={isVehicleCab ? 1095 : floorY - 6}
+                scale={sixthScaleNow}
+                pose={sixthPoseNow}
+                walkDist={!isVehicleCab && (sixthEntryExit || sixthTravelDx !== null) ? ((sixthEntryExit?.flip ?? sixthDir.flip) ? -1 : 1) * sixthScreenX : undefined}
+                customRig={isVehicleCab || sixthEntryExit ? undefined : sixthRig}
+                mood={sixthMood}
+                prop={sixthPropNow}
+                holdIncense={sixthPropNow === "incense" || isSacredBowContext}
+                carSeat={isVehicleCab}
+                lineLocalFrame={sentenceLocalFrame}
+                gaze={sixthDir.gaze}
+                hat={effSixthHat}
+                hair={effSixthHair}
+                colorKey={effSixthName}
+                colorSlot={slotOf(effSixthName)}
+                view={isVehicleCab ? "back" : sixthEntryExit?.view ?? sixthDir.view}
+                age={effSixthAge}
+                gender={effSixthGender}
+                outfit={effSixthOutfit}
+                talking={sixthEntryExit ? false : sixthSpeak}
+                color="#FFFFFF"
+                accent="#FB923C"
+                flip={isVehicleCab ? false : sixthEntryExit?.flip ?? sixthDir.flip}
+                seed={6}
+                swapFrames={swapFrames}
+                eerie
+                storyLook
+                moodFx={false}
+                opacity={sixthOpacityNow}
+                customOutfitColor={effSixthCustomOutfitColor}
+                customOutfitSvg={effSixthCustomOutfitSvg}
+                customHatSvg={effSixthCustomHatSvg}
+                prevPose={(prevLineBeat?.sixth?.pose as StickPose | undefined) ?? "stand"}
+                blend={poseBlend}
+              />
+            );
+          })()}
+
+          {showSeventhInStory && seventhVis > 0.01 && (() => {
+            const isCabDriver = isVehicleCab && cabDriverSlot === "seventh";
+            const seventhScaleNow = isVehicleCab ? 1.95 : seventhIsHanging ? 1.75 : storyCharScale;
+            const seventhScreenX = isVehicleCab
+              ? wideSeventhX
+              : seventhAct?.x ?? seventhEntryExit?.x ?? applyMotionDx(wideSeventhX, seventhRig, seventhDir.flip, seventhScaleNow, 150, lw - 150);
+            const seventhOpacityNow = seventhVis * (seventhEntryExit?.opacityMul ?? 1);
+            const seventhPoseRaw: StickPose = isVehicleCab ? (isCabDriver ? "drive" : "sit") : seventhEntryExit ? seventhEntryExit.pose : seventhRig ? "stand" : seventhSpeak && finalSeventhPose === "stand" ? "explain" : finalSeventhPose;
+            const seventhPoseNow: StickPose =
+              isBikeRideLine && (seventhPoseRaw === "travel" || seventhPoseRaw === "walk" || seventhPoseRaw === "run")
+                ? "ride_bike"
+                : seventhPoseRaw;
+            const seventhPropNow = isVehicleCab ? "none" : autoStoryPropFor(effSeventhName, seventhProp);
+            return (
+              <BlendStickman
+                x={seventhScreenX}
+                y={isVehicleCab ? 1095 : floorY - 6}
+                scale={seventhScaleNow}
+                pose={seventhPoseNow}
+                walkDist={!isVehicleCab && (seventhEntryExit || seventhTravelDx !== null) ? ((seventhEntryExit?.flip ?? seventhDir.flip) ? -1 : 1) * seventhScreenX : undefined}
+                customRig={isVehicleCab || seventhEntryExit ? undefined : seventhRig}
+                mood={seventhMood}
+                prop={seventhPropNow}
+                holdIncense={seventhPropNow === "incense" || isSacredBowContext}
+                carSeat={isVehicleCab}
+                lineLocalFrame={sentenceLocalFrame}
+                gaze={seventhDir.gaze}
+                hat={effSeventhHat}
+                hair={effSeventhHair}
+                colorKey={effSeventhName}
+                colorSlot={slotOf(effSeventhName)}
+                view={isVehicleCab ? "back" : seventhEntryExit?.view ?? seventhDir.view}
+                age={effSeventhAge}
+                gender={effSeventhGender}
+                outfit={effSeventhOutfit}
+                talking={seventhEntryExit ? false : seventhSpeak}
+                color="#FFFFFF"
+                accent="#34D399"
+                flip={isVehicleCab ? false : seventhEntryExit?.flip ?? seventhDir.flip}
+                seed={7}
+                swapFrames={swapFrames}
+                eerie
+                storyLook
+                moodFx={false}
+                opacity={seventhOpacityNow}
+                customOutfitColor={effSeventhCustomOutfitColor}
+                customOutfitSvg={effSeventhCustomOutfitSvg}
+                customHatSvg={effSeventhCustomHatSvg}
+                prevPose={(prevLineBeat?.seventh?.pose as StickPose | undefined) ?? "stand"}
+                blend={poseBlend}
+              />
+            );
+          })()}
           </g>
           )}
         </svg>
@@ -7225,15 +8280,17 @@ export const StickmanStage: React.FC<{
     if (!minimalUi) return null;
     const me = lineBeat?.[side];
     if (!me || me.hidden) return null;
-    if (me.enter === "walk" && !backdropLocationChanged && sceneLineIdx > 0 && sentenceLocalFrame < 28) {
-      const k = ease01(sentenceLocalFrame / 28);
-      const edgeX = side === "right" ? W + 120 : -120;
-      return {x: edgeX + (targetX - edgeX) * k, pose: "walk", flip: side === "right", view: "side"};
+    if (me.enter === "walk" && !backdropLocationChanged && sceneLineIdx > 0 && sentenceLocalFrame < 64) {
+      const t = sentenceLocalFrame / 64;
+      const fromRight = targetX > W * 0.52;
+      const startX = fromRight ? Math.min(W + 100, targetX + 240) : Math.max(-100, targetX - 240);
+      return {x: startX + (targetX - startX) * t, pose: "walk", flip: fromRight, view: "side"};
     }
-    if (me.exit === "walk" && lineP > 0.6) {
-      const k = ease01((lineP - 0.6) / 0.4);
-      const edgeX = side === "right" ? W + 140 : -140;
-      return {x: targetX + (edgeX - targetX) * k, pose: "walk", flip: side !== "right", view: "side"};
+    if (me.exit === "walk" && lineP > 0.52) {
+      const t = (lineP - 0.52) / 0.48;
+      const toRight = targetX >= W * 0.5;
+      const endX = toRight ? Math.min(W + 120, targetX + 240) : Math.max(-120, targetX - 240);
+      return {x: targetX + (endX - targetX) * t, pose: "walk", flip: !toRight, view: "side"};
     }
     return null;
   };
@@ -7433,6 +8490,7 @@ export const StickmanStage: React.FC<{
           walkDist={pLeftEE ? (pLeftEE.flip ? -1 : 1) * pLeftEE.x : leftWalking ? (leftFaceFlip ? -1 : 1) * choreographedLeftX : undefined}
           mood={leftMood}
           prop={finalLeftProp}
+          holdIncense={finalLeftProp === "incense" || isSacredBowContext}
           hat={effLeftHat}
           hair={effLeftHair}
             flip={pLeftEE?.flip ?? leftFaceFlip}
@@ -7476,6 +8534,7 @@ export const StickmanStage: React.FC<{
             walkDist={pRightEE ? (pRightEE.flip ? -1 : 1) * pRightEE.x : rightWalking ? (rightFaceFlip ? -1 : 1) * choreographedRightX : undefined}
             mood={rightMood}
             prop={finalRightProp}
+            holdIncense={finalRightProp === "incense" || isSacredBowContext}
             hat={effRightHat}
             hair={effRightHair}
             colorKey={effRightName}
@@ -7520,6 +8579,7 @@ export const StickmanStage: React.FC<{
             customRig={pThirdEE ? undefined : thirdRig}
             mood={thirdMood}
             prop={thirdProp}
+            holdIncense={thirdProp === "incense" || isSacredBowContext}
             hat={effThirdHat}
             hair={effThirdHair}
             colorKey={effThirdName}

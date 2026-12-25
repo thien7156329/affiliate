@@ -28,7 +28,7 @@ import {bundle} from "@remotion/bundler";
 import {openBrowser, renderMedia, selectComposition} from "@remotion/renderer";
 import {FPS} from "../src/shared/theme";
 import {spokenEndSeconds, type Voice} from "../src/shared/timings";
-import {detectHwH264Encoder, enhanceRemotionFfmpegArgs, optimalConcurrency, preferredGlRenderer} from "./lib/hw_encode";
+import {detectHwH264Encoder, enhanceRemotionFfmpegArgs, optimalConcurrency, preferredGlRenderer, resolveRemotionFfmpeg} from "./lib/hw_encode";
 import {loadNarration, voiceHash} from "./lib/narration";
 import {die, ensureDir, flag, outDir, p, videoDir} from "./lib/paths";
 import {duration, must, run, tool} from "./lib/proc";
@@ -86,11 +86,14 @@ const createRenderSession = async (entryAbsPath: string, inputProps: Record<stri
   const concurrency = optimalConcurrency();
   const gl = preferredGlRenderer();
   const useHw = (process.env.HW_ENCODER || "auto").trim().toLowerCase() !== "cpu";
-  const hwInfo = detectHwH264Encoder(tool("ffmpeg"));
+  // Probe Remotion's OWN bundled ffmpeg binary (not ffmpeg-static) so driver/API mismatches (e.g. NVENC 12.2 vs 12.1) cleanly fall back to libx264 instead of EPIPE!
+  const remotionFfmpeg = resolveRemotionFfmpeg(p(), tool("ffmpeg"));
+  const hwInfo = detectHwH264Encoder(remotionFfmpeg);
+  const hwActive = useHw && hwInfo.isHardware;
 
   const t0 = Date.now();
   console.log(
-    `[Render Engine] Bundling once | encoder: ${useHw ? hwInfo.label : "CPU (libx264)"} | GPU: ${gl ?? "default"} | concurrency: ${concurrency}`,
+    `[Render Engine] Bundling once | encoder: ${hwActive ? hwInfo.label : "CPU (libx264)"} | GPU: ${gl ?? "default"} | concurrency: ${concurrency}`,
   );
   const serveUrl = await bundle({
     entryPoint: entryAbsPath,
@@ -144,9 +147,9 @@ const createRenderSession = async (entryAbsPath: string, inputProps: Record<stri
     let lastPct = -10;
     let lastLogMs = 0;
 
-    // Remotion disables hardware acceleration if explicit `crf` is passed; only pass `crf` when caller forces CPU crf.
+    // Remotion disables hardware acceleration if explicit `crf` is passed; only enable hwAccel when Remotion's own ffmpeg passed the hardware probe.
     const explicitCrf = opts.crf !== undefined && Number.isFinite(opts.crf) ? opts.crf : undefined;
-    const hwAccel = useHw && explicitCrf === undefined ? "if-possible" : "disable";
+    const hwAccel = hwActive && explicitCrf === undefined ? "if-possible" : "disable";
 
     await renderMedia({
       composition,
