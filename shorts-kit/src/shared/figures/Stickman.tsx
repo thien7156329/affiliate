@@ -105,6 +105,12 @@ export type StickMood =
   | "scheming"
   | "dead";
 
+/** Optional gaze direction override; defaults to context-aware natural saccades ("auto"). */
+export type StickGaze = "auto" | "forward" | "up" | "down" | "left" | "right" | "camera";
+
+/** Optional eye personality archetype override; defaults to automatic per-character variation ("auto"). */
+export type StickEyeStyle = "auto" | "round" | "bright" | "gentle" | "calm" | "sharp" | "elder";
+
 export type StickProp =
   | "none"
   | "phone"
@@ -442,6 +448,107 @@ const computeEyelidClosure = (f: number, seed: number, swapFrames: number[] = []
   return 0;
 };
 
+type GazePt = readonly [number, number];
+/**
+ * Natural human saccadic eye movement: holds steady on each gaze target for ~1.2–2.2s,
+ * then darts smoothly over 5 frames (~0.16s) to the next context-appropriate glance point.
+ */
+const saccadeAt = (f: number, seed: number, pts: readonly GazePt[], holdFrames = 46): [number, number] => {
+  if (pts.length === 0) return [0, 0];
+  if (pts.length === 1) return [pts[0][0], pts[0][1]];
+  const span = Math.max(18, holdFrames + ((seed * 11) % 19) - 6);
+  const flick = 5;
+  const offset = (seed * 23) % span;
+  const t = f + offset;
+  const idx = Math.floor(t / span);
+  const local = t - idx * span;
+  const a = pts[((idx % pts.length) + pts.length) % pts.length];
+  const b = pts[(((idx + 1) % pts.length) + pts.length) % pts.length];
+  if (local < span - flick) return [a[0], a[1]];
+  const u = clampVal((local - (span - flick)) / flick, 0, 1);
+  const s = u * u * (3 - 2 * u);
+  return [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
+};
+
+type EyeArchetype = {
+  rx: number;
+  ry: number;
+  irisR: number;
+  baseTopLid: number;
+  baseLidFold: boolean;
+  lash: "none" | "soft" | "curved" | "elegant";
+  sparkle: 1 | 2;
+  browW: number;
+  irisColor: string;
+  irisGlow: string;
+};
+
+/**
+ * Character-specific Vietnamese storybook eye profile driven by age, gender & identity hash:
+ * cohesive warm hand-inked style across the cast while giving every person distinct, recognizable eyes.
+ */
+const resolveEyeArchetype = (
+  age: StickAge,
+  gender: StickGender | undefined,
+  idHash: number,
+  override: StickEyeStyle,
+  ink: string,
+): EyeArchetype => {
+  const isF = gender === "f";
+  if (override === "elder" || (override === "auto" && age === "elder")) {
+    return {
+      rx: 6.2,
+      ry: 6.2,
+      irisR: 3.15,
+      baseTopLid: 0.16,
+      baseLidFold: true,
+      lash: isF ? "soft" : "none",
+      sparkle: 1,
+      browW: isF ? 2.4 : 3.4,
+      irisColor: "#3A271E",
+      irisGlow: "#735443",
+    };
+  }
+  if (override === "round" || (override === "auto" && age === "child")) {
+    return {
+      rx: 6.5,
+      ry: 7.8,
+      irisR: 4.1,
+      baseTopLid: 0.0,
+      baseLidFold: false,
+      lash: isF ? "soft" : "none",
+      sparkle: 2,
+      browW: 2.3,
+      irisColor: ink,
+      irisGlow: "#75523F",
+    };
+  }
+  if (override === "bright") {
+    return {rx: 6.3, ry: 7.5, irisR: 3.9, baseTopLid: 0.0, baseLidFold: false, lash: isF ? "curved" : "none", sparkle: 2, browW: 2.5, irisColor: ink, irisGlow: "#6F4E3C"};
+  }
+  if (override === "gentle") {
+    return {rx: 6.2, ry: 7.1, irisR: 3.7, baseTopLid: 0.0, baseLidFold: isF, lash: isF ? "soft" : "none", sparkle: 2, browW: 2.4, irisColor: ink, irisGlow: "#6B4C3B"};
+  }
+  if (override === "calm") {
+    return {rx: 6.4, ry: 6.6, irisR: 3.45, baseTopLid: 0.1, baseLidFold: true, lash: isF ? "elegant" : "none", sparkle: 1, browW: 2.7, irisColor: ink, irisGlow: "#644636"};
+  }
+  if (override === "sharp") {
+    return {rx: 6.5, ry: 6.8, irisR: 3.5, baseTopLid: 0.06, baseLidFold: false, lash: isF ? "elegant" : "none", sparkle: 1, browW: 3.0, irisColor: ink, irisGlow: "#5E4234"};
+  }
+  // Auto per-character variety by name/seed hash (stays consistent across every scene for the same character!)
+  if (isF) {
+    const pick = idHash % 3;
+    if (pick === 0) return {rx: 6.3, ry: 7.2, irisR: 3.75, baseTopLid: 0.0, baseLidFold: false, lash: "curved", sparkle: 2, browW: 2.35, irisColor: ink, irisGlow: "#6E4D3B"};
+    if (pick === 1) return {rx: 6.2, ry: 7.6, irisR: 3.9, baseTopLid: 0.0, baseLidFold: false, lash: "soft", sparkle: 2, browW: 2.3, irisColor: ink, irisGlow: "#755240"};
+    return {rx: 6.6, ry: 6.8, irisR: 3.55, baseTopLid: 0.08, baseLidFold: true, lash: "elegant", sparkle: 1, browW: 2.45, irisColor: ink, irisGlow: "#664838"};
+  }
+  const pick = idHash % 4;
+  if (pick === 0) return {rx: 6.2, ry: 7.4, irisR: 3.7, baseTopLid: 0.0, baseLidFold: false, lash: "none", sparkle: 2, browW: 2.6, irisColor: ink, irisGlow: "#6D4C3B"};
+  if (pick === 1) return {rx: 6.4, ry: 6.6, irisR: 3.45, baseTopLid: 0.1, baseLidFold: true, lash: "none", sparkle: 1, browW: 2.75, irisColor: ink, irisGlow: "#634636"};
+  if (pick === 2) return {rx: 6.5, ry: 6.8, irisR: 3.5, baseTopLid: 0.06, baseLidFold: false, lash: "none", sparkle: 1, browW: 3.0, irisColor: ink, irisGlow: "#5E4233"};
+  return {rx: 6.0, ry: 7.2, irisR: 3.65, baseTopLid: 0.0, baseLidFold: false, lash: "none", sparkle: 2, browW: 2.5, irisColor: ink, irisGlow: "#6B4C3B"};
+};
+
 /**
  * Cartoon Hand with 4 fingers + thumb (matches 2D comic stickman reference style).
  */
@@ -661,6 +768,10 @@ export const Stickman: React.FC<{
   customOutfitSvg?: string;
   /** Optional AI-drawn custom headwear SVG (local box x:-44..44, y:-56..8 centered on head). */
   customHatSvg?: string;
+  /** Optional explicit eye gaze direction; defaults to natural context-aware saccades ("auto"). */
+  gaze?: StickGaze;
+  /** Optional character eye archetype override; defaults to automatic per-character styling ("auto"). */
+  eyeStyle?: StickEyeStyle;
 }> = ({
   x,
   y,
@@ -701,6 +812,8 @@ export const Stickman: React.FC<{
   customOutfitColor,
   customOutfitSvg,
   customHatSvg,
+  gaze = "auto",
+  eyeStyle = "auto",
 }) => {
   const now = useCurrentFrame();
   const f = frameProp ?? now;
@@ -5158,48 +5271,150 @@ export const Stickman: React.FC<{
               <line x1={headX + 21} y1={headY - 11} x2={headX + 30} y2={headY - 11} stroke="#FFFFFF" strokeWidth={2} />
             </g>
           ) : look ? (
-            // Expressive Vietnamese storybook eyes & brows (upgraded from user's expression reference sheets!):
-            // Distinct eye shapes for happy, celebrate, shock, sad, cry, angry, serious, confused, scheming, idea, shy, sleepy, tired & dead!
+            // Living Vietnamese storybook eye engine:
+            // - Per-character eye archetypes (age, gender & character identity hash)
+            // - Context-aware saccadic gaze (holds + crisp 5-frame glances, never dead-fixed)
+            // - Clipped sclera + moving iris/pupil + dynamic upper/lower eyelids & asymmetric emotions
             (() => {
-              const ex = [headX + 6.5, headX + 24.5];
-              const ey = headY - 2;
-              const px = (view === "side" ? 2.1 : 0) + pupilShiftX * 0.22;
+              const ex: readonly [number, number] = [headX + 5.5, headX + 25.5];
+              const ey = headY - 1.6;
               const isElder = age === "elder";
               const isFemale = gender === "f";
+              const idHash = colorKey ? hashKey(colorKey) : seed * 17 + 3;
+              const arch = resolveEyeArchetype(age, gender, idHash, eyeStyle, INK);
+              const eyeUid = `e-${seed}-${idHash % 997}-${Math.round(x)}-${Math.round(y)}`;
               // When wearing nón lá, its conical brim rests across the brow line — cleanly hide brows & top forehead crease!
               const hideBrows = hat === "non_la";
               const browColor = isElder ? "#8C8478" : INK;
-              const browW = isElder ? (isFemale ? 2.5 : 3.5) : 2.6;
+              const isPanicShock = mood === "shock" || pose === "panic" || pose === "fall_sit" || pose === "trip";
+              const isThinking = pose === "think" || mood === "confused";
+              const isTiredEye = mood === "tired" || pose === "tired";
+              const isSleepyEye = mood === "sleepy";
+              const isShyEye = mood === "shy";
+              const isSadEye = mood === "sad";
+              const isCryEye = mood === "cry";
+              const isAngryEye = mood === "angry";
+              const isSchemingEye = mood === "scheming";
+              const isSeriousEye = mood === "serious";
+              const isIdeaEye = mood === "idea";
+              const isHappySmile = (mood === "happy" || mood === "celebrate") && !eerie;
+              const isInspectDown =
+                pose === "read_book" ||
+                pose === "write_note" ||
+                pose === "check_phone" ||
+                pose === "sit_type" ||
+                pose === "crouch_inspect" ||
+                pose === "sit_eat" ||
+                pose === "sit_floor_eat" ||
+                pose === "wash";
+              const isPointOrCombat =
+                pose === "point" ||
+                pose === "point-right" ||
+                pose === "reach" ||
+                pose === "punch" ||
+                pose === "slap" ||
+                pose === "sword_slash" ||
+                pose === "martial_kick";
+
+              // 1. Dynamic context-aware saccadic gaze `(gx, gy)` in normalized [-1..1] sclera coordinates
+              const sideFwd = view === "side" ? 0.66 : 0.0;
+              const gazePts: readonly GazePt[] =
+                gaze === "forward"
+                  ? [[view === "side" ? 0.78 : 0.0, 0.0]]
+                  : gaze === "camera"
+                    ? [[0.0, 0.0]]
+                    : gaze === "up"
+                      ? [[sideFwd * 0.45, -0.78]]
+                      : gaze === "down"
+                        ? [[sideFwd * 0.4, 0.75]]
+                        : gaze === "left"
+                          ? [[-0.82, 0.0]]
+                          : gaze === "right"
+                            ? [[0.82, 0.0]]
+                            : isInspectDown
+                              ? [[0.56, 0.74], [0.18, 0.78], [0.68, 0.62]]
+                              : isPointOrCombat
+                                ? [[view === "side" ? 0.86 : 0.62, -0.06], [view === "side" ? 0.74 : 0.48, 0.02]]
+                                : isThinking
+                                  ? [[0.68, -0.68], [0.52, -0.18], [-0.46, -0.58], [0.72, -0.64]]
+                                  : isSchemingEye
+                                    ? [[0.86, -0.1], [-0.76, -0.06], [0.84, 0.08]]
+                                    : isShyEye
+                                      ? [[-0.54, 0.64], [0.46, 0.16], [-0.64, 0.7], [-0.36, 0.56]]
+                                      : isSadEye || isCryEye || isTiredEye || isSleepyEye
+                                        ? [[sideFwd * 0.45, 0.62], [-0.18, 0.68], [sideFwd * 0.6, 0.42]]
+                                        : isPanicShock
+                                          ? [[sideFwd * 0.72, -0.12], [sideFwd * 0.42, 0.08], [sideFwd * 0.82, -0.04]]
+                                          : isAngryEye
+                                            ? [[view === "side" ? 0.76 : 0.0, -0.1], [view === "side" ? 0.62 : 0.12, -0.04]]
+                                            : isIdeaEye
+                                              ? [[0.54, -0.52], [0.72, -0.32]]
+                                              : talking
+                                                ? [
+                                                    [sideFwd, -0.04],
+                                                    [view === "side" ? 0.52 : 0.34, -0.42],
+                                                    [view === "side" ? 0.72 : -0.12, 0.04],
+                                                    [sideFwd, -0.02],
+                                                  ]
+                                                : [
+                                                    [sideFwd, 0.0],
+                                                    [view === "side" ? 0.32 : -0.36, 0.08],
+                                                    [view === "side" ? 0.72 : 0.32, -0.08],
+                                                    [sideFwd, 0.04],
+                                                  ];
+              const holdDur = isPanicShock ? 24 : isShyEye || isSchemingEye ? 38 : talking ? 44 : 58;
+              const [rawGx, rawGy] = saccadeAt(f, seed + (idHash % 17), gazePts, holdDur);
+              const panicJitterX = isPanicShock ? Math.sin(f * 1.45 + seed * 3) * 0.14 : 0;
+              const panicJitterY = isPanicShock ? Math.cos(f * 1.7 + seed * 2) * 0.12 : 0;
+              const gx = clampVal(rawGx + panicJitterX, -0.95, 0.95);
+              const gy = clampVal(rawGy + panicJitterY, -0.9, 0.9);
+              // Subtle brow follow-through coupled to vertical gaze + lively speech cadence
+              const browGazeLift = gy < -0.25 ? gy * 2.2 : 0;
+              const browTalkLift = talking ? -Math.abs(Math.sin(f * 0.13 + seed)) * 1.1 : 0;
+
               const brow = (x: number, side: -1 | 1) => {
                 if (hideBrows) return null;
-                // side -1 = left brow, +1 = right brow; inner end is toward the face centre
-                const o = x - 6;
-                const i2 = x + 6;
-                const [outerY, innerY, mid] =
-                  mood === "angry"
-                    ? [ey - 14.5, ey - 8.2, ey - 11.4] // fierce angled V-brows pressing inward!
-                    : mood === "shock" || mood === "sad" || mood === "cry" || mood === "tired" || pose === "tired"
-                      ? [ey - 9.8, ey - 15.8, ey - 14.2] // worried/pleading: inner corners lifted high
-                      : mood === "serious" || mood === "sleepy"
-                        ? [ey - 11.8, ey - 11.2, ey - 12.2] // calm, steady, composed
-                        : mood === "confused" || mood === "scheming" || pose === "think"
-                          ? side === 1
-                            ? [ey - 16.5, ey - 15.2, ey - 18.6]
-                            : [ey - 11.2, ey - 10.6, ey - 12.2]
-                          : mood === "celebrate" || mood === "idea"
-                            ? [ey - 14.2, ey - 14.2, ey - 17.5] // bright lifted cheerful arches
-                            : [ey - 12.5, ey - 12.5, ey - 15.2]; // warm gentle arch
-                const [ax, ay, bx, by] = side === -1 ? [o, outerY, i2, innerY] : [o, innerY, i2, outerY];
+                const o = x - 6.2;
+                const i2 = x + 6.2;
+                const [outerY, innerY, mid] = isAngryEye
+                  ? [ey - 15.2, ey - 8.4, ey - 11.6] // fierce angled V-brows pressing inward
+                  : isPanicShock
+                    ? [ey - 12.6, ey - 17.6, ey - 16.8] // high startled arches
+                    : isSadEye || isCryEye || isTiredEye
+                      ? [ey - 10.0, ey - 15.8, ey - 14.0] // pleading upturned inner corners
+                      : isShyEye
+                        ? [ey - 10.8, ey - 14.4, ey - 13.8] // soft bashful brows
+                        : isSeriousEye || isSleepyEye
+                          ? [ey - 12.0, ey - 11.4, ey - 12.4] // steady composed line
+                          : isThinking || isSchemingEye
+                            ? side === 1
+                              ? [ey - 16.8, ey - 15.2, ey - 19.0] // curious/skeptical raised right brow
+                              : [ey - 11.2, ey - 10.0, ey - 11.8] // narrowed knitted left brow
+                            : mood === "celebrate" || isIdeaEye
+                              ? [ey - 14.6, ey - 14.6, ey - 18.0] // bright joyful arches
+                              : [ey - 12.6, ey - 12.4, ey - 15.4]; // warm gentle natural arch
+                const dy = browGazeLift + (isAngryEye || isSeriousEye ? 0 : browTalkLift);
+                const [ax, ay, bx, by] = side === -1 ? [o, outerY + dy, i2, innerY + dy] : [o, innerY + dy, i2, outerY + dy];
                 return (
                   <g>
                     {isElder && !isFemale && (
-                      <path d={`M ${ax} ${ay} Q ${x} ${mid} ${bx} ${by}`} stroke="#E3DDD2" strokeWidth={5.2} strokeLinecap="round" fill="none" opacity={0.9} />
+                      <path d={`M ${ax} ${ay} Q ${x} ${mid + dy} ${bx} ${by}`} stroke="#E3DDD2" strokeWidth={5.2} strokeLinecap="round" fill="none" opacity={0.9} />
                     )}
-                    <path d={`M ${ax} ${ay} Q ${x} ${mid} ${bx} ${by}`} stroke={browColor} strokeWidth={mood === "angry" ? browW + 0.6 : browW} strokeLinecap="round" fill="none" />
+                    <path
+                      d={`M ${ax} ${ay} Q ${x} ${mid + dy} ${bx} ${by}`}
+                      stroke={browColor}
+                      strokeWidth={isAngryEye ? arch.browW + 0.65 : arch.browW}
+                      strokeLinecap="round"
+                      fill="none"
+                    />
                   </g>
                 );
               };
               const noseX = headX + (view === "side" ? 16.5 : 15.5);
+              // Laughing shut arcs for laugh_belly, cheer, or silent celebrate; cheering speaker keeps bright sparkling eyes!
+              const useLaughArcs = pose === "laugh_belly" || pose === "cheer" || (mood === "celebrate" && !talking);
+              const useDespairShut = isCryEye && pose === "despair";
+
               return (
                 <g>
                   {/* Delicate respectful elder character lines (vết chân chim & nếp trán nhẹ cho Ông / Bà) */}
@@ -5208,10 +5423,10 @@ export const Stickman: React.FC<{
                       {!hideBrows && (
                         <path d={`M ${headX + 8} ${ey - 19.5} Q ${headX + 15.5} ${ey - 21} ${headX + 23} ${ey - 19.5}`} strokeWidth={1.4} />
                       )}
-                      <path d={`M ${ex[0] - 8.5} ${ey + 0.5} L ${ex[0] - 11.5} ${ey - 1} M ${ex[0] - 8.5} ${ey + 3} L ${ex[0] - 11.5} ${ey + 4}`} strokeWidth={1.3} />
-                      <path d={`M ${ex[1] + 8.5} ${ey + 0.5} L ${ex[1] + 11.5} ${ey - 1} M ${ex[1] + 8.5} ${ey + 3} L ${ex[1] + 11.5} ${ey + 4}`} strokeWidth={1.3} />
-                      <path d={`M ${ex[0] - 4.2} ${ey + 7.2} Q ${ex[0]} ${ey + 9} ${ex[0] + 4.2} ${ey + 7.2}`} strokeWidth={1.3} />
-                      <path d={`M ${ex[1] - 4.2} ${ey + 7.2} Q ${ex[1]} ${ey + 9} ${ex[1] + 4.2} ${ey + 7.2}`} strokeWidth={1.3} />
+                      <path d={`M ${ex[0] - 8.8} ${ey + 0.5} L ${ex[0] - 11.8} ${ey - 1} M ${ex[0] - 8.8} ${ey + 3} L ${ex[0] - 11.8} ${ey + 4}`} strokeWidth={1.3} />
+                      <path d={`M ${ex[1] + 8.8} ${ey + 0.5} L ${ex[1] + 11.8} ${ey - 1} M ${ex[1] + 8.8} ${ey + 3} L ${ex[1] + 11.8} ${ey + 4}`} strokeWidth={1.3} />
+                      <path d={`M ${ex[0] - 4.4} ${ey + 7.4} Q ${ex[0]} ${ey + 9.2} ${ex[0] + 4.4} ${ey + 7.4}`} strokeWidth={1.3} />
+                      <path d={`M ${ex[1] - 4.4} ${ey + 7.4} Q ${ex[1]} ${ey + 9.2} ${ex[1] + 4.4} ${ey + 7.4}`} strokeWidth={1.3} />
                       {isFemale && (
                         <>
                           <path d={`M ${headX + 3.5} ${headY + 13} Q ${headX + 1} ${headY + 18.5} ${headX + 3.2} ${headY + 23}`} strokeWidth={1.3} />
@@ -5223,7 +5438,7 @@ export const Stickman: React.FC<{
                   {bleedingEyes ? (
                     <>
                       {ex.map((x, idx) => {
-                        const drip = ((f * 0.45 + idx * 14 + seed * 7) % 18);
+                        const drip = (f * 0.45 + idx * 14 + seed * 7) % 18;
                         return (
                           <g key={x}>
                             <ellipse cx={x} cy={ey + 0.5} rx={5.4} ry={6.8} fill="#07050A" stroke="#1E1B24" strokeWidth={1.6} />
@@ -5254,80 +5469,61 @@ export const Stickman: React.FC<{
                       {/* Serene downcast/closed eyelids while praying or unconscious (collapse-faint) */}
                       {ex.map((x, idx) => (
                         <g key={x}>
-                          <path d={`M ${x - 5.5} ${ey + 0.5} Q ${x} ${ey + 4.8} ${x + 5.5} ${ey + 0.5}`} stroke={INK} strokeWidth={2.6} strokeLinecap="round" fill="none" />
-                          {isFemale && <path d={`M ${idx === 0 ? x - 5.5 : x + 5.5} ${ey + 0.5} L ${idx === 0 ? x - 7.5 : x + 7.5} ${ey - 0.5}`} stroke={INK} strokeWidth={1.8} strokeLinecap="round" />}
+                          <path d={`M ${x - 5.6} ${ey + 0.6} Q ${x} ${ey + 4.8} ${x + 5.6} ${ey + 0.6}`} stroke={INK} strokeWidth={2.5} strokeLinecap="round" fill="none" />
+                          {arch.lash !== "none" && <path d={`M ${idx === 0 ? x - 5.6 : x + 5.6} ${ey + 0.6} L ${idx === 0 ? x - 7.6 : x + 7.6} ${ey - 0.5}`} stroke={INK} strokeWidth={1.7} strokeLinecap="round" />}
                         </g>
                       ))}
                       {brow(ex[0], -1)}
                       {brow(ex[1], 1)}
                     </>
-                  ) : mood === "celebrate" || pose === "laugh_belly" ? (
+                  ) : useLaughArcs ? (
                     <>
-                      {/* Joyful laughing crescent eyes ⌒ ⌒ (+ cute laugh tears on laugh_belly, Image 5 HAHA!) */}
-                      {ex.map((x, idx) => (
-                        <g key={x}>
-                          <path d={`M ${x - 5.5} ${ey + 1.5} Q ${x} ${ey - 6.2} ${x + 5.5} ${ey + 1.5}`} stroke={INK} strokeWidth={2.9} strokeLinecap="round" fill="none" />
-                          {isFemale && <path d={`M ${idx === 0 ? x - 5.4 : x + 5.4} ${ey + 1.0} L ${idx === 0 ? x - 7.6 : x + 7.6} ${ey - 1.2}`} stroke={INK} strokeWidth={1.8} strokeLinecap="round" />}
-                          {pose === "laugh_belly" && (
-                            <ellipse cx={idx === 0 ? x - 7.5 : x + 7.5} cy={ey + 3.2} rx={2.5} ry={1.6} transform={`rotate(${idx === 0 ? -25 : 25} ${idx === 0 ? x - 7.5 : x + 7.5} ${ey + 3.2})`} fill="#93C5FD" stroke={INK} strokeWidth={1.1} />
-                          )}
-                        </g>
-                      ))}
+                      {/* Joyful laughing crescent eyes ⌒ ⌒ (+ subtle chuckle bounce & laugh tears on laugh_belly) */}
+                      {ex.map((x, idx) => {
+                        const lb = pose === "laugh_belly" ? Math.sin(f * 0.36 + seed) * 0.9 : 0;
+                        return (
+                          <g key={x}>
+                            <path d={`M ${x - 5.8} ${ey + 1.8 + lb} Q ${x} ${ey - 6.0 + lb} ${x + 5.8} ${ey + 1.8 + lb}`} stroke={INK} strokeWidth={2.8} strokeLinecap="round" fill="none" />
+                            {arch.lash !== "none" && <path d={`M ${idx === 0 ? x - 5.6 : x + 5.6} ${ey + 1.2 + lb} L ${idx === 0 ? x - 7.8 : x + 7.8} ${ey - 1.0 + lb}`} stroke={INK} strokeWidth={1.7} strokeLinecap="round" />}
+                            {pose === "laugh_belly" && (
+                              <ellipse cx={idx === 0 ? x - 7.8 : x + 7.8} cy={ey + 3.4 + lb} rx={2.5} ry={1.55} transform={`rotate(${idx === 0 ? -25 : 25} ${idx === 0 ? x - 7.8 : x + 7.8} ${ey + 3.4 + lb})`} fill="#93C5FD" stroke={INK} strokeWidth={1.1} />
+                            )}
+                          </g>
+                        );
+                      })}
                       {brow(ex[0], -1)}
                       {brow(ex[1], 1)}
                     </>
                   ) : mood === "love" ? (
                     <>
-                      {/* Glowing coral heart eyes ♥ ♥ (Image 5 LOVE! + Expression Sheet 1 Row 2 Col 1) */}
-                      {ex.map((x) => (
-                        <path
-                          key={x}
-                          d={`M ${x} ${ey + 5.2} C ${x - 6.5} ${ey + 0.5}, ${x - 6.5} ${ey - 5.8}, ${x - 2.6} ${ey - 5.2} C ${x - 0.8} ${ey - 4.8}, ${x} ${ey - 3.0}, ${x} ${ey - 2.2} C ${x} ${ey - 3.0}, ${x + 0.8} ${ey - 4.8}, ${x + 2.6} ${ey - 5.2} C ${x + 6.5} ${ey - 5.8}, ${x + 6.5} ${ey + 0.5}, ${x} ${ey + 5.2} Z`}
-                          fill="#E54D62"
-                          stroke={INK}
-                          strokeWidth={1.9}
-                          strokeLinejoin="round"
-                        />
-                      ))}
+                      {/* Glowing coral heart eyes ♥ ♥ with subtle pulse */}
+                      {ex.map((x) => {
+                        const hp = 1 + Math.sin(f * 0.22 + seed) * 0.06;
+                        return (
+                          <g key={x} transform={`translate(${x} ${ey}) scale(${hp.toFixed(3)}) translate(${-x} ${-ey})`}>
+                            <path
+                              d={`M ${x} ${ey + 5.4} C ${x - 6.6} ${ey + 0.5}, ${x - 6.6} ${ey - 5.8}, ${x - 2.6} ${ey - 5.2} C ${x - 0.8} ${ey - 4.8}, ${x} ${ey - 3.0}, ${x} ${ey - 2.2} C ${x} ${ey - 3.0}, ${x + 0.8} ${ey - 4.8}, ${x + 2.6} ${ey - 5.2} C ${x + 6.6} ${ey - 5.8}, ${x + 6.6} ${ey + 0.5}, ${x} ${ey + 5.4} Z`}
+                              fill="#E54D62"
+                              stroke={INK}
+                              strokeWidth={1.9}
+                              strokeLinejoin="round"
+                            />
+                            <circle cx={x - 2.2} cy={ey - 2.2} r={1.1} fill="#FFF1F2" opacity={0.9} />
+                          </g>
+                        );
+                      })}
                       {brow(ex[0], -1)}
                       {brow(ex[1], 1)}
                     </>
-                  ) : mood === "sleepy" || mood === "shy" ? (
+                  ) : useDespairShut ? (
                     <>
-                      {/* Soft peaceful downward-curved eyes ◡ ◡ (Ref Sheet 1 Row 1 Col 5 & Row 4 Col 3) */}
-                      {ex.map((x, idx) => (
-                        <g key={x}>
-                          <path d={`M ${x - 5.4} ${ey - 0.4} Q ${x} ${ey + 5.2} ${x + 5.4} ${ey - 0.4}`} stroke={INK} strokeWidth={2.7} strokeLinecap="round" fill="none" />
-                          {isFemale && <path d={`M ${idx === 0 ? x - 5.2 : x + 5.2} ${ey - 0.2} L ${idx === 0 ? x - 7.2 : x + 7.2} ${ey + 1.0}`} stroke={INK} strokeWidth={1.7} strokeLinecap="round" />}
-                        </g>
-                      ))}
-                      {brow(ex[0], -1)}
-                      {brow(ex[1], 1)}
-                      {mood === "sleepy" && (
-                        <g stroke="none" fontFamily="Be Vietnam Pro, sans-serif" fontWeight={800}>
-                          <text x={headX + 36} y={headY - 22} fontSize={11} fill="#E2E8F0" stroke={INK} strokeWidth={1.8} paintOrder="stroke">z</text>
-                          <text x={headX + 44} y={headY - 33} fontSize={14} fill="#E2E8F0" stroke={INK} strokeWidth={2} paintOrder="stroke">Z</text>
-                        </g>
-                      )}
-                    </>
-                  ) : mood === "cry" ? (
-                    <>
-                      {/* Anguished crying squeezed eyes + streaming glistening tear trails (Ref Sheet 1 Row 3 Col 2 & Sheet 2 Row 3 Col 3) */}
+                      {/* Squeezed-shut sobbing eyes for deep despair + streaming tears */}
                       {ex.map((x, idx) => {
                         const tDrop = (f * 0.4 + idx * 9) % 14;
                         return (
                           <g key={x}>
-                            {/* Streaming tear ribbon down cheek */}
-                            <path
-                              d={`M ${x} ${ey + 3.5} Q ${x + (idx === 0 ? -2.2 : 2.2)} ${ey + 11} ${x + (idx === 0 ? -1.4 : 1.4)} ${ey + 18}`}
-                              fill="none"
-                              stroke="#93C5FD"
-                              strokeWidth={3.4}
-                              strokeLinecap="round"
-                              opacity={0.72}
-                            />
+                            <path d={`M ${x} ${ey + 3.5} Q ${x + (idx === 0 ? -2.2 : 2.2)} ${ey + 11} ${x + (idx === 0 ? -1.4 : 1.4)} ${ey + 18}`} fill="none" stroke="#93C5FD" strokeWidth={3.4} strokeLinecap="round" opacity={0.72} />
                             <circle cx={x + (idx === 0 ? -1.5 : 1.5)} cy={ey + 7 + tDrop * 0.85} r={2.3} fill="#DBEAFE" stroke="#3B82F6" strokeWidth={0.9} />
-                            {/* Brimming glossy squeezed eye arc */}
                             <path d={`M ${x - 5.5} ${ey + 1.2} Q ${x} ${ey - 3.6} ${x + 5.5} ${ey + 1.2}`} stroke={INK} strokeWidth={2.8} strokeLinecap="round" fill="none" />
                             <path d={`M ${x - 4.8} ${ey + 2.6} Q ${x} ${ey + 5.6} ${x + 4.8} ${ey + 2.6}`} stroke="#60A5FA" strokeWidth={2.0} strokeLinecap="round" fill="none" opacity={0.85} />
                           </g>
@@ -5336,158 +5532,312 @@ export const Stickman: React.FC<{
                       {brow(ex[0], -1)}
                       {brow(ex[1], 1)}
                     </>
-                  ) : mood === "shock" ? (
-                    <>
-                      {/* Wide horrified white sclera + tiny startled pinpoint pupils (Ref Sheet 1 Row 3 Col 1 & Sheet 2 Row 3 Col 2) */}
-                      {ex.map((x) => (
-                        <g key={x}>
-                          <ellipse cx={x + px * 0.4} cy={ey} rx={5.4} ry={6.6} fill="#FFFDF9" stroke={INK} strokeWidth={2.4} />
-                          <circle cx={x + px * 0.65} cy={ey + 0.3} r={2.2} fill={INK} />
-                          <circle cx={x + px * 0.65 - 0.8} cy={ey - 0.7} r={0.8} fill="#FFFFFF" />
-                        </g>
-                      ))}
-                      {brow(ex[0], -1)}
-                      {brow(ex[1], 1)}
-                      {/* Crisp cold sweat drop at outer temple */}
-                      <path
-                        d={`M ${headX - 8} ${ey - 13} Q ${headX - 11.5} ${ey - 5.5} ${headX - 8} ${ey - 3.2} Q ${headX - 4.5} ${ey - 5.5} ${headX - 8} ${ey - 13} Z`}
-                        fill="#BAE6FD"
-                        stroke={INK}
-                        strokeWidth={1.6}
-                        strokeLinejoin="round"
-                      />
-                    </>
                   ) : (
                     <>
+                      {/* Dynamic Clipped-Sclera Living Eyes (supports independent L/R asymmetry, eyelids, gaze saccades & character profiles!) */}
                       {ex.map((x, idx) => {
-                        const isSadEye = mood === "sad";
-                        const isAngryEye = mood === "angry";
-                        const isSchemingEye = mood === "scheming";
-                        const isSeriousEye = mood === "serious";
-                        const isTiredEye = mood === "tired" || pose === "tired";
-                        const isIdeaEye = mood === "idea";
-                        const isConfusedEye = mood === "confused";
-                        const eyeK = age === "child" ? 1.1 : 1.0;
-                        const eyeRx = (isSadEye || isIdeaEye ? 4.8 : isConfusedEye ? (idx === 1 ? 4.8 : 3.8) : 4.4) * eyeK;
-                        const eyeRy = (isHalfBlink
-                          ? 2.2
-                          : isSchemingEye || isTiredEye
-                            ? 3.2
-                            : isAngryEye
-                              ? 4.2
-                              : isSeriousEye
-                                ? 4.4
-                                : isSadEye || isIdeaEye
-                                  ? 5.8
-                                  : isConfusedEye
-                                    ? idx === 1 ? 5.4 : 4.2
-                                    : 5.4) * eyeK;
-                        const eyeCx = x + px + (isSchemingEye ? 1.4 : isConfusedEye ? 0.6 : 0);
-                        const eyeCy = ey + (isSchemingEye || isTiredEye ? 1.4 : isAngryEye ? 0.8 : 0);
-                        return isBlinking ? (
-                          <path key={x} d={`M ${x - 4.5} ${ey} Q ${x} ${ey + 2.5} ${x + 4.5} ${ey}`} stroke={INK} strokeWidth={2.6} strokeLinecap="round" fill="none" />
-                        ) : (
+                        const side: -1 | 1 = idx === 0 ? -1 : 1;
+                        // Terrified shock freezes wide open; sleepy nods heavy shut slowly
+                        const sleepyNod = isSleepyEye ? Math.sin(f * 0.065 + seed) * 0.12 : 0;
+                        const blinkShut = isBlinking && !isPanicShock;
+
+                        if (blinkShut) {
+                          const curveY = isHappySmile ? ey - 2.6 : ey + 2.4;
+                          return (
+                            <g key={x}>
+                              <path d={`M ${x - arch.rx * 0.92} ${ey + 0.5} Q ${x} ${curveY} ${x + arch.rx * 0.92} ${ey + 0.5}`} stroke={INK} strokeWidth={2.5} strokeLinecap="round" fill="none" />
+                              {arch.lash !== "none" && (
+                                <path d={`M ${idx === 0 ? x - arch.rx * 0.9 : x + arch.rx * 0.9} ${ey + 0.4} L ${idx === 0 ? x - arch.rx - 2.0 : x + arch.rx + 2.0} ${ey - 0.8}`} stroke={INK} strokeWidth={1.7} strokeLinecap="round" />
+                              )}
+                            </g>
+                          );
+                        }
+
+                        // Eye aperture dimensions tuned per character archetype + emotion
+                        const eyeRx =
+                          arch.rx *
+                          (isPanicShock ? 1.12 : isIdeaEye || isCryEye ? 1.06 : isThinking && idx === 1 ? 1.07 : isThinking && idx === 0 ? 0.96 : 1.0);
+                        const eyeRy =
+                          arch.ry *
+                          (isPanicShock ? 1.15 : isIdeaEye || isCryEye || isSadEye ? 1.06 : isThinking && idx === 1 ? 1.08 : 1.0);
+
+                        // Dynamic upper/lower eyelid coverage (0..0.85) & tilt angle (deg) — airy round shapes, never boxy slits!
+                        let topLid = arch.baseTopLid;
+                        let botLid = 0;
+                        let topTilt = 0;
+                        let topArch = -2.4; // smooth natural upper lid arch; 0 = crisp straight/slanted cut for intense moods
+                        let botArch = 2.8; // curved smiling lower cheek push
+
+                        if (isPanicShock) {
+                          topLid = 0;
+                          botLid = 0;
+                        } else if (isAngryEye) {
+                          topLid = Math.max(arch.baseTopLid, 0.3);
+                          botLid = 0.11;
+                          topTilt = side === -1 ? 22 : -22;
+                          topArch = 0;
+                        } else if (isSchemingEye) {
+                          topLid = idx === 0 ? 0.42 : 0.32;
+                          botLid = 0.15;
+                          topTilt = side === -1 ? 10 : -4;
+                          topArch = 0;
+                        } else if (isThinking) {
+                          // Charming subtle asymmetry: left eye gently squinted in thought, right eye open & curious!
+                          topLid = idx === 0 ? Math.max(arch.baseTopLid + 0.16, 0.22) : 0.0;
+                          botLid = 0.0;
+                          topTilt = idx === 0 ? 5 : 0;
+                          topArch = idx === 0 ? -1.4 : -2.4;
+                        } else if (isSadEye || isCryEye) {
+                          topLid = Math.max(arch.baseTopLid, 0.24);
+                          botLid = isCryEye ? 0.16 + Math.sin(f * 0.55 + seed) * 0.03 : 0.08;
+                          topTilt = side === -1 ? -17 : 17; // inner corners raised in pleading sorrow
+                          topArch = -1.0;
+                        } else if (isShyEye) {
+                          topLid = Math.max(arch.baseTopLid + 0.1, 0.16);
+                          botLid = 0.0; // keep soft rounded bottom contour while peeking bashfully down-sideways
+                          topTilt = side === -1 ? -5 : 5;
+                          topArch = -2.4;
+                        } else if (isSleepyEye) {
+                          topLid = clampVal(0.62 + sleepyNod, 0.46, 0.78);
+                          botLid = 0.04;
+                          topTilt = side === -1 ? -6 : 6;
+                          topArch = -0.8;
+                        } else if (isTiredEye) {
+                          topLid = Math.max(arch.baseTopLid + 0.24, 0.42);
+                          botLid = 0.05;
+                          topTilt = side === -1 ? -7 : 7;
+                          topArch = -0.8;
+                        } else if (isSeriousEye) {
+                          topLid = Math.max(arch.baseTopLid + 0.1, 0.2);
+                          botLid = 0.0;
+                          topArch = -0.4;
+                        } else if (isIdeaEye) {
+                          topLid = 0;
+                          botLid = 0.06;
+                        } else if (isHappySmile) {
+                          // Bright warm open eyes on happy; curved joyous cheek-push on excited celebrate!
+                          topLid = arch.baseTopLid;
+                          botLid = mood === "celebrate" ? 0.13 : 0.0;
+                          botArch = 3.6;
+                        }
+
+                        // Smooth 4-frame half-blink transition
+                        if (isHalfBlink && !isPanicShock) {
+                          topLid = Math.max(topLid, 0.58);
+                          botLid = Math.min(botLid, 0.14);
+                        }
+                        // Clamp so upper & lower lids never cross
+                        if (topLid + botLid > 0.84) {
+                          botLid = Math.max(0, 0.84 - topLid);
+                        }
+
+                        // Moving iris & pupil inside sclera aperture
+                        const irisScale = isPanicShock ? 0.54 : isCryEye || isSadEye ? 1.08 : isAngryEye ? 0.86 : 1.0;
+                        const irisRx = arch.irisR * irisScale;
+                        const irisRy = arch.irisR * irisScale * (isPanicShock ? 1.0 : 1.06);
+                        const maxTx = Math.max(1.2, eyeRx - irisRx * 0.72);
+                        const maxTy = Math.max(1.0, eyeRy - irisRy * 0.78);
+                        const irisX = x + gx * maxTx;
+                        const irisY = ey + gy * maxTy + (topLid > 0.35 ? 0.8 : 0) - (botLid > 0.18 ? 0.5 : 0);
+
+                        const topY = ey - eyeRy + topLid * (2 * eyeRy);
+                        const botY = ey + eyeRy - botLid * (2 * eyeRy);
+                        const padId = `${eyeUid}-p${idx}`;
+                        const sclId = `${eyeUid}-s${idx}`;
+                        const isWatery = isSadEye || isCryEye;
+                        const upperLashW = isFemale ? (arch.lash === "elegant" ? 2.4 : 2.2) : isAngryEye ? 2.5 : 2.1;
+                        const outerX = idx === 0 ? x - eyeRx + 0.3 : x + eyeRx - 0.3;
+                        const outerLashY = topLid > 0.04 ? Math.min(ey + 1.5, topY + 0.8) : ey - eyeRy * 0.32;
+                        const tDrop = isCryEye ? (f * 0.42 + idx * 9) % 14 : 0;
+
+                        return (
                           <g key={x}>
-                            {/* Rich warm-espresso storybook iris + luminous lower-iris crescent glow (Images 7–10!) */}
-                            <ellipse cx={eyeCx} cy={eyeCy} rx={eyeRx} ry={eyeRy} fill={INK} />
-                            {!isHalfBlink && !isSchemingEye && !isTiredEye && (
-                              <ellipse
-                                cx={eyeCx + 0.3}
-                                cy={eyeCy + eyeRy * 0.36}
-                                rx={eyeRx * 0.64}
-                                ry={eyeRy * 0.34}
-                                fill={isSadEye ? "#7BA7C9" : "#6B4C3B"}
-                                opacity={isSadEye ? 0.72 : 0.58}
-                              />
+                            {/* Streaming tear ribbon behind lower eyelid when crying */}
+                            {isCryEye && (
+                              <g>
+                                <path
+                                  d={`M ${x} ${ey + eyeRy * 0.65} Q ${x + side * 2.0} ${ey + 12} ${x + side * 1.4} ${ey + 19}`}
+                                  fill="none"
+                                  stroke="#93C5FD"
+                                  strokeWidth={3.2}
+                                  strokeLinecap="round"
+                                  opacity={0.75}
+                                />
+                                <circle cx={x + side * 1.4} cy={ey + 8 + tDrop * 0.8} r={2.1} fill="#DBEAFE" stroke="#3B82F6" strokeWidth={0.8} />
+                              </g>
                             )}
-                            {/* Upper eyelid arch shaped cleanly by emotion! */}
-                            {isAngryEye ? (
+                            <defs>
+                              <clipPath id={padId}>
+                                <ellipse cx={x} cy={ey} rx={eyeRx + 2.3} ry={eyeRy + 2.3} />
+                              </clipPath>
+                              <clipPath id={sclId}>
+                                <ellipse cx={x} cy={ey} rx={Math.max(1, eyeRx - 0.5)} ry={Math.max(1, eyeRy - 0.5)} />
+                              </clipPath>
+                            </defs>
+                            <g clipPath={`url(#${padId})`}>
+                              {/* Warm ivory sclera with delicate warm-ink rim (bold lash line lives on upper lid so eyes feel airy & organic!) */}
+                              <ellipse cx={x} cy={ey} rx={eyeRx} ry={eyeRy} fill="#FFFDF9" stroke="#4A3830" strokeWidth={1.35} />
+                              {/* Moving iris, lower-iris warmth, pupil & catchlights clipped cleanly inside sclera */}
+                              <g clipPath={`url(#${sclId})`}>
+                                {/* Soft upper sclera depth crescent */}
+                                <ellipse cx={x} cy={ey - eyeRy * 0.78} rx={eyeRx + 1.2} ry={eyeRy * 0.54} fill="rgba(120, 92, 74, 0.13)" />
+                                {/* Sculpted moving iris */}
+                                <ellipse cx={irisX} cy={irisY} rx={irisRx} ry={irisRy} fill={arch.irisColor} />
+                                {!isPanicShock && (
+                                  <ellipse
+                                    cx={irisX + 0.15}
+                                    cy={irisY + irisRy * 0.34}
+                                    rx={irisRx * 0.62}
+                                    ry={irisRy * 0.34}
+                                    fill={isWatery ? "#72AED6" : arch.irisGlow}
+                                    opacity={isWatery ? 0.85 : 0.62}
+                                  />
+                                )}
+                                {!isPanicShock && <circle cx={irisX} cy={irisY - 0.15} r={Math.max(1.15, irisRx * 0.44)} fill="#150E0B" />}
+                                {/* Emotion-tuned specular catchlights */}
+                                {isIdeaEye ? (
+                                  <>
+                                    <path
+                                      d={`M ${irisX} ${irisY - 3.3} L ${irisX + 0.9} ${irisY - 0.9} L ${irisX + 3.1} ${irisY} L ${irisX + 0.9} ${irisY + 0.9} L ${irisX} ${irisY + 3.1} L ${irisX - 0.9} ${irisY + 0.9} L ${irisX - 3.1} ${irisY} L ${irisX - 0.9} ${irisY - 0.9} Z`}
+                                      fill="#FEF08A"
+                                    />
+                                    <circle cx={irisX - 1.4} cy={irisY - 1.5} r={0.9} fill="#FFFFFF" />
+                                  </>
+                                ) : isPanicShock ? (
+                                  <circle cx={irisX - 0.7} cy={irisY - 0.7} r={0.75} fill="#FFFFFF" />
+                                ) : isWatery ? (
+                                  <>
+                                    <circle cx={irisX - 1.25} cy={irisY - 1.45} r={1.6} fill="#FFFFFF" />
+                                    <ellipse cx={irisX + 0.4} cy={irisY + irisRy * 0.62} rx={2.2} ry={1.05} fill="#BAE6FD" opacity={0.95} />
+                                  </>
+                                ) : (
+                                  <>
+                                    <circle cx={irisX - 1.15} cy={irisY - 1.35} r={isSchemingEye || isTiredEye || isSleepyEye ? 1.0 : 1.35} fill="#FFFFFF" />
+                                    {(arch.sparkle >= 2 || isHappySmile) && !isSchemingEye && !isTiredEye && !isSleepyEye && !isAngryEye && (
+                                      <circle cx={irisX + 1.15} cy={irisY + 1.3} r={0.68} fill="rgba(255,255,255,0.84)" />
+                                    )}
+                                  </>
+                                )}
+                                {/* Shimmering aqua tear rim pooling at bottom of eye when sad/crying */}
+                                {isWatery && (
+                                  <path
+                                    d={`M ${x - eyeRx} ${ey + eyeRy * 0.48} Q ${x} ${ey + eyeRy * 0.96} ${x + eyeRx} ${ey + eyeRy * 0.48}`}
+                                    stroke="#93C5FD"
+                                    strokeWidth={2.3}
+                                    fill="none"
+                                    opacity={0.86}
+                                  />
+                                )}
+                              </g>
+                              {/* Dynamic skin-colored Upper Eyelid (cleanly trims top sclera outline & shapes emotion!) */}
+                              {topLid > 0.01 && (
+                                <g transform={topTilt ? `rotate(${topTilt} ${x} ${ey})` : undefined}>
+                                  <path
+                                    d={`M ${x - eyeRx - 6} ${ey - eyeRy - 8} L ${x + eyeRx + 6} ${ey - eyeRy - 8} L ${x + eyeRx + 6} ${topY} Q ${x} ${topY + topArch} ${x - eyeRx - 6} ${topY} Z`}
+                                    fill={color}
+                                  />
+                                  {(arch.baseLidFold || isTiredEye || isSleepyEye) && (
+                                    <path
+                                      d={`M ${x - eyeRx - 1} ${topY - 2.3} Q ${x} ${topY + topArch - 2.5} ${x + eyeRx + 1} ${topY - 2.3}`}
+                                      fill="none"
+                                      stroke={SKIN_SHADE}
+                                      strokeWidth={1.3}
+                                      opacity={0.78}
+                                    />
+                                  )}
+                                  <path
+                                    d={`M ${x - eyeRx - 2.5} ${topY} Q ${x} ${topY + topArch} ${x + eyeRx + 2.5} ${topY}`}
+                                    fill="none"
+                                    stroke={INK}
+                                    strokeWidth={upperLashW}
+                                    strokeLinecap="round"
+                                  />
+                                </g>
+                              )}
+                              {/* Dynamic skin-colored Lower Eyelid / Smiling Cheek Push */}
+                              {botLid > 0.01 && (
+                                <g>
+                                  <path
+                                    d={`M ${x - eyeRx - 6} ${botY} Q ${x} ${botY - botArch} ${x + eyeRx + 6} ${botY} L ${x + eyeRx + 6} ${ey + eyeRy + 8} L ${x - eyeRx - 6} ${ey + eyeRy + 8} Z`}
+                                    fill={color}
+                                  />
+                                  <path
+                                    d={`M ${x - eyeRx - 1.5} ${botY} Q ${x} ${botY - botArch} ${x + eyeRx + 1.5} ${botY}`}
+                                    fill="none"
+                                    stroke={INK}
+                                    strokeWidth={1.65}
+                                    strokeLinecap="round"
+                                    opacity={isHappySmile || isAngryEye || isSchemingEye || isShyEye || isCryEye ? 0.85 : 0.6}
+                                  />
+                                </g>
+                              )}
+                            </g>
+                            {/* Crisp upper lash accent when eye is wide open (gives warm hand-inked charm) */}
+                            {topLid <= 0.01 && (
                               <path
-                                d={idx === 0 ? `M ${eyeCx - 5.8} ${eyeCy - 5.8} L ${eyeCx + 5.6} ${eyeCy - 1.6}` : `M ${eyeCx - 5.6} ${eyeCy - 1.6} L ${eyeCx + 5.8} ${eyeCy - 5.8}`}
-                                stroke={INK}
-                                strokeWidth={2.6}
-                                strokeLinecap="round"
-                              />
-                            ) : isSchemingEye || isTiredEye || isSeriousEye ? (
-                              <path
-                                d={`M ${eyeCx - 5.6} ${eyeCy - eyeRy + 0.6} L ${eyeCx + 5.6} ${eyeCy - eyeRy + 0.6}`}
-                                stroke={INK}
-                                strokeWidth={2.4}
-                                strokeLinecap="round"
-                              />
-                            ) : (
-                              <path
-                                d={`M ${eyeCx - 5.6} ${eyeCy - 2.6} Q ${eyeCx} ${eyeCy - 7.8} ${eyeCx + 5.6} ${eyeCy - 2.6}`}
+                                d={`M ${x - eyeRx + 0.2} ${ey - eyeRy * 0.2} Q ${x} ${ey - eyeRy - 1.5} ${x + eyeRx - 0.2} ${ey - eyeRy * 0.2}`}
                                 fill="none"
                                 stroke={INK}
-                                strokeWidth={isFemale ? 2.2 : 1.8}
+                                strokeWidth={isFemale ? 2.6 : 2.35}
                                 strokeLinecap="round"
                               />
                             )}
-                            {/* Graceful tiny outer eyelash flick for women / grandma / girls */}
-                            {isFemale && !isAngryEye && !isSchemingEye && (
+                            {/* Delicate outer eyelash flick for women / girls / grandma */}
+                            {arch.lash !== "none" && !isAngryEye && !isPanicShock && (
                               <path
-                                d={`M ${idx === 0 ? eyeCx - 5.0 : eyeCx + 5.0} ${eyeCy - 2.5} L ${idx === 0 ? eyeCx - 7.5 : eyeCx + 7.5} ${eyeCy - 4.7}`}
+                                d={
+                                  arch.lash === "elegant"
+                                    ? `M ${outerX} ${outerLashY} Q ${outerX + side * 2.2} ${outerLashY - 1.2} ${outerX + side * 3.6} ${outerLashY - 2.6}`
+                                    : `M ${outerX} ${outerLashY} L ${outerX + side * 2.5} ${outerLashY - 2.1}`
+                                }
+                                fill="none"
                                 stroke={INK}
-                                strokeWidth={1.8}
+                                strokeWidth={1.75}
                                 strokeLinecap="round"
                               />
                             )}
-                            {/* Emotion-tuned luminous catchlights */}
-                            {!isHalfBlink && (
-                              isSadEye ? (
-                                <>
-                                  <circle cx={eyeCx - 1.6} cy={eyeCy - 2.0} r={2.0} fill="#FFFFFF" />
-                                  <ellipse cx={eyeCx + 0.5} cy={eyeCy + 3.0} rx={3.0} ry={1.4} fill="#BAE6FD" opacity={0.94} />
-                                  <circle cx={idx === 0 ? eyeCx - 4.6 : eyeCx + 4.6} cy={eyeCy + 3.8} r={1.7} fill="#93C5FD" stroke="#3B82F6" strokeWidth={0.6} />
-                                </>
-                              ) : isIdeaEye ? (
-                                <>
-                                  <path
-                                    d={`M ${eyeCx} ${eyeCy - 3.7} L ${eyeCx + 1.1} ${eyeCy - 1.1} L ${eyeCx + 3.5} ${eyeCy} L ${eyeCx + 1.1} ${eyeCy + 1.1} L ${eyeCx} ${eyeCy + 3.5} L ${eyeCx - 1.1} ${eyeCy + 1.1} L ${eyeCx - 3.5} ${eyeCy} L ${eyeCx - 1.1} ${eyeCy - 1.1} Z`}
-                                    fill="#FEF08A"
-                                  />
-                                  <circle cx={eyeCx - 1.9} cy={eyeCy - 2.3} r={1.0} fill="#FFFFFF" />
-                                </>
-                              ) : (
-                                <>
-                                  <circle cx={eyeCx - 1.5} cy={eyeCy - 1.9} r={isSchemingEye || isTiredEye ? 1.15 : 1.6} fill="#FFFFFF" />
-                                  {!isSchemingEye && !isTiredEye && (
-                                    <circle cx={eyeCx + 1.4} cy={eyeCy + 1.8} r={0.8} fill="rgba(255,255,255,0.78)" />
-                                  )}
-                                </>
-                              )
+                            {/* Brimming corner teardrop bead on sad */}
+                            {isSadEye && (
+                              <circle cx={x + side * (eyeRx - 0.8)} cy={ey + eyeRy * 0.65} r={1.6} fill="#93C5FD" stroke="#3B82F6" strokeWidth={0.6} />
                             )}
-                            {/* Under-eye fatigue shadow line when tired */}
-                            {isTiredEye && (
-                              <path d={`M ${eyeCx - 4.4} ${eyeCy + 5.6} Q ${eyeCx} ${eyeCy + 7.6} ${eyeCx + 4.4} ${eyeCy + 5.6}`} fill="none" stroke="#8C6E5A" strokeWidth={1.5} opacity={0.65} />
+                            {/* Under-eye fatigue shadow line when tired/sleepy */}
+                            {(isTiredEye || isSleepyEye) && (
+                              <path d={`M ${x - 4.6} ${ey + eyeRy + 1.8} Q ${x} ${ey + eyeRy + 3.8} ${x + 4.6} ${ey + eyeRy + 1.8}`} fill="none" stroke="#8C6E5A" strokeWidth={1.45} opacity={0.68} />
                             )}
                           </g>
                         );
                       })}
                       {brow(ex[0], -1)}
                       {brow(ex[1], 1)}
-                      {/* Crisp subtle anger temple vein (Ref Sheet 2 Row 3 Col 4) */}
-                      {mood === "angry" && (
+                      {/* Crisp subtle anger temple vein */}
+                      {isAngryEye && (
                         <g stroke="#C23A30" strokeWidth={2.0} strokeLinecap="round" fill="none">
                           <path d={`M ${headX - 8} ${ey - 17} Q ${headX - 5.5} ${ey - 13.5} ${headX - 9} ${ey - 11.5}`} />
                           <path d={`M ${headX - 2.5} ${ey - 16.5} Q ${headX - 4.5} ${ey - 13.5} ${headX - 1.5} ${ey - 11.2}`} />
                         </g>
                       )}
-                      {/* Subtle tired sweat drop (Ref Sheet 1 Row 5 Col 2) */}
-                      {(mood === "tired" || pose === "tired") && (
+                      {/* Crisp cold sweat drop on shock/panic or tired */}
+                      {(isPanicShock || isTiredEye) && (
                         <path
-                          d={`M ${headX - 8} ${ey - 12} Q ${headX - 11} ${ey - 5.5} ${headX - 8} ${ey - 3.5} Q ${headX - 5} ${ey - 5.5} ${headX - 8} ${ey - 12} Z`}
+                          d={`M ${headX - 8} ${ey - 13} Q ${headX - 11.5} ${ey - 5.5} ${headX - 8} ${ey - 3.2} Q ${headX - 4.5} ${ey - 5.5} ${headX - 8} ${ey - 13} Z`}
                           fill="#BAE6FD"
                           stroke={INK}
-                          strokeWidth={1.5}
+                          strokeWidth={1.55}
+                          strokeLinejoin="round"
                         />
+                      )}
+                      {/* Floating zZ when sleepy */}
+                      {isSleepyEye && (
+                        <g stroke="none" fontFamily="Be Vietnam Pro, sans-serif" fontWeight={800}>
+                          <text x={headX + 36} y={headY - 22} fontSize={11} fill="#E2E8F0" stroke={INK} strokeWidth={1.8} paintOrder="stroke">z</text>
+                          <text x={headX + 44} y={headY - 33} fontSize={14} fill="#E2E8F0" stroke={INK} strokeWidth={2} paintOrder="stroke">Z</text>
+                        </g>
                       )}
                     </>
                   )}
                   {/* Subtle minimalist Vietnamese storybook nose bridge/tip */}
                   <path
-                    d={view === "side" ? `M ${noseX} ${ey + 5.2} Q ${noseX + 4.2} ${ey + 9} ${noseX - 0.5} ${ey + 11.4}` : `M ${noseX - 2} ${ey + 9.2} Q ${noseX} ${ey + 11.4} ${noseX + 2} ${ey + 9.2}`}
+                    d={view === "side" ? `M ${noseX} ${ey + 5.6} Q ${noseX + 4.2} ${ey + 9.2} ${noseX - 0.5} ${ey + 11.6}` : `M ${noseX - 2} ${ey + 9.4} Q ${noseX} ${ey + 11.6} ${noseX + 2} ${ey + 9.4}`}
                     fill="none"
                     stroke="#B08668"
                     strokeWidth={2}
