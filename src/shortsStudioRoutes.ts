@@ -233,6 +233,11 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
     const done = steps.filter(([, ok]) => ok).length;
     const next = steps.find(([, ok]) => !ok)?.[0] ?? null;
     const sentences: string[] = (nar.scenes || []).flatMap((s: any) => (s.lines || []).map((l: any) => l.text));
+    let voiceDuration: number | null = null;
+    try {
+      const vj = JSON.parse(readFileSync(path.join(KIT, "src", "videos", id, "voice.json"), "utf8"));
+      if (Number.isFinite(Number(vj?.duration)) && Number(vj.duration) > 0) voiceDuration = Number(vj.duration);
+    } catch {}
     return {
       id,
       flow: nar.flow || "H",
@@ -240,8 +245,14 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       aspectRatio: aspect,
       state: runningIds.has(id) ? "progress" : f.abs.upload ? "ready" : "attention",
       progress: { done, total: steps.length, nextStep: next },
-      updatedAt: Math.max(mtime(path.join(KIT, "src", "videos", id, "narration.json")), f.abs.upload ? mtime(f.abs.upload) : 0, f.abs.cover ? mtime(f.abs.cover) : 0), // cover re-render → new poster URL (no stale browser cache)
+      updatedAt: Math.max(
+        mtime(path.join(KIT, "src", "videos", id, "narration.json")),
+        f.abs.voice ? mtime(f.abs.voice) : 0,
+        f.abs.upload ? mtime(f.abs.upload) : 0,
+        f.abs.cover ? mtime(f.abs.cover) : 0,
+      ),
       files: f.rel,
+      voiceDuration,
       title: dbVideo?.title || title || id,
       caption,
       description: caption,
@@ -516,6 +527,7 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       const prompt = String(b.prompt || b.topic || "").trim();
       if (!prompt) return res.status(400).json({ ok: false, error: "Thiếu ý tưởng / nội dung" });
       const voiceId = b.voiceId || b.voice;
+      const reviewMode = b.reviewMode === "chapter" || b.reviewMode === "voice" ? b.reviewMode : "all";
       const data = await preview("post", "/api/studio/create", {
         id: b.id || b.customId,
         prompt,
@@ -527,9 +539,9 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
         // UI defaults to Gemini 4 Neon (High); may also pick Carbon / Opus / Sonnet.
         model: b.model || "gemini-4-neon-high",
         voiceId,
-        reviewMode: b.reviewMode === "chapter" ? "chapter" : "all",
+        reviewMode,
         chapterMinutes: Number(b.chapterMinutes) || 2,
-        parts: Number(b.parts) === 2 ? 2 : 1,
+        parts: Math.min(4, Math.max(1, Math.round(Number(b.parts) || 1))),
       });
       const j = data.job;
       saveRequest(j.id, {
@@ -540,10 +552,11 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
         aspectRatio: b.aspectRatio,
         voiceId,
         model: b.model || "gemini-4-neon-high",
-        reviewMode: b.reviewMode === "chapter" ? "chapter" : "all",
+        reviewMode,
         chapterMinutes: Number(b.chapterMinutes) || 2,
+        parts: Math.min(4, Math.max(1, Math.round(Number(b.parts) || 1))),
       });
-      res.json({ ok: true, job: { jobId: j.id, videoId: j.id, topic: j.prompt, style: j.style, aspectRatio: j.aspectRatio, status: j.status, step: j.step, progress: j.progress, logs: j.logs } });
+      res.json({ ok: true, job: { jobId: j.id, videoId: j.id, topic: j.prompt, style: j.style, aspectRatio: j.aspectRatio, reviewMode: j.reviewMode, status: j.status, step: j.step, progress: j.progress, logs: j.logs } });
     } catch (err: any) {
       res.status(500).json({ ok: false, error: err.message });
     }
@@ -632,7 +645,7 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
 
   app.post("/api/shorts-studio/rebuild", async (req: any, res: any) => {
     try {
-      const { videoId, voice, sentences } = req.body || {};
+      const { videoId, voice, sentences, voiceOnly, skipTts } = req.body || {};
       if (!videoId) return res.status(400).json({ ok: false, error: "Thiếu videoId" });
       // sentence ids look like "<scene>#<n>"; new ones inherit the previous sentence's scene
       let lastScene = "hook";
@@ -641,9 +654,14 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
         if (SCENE_ORDER.includes(scene)) lastScene = scene;
         return { scene: lastScene, text: String(s.text || "") };
       });
-      const data = await preview("post", `/api/studio/rebuild/${encodeURIComponent(videoId)}`, { lines, voiceId: voice });
+      const data = await preview("post", `/api/studio/rebuild/${encodeURIComponent(videoId)}`, {
+        lines: lines.length ? lines : undefined,
+        voiceId: voice,
+        voiceOnly: Boolean(voiceOnly),
+        skipTts: Boolean(skipTts),
+      });
       const j = data.job;
-      res.json({ ok: true, job: { jobId: j.id, videoId: j.id, topic: j.prompt, aspectRatio: j.aspectRatio, status: j.status, step: j.step, progress: j.progress, logs: j.logs } });
+      res.json({ ok: true, job: { jobId: j.id, videoId: j.id, topic: j.prompt, aspectRatio: j.aspectRatio, reviewMode: j.reviewMode, status: j.status, step: j.step, progress: j.progress, logs: j.logs } });
     } catch (err: any) {
       res.status(500).json({ ok: false, error: err.message });
     }

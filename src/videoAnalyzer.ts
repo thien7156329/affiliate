@@ -12,6 +12,7 @@ import path from "path";
 import { execSync } from "child_process";
 import { callAgy, isAgyEnabled, AGY_DEFAULT_MODEL } from "./agyClient.js";
 import { GEMINI_FALLBACK_CHAIN } from "./aiModelConfig.js";
+import { probeVideoDuration } from "./scheduler.js";
 
 export interface DialogueSegment {
   id?: string;
@@ -30,18 +31,10 @@ export interface VideoAnalysisResult {
 }
 
 /**
- * Helper to get video duration using ffprobe/ffmpeg
+ * Helper to get video duration using bundled ffmpeg-static
  */
 export function getVideoDuration(videoPath: string): number {
-  try {
-    const output = execSync(`ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${videoPath}"`, {
-      encoding: "utf-8"
-    });
-    const dur = parseFloat(output.trim());
-    return isNaN(dur) ? 10.0 : dur;
-  } catch {
-    return 10.0;
-  }
+  return probeVideoDuration(videoPath, 10.0);
 }
 
 /**

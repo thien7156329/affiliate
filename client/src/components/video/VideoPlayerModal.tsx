@@ -6,6 +6,7 @@ import { YouTubePublishModal } from '../modals/YouTubePublishModal';
 import { FacebookPublishModal } from '../modals/FacebookPublishModal';
 import { TikTokPublishModal } from '../modals/TikTokPublishModal';
 import { compressImageFile } from '../../utils/imageCompressor';
+import { FullscreenVideoOverlay, VideoSeekControls, useIsElementFullscreen, useVideoSeekHud } from './VideoSeekControls';
 
 interface VideoPlayerModalProps {
   video: VideoItem | null;
@@ -28,6 +29,10 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   const { showToast } = useToast();
   const { confirmDialog } = useConfirm();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const playerBoxRef = useRef<HTMLDivElement | null>(null);
+  const [playerVideoEl, setPlayerVideoEl] = useState<HTMLVideoElement | null>(null);
+  const { isFullscreen: isPlayerFullscreen, toggleFullscreen: togglePlayerFullscreen } = useIsElementFullscreen(playerBoxRef);
+  const { hud: seekHud, flashHud: flashSeekHud } = useVideoSeekHud();
   const [title, setTitle] = useState('');
   const [caption, setCaption] = useState('');
   const [tags, setTags] = useState('');
@@ -407,26 +412,40 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 
             <div
               id="videoPlayerContainer"
+              ref={playerBoxRef}
               style={{
+                position: 'relative',
                 background: '#000',
-                borderRadius: '14px',
+                borderRadius: isPlayerFullscreen ? 0 : '14px',
                 overflow: 'hidden',
                 width: '100%',
-                maxHeight: '360px',
-                aspectRatio: '16/9',
+                height: isPlayerFullscreen ? '100vh' : undefined,
+                maxHeight: isPlayerFullscreen ? '100vh' : '360px',
+                aspectRatio: isPlayerFullscreen ? undefined : '16/9',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: '1px solid rgba(255,255,255,0.12)',
-                boxShadow: '0 8px 30px rgba(0,0,0,0.55)',
+                border: isPlayerFullscreen ? 'none' : '1px solid rgba(255,255,255,0.12)',
+                boxShadow: isPlayerFullscreen ? 'none' : '0 8px 30px rgba(0,0,0,0.55)',
               }}
             >
+              <FullscreenVideoOverlay
+                videoEl={playerVideoEl}
+                containerRef={playerBoxRef}
+                hudLabel={seekHud}
+                onSeekFeedback={flashSeekHud}
+              />
               {streamUrl ? (
                 <video
                   key={`${videoReloadKey}:${streamUrl}`}
-                  ref={videoRef}
+                  ref={(el) => {
+                    videoRef.current = el;
+                    setPlayerVideoEl(el);
+                  }}
                   src={streamUrl}
                   controls
+                  controlsList="nofullscreen"
+                  onDoubleClick={togglePlayerFullscreen}
                   autoPlay
                   onLoadedMetadata={(e) => {
                     const el = e.currentTarget;
@@ -441,13 +460,19 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                     objectFit: 'contain',
                     background: '#000',
                     display: 'block',
-                    borderRadius: '14px',
+                    borderRadius: isPlayerFullscreen ? 0 : '14px',
                   }}
                 />
               ) : (
                 <div style={{ color: 'var(--muted)', fontSize: '14px' }}>Chưa có file video</div>
               )}
             </div>
+            <VideoSeekControls
+              videoEl={playerVideoEl}
+              active={isOpen && !showYouTubeModal && !showFacebookModal && !showTikTokModal}
+              fullscreenTargetRef={playerBoxRef}
+              onSeekFeedback={flashSeekHud}
+            />
             {videoDuration > 0 && (
               <div style={{ fontSize: '12px', color: 'var(--muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
                 <span>⏱️ Thời lượng: <strong style={{ color: 'var(--text)' }}>{formatSeconds(videoDuration)}</strong></span>

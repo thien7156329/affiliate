@@ -12,7 +12,7 @@ import fs from "fs/promises";
 import { existsSync, statSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { exec } from "child_process";
+import { exec, spawnSync } from "child_process";
 import { createRequire } from "module";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -140,9 +140,44 @@ export function getFfprobeCmd(): string {
   return "ffprobe";
 }
 
+/**
+ * Cross-platform probe using bundled ffmpeg-static (works on Windows/macOS/Linux without ffprobe installed).
+ */
+export function probeMediaInfo(videoPath: string): { hasAudio: boolean; duration: number | null } {
+  const ffmpeg = getFfmpegCmd();
+  try {
+    const res = spawnSync(ffmpeg, ["-hide_banner", "-i", videoPath], {
+      encoding: "utf-8",
+      timeout: 15000,
+    });
+    const stderr = String(res.stderr || "");
+    const hasAudio = /Stream\s+#\d+:\d+[^\n]*Audio:/i.test(stderr);
+    const durMatch = stderr.match(/Duration:\s*(\d+):(\d+):([\d.]+)/);
+    let duration: number | null = null;
+    if (durMatch) {
+      const total =
+        (parseFloat(durMatch[1]) || 0) * 3600 +
+        (parseFloat(durMatch[2]) || 0) * 60 +
+        (parseFloat(durMatch[3]) || 0);
+      if (Number.isFinite(total) && total > 0) duration = total;
+    }
+    return { hasAudio, duration };
+  } catch {
+    return { hasAudio: false, duration: null };
+  }
+}
+
+export function probeVideoHasAudio(videoPath: string): boolean {
+  return probeMediaInfo(videoPath).hasAudio;
+}
+
+export function probeVideoDuration(videoPath: string, fallback = 10): number {
+  const dur = probeMediaInfo(videoPath).duration;
+  return dur !== null && dur > 0 ? dur : fallback;
+}
+
 export async function mergeVideoSegments(segmentPaths: string[], outputPath: string): Promise<void> {
   const { writeFileSync, unlinkSync } = await import("fs");
-  const { execSync } = await import("child_process");
   
   if (segmentPaths.length === 1) {
     const { copyFileSync } = await import("fs");
@@ -152,7 +187,6 @@ export async function mergeVideoSegments(segmentPaths: string[], outputPath: str
   }
 
   const ffmpeg = getFfmpegCmd();
-  const ffprobe = getFfprobeCmd();
 
   console.log(`🎬 [Merge] Concatenating ${segmentPaths.length} video segments using FFmpeg filter_complex (auto resample 48kHz + 30fps)...`);
   
@@ -167,32 +201,6 @@ export async function mergeVideoSegments(segmentPaths: string[], outputPath: str
     });
   });
 
-  // Check audio and duration for each input segment
-  const checkHasAudio = (videoPath: string): boolean => {
-    try {
-      const probeOut = execSync(`"${ffprobe}" -v error -show_streams -select_streams a -of json "${videoPath}"`, {
-        encoding: "utf-8",
-        stdio: ["pipe", "pipe", "ignore"],
-      });
-      const parsed = JSON.parse(probeOut);
-      return Array.isArray(parsed.streams) && parsed.streams.length > 0;
-    } catch {
-      return false;
-    }
-  };
-
-  const getVideoDuration = (videoPath: string): number => {
-    try {
-      const out = execSync(`"${ffprobe}" -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${videoPath}"`, {
-        encoding: "utf-8",
-        stdio: ["pipe", "pipe", "ignore"],
-      });
-      const d = parseFloat(out.trim());
-      if (!isNaN(d) && d > 0) return d;
-    } catch {}
-    return 10;
-  };
-
   try {
     const inputArgs = segmentPaths.map(p => `-i "${path.resolve(p)}"`).join(" ");
     const filterParts: string[] = [];
@@ -200,7 +208,8 @@ export async function mergeVideoSegments(segmentPaths: string[], outputPath: str
 
     for (let i = 0; i < segmentPaths.length; i++) {
       const p = path.resolve(segmentPaths[i]);
-      const hasAudio = checkHasAudio(p);
+      const info = probeMediaInfo(p);
+      const hasAudio = info.hasAudio;
 
       // Normalize video to 30fps and aligned PTS
       filterParts.push(`[${i}:v]fps=30,setpts=PTS-STARTPTS[v${i}]`);
@@ -209,7 +218,8 @@ export async function mergeVideoSegments(segmentPaths: string[], outputPath: str
       if (hasAudio) {
         filterParts.push(`[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[a${i}]`);
       } else {
-        const dur = getVideoDuration(p);
+        const dur = info.duration ?? 10;
+        console.warn(`⚠️ [Merge] Segment ${i + 1} (${path.basename(p)}) has no audio stream — padding ${dur.toFixed(2)}s silence`);
         filterParts.push(`anullsrc=r=48000:cl=stereo,atrim=duration=${dur.toFixed(3)},asetpts=PTS-STARTPTS[a${i}]`);
       }
 

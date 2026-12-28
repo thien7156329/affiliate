@@ -5,6 +5,7 @@ import { VideoItem } from '../../types';
 import { formatYoutubePlaylistName, inferDefaultYoutubePlaylist } from '../modals/YouTubePublishModal';
 import { SegmentTimeline } from './SegmentTimeline';
 import VideoFeedback from './VideoFeedback';
+import { FullscreenVideoOverlay, VideoSeekControls, useIsElementFullscreen, useVideoSeekHud } from '../video/VideoSeekControls';
 
 interface VoiceProfile {
   id: string;
@@ -26,7 +27,7 @@ interface ShortsJob {
   logs: string[];
   error?: string;
   startedAt?: number;
-  reviewMode?: 'chapter' | 'all';
+  reviewMode?: 'voice' | 'chapter' | 'all';
   reviewIndex?: number;
   chapters?: { n: number; from: number; to: number; url: string | null; lines?: { i: number; text: string }[] }[];
 }
@@ -39,6 +40,7 @@ interface ShortsVideoEntry {
   state: 'ready' | 'attention' | 'progress';
   progress: { done: number; total: number; nextStep: string | null };
   updatedAt: number;
+  voiceDuration?: number | null;
   files: {
     uploadMp4: string | null;
     draftMp4: string | null;
@@ -70,6 +72,10 @@ function studioCoverSrc(v: any): string | undefined {
   if (v?.remote?.coverUrl) return v.remote.coverUrl;
   if (v?.files?.coverJpg) return `/api/shorts-studio/file/${v.files.coverJpg}?v=${v._cacheKey || 1}`;
   return v?.remoteCoverUrl || v?.dbVideo?.thumbnail_url || undefined;
+}
+function studioVoiceSrc(v: any): string | null {
+  if (v?.files?.voiceWav) return `/api/shorts-studio/file/${v.files.voiceWav}?v=${v._cacheKey || v.updatedAt || 1}`;
+  return null;
 }
 
 interface ShortsStudioSectionProps {
@@ -318,10 +324,12 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
   const [style, setStyle] = useState(isLongStudio ? 'spirit' : 'stickman');
   const [mode, setMode] = useState(isLongStudio ? 'content' : 'auto');
   const [duration, setDuration] = useState(isLongStudio ? 'auto' : 'medium');
-  // "chapter": pause after every ~2 min chapter for review; "all": create straight through
-  const [reviewMode, setReviewMode] = useState<'chapter' | 'all'>(() => {
+  // "voice": generate script + full voiceover only to listen before rendering MP4; "chapter": pause per chapter; "all": straight through
+  const [reviewMode, setReviewMode] = useState<'voice' | 'chapter' | 'all'>(() => {
     try {
-      return (localStorage.getItem('shortsStudio.reviewMode') as 'chapter' | 'all') || 'chapter';
+      const saved = localStorage.getItem('shortsStudio.reviewMode');
+      if (saved === 'voice' || saved === 'chapter' || saved === 'all') return saved;
+      return 'chapter';
     } catch {
       return 'chapter';
     }
@@ -345,7 +353,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
   const [parts, setParts] = useState<number>(1);
   // sentences edited while reviewing: "<videoId>:<lineIndex>" → new text
   const [lineEdits, setLineEdits] = useState<Record<string, string>>({});
-  const changeReviewMode = (m: 'chapter' | 'all') => {
+  const changeReviewMode = (m: 'voice' | 'chapter' | 'all') => {
     setReviewMode(m);
     try {
       localStorage.setItem('shortsStudio.reviewMode', m);
@@ -483,8 +491,11 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
   const [isRebuilding, setIsRebuilding] = useState(false);
 
   const prevJobStatusRef = useRef<Record<string, string>>({});
-  // the detail player (the segment timeline seeks it and follows its time)
-  const [detailVideoEl, setDetailVideoEl] = useState<HTMLVideoElement | null>(null);
+  // the detail player (video or voice-only audio — SegmentTimeline & VideoSeekControls both bind to it)
+  const [detailVideoEl, setDetailVideoEl] = useState<HTMLMediaElement | null>(null);
+  const detailVideoBoxRef = useRef<HTMLDivElement | null>(null);
+  const { isFullscreen: isDetailFullscreen, toggleFullscreen: toggleDetailFullscreen } = useIsElementFullscreen(detailVideoBoxRef);
+  const { hud: detailSeekHud, flashHud: flashDetailSeekHud } = useVideoSeekHud();
 
   const loadOverview = async () => {
     try {
@@ -505,8 +516,12 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
             if (prevStatus === 'running' && j.status === 'review') {
               showToast(`📺 Chương ${j.reviewIndex ?? ''} của "${j.videoId}" đã sẵn sàng — xem rồi bấm Tiếp tục`);
             } else if ((prevStatus === 'running' || prevStatus === 'review') && j.status === 'done') {
-              showToast(`🎉 Đã render xong "${j.videoId}" và tự động đồng bộ lên S3 + DB!`);
-              onVideoSynced();
+              if (j.reviewMode === 'voice') {
+                showToast(`🎙️ Đã lồng tiếng xong "${j.videoId}"! Mở nghe duyệt trước — nếu OK bấm "🎬 Render Video Hoàn Chỉnh".`);
+              } else {
+                showToast(`🎉 Đã render xong "${j.videoId}" và tự động đồng bộ lên S3 + DB!`);
+                onVideoSynced();
+              }
             } else if ((prevStatus === 'running' || prevStatus === 'review') && j.status === 'error') {
               showToast(`❌ Lỗi render "${j.videoId}": ${j.error || 'Xem chi tiết log'}`);
             }
@@ -705,7 +720,11 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
       prevJobStatusRef.current[data.job.jobId] = 'running';
       setTopic('');
       setCustomId('');
-      showToast(`🚀 Đã bắt đầu tạo & render video "${data.job.videoId}". Sau khi xong sẽ tự đẩy lên S3 & DB!`);
+      showToast(
+        isLongStudio && reviewMode === 'voice'
+          ? `🎙️ Đang tạo kịch bản & lồng tiếng trước cho "${data.job.videoId}". Xong sẽ dừng lại để bạn nghe duyệt trước khi render MP4!`
+          : `🚀 Đã bắt đầu tạo & render video "${data.job.videoId}". Sau khi xong sẽ tự đẩy lên S3 & DB!`,
+      );
       await loadOverview();
     } catch (err: any) {
       showToast('❌ Lỗi tạo video: ' + err.message);
@@ -822,10 +841,10 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
     }
   };
 
-  const handleRebuildVideo = async () => {
+  const handleRebuildVideo = async (opts?: { voiceOnly?: boolean; skipTts?: boolean }) => {
     if (!editingVideoId) return;
     const validSentences = editSentences.map((s) => ({ id: s.id, text: s.text.trim() })).filter((s) => s.text.length > 0);
-    if (validSentences.length < 2) {
+    if (!opts?.skipTts && validSentences.length < 2) {
       showToast('⚠️ Kịch bản cần ít nhất 2 câu thoại!');
       return;
     }
@@ -837,7 +856,9 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
         body: JSON.stringify({
           videoId: editingVideoId,
           voice: editVoice,
-          sentences: validSentences,
+          sentences: validSentences.length >= 2 ? validSentences : undefined,
+          voiceOnly: Boolean(opts?.voiceOnly),
+          skipTts: Boolean(opts?.skipTts),
         }),
       });
       const data = await res.json();
@@ -847,12 +868,42 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
       setActiveJobId(data.job.jobId);
       prevJobStatusRef.current[data.job.jobId] = 'running';
       setEditingVideoId(null);
-      showToast(`🔄 Đang đọc lại giọng & render lại video "${editingVideoId}" (Xong sẽ tự đẩy S3 & DB)...`);
+      showToast(
+        opts?.voiceOnly
+          ? `🎙️ Đang đọc lại giọng cho "${editingVideoId}" (chỉ tạo audio, không render MP4)...`
+          : opts?.skipTts
+            ? `🎬 Đang dựng & render video hoàn chỉnh "${editingVideoId}" từ bản lồng tiếng đã duyệt...`
+            : `🔄 Đang đọc lại giọng & render lại video "${editingVideoId}" (Xong sẽ tự đẩy S3 & DB)...`,
+      );
       await loadOverview();
     } catch (err: any) {
       showToast('❌ Lỗi render lại: ' + err.message);
     } finally {
       setIsRebuilding(false);
+    }
+  };
+
+  const [renderingFromVoiceId, setRenderingFromVoiceId] = useState<string | null>(null);
+  const handleRenderFullFromVoice = async (shortId: string) => {
+    if (renderingFromVoiceId) return;
+    setRenderingFromVoiceId(shortId);
+    try {
+      const res = await fetch('/api/shorts-studio/rebuild', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ videoId: shortId, skipTts: true }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Không thể bắt đầu render video hoàn chỉnh');
+      setActiveJobId(data.job.jobId);
+      prevJobStatusRef.current[data.job.jobId] = 'running';
+      if (editingVideoId === shortId) setEditingVideoId(null);
+      showToast(`🎬 Bắt đầu dựng & render video hoàn chỉnh "${shortId}" (giữ nguyên giọng đã duyệt, xong sẽ tự đẩy S3 & DB)!`);
+      await loadOverview();
+    } catch (err: any) {
+      showToast('❌ Lỗi render video hoàn chỉnh: ' + err.message);
+    } finally {
+      setRenderingFromVoiceId(null);
     }
   };
 
@@ -1234,6 +1285,8 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
             >
               <option value={1}>🎬 1 video</option>
               <option value={2}>✂️ 2 tập (tập 1 kết "Còn tiếp", tập 2 tự chạy sau)</option>
+              <option value={3}>✂️ 3 tập (truyện rất dài, tự chạy lần lượt 1 → 2 → 3)</option>
+              <option value={4}>✂️ 4 tập (truyện siêu dài, tự chạy lần lượt 1 → 4)</option>
             </select>
           </div>
           )}
@@ -1243,18 +1296,19 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
             <div style={{ fontSize: '11px', color: '#8b949e', marginBottom: '4px' }}>📋 Chế độ tạo</div>
             <select
               value={reviewMode}
-              onChange={(e) => changeReviewMode(e.target.value as 'chapter' | 'all')}
+              onChange={(e) => changeReviewMode(e.target.value as 'voice' | 'chapter' | 'all')}
               style={{
                 width: '100%',
                 background: '#0b0f17',
-                border: '1px solid #263042',
+                border: reviewMode === 'voice' ? '1px solid rgba(168, 85, 247, 0.55)' : '1px solid #263042',
                 borderRadius: '8px',
                 padding: '8px 10px',
-                color: '#e6edf3',
+                color: reviewMode === 'voice' ? '#e9d5ff' : '#e6edf3',
                 fontSize: '13px',
                 fontWeight: 600,
               }}
             >
+              <option value="voice">🎙️ Chỉ lồng tiếng trước (Nghe duyệt OK mới dựng video)</option>
               <option value="chapter">👀 Duyệt từng chương (bấm Tiếp tục mới dựng tiếp)</option>
               <option value="all">⚡ Tự động toàn bộ (tạo từ đầu tới cuối, không cần duyệt)</option>
             </select>
@@ -1671,14 +1725,27 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
         {/* Row 4: Action Bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
           <div style={{ fontSize: '12px', color: '#8b949e' }}>
-            Hệ thống sẽ tự động: Khởi tạo khung → Viết kịch bản → Đọc TTS → Code hoạt cảnh → Render MP4 → Chuẩn hóa -13 LUFS → <b>Đẩy lên S3 & DB (kèm Tiêu đề & Nội dung)</b>.
+            {isLongStudio && reviewMode === 'voice' ? (
+              <>
+                Chế độ <b>Chỉ lồng tiếng trước</b>: Khởi tạo khung → Viết kịch bản → Đọc TTS (tạo file audio) →{' '}
+                <b style={{ color: '#d8b4fe' }}>Dừng để bạn nghe duyệt & chỉnh sửa</b> → OK mới bấm dựng MP4 hoàn chỉnh.
+              </>
+            ) : (
+              <>
+                Hệ thống sẽ tự động: Khởi tạo khung → Viết kịch bản → Đọc TTS → Code hoạt cảnh → Render MP4 → Chuẩn hóa -13 LUFS →{' '}
+                <b>Đẩy lên S3 & DB (kèm Tiêu đề & Nội dung)</b>.
+              </>
+            )}
           </div>
           <button
             type="button"
             onClick={handleCreateVideo}
             disabled={isSubmitting}
             style={{
-              background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)',
+              background:
+                isLongStudio && reviewMode === 'voice'
+                  ? 'linear-gradient(135deg, #7c3aed 0%, #2563eb 100%)'
+                  : 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)',
               color: '#fff',
               border: 'none',
               borderRadius: '8px',
@@ -1686,10 +1753,17 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
               fontSize: '13px',
               fontWeight: 700,
               cursor: isSubmitting ? 'wait' : 'pointer',
-              boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)',
+              boxShadow:
+                isLongStudio && reviewMode === 'voice'
+                  ? '0 4px 14px rgba(124, 58, 237, 0.35)'
+                  : '0 4px 14px rgba(37, 99, 235, 0.35)',
             }}
           >
-            {isSubmitting ? '⏳ Đang khởi tạo...' : '🚀 Tạo & Render Video Ngay'}
+            {isSubmitting
+              ? '⏳ Đang khởi tạo...'
+              : isLongStudio && reviewMode === 'voice'
+                ? '🎙️ Tạo Kịch Bản & Lồng Tiếng Trước'
+                : '🚀 Tạo & Render Video Ngay'}
           </button>
         </div>
 
@@ -1804,6 +1878,68 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                 }}
               />
             </div>
+            {activeJob.status === 'done' && activeJob.reviewMode === 'voice' && (
+              <div
+                style={{
+                  marginTop: '10px',
+                  marginBottom: '10px',
+                  padding: '12px 14px',
+                  border: '1px solid rgba(168, 85, 247, 0.5)',
+                  borderRadius: '10px',
+                  background: 'rgba(124, 58, 237, 0.1)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#e9d5ff' }}>
+                  🎙️ Đã lồng tiếng xong "{activeJob.videoId}"! Hãy nghe thử trước khi tốn thời gian render video:
+                </div>
+                <audio
+                  controls
+                  preload="metadata"
+                  src={`/api/shorts-studio/file/public/audio/${encodeURIComponent(activeJob.videoId)}/voice.mp3?v=${activeJob.startedAt || Date.now()}`}
+                  style={{ width: '100%', height: '38px' }}
+                />
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenDetail(activeJob.videoId)}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(168, 85, 247, 0.55)',
+                      background: 'rgba(168, 85, 247, 0.18)',
+                      color: '#f3e8ff',
+                      fontSize: '12.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    🎧 Mở nghe theo từng câu & sửa thoại
+                  </button>
+                  <button
+                    type="button"
+                    disabled={renderingFromVoiceId === activeJob.videoId}
+                    onClick={() => handleRenderFullFromVoice(activeJob.videoId)}
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
+                      color: '#fff',
+                      fontSize: '12.5px',
+                      fontWeight: 700,
+                      cursor: renderingFromVoiceId === activeJob.videoId ? 'wait' : 'pointer',
+                      boxShadow: '0 4px 12px rgba(22, 163, 74, 0.3)',
+                    }}
+                  >
+                    {renderingFromVoiceId === activeJob.videoId ? '⏳ Đang khởi chạy...' : '🎬 Nghe OK rồi — Render Video Hoàn Chỉnh'}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {activeJob.status === 'review' && (
               <div style={{ marginTop: '12px', padding: '12px', border: '1px solid #1f6feb', borderRadius: '10px', background: 'rgba(31,111,235,0.08)' }}>
                 {(() => {
@@ -2016,6 +2152,8 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
             {filteredVideos.map((v, idx) => {
               const pct = Math.round(((v.progress?.done || 0) / Math.max(1, v.progress?.total || 13)) * 100);
               const hasRenderedFile = Boolean(v.files?.uploadMp4 || v.files?.draftMp4 || v.remote?.videoUrl || (v as any).remoteVideoUrl);
+              const hasVoiceFile = Boolean(v.files?.voiceWav);
+              const isVoicePendingReview = !hasRenderedFile && hasVoiceFile;
               const isSyncingThis = syncingId === v.id;
               const pub = getVideoPublishFlags(v.dbVideo);
               const isTogglingThis = togglingPublishId === v.id;
@@ -2072,12 +2210,26 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                           fontSize: '11px',
                           padding: '1px 7px',
                           borderRadius: '999px',
-                          background: v.s3Synced ? 'rgba(16, 185, 129, 0.14)' : 'rgba(245, 158, 11, 0.14)',
-                          color: v.s3Synced ? '#34d399' : '#fbbf24',
-                          border: v.s3Synced ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(245, 158, 11, 0.35)',
+                          background: v.s3Synced
+                            ? 'rgba(16, 185, 129, 0.14)'
+                            : isVoicePendingReview
+                              ? 'rgba(168, 85, 247, 0.18)'
+                              : 'rgba(245, 158, 11, 0.14)',
+                          color: v.s3Synced ? '#34d399' : isVoicePendingReview ? '#d8b4fe' : '#fbbf24',
+                          border: v.s3Synced
+                            ? '1px solid rgba(16, 185, 129, 0.35)'
+                            : isVoicePendingReview
+                              ? '1px solid rgba(168, 85, 247, 0.45)'
+                              : '1px solid rgba(245, 158, 11, 0.35)',
                         }}
                       >
-                        {v.s3Synced ? '☁️ Đã đẩy S3 & DB' : hasRenderedFile ? '💾 Đã lưu DB' : '⏳ Chưa render MP4'}
+                        {v.s3Synced
+                          ? '☁️ Đã đẩy S3 & DB'
+                          : hasRenderedFile
+                            ? '💾 Đã lưu DB'
+                            : isVoicePendingReview
+                              ? `🎙️ Đã lồng tiếng${v.voiceDuration ? ` (${Math.floor(v.voiceDuration / 60)}:${String(Math.round(v.voiceDuration % 60)).padStart(2, '0')})` : ''} · Chờ nghe duyệt`
+                              : '⏳ Chưa render MP4'}
                       </span>
 
                       {/* Cờ trạng thái đăng video (Click 1 chạm để gắn cờ / bỏ cờ thủ công) */}
@@ -2323,7 +2475,47 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                       </button>
                     )}
 
-                    {!hasRenderedFile && !isVideoRunning(v.id) && (
+                    {isVoicePendingReview && !isVideoRunning(v.id) && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDetail(v.id)}
+                          title="Mở nghe trước bản lồng tiếng theo từng câu & sửa thoại nếu cần"
+                          style={{
+                            padding: '6px 11px',
+                            borderRadius: '8px',
+                            border: '1px solid rgba(168, 85, 247, 0.5)',
+                            background: 'rgba(168, 85, 247, 0.15)',
+                            color: '#e9d5ff',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          🎧 Nghe thử
+                        </button>
+                        <button
+                          type="button"
+                          disabled={renderingFromVoiceId === v.id}
+                          onClick={() => handleRenderFullFromVoice(v.id)}
+                          title="Giữ nguyên file giọng đã nghe duyệt và render video MP4 hoàn chỉnh + đẩy S3/DB"
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: '8px',
+                            border: 'none',
+                            background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
+                            color: '#fff',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: renderingFromVoiceId === v.id ? 'wait' : 'pointer',
+                          }}
+                        >
+                          {renderingFromVoiceId === v.id ? '⏳ Đang chạy...' : '🎬 Render Video'}
+                        </button>
+                      </>
+                    )}
+
+                    {!hasRenderedFile && !isVoicePendingReview && !isVideoRunning(v.id) && (
                       <button
                         type="button"
                         disabled={restartingId === v.id}
@@ -2678,43 +2870,113 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                   }}
                 >
                   <div
+                    ref={detailVideoBoxRef}
                     style={{
+                      position: 'relative',
                       width: '100%',
-                      borderRadius: '10px',
+                      height: isDetailFullscreen ? '100vh' : undefined,
+                      borderRadius: isDetailFullscreen ? 0 : '10px',
                       overflow: 'hidden',
                       background: '#000',
-                      border: '1px solid #1e293b',
+                      border: isDetailFullscreen ? 'none' : '1px solid #1e293b',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+                      boxShadow: isDetailFullscreen ? 'none' : '0 8px 24px rgba(0, 0, 0, 0.35)',
                     }}
                   >
+                    <FullscreenVideoOverlay
+                      videoEl={detailVideoEl}
+                      containerRef={detailVideoBoxRef}
+                      hudLabel={detailSeekHud}
+                      onSeekFeedback={flashDetailSeekHud}
+                      showCornerFullscreenBtn={Boolean(studioVideoSrc(detailData))}
+                    />
                     {studioVideoSrc(detailData) ? (
                       <video
                         ref={setDetailVideoEl}
                         controls
+                        controlsList="nofullscreen"
+                        onDoubleClick={toggleDetailFullscreen}
                         preload="metadata"
                         src={studioVideoSrc(detailData)!}
                         poster={studioCoverSrc(detailData)}
                         style={{
                           width: '100%',
-                          aspectRatio:
-                            isLongStudio || detailData?.narration?.aspectRatio === '16:9' || detailData?.dbVideo?.aspect_ratio === '16:9'
+                          height: isDetailFullscreen ? '100%' : undefined,
+                          aspectRatio: isDetailFullscreen
+                            ? undefined
+                            : isLongStudio || detailData?.narration?.aspectRatio === '16:9' || detailData?.dbVideo?.aspect_ratio === '16:9'
                               ? '16 / 9'
                               : '9 / 16',
-                          maxHeight: '460px',
+                          maxHeight: isDetailFullscreen ? '100vh' : '460px',
                           objectFit: 'contain',
                           display: 'block',
                           background: '#000',
                         }}
                       />
+                    ) : studioVoiceSrc(detailData) ? (
+                      <div
+                        style={{
+                          width: '100%',
+                          padding: '26px 18px 20px',
+                          background: 'linear-gradient(160deg, #131026 0%, #0b1120 100%)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '12px',
+                        }}
+                      >
+                        <div style={{ fontSize: '14px', fontWeight: 800, color: '#e9d5ff', textAlign: 'center' }}>
+                          🎙️ Bản Lồng Tiếng Nghe Trước (Chưa render MP4)
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#94a3b8', textAlign: 'center', maxWidth: '420px', lineHeight: 1.45 }}>
+                          Nghe thử giọng đọc, bấm từng câu trên dòng thời gian bên dưới hoặc sửa thoại bên phải. Khi thấy chuẩn rồi bấm nút xanh để render video hoàn chỉnh.
+                        </div>
+                        <audio
+                          ref={setDetailVideoEl}
+                          controls
+                          preload="metadata"
+                          src={studioVoiceSrc(detailData)!}
+                          style={{ width: '100%', maxWidth: '100%', height: '42px' }}
+                        />
+                        <button
+                          type="button"
+                          disabled={renderingFromVoiceId === editingVideoId || isRebuilding}
+                          onClick={() => editingVideoId && handleRenderFullFromVoice(editingVideoId)}
+                          style={{
+                            marginTop: '4px',
+                            width: '100%',
+                            padding: '10px 16px',
+                            borderRadius: '10px',
+                            border: 'none',
+                            background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
+                            color: '#fff',
+                            fontSize: '13px',
+                            fontWeight: 800,
+                            cursor: renderingFromVoiceId === editingVideoId ? 'wait' : 'pointer',
+                            boxShadow: '0 6px 18px rgba(22, 163, 74, 0.35)',
+                          }}
+                        >
+                          {renderingFromVoiceId === editingVideoId
+                            ? '⏳ Đang khởi chạy render video...'
+                            : '🎬 Nghe OK rồi — Render Video Hoàn Chỉnh (Giữ nguyên giọng)'}
+                        </button>
+                      </div>
                     ) : (
                       <div style={{ padding: '60px 16px', color: '#64748b', fontSize: '13px', textAlign: 'center' }}>
-                        Chưa có file MP4 đã render.
+                        Chưa có file MP4 hoặc bản lồng tiếng đã tạo.
                       </div>
                     )}
                   </div>
+
+                  {/* Quick Seek Controls (UI Icons + Keyboard Arrows ←/→ + Fullscreen) */}
+                  <VideoSeekControls
+                    videoEl={detailVideoEl}
+                    active={Boolean(detailData) && !feedbackVideo}
+                    fullscreenTargetRef={studioVideoSrc(detailData) ? detailVideoBoxRef : undefined}
+                    onSeekFeedback={flashDetailSeekHud}
+                  />
 
                   {/* Quick Video File Info Strip */}
                   {(detailData.dbVideo?.size_bytes || detailData.dbVideo?.duration_seconds) && (
@@ -2752,6 +3014,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                       lines={detailData.timeline}
                       fixes={detailData.fixes || []}
                       videoEl={detailVideoEl}
+                      voiceOnly={!studioVideoSrc(detailData) && Boolean(studioVoiceSrc(detailData))}
                       busy={isVideoRunning(detailData.id || detailData.shorts_id)}
                       onSubmit={async (fix) => {
                         const vid = detailData.id || detailData.shorts_id;
@@ -3123,7 +3386,8 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            gap: '10px',
+                            gap: '8px',
+                            flexWrap: 'wrap',
                             paddingTop: '10px',
                             borderTop: '1px solid #1e293b',
                           }}
@@ -3134,7 +3398,7 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                               setEditSentences([...editSentences, { id: `s${editSentences.length + 1}`, text: '' }])
                             }
                             style={{
-                              padding: '7px 14px',
+                              padding: '7px 12px',
                               borderRadius: '8px',
                               border: '1px dashed #334155',
                               background: '#111827',
@@ -3148,25 +3412,47 @@ export const ShortsStudioSection: React.FC<ShortsStudioSectionProps> = ({
                             + Thêm câu thoại
                           </button>
 
-                          <button
-                            type="button"
-                            disabled={isRebuilding}
-                            onClick={handleRebuildVideo}
-                            style={{
-                              padding: '8px 16px',
-                              borderRadius: '8px',
-                              border: 'none',
-                              background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
-                              color: '#fff',
-                              fontSize: '12.5px',
-                              fontWeight: 700,
-                              cursor: isRebuilding ? 'wait' : 'pointer',
-                              whiteSpace: 'nowrap',
-                              boxShadow: '0 4px 12px rgba(22, 163, 74, 0.3)',
-                            }}
-                          >
-                            {isRebuilding ? '⏳ Đang gửi lệnh...' : '🔄 Đọc lại giọng & Render lại MP4'}
-                          </button>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              disabled={isRebuilding}
+                              onClick={() => handleRebuildVideo({ voiceOnly: true })}
+                              title="Chỉ đọc lại audio TTS (không render video) để bạn nghe duyệt trước"
+                              style={{
+                                padding: '8px 13px',
+                                borderRadius: '8px',
+                                border: '1px solid rgba(168, 85, 247, 0.55)',
+                                background: 'rgba(124, 58, 237, 0.2)',
+                                color: '#e9d5ff',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                cursor: isRebuilding ? 'wait' : 'pointer',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {isRebuilding ? '⏳ Đang gửi...' : '🎙️ Chỉ đọc lại giọng'}
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isRebuilding}
+                              onClick={() => handleRebuildVideo()}
+                              style={{
+                                padding: '8px 15px',
+                                borderRadius: '8px',
+                                border: 'none',
+                                background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
+                                color: '#fff',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                cursor: isRebuilding ? 'wait' : 'pointer',
+                                whiteSpace: 'nowrap',
+                                boxShadow: '0 4px 12px rgba(22, 163, 74, 0.3)',
+                              }}
+                            >
+                              {isRebuilding ? '⏳ Đang gửi lệnh...' : '🔄 Đọc lại giọng & Render MP4'}
+                            </button>
+                          </div>
                         </div>
                       </>
                     )}

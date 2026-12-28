@@ -6030,46 +6030,14 @@ app.post(
   },
 );
 
-// ── Helper: Lấy thời lượng video chính xác bằng ffprobe / ffmpeg ────────────
+// ── Helper: Lấy thời lượng video chính xác bằng ffmpeg-static ───────────────
 function getVideoDurationWithFfmpeg(
   videoPath: string,
   defaultDur: number = 0,
 ): number {
   try {
-    const { execSync } = require("child_process");
-    for (const probe of [
-      "/opt/homebrew/bin/ffprobe",
-      "/usr/local/bin/ffprobe",
-      "ffprobe",
-    ]) {
-      try {
-        const out = execSync(
-          `"${probe}" -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${videoPath}"`,
-          { encoding: "utf-8", stdio: ["pipe", "pipe", "ignore"] },
-        );
-        const d = parseFloat(out.trim());
-        if (!isNaN(d) && d > 0) return d;
-      } catch {}
-    }
-    const { getFfmpegCmd } = require("./scheduler.js");
-    const ffmpeg = getFfmpegCmd();
-    try {
-      execSync(`"${ffmpeg}" -i "${videoPath}"`, {
-        encoding: "utf-8",
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-    } catch (e: any) {
-      const match = (e.stderr || "")
-        .toString()
-        .match(/Duration:\s*(\d+):(\d+):([\d.]+)/);
-      if (match) {
-        const hours = parseFloat(match[1]) || 0;
-        const mins = parseFloat(match[2]) || 0;
-        const secs = parseFloat(match[3]) || 0;
-        const total = hours * 3600 + mins * 60 + secs;
-        if (total > 0) return total;
-      }
-    }
+    const { probeVideoDuration } = require("./scheduler.js");
+    return probeVideoDuration(videoPath, defaultDur);
   } catch {}
   return defaultDur;
 }
@@ -6162,20 +6130,11 @@ app.post("/api/pipeline/trim-part-video", async (req: any, res: any) => {
       }
     }
 
-    const { exec, execSync } = await import("child_process");
+    const { exec } = await import("child_process");
+    const { probeVideoHasAudio } = await import("./scheduler.js");
 
-    // Check if source video has audio
-    let hasAudio = false;
-    try {
-      const probeOut = execSync(
-        `"/opt/homebrew/bin/ffprobe" -v error -show_streams -select_streams a -of json "${sourceVideoPath}"`,
-        { encoding: "utf-8", stdio: ["pipe", "pipe", "ignore"] },
-      );
-      const parsed = JSON.parse(probeOut);
-      hasAudio = Array.isArray(parsed.streams) && parsed.streams.length > 0;
-    } catch {
-      hasAudio = true; // Default to keep audio if probe fails
-    }
+    // Check if source video has audio (cross-platform via ffmpeg-static)
+    const hasAudio = probeVideoHasAudio(sourceVideoPath);
 
     const audioCodec = hasAudio ? "-c:a aac -b:a 192k -ar 48000" : "-an";
     const trimCmd = `"${ffmpeg}" -y -ss ${startSec} -i "${sourceVideoPath}" ${durationArg} -avoid_negative_ts make_zero -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -r 30 ${audioCodec} "${tempTrimmed}"`;
