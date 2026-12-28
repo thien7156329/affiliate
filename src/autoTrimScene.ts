@@ -11,12 +11,13 @@
  * Signals used:
  *  1. DUB_TIMELINE in the prompt → end of the last spoken interval.
  *  2. ffmpeg silencedetect → start of trailing audio silence.
- *  3. ffmpeg freezedetect  → start of trailing frozen frames.
+ *  3. loudness of the speech band → last moment somebody still talks, also over ambient sound.
+ *  4. ffmpeg freezedetect  → start of trailing frozen frames.
  *
  * The original file is backed up as `<file>.orig.bak` (same convention as
  * /api/pipeline/trim-part-video), so "restore-part-video" still works.
  */
-import { exec } from "node:child_process";
+import { exec, execFile } from "node:child_process";
 import * as fs from "node:fs";
 import { MIN_SCENE_SEC, timelineIntervals } from "./sceneTiming.js";
 
@@ -92,6 +93,34 @@ async function getLastSustainedSoundEnd(ffmpeg: string, file: string, duration: 
   return sustained[sustained.length - 1].e;
 }
 
+/**
+ * Last moment with a voice, also when ambient sound runs to the end of the clip and silencedetect finds nothing.
+ * Compares the speech band (250-3400 Hz) of each 0.1s with the quiet and the loud parts of the same clip.
+ * Returns null when the two are too close to tell a voice from the background.
+ */
+export function getLastVoiceEnd(ffmpeg: string, file: string): Promise<number | null> {
+  return new Promise((resolve) => {
+    const args = ["-v", "error", "-i", file, "-vn", "-af", "highpass=f=250,lowpass=f=3400", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"];
+    execFile(ffmpeg, args, { encoding: "buffer", maxBuffer: 20 * 1024 * 1024 }, (err, pcm) => {
+      const WIN = 1600; // 0.1s
+      const db: number[] = [];
+      for (let i = 0; !err && (i + WIN) * 2 <= pcm.length; i += WIN) {
+        let sum = 0;
+        for (let k = 0; k < WIN; k++) sum += (pcm.readInt16LE((i + k) * 2) / 32768) ** 2;
+        db.push(10 * Math.log10(sum / WIN + 1e-12));
+      }
+      if (db.length < 20) return resolve(null);
+      const sorted = [...db].sort((a, b) => a - b);
+      const quiet = sorted[Math.floor(db.length * 0.1)];
+      const loud = sorted[Math.floor(db.length * 0.9)];
+      if (loud - quiet < 10) return resolve(null);
+      const voice = Math.max((quiet + loud) / 2, loud - 18);
+      for (let i = db.length - 1; i > 0; i--) if (db[i] > voice && db[i - 1] > voice) return resolve((i + 1) / 10);
+      resolve(null);
+    });
+  });
+}
+
 /** Start of trailing frozen video (no visual change until the end), or null. */
 async function getTrailingFreezeStart(ffmpeg: string, file: string, duration: number): Promise<number | null> {
   const out = await run(`"${ffmpeg}" -hide_banner -i "${file}" -vf freezedetect=n=0.003:d=0.8 -map 0:v:0 -f null -`);
@@ -120,8 +149,9 @@ export async function autoTrimSceneTail(videoPath: string, prompt: string = ""):
     if (!duration || duration <= MIN_CLIP_SEC + MIN_SAVING_SEC) return noop("clip already short", duration);
 
     const speechEnd = getLastSpeechEndFromPrompt(prompt);
-    const [soundEnd, freezeStart] = await Promise.all([
+    const [soundEnd, voiceEnd, freezeStart] = await Promise.all([
       getLastSustainedSoundEnd(ffmpeg, videoPath, duration),
+      getLastVoiceEnd(ffmpeg, videoPath),
       getTrailingFreezeStart(ffmpeg, videoPath, duration),
     ]);
 
@@ -135,12 +165,13 @@ export async function autoTrimSceneTail(videoPath: string, prompt: string = ""):
       const plannedEnd = Math.max(0, ...timelineIntervals(prompt).map((x) => x.end));
       const plannedCut = Math.max(speechEnd + TAIL_PAD_SEC, plannedEnd);
       if (soundEnd !== null && soundEnd < duration - 0.15) {
-        cutAt = Math.max(plannedCut, soundEnd + TAIL_PAD_SEC);
+        cutAt = Math.max(plannedCut, soundEnd + TAIL_PAD_SEC, (voiceEnd ?? 0) + TAIL_PAD_SEC);
         reason = `thoại kết thúc ~${Math.max(speechEnd, soundEnd).toFixed(1)}s (timeline ${speechEnd.toFixed(1)}s, audio ${soundEnd.toFixed(1)}s)`;
-      } else if (plannedCut + 1.5 < duration) {
-        // Ambient audio runs to the end: trust timeline with a larger safety pad.
-        cutAt = plannedCut + 0.8;
-        reason = `thoại kết thúc ~${speechEnd.toFixed(1)}s (timeline, có âm nền)`;
+      } else if (voiceEnd !== null && plannedCut + 1.5 < duration) {
+        // Ambient audio runs to the end. The timeline alone cut the last words of slow speakers, so the voice decides;
+        // when it cannot be told from the background, keep the whole clip.
+        cutAt = Math.max(plannedCut + 0.8, voiceEnd + TAIL_PAD_SEC);
+        reason = `thoại kết thúc ~${Math.max(speechEnd, voiceEnd).toFixed(1)}s (timeline ${speechEnd.toFixed(1)}s, giọng ${voiceEnd.toFixed(1)}s, có âm nền)`;
       }
     } else if (freezeStart !== null) {
       // Non-dialogue scene: cut only when the picture literally stops moving.

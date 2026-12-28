@@ -5897,6 +5897,7 @@ app.post(
       let review: any = null;
       if (auto_review && result.success && result.localPath) {
         const { reviewRenderedVideo, moveRejectedRender } = await import("./videoReviewAgent.js");
+        const { sceneImageFile } = await import("./characterRefMap.js");
         const maxRetries = Math.max(0, Number(process.env.VIDEO_REVIEW_MAX_RETRIES ?? 2));
         const partNum = scene_index + 1;
         let curPrompt: string = activePrompt;
@@ -5909,6 +5910,7 @@ app.post(
             dialogue,
             partNum,
             workDir: outputDir,
+            storyboard: sceneImageFile(path.join(outputDir, "scenes"), partNum),
             cast: (cast?.byScene[scene_index] || []).map((name) => ({ name, desc: cast?.characters.find((c) => c.name === name)?.desc || "" })),
             notInScene: (cast?.characters || []).filter((c) => !c.group && !cast?.byScene[scene_index]?.includes(c.name)).map((c) => c.name),
           });

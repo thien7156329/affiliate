@@ -2649,17 +2649,30 @@
     ]
   },
   {
+<<<<<<< Updated upstream
     "id": "f-studio-chiec-vay-quy-a",
     "claim": "https://truyenmacothat.net/truyen/chiec-vay-quy-am/\n\nĐÂY LÀ PHẦN 1/2 của một truyện chia tập. Dừng ở chỗ đang gay cấn, KHÔNG kết truyện. KHÔ",
     "value": "chiec-vay-quy-am-tap-1",
+=======
+    "id": "f-studio-cac-quy-dinh-mo",
+    "claim": "Các quy định mới về ôtô, xe máy hiệu lực từ 2027. Bỏ tem kiểm định, nâng chuẩn khí thải đến thay đổi thuế bán tải, nhiều chính sách mới tác ",
+    "value": "cac-quy-dinh-moi-ve-oto-xe",
+>>>>>>> Stashed changes
     "status": "verified",
     "sources": [
       "s-0001"
     ],
+<<<<<<< Updated upstream
     "checkedAt": "2026-12-24",
     "usedIn": [
       {
         "video": "chiec-vay-quy-am-tap-2",
+=======
+    "checkedAt": "2026-12-25",
+    "usedIn": [
+      {
+        "video": "cac-quy-dinh-moi-ve-oto-xe",
+>>>>>>> Stashed changes
         "scenes": [
           "hook",
           "problem",

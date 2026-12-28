@@ -10,6 +10,7 @@
  * falling back to Gemini through AGY. If no reviewer works, the video is kept unreviewed.
  * It sees still frames only: it cannot judge the voice or exact lip-sync.
  */
+import { keepSetting } from "./sharedSetting.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, renameSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -76,7 +77,8 @@ export function makeContactSheet(videoPath: string, outPath: string): string | n
 }
 
 const REVIEW_SYSTEM = `You are a strict but fair video QA reviewer for AI-generated (Veo) story clips.
-You get ONE contact sheet image: 8 frames from one ~8 second clip, read left to right, top to bottom (frame 1 = start, frame 8 = end).
+The first image is a contact sheet: 8 frames from one ~8 second clip, read left to right, top to bottom (frame 1 = start, frame 8 = end).
+When there is a second image, it is the storyboard drawn for this scene. Use it for the PLACE and the PROPS only; other poses, framing or timing are fine.
 Compare what is visible with the scene prompt and report only CLEAR, VISIBLE errors that a viewer would notice:
 - a character from the prompt is missing, or an extra / wrong character appears
 - wrong outfit colour or garment, wrong species, wrong age look (e.g. a middle-aged character rendered very old or very young)
@@ -84,13 +86,14 @@ Compare what is visible with the scene prompt and report only CLEAR, VISIBLE err
 - characters walking or running BACKWARD, sliding, or moving opposite to the stated screen direction
 - in a dialogue / presentation scene, a listener or bystander turned with their back to the speaker, or staring into empty space / at the camera
 - wrong action versus the prompt, wrong setting, modern objects in an old setting
+- versus the storyboard: the main building stands on the other side of the frame (mirrored place), is a different building, or a sign shows other words / a second sign appears
 - visual defects: melted or extra limbs, morphing faces, characters merging, flicker, text, subtitles or watermarks
-Mark each issue "major" or "minor". MAJOR = one of the errors listed above on a MAIN character (a named character of the prompt) or a visual defect.
+Mark each issue "major" or "minor". MAJOR = one of the errors listed above on a MAIN character (a named character of the prompt), a mirrored or different main building, wrong or extra sign, or a visual defect.
 MINOR = camera move or framing not exactly as written, a background extra or musician missing, lighting, small props, background details.
 Never report what still frames cannot show (voice, exact lip-sync). The clip passes when there is no major issue.
 If there is a major issue, write "revised_prompt": the FULL scene prompt rewritten so Veo avoids those errors. Keep the same scene, story action, characters,
 camera move and style; add short explicit corrections (e.g. "Movement: walks forward toward frame-right, never backward"; "Facing: everyone faces the speaker").
-Keep the DUB_TIMELINE part and every quoted dialogue line EXACTLY as given. Keep the visual part balanced (~140-190 words before DUB_TIMELINE).
+Keep the DUB_TIMELINE part, every quoted dialogue line and the "Setting:" sentence EXACTLY as given. Keep the visual part balanced (~140-190 words before DUB_TIMELINE).
 Answer with one JSON object only:
 {"passed": true|false, "issues": [{"severity": "major"|"minor", "text": "short Vietnamese description with the frame numbers"}], "revised_prompt": "full English prompt when there is a major issue, else empty"}`;
 
@@ -132,22 +135,27 @@ export async function reviewRenderedVideo(params: {
   cast?: { name: string; desc: string }[];
   /** other characters of the story, who must not walk into this clip */
   notInScene?: string[];
+  /** storyboard sheet of this scene: shows how the place and props must look */
+  storyboard?: string | null;
 }): Promise<VideoReviewResult> {
   const { videoPath, prompt, dialogue = "", partNum, workDir } = params;
   const sheet = makeContactSheet(videoPath, path.join(workDir, `.review_part${partNum}.jpg`));
   if (!sheet) {
     return { passed: true, skipped: true, reviewer: "none", issues: [], note: "Không trích được khung hình để kiểm tra" };
   }
+  const storyboard = params.storyboard && existsSync(params.storyboard) ? params.storyboard : null;
+  const words = prompt.split(/\s+/).filter(Boolean).length;
   const user = `SCENE PROMPT (Part ${partNum}):\n${prompt}\n\nDIALOGUE (Vietnamese, for context):\n${dialogue || "(none — silent scene)"}\n\n${
     params.cast?.length ? `CHARACTERS OF THIS SCENE:\n${params.cast.map((c) => `- ${c.name}${c.desc ? `: ${c.desc.slice(0, 260)}` : ""}`).join("\n")}\n\n` : ""
-  }${params.notInScene?.length ? `STORY CHARACTERS NOT IN THIS SCENE: ${params.notInScene.join(", ")}\n\n` : ""}The contact sheet of the rendered clip is the image file listed below.`;
+  }${params.notInScene?.length ? `STORY CHARACTERS NOT IN THIS SCENE: ${params.notInScene.join(", ")}\n\n` : ""}The contact sheet of the rendered clip is the first image file listed below.${storyboard ? " The second one is the storyboard of this scene." : ""}
+The prompt has ${words} words. If you write revised_prompt, keep it under ${Math.max(words, 230)} words in total: replace or shorten sentences instead of adding new ones.`;
 
-  const answer = await askReviewer(REVIEW_SYSTEM, user, [sheet], parseReview);
+  const answer = await askReviewer(REVIEW_SYSTEM, user, storyboard ? [sheet, storyboard] : [sheet], parseReview);
   if (!answer.value) {
     return { passed: true, skipped: true, reviewer: "none", issues: [], note: `Không có AI nào kiểm tra được (${answer.errors.join(" | ")})` };
   }
   const parsed = answer.value;
-  const revised = parsed.passed ? undefined : parsed.revised_prompt ? keepTimeline(prompt, parsed.revised_prompt) : undefined;
+  const revised = parsed.passed ? undefined : parsed.revised_prompt ? keepSetting(prompt, keepTimeline(prompt, parsed.revised_prompt)) : undefined;
   return { passed: parsed.passed, reviewer: answer.reviewer, issues: parsed.issues, revised_prompt: revised };
 }
 
