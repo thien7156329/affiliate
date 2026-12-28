@@ -242,6 +242,12 @@ export const StickCrowd: React.FC<{
   clear?: [number, number];
   /** when an altar sits on the right side during a ceremony, keep all bystanders respectfully behind the cast on the left facing right */
   altarRight?: boolean;
+  /** omit all right-side bystanders (e.g. when a giant landmark like the ancient longan tree occupies the right side) */
+  noRightCrowd?: boolean;
+  /** a procession: the bystanders walk behind the cast, this far (px, along their way) from their places */
+  walkDx?: number | null;
+  /** the procession goes to the left */
+  walkLeft?: boolean;
   eerie?: boolean;
 }> = ({
   kind = "village",
@@ -256,6 +262,9 @@ export const StickCrowd: React.FC<{
   frame,
   clear,
   altarRight = false,
+  noRightCrowd = false,
+  walkDx = null,
+  walkLeft = false,
   eerie = true,
 }) => {
   const cast = CASTS[kind] ?? CASTS.village;
@@ -263,10 +272,15 @@ export const StickCrowd: React.FC<{
   const capped = isMournerGhosts ? Math.max(2, Math.min(10, count)) : Math.max(2, Math.min(4, count));
 
   // Define safe walkable left & right flanking zones outside the main cast's clear band
+  const suppressRight = altarRight || noRightCrowd || Boolean(clear && clear[1] >= width);
   const clearL = clear ? Math.max(isMournerGhosts ? 520 : 260, clear[0]) : width * 0.34;
-  const clearR = clear ? Math.min(width - (isMournerGhosts ? 520 : 260), clear[1]) : width * 0.66;
+  const clearR = suppressRight
+    ? width
+    : clear
+      ? Math.min(width - (isMournerGhosts ? 520 : 260), clear[1])
+      : width * 0.66;
   const leftSpan = Math.max(0, clearL - 90);
-  const rightSpan = altarRight ? 0 : Math.max(0, width - 90 - clearR);
+  const rightSpan = suppressRight ? 0 : Math.max(0, width - 90 - clearR);
 
   const slots: {x: number; y: number; s: number; flip: boolean; idx: number}[] = [];
   if (isMournerGhosts) {
@@ -285,9 +299,17 @@ export const StickCrowd: React.FC<{
       const back = i % 2 === 1;
       slots.push({x, y: floorY - (back ? 54 : 14), s: scale * (back ? 0.72 : 0.84), flip: true, idx: leftN + i});
     }
+  } else if (walkDx !== null && clear) {
+    // one line of walkers behind the cast; those still outside the frame come in as it moves on
+    const tail = walkLeft ? clear[1] + 30 : clear[0] - 30;
+    for (let i = 0; i < 6; i++) {
+      const back = i % 2 === 0;
+      const x = tail + (walkLeft ? 1 : -1) * i * 165 + (walkLeft ? -walkDx : walkDx);
+      if (x > -140 && x < width + 140) slots.push({x, y: floorY - (back ? 38 : 14), s: scale * (back ? 0.78 : 0.86), flip: walkLeft, idx: i});
+    }
   } else if (altarRight) {
     // Ceremony facing an altar on the right: all villagers stand respectfully behind the main cast on the left, facing right!
-    const n = Math.min(3, capped);
+    const n = Math.max(1, Math.min(3, capped, Math.floor(leftSpan / 110) || 1));
     for (let i = 0; i < n; i++) {
       const frac = (i + 0.5) / Math.max(1, n);
       const x = 95 + frac * Math.max(180, clearL - 135);
@@ -297,11 +319,11 @@ export const StickCrowd: React.FC<{
   } else {
     // Split bystanders proportionally across left & right flanks, enforcing >= 120px spacing so nobody overlaps
     const maxLeft = Math.floor(leftSpan / 120);
-    const maxRight = Math.floor(rightSpan / 120);
-    let leftN = Math.min(maxLeft, Math.ceil(capped / 2));
-    let rightN = Math.min(maxRight, capped - leftN);
-    if (leftN + rightN < capped && maxLeft > leftN) leftN = Math.min(maxLeft, capped - rightN);
-    if (leftN + rightN < capped && maxRight > rightN) rightN = Math.min(maxRight, capped - leftN);
+    const maxRight = suppressRight ? 0 : Math.floor(rightSpan / 120);
+    let leftN = Math.min(maxLeft, suppressRight ? Math.min(2, capped) : Math.ceil(capped / 2));
+    let rightN = suppressRight ? 0 : Math.min(maxRight, capped - leftN);
+    if (!suppressRight && leftN + rightN < capped && maxLeft > leftN) leftN = Math.min(maxLeft, capped - rightN);
+    if (!suppressRight && leftN + rightN < capped && maxRight > rightN) rightN = Math.min(maxRight, capped - leftN);
 
     for (let i = 0; i < leftN; i++) {
       const frac = (i + 0.5) / Math.max(1, leftN);
@@ -344,7 +366,8 @@ export const StickCrowd: React.FC<{
             x={sl.x}
             y={sl.y}
             scale={sl.s}
-            pose={isMournerGhosts ? "stand" : crowdPoses[sl.idx % crowdPoses.length]}
+            pose={isMournerGhosts ? "stand" : walkDx !== null ? "walk" : crowdPoses[sl.idx % crowdPoses.length]}
+            walkDist={!isMournerGhosts && walkDx !== null ? walkDx + sl.idx * 70 : undefined}
             mood={isMournerGhosts ? "shock" : crowdMoods[sl.idx % crowdMoods.length]}
             storyLook
             eerie={eerie}

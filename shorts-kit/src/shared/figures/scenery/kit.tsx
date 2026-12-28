@@ -195,7 +195,14 @@ export const IncenseBowl: React.FC<{x: number; y: number; frame: number; s?: num
   );
 };
 
-export const Clock: React.FC<{x: number; y: number; r?: number; frame: number}> = ({x, y, r = 44, frame}) => (
+/** `time` "2:00" sets the hands to the hour the story tells */
+export const Clock: React.FC<{x: number; y: number; r?: number; frame: number; time?: string}> = ({x, y, r = 44, frame, time}) => {
+  const m = time?.match(/^(\d{1,2})[:h](\d{2})?$/);
+  const min = m ? Number(m[2] ?? 0) : 2;
+  const hand = (turn: number, len: number) => ({x2: x + Math.sin(turn * Math.PI * 2) * r * len, y2: y - Math.cos(turn * Math.PI * 2) * r * len});
+  const hour = m ? hand(((Number(m[1]) % 12) + min / 60) / 12, 0.48) : {x2: x - r * 0.42, y2: y - r * 0.22};
+  const minute = m ? hand(min / 60, 0.68) : {x2: x + r * 0.16, y2: y - r * 0.66};
+  return (
   <g>
     {/* Wooden outer bezel + brass inner trim */}
     <circle cx={x} cy={y} r={r + 5} fill="#5e3a22" stroke={LINE} strokeWidth={3.8} />
@@ -220,12 +227,13 @@ export const Clock: React.FC<{x: number; y: number; r?: number; frame: number}> 
       );
     })}
     {/* Hour, minute & ticking second hands */}
-    <line x1={x} y1={y} x2={x - r * 0.42} y2={y - r * 0.22} stroke={LINE} strokeWidth={4.8} strokeLinecap="round" />
-    <line x1={x} y1={y} x2={x + r * 0.16} y2={y - r * 0.66} stroke={LINE} strokeWidth={3.2} strokeLinecap="round" />
+    <line x1={x} y1={y} {...hour} stroke={LINE} strokeWidth={Math.max(4.8, r / 24)} strokeLinecap="round" />
+    <line x1={x} y1={y} {...minute} stroke={LINE} strokeWidth={Math.max(3.2, r / 40)} strokeLinecap="round" />
     <line x1={x} y1={y} x2={x + Math.sin(frame / 30) * r * 0.72} y2={y - Math.cos(frame / 30) * r * 0.72} stroke="#b92d26" strokeWidth={1.8} strokeLinecap="round" />
     <circle cx={x} cy={y} r={3.5} fill="#c4953b" stroke={LINE} strokeWidth={1.6} />
   </g>
-);
+  );
+};
 
 export const Calendar: React.FC<{x: number; y: number; day: number; s?: number}> = ({x, y, day, s = 1}) => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>

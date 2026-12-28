@@ -115,22 +115,20 @@ export const resolveRemotionFfmpeg = (repoRoot: string, fallback: string): strin
   return existsSync(cand) ? cand : fallback;
 };
 
-/** Run a ~100ms 1-frame rawvideo encode probe to verify the hardware encoder driver actually works on this ffmpeg binary. */
+/** 256x256 grey JPEG. Remotion's own ffmpeg has no rawvideo and no lavfi input: probing with those always "failed" and hid a working GPU encoder. */
+const PROBE_JPEG = Buffer.from("/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYwLjMxLjEwMgD/2wBDAAg+Pkk+SVVVVVVVVWRdZGhoaGRkZGRoaGhwcHCDg4NwcHBoaHBwfHyDg4+Tj4eHg4eTk5ubm7q6srLZ2eD/////xABKAAEAAAAAAAAAAAAAAAAAAAAAAQEAAAAAAAAAAAAAAAAAAAAAEAEAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgBAAEAAwEiAAIRAAMRAP/aAAwDAQACEQMRAD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/9k=", "base64");
+
+/** Encode one frame for real, to verify that the hardware encoder and its driver work with this ffmpeg binary. */
 const probeWorkingEncoder = (ffmpegBin: string, encoder: HwEncoderName): boolean => {
   try {
-    const rawFrame = Buffer.alloc((256 * 256 * 3) / 2);
     const args = [
       "-hide_banner",
       "-loglevel",
       "error",
       "-f",
-      "rawvideo",
-      "-pix_fmt",
-      "yuv420p",
-      "-s",
-      "256x256",
-      "-r",
-      "30",
+      "image2pipe",
+      "-c:v",
+      "mjpeg",
       "-i",
       "pipe:0",
       "-frames:v",
@@ -139,10 +137,12 @@ const probeWorkingEncoder = (ffmpegBin: string, encoder: HwEncoderName): boolean
       "yuv420p",
       ...buildVideoArgs(encoder, {quality: "fast"}),
       "-f",
-      "null",
-      "-",
+      "mp4",
+      "-movflags",
+      "frag_keyframe+empty_moov",
+      "pipe:1",
     ];
-    const r = spawnSync(ffmpegBin, args, {input: rawFrame, stdio: ["pipe", "ignore", "ignore"], timeout: 6000});
+    const r = spawnSync(ffmpegBin, args, {input: PROBE_JPEG, stdio: ["pipe", "ignore", "ignore"], timeout: 6000});
     return r.status === 0;
   } catch {
     return false;

@@ -1,4 +1,5 @@
 import React from "react";
+import {BikeArt} from "./Bike";
 import {useCurrentFrame} from "remotion";
 import {autoHair, hairBack, hairColours, hairFront, isExtraHair, type ExtraHair} from "./hairStyles";
 import {sanitizeHexColor, sanitizeInlineSvg} from "./sanitizeSvg";
@@ -145,7 +146,17 @@ export type StickProp =
   | "thermos"
   | "incense"
   | "chainsaw"
-  | "axe";
+  | "axe"
+  /** Small porcelain cup of rice wine: sipped now and then by somebody sitting on the floor */
+  | "wine_cup"
+  /** A plastic flip-flop held by the heel (to throw at a dog) */
+  | "sandal"
+  /** Baby rattle shaken in one hand | the same with two burning incense sticks in the other hand */
+  | "rattle"
+  | "rattle_incense"
+  /** Iron crowbar: stood on the ground beside the holder | raised over the head with both hands */
+  | "crowbar"
+  | "crowbar_up";
 
 export type StickHat =
   | "none"
@@ -726,6 +737,8 @@ const outfitFill = (outfit: StickOutfit, seed: number, color: string): string =>
   : color;
 const PANTS = "#475569";
 /** Outfits drawn with long flaps below the waist (robes & long coats). */
+/** This shirt colour means dressed in white from head to foot: the trousers are white too. */
+const ALL_WHITE = "#EFEDE6";
 const ROBES = new Set<StickOutfit>(["ao_dai", "ao_the", "ao_tang", "ao_thay_cung", "ao_nau_song", "ao_thay_mo", "doctor_coat"]);
 /** Trouser colours picked per character (colorKey) so each person keeps one look through the video. */
 const PANTS_PALETTE = ["#2E3A4E", "#3F3F46", "#4A3A2E", "#4E5A48", "#5B6472", "#3B4A5A", "#5A3E3A", "#6B5D4F"];
@@ -752,6 +765,12 @@ const bitePulse = (f: number) => {
 const biteDip = (f: number) => {
   const c = ((f % 75) + 75) % 75;
   return c >= 58 && c < 74 ? Math.sin((Math.PI * (c - 58)) / 16) : 0;
+};
+/** A sip of wine every 7 s: 0 = cup held in front of the chest, 1 = at the lips. */
+const sipPulse = (f: number) => {
+  const c = ((f % 210) + 210) % 210;
+  const k = Math.min(1, Math.max(0, (c - 60) / 16)) - Math.min(1, Math.max(0, (c - 96) / 18));
+  return k * k * (3 - 2 * k);
 };
 const hashKey = (k: string) => {
   let h = 7;
@@ -828,6 +847,18 @@ export const Stickman: React.FC<{
   holdIncense?: boolean;
   /** Seated inside a car cabin: renders a padded automotive seat backrest + headrest instead of a wooden dining chair. */
   carSeat?: boolean;
+  /** With pose "ride_bike": what they sit on (default: bicycle for elders, e-bike for the others; "pillion" = behind the rider, no own bike). */
+  ride?: "bike" | "ebike" | "wheelchair" | "pillion";
+  /** On somebody else's bike: colour slot of its owner. */
+  bikeSlot?: number;
+  /** Bed poses: white hospital bed instead of the wooden village bed. */
+  ward?: boolean;
+  /** One forearm in plaster, in a sling. */
+  armCast?: boolean;
+  /** lie_bed with open eyes: true = one arm under the head | "brow" = the other arm across the forehead too | "quilt" = curled up under the blanket */
+  awake?: boolean | "brow" | "quilt";
+  /** Screen point the front hand reaches for (finger on something on the ground), as far as the arm goes. */
+  handTo?: [number, number];
   /** Frames elapsed in the current narration line (lets startled/shock reactions flash briefly ~0.85s then relax naturally!). */
   lineLocalFrame?: number;
 }> = ({
@@ -874,6 +905,12 @@ export const Stickman: React.FC<{
   eyeStyle = "auto",
   holdIncense = false,
   carSeat = false,
+  ride,
+  bikeSlot,
+  ward = false,
+  armCast = false,
+  awake = false,
+  handTo,
   lineLocalFrame,
 }) => {
   const now = useCurrentFrame();
@@ -894,6 +931,11 @@ export const Stickman: React.FC<{
   if (satchel) pose = "walk";
   // story mode: characters do things; they do not stand there lecturing with a pointing hand
   if (eerie && (pose === "explain" || pose === "point")) pose = "stand";
+  // story mode: fear is acted by the face only (user rule 2026-12-26): never hands on the head, never shaking
+  if (eerie && pose === "panic") {
+    pose = "stand";
+    mood = "shock";
+  }
   // sitting on the floor (mat / chiếu): a jointed skeleton, legs folded cross-legged in front, back upright
   const floorEat = pose === "sit_floor_eat";
   const floorSit = floorEat || pose === "sit_floor";
@@ -910,10 +952,14 @@ export const Stickman: React.FC<{
     const bowl: [number, number] = [sh[0] + 34, sh[1] + 52];
     const mouth: [number, number] = [sh[0] + 40, sh[1] - 2]; // hand below the chin; the chopstick tips reach the mouth
     const dip = floorEat ? biteDip(f + seed * 23) * 6 : 0;
-    const rest: [number, number] = [bowl[0] + 14, bowl[1] - 22 + dip];
+    const rest: [number, number] = [bowl[0] - 13, bowl[1] - 29 + dip]; // on the eater's side of the bowl
     const floorLeanX = sh[0] + (!isFrontalFloor && talking && !floorEat ? 2 : 0);
+    const floorCup = !floorEat && prop === "wine_cup";
+    const sip = floorCup && !talking ? sipPulse(f + seed * 47) : 0;
     const rHandP: [number, number] = floorEat
       ? [rest[0] + (mouth[0] - rest[0]) * eat, rest[1] + (mouth[1] - rest[1]) * eat]
+      : floorCup
+        ? [sh[0] + 38 - sip * 14, sh[1] + 34 - sip * 50]
       : isSadKneeHug
         ? [33, -38]
         : isFrontalFloor
@@ -938,7 +984,9 @@ export const Stickman: React.FC<{
             : [sh[0] + 18, sh[1] + 40],
       lHand: floorEat ? bowl : isSadKneeHug ? [34, -40] : isFrontalFloor ? [-25, -18] : [sh[0] + 30, -19],
       rElbow: floorEat
-        ? [sh[0] + 10, sh[1] + 36 - eat * 14]
+        ? [sh[0] + 2 + eat * 8, sh[1] + 37 - eat * 15]
+        : floorCup
+          ? [sh[0] + 12, sh[1] + 34 - sip * 12]
         : isSadKneeHug
           ? [sh[0] + 8, sh[1] + 38]
           : isFrontalFloor
@@ -956,7 +1004,7 @@ export const Stickman: React.FC<{
     };
     if (floorEat) {
       floorBowl = bowl;
-      floorChop = [rHandP[0], rHandP[1], 120 + eat * 80]; // into the bowl → up to the mouth
+      floorChop = [rHandP[0], rHandP[1], 48 + eat * 152]; // handles lean back to the eater, tips point away into the rice → tips turn to the mouth
     }
     pose = "stand";
   }
@@ -1020,8 +1068,49 @@ export const Stickman: React.FC<{
     pose = "stand";
   }
   // Full-size Vietnamese Electric Bike (xe đạp điện) & Classic Bicycle rider skeleton (taller saddle, feet planted on pedals/footrest well above the road!)
+  if (!customRig?.joints && pose === "ride_bike" && (ride === "wheelchair" || ride === "pillion")) {
+    const moving = walkDist !== undefined && walkDist !== 0;
+    const push = moving ? (walkDist! / Math.max(0.25, Math.abs(scale))) * 0.03 : 0;
+    const slump = ride === "pillion" && mood === "dead" ? 1 : 0;
+    customRig =
+      ride === "wheelchair"
+        ? {
+            ...customRig,
+            joints: true,
+            leanX: 6,
+            hipY: -62,
+            shY: -132,
+            head: [8, -174],
+            headTiltDeg: talking ? Math.sin(f * 0.08 + seed) * 1.6 : 0,
+            lElbow: [-14, -100],
+            lHand: [8 + Math.cos(push) * 12, -72 + Math.sin(push) * 6],
+            rElbow: [-12, -98],
+            rHand: [12 + Math.cos(push) * 12, -70 + Math.sin(push) * 6],
+            lKnee: [34, -60],
+            lFoot: [44, -16],
+            rKnee: [38, -58],
+            rFoot: [50, -14],
+          }
+        : {
+            ...customRig,
+            joints: true,
+            leanX: 14 + slump * 12,
+            hipY: -90,
+            shY: -158 + slump * 6,
+            head: [16 + slump * 16, -200 + slump * 16],
+            headTiltDeg: slump ? 24 : talking ? Math.sin(f * 0.08 + seed) * 1.6 : 0,
+            lElbow: [36, slump ? -112 : -130],
+            lHand: slump ? [30, -84] : [58, -120],
+            rElbow: [38, slump ? -108 : -126],
+            rHand: slump ? [36, -80] : [62, -116],
+            lKnee: [28, -78],
+            lFoot: [20, -40],
+            rKnee: [32, -74],
+            rFoot: [26, -36],
+          };
+  }
   if (!customRig?.joints && pose === "ride_bike") {
-    const isPedal = ageProp === "elder" || (ageProp === undefined && guessAgeGender(colorKey ?? "").age === "elder");
+    const isPedal = ride !== "ebike" && ageProp === "elder" || (ride !== "ebike" && ageProp === undefined && guessAgeGender(colorKey ?? "").age === "elder");
     const roadBob = Math.sin(f * 0.24 + seed) * 1.1;
     const pedAng = isPedal ? ((walkDist !== undefined ? (walkDist / Math.max(0.25, Math.abs(scale))) * 0.045 : f * 0.16) + seed) : 0;
     const pedCx = 12;
@@ -1223,7 +1312,8 @@ export const Stickman: React.FC<{
         : outfitFill(outfit, colorSeed, color),
   );
   const PANTS_C = tone(
-    colorKey && outfit === "ao_dai" ? "#F1F5F9"
+    customOutfitColor?.toUpperCase() === ALL_WHITE ? "#DEDBD1"
+    : colorKey && outfit === "ao_dai" ? "#F1F5F9"
     : outfit === "ao_tang" ? "#D9D2C3"
     : outfit === "ao_nau_song" ? "#5E4630"
     : outfit === "ao_thay_cung" ? "#1F2933"
@@ -1298,7 +1388,7 @@ export const Stickman: React.FC<{
   // - Wave-like vertical bob (`+A * sin(2 * walkRad)`): Contact 0 → Down +3.8 (lowest) → Passing 0 → Up -3.8 (highest)!
   const isRunPose = pose === "run" || pose === "dribble_ball";
   const isSadWalk = pose === "walk" && mood === "sad";
-  const strideW = isRunPose ? 56 : isSadWalk ? 36 : 44;
+  const strideW = isRunPose ? 56 : isSadWalk ? 40 : 50; // long, unhurried steps
   const liftH = isRunPose ? 24 : isSadWalk ? 7 : 10.5;
   const effScale = Math.max(0.25, Math.abs(scale) * (look ? AGE_SCALE[age] : 1));
   // When `walkDist` (screen px along facing direction) is supplied, lock walkPhase directly to ground distance
@@ -1983,7 +2073,7 @@ export const Stickman: React.FC<{
     lHandAngle = 10;
     rElbow = [shX + 12, shY + 36 - eatCycle * 12];
     {
-      const rest: [number, number] = [shX + 32, shY + 18 + biteDip(f + seed * 23) * 6];
+      const rest: [number, number] = [lHand[0] - 13, lHand[1] - 29 + biteDip(f + seed * 23) * 6];
       rHand = [rest[0] + (headX + 38 - rest[0]) * eatCycle, rest[1] + (headY + 54 - rest[1]) * eatCycle];
     }
     rGesture = "grip";
@@ -2459,7 +2549,7 @@ export const Stickman: React.FC<{
   // so the held item NEVER teleports between hands, morphs into a different item, or jumps when poses/sentences change!
   const hasCustomPropSvg = Boolean(customPropSvg && customPropSvg.trim().length > 0);
   const activeProp: StickProp =
-    hasCustomPropSvg || pose === "sit_type" || pose === "climb"
+    hasCustomPropSvg || pose === "sit_type" || pose === "climb" || pose === "lie_ground" || pose === "hanging"
       ? "none"
       : prop !== "none"
         ? prop
@@ -2513,7 +2603,16 @@ export const Stickman: React.FC<{
     (lineLocalFrame === undefined || lineLocalFrame < 26);
 
   // Natural relaxed standing posture in story mode (replaces stiff symmetric A-pose mannequin, with gentle living breath sway!)
-  if (look && pose === "stand" && activeProp === "chainsaw") {
+  if (look && pose === "hoe" && activeProp === "axe") {
+    // Tree-chopping two-hand axe swing directed cleanly forward toward the tree trunk (never blocking face!)
+    const swing = (1 - Math.cos(f * 0.22)) * 0.5; // 0 = raised windup, 1 = chopping forward into trunk
+    rElbow = [shX + 12 + swing * 12, shY + 26 + swing * 4];
+    rHand = [shX + 34 + swing * 16, shY + 14 + swing * 12];
+    rGesture = "grip";
+    lElbow = [shX + 18 + swing * 10, shY + 22 + swing * 6];
+    lHand = [shX + 44 + swing * 14, shY + 12 + swing * 14];
+    lGesture = "grip";
+  } else if (look && pose === "stand" && activeProp === "chainsaw") {
     // Both hands naturally gripping the chainsaw's top wrap handle & rear trigger handle in front of waist
     const vib = Math.sin(f * 1.2) * 0.9;
     lElbow = [shX + 16, shY + 26 + vib];
@@ -2522,8 +2621,17 @@ export const Stickman: React.FC<{
     rElbow = [shX + 6, shY + 30 - vib];
     rHand = [shX + 24, shY + 32 - vib];
     rGesture = "grip";
+  } else if (look && pose === "stand" && activeProp === "axe") {
+    // Holding ONE broad iron axe firmly in both hands (e.g. pulling/gripping stuck axe — zero duplicate tool!)
+    const tug = mood === "angry" ? Math.sin(f * 0.28) * 5 : Math.sin(f * 0.08) * 1.5;
+    lElbow = [shX + 14 + tug * 0.5, shY + 26];
+    lHand = [shX + 36 + tug, shY + 20];
+    lGesture = "grip";
+    rElbow = [shX + 8 + tug * 0.5, shY + 30];
+    rHand = [shX + 26 + tug, shY + 28];
+    rGesture = "grip";
   } else if (look && pose === "stand" && prop === "none" && !customPropSvg) {
-    if (isBriefStartle && !talking) {
+    if (isBriefStartle && !talking && !eerie) {
       // Brief ~0.85s surprised startle: hands rise slightly to chest then smoothly lower back to relaxed sides!
       const k = lineLocalFrame !== undefined ? Math.sin(Math.min(1, lineLocalFrame / 26) * Math.PI) : 1;
       lElbow = [shX - 20 - 3 * k, shY + 30 - 8 * k];
@@ -2662,9 +2770,24 @@ export const Stickman: React.FC<{
   if (armsInFront) {
     const lift = (floorEat || pose === "sit_eat" ? eatCycle || 0 : 0) * 8;
     lHand = [shX - 4, shY + 34];
-    lElbow = ctrl([shX - 34, shY + 40], armRootL, lHand);
+    lElbow = [armRootL[0] - 8, armRootL[1] + 27];
     rHand = [shX + 8, shY + 30 - lift];
-    rElbow = ctrl([shX + 36, shY + 38 - lift], armRootR, rHand);
+    rElbow = [armRootR[0] + 8, armRootR[1] + 27 - lift * 0.5];
+  }
+
+  if (activeProp === "crowbar_up") {
+    // both hands beside the head, the bar towering over it (never across the face), a slow gather before the blow
+    const k = Math.sin(f * 0.07) * 2;
+    lElbow = [shX + 26, shY + 12];
+    lHand = [shX + 50, shY - 8 + k];
+    lGesture = "grip";
+    rElbow = [shX + 32, shY - 2];
+    rHand = [shX + 55, shY - 30 + k];
+    rGesture = "grip";
+  } else if (activeProp === "crowbar") {
+    rElbow = [shX + 22, shY + 24];
+    rHand = [shX + 44, shY + 22];
+    rGesture = "grip";
   }
 
   // UNIVERSAL RIGID-BONE ARM CONSTRAINT:
@@ -2706,6 +2829,13 @@ export const Stickman: React.FC<{
     lHand = clampSeg(lElbow, lHand, ARM_FORE);
     rElbow = clampSeg(armRootR, rElbow, ARM_UPPER);
     rHand = clampSeg(rElbow, rHand, ARM_FORE);
+  }
+
+  if (handTo && !armsInFront) {
+    const goal: P2 = [((flip ? -1 : 1) * (handTo[0] - x)) / effScale, (handTo[1] - y) / effScale];
+    const r = enforceRigidLimb(armRootR, [armRootR[0] + 12, armRootR[1] + 34], goal, ARM_UPPER, ARM_FORE, true, 1);
+    rElbow = r.joint;
+    rHand = r.end;
   }
 
   const dir = flip ? -1 : 1;
@@ -2827,7 +2957,8 @@ export const Stickman: React.FC<{
         ? SHIRT_PALETTE[colorSlot !== undefined ? (colorSlot * 3) % SHIRT_PALETTE.length : colorSeed % SHIRT_PALETTE.length]
         : outfitFill(outfit, colorSeed, color);
     const rawHPants =
-      outfit === "ao_dai" ? "#EDE9E0"
+      customOutfitColor?.toUpperCase() === ALL_WHITE ? "#DEDBD1"
+      : outfit === "ao_dai" ? "#EDE9E0"
       : outfit === "ao_tang" ? "#D9D2C3"
       : outfit === "ao_nau_song" ? "#5E4630"
       : outfit === "ao_thay_cung" ? "#1F2933"
@@ -3369,13 +3500,13 @@ export const Stickman: React.FC<{
 
   if (pose === "lie_bed" || pose === "sit_bed" || pose === "dead_bed" || pose === "lie_ground") {
     const isGround = pose === "lie_ground";
-    const isDead = pose === "dead_bed" || isGround || mood === "dead";
+    const isDead = pose === "dead_bed" || (isGround && !["sleepy", "angry", "happy", "scheming", "confused", "cry"].includes(mood)) || mood === "dead"; // on the ground + "sleepy" = unconscious; angry / happy / scheming / confused / cry = held down, awake
     // Living sleepers breathe steadily; dead bodies are 100% motionless (zero breathing!)
     const breath = isDead ? 0 : Math.sin(f * 0.085) * 3.0;
     // faces: dead = pallid skin + sunken hollow X-eyes + slack parted mouth; asleep = warm skin + curved eyelids + Zzz; shock = eyes wide + O mouth
     const shock = !isDead && mood === "shock";
     const upright = !isDead && !isGround && (pose === "sit_bed" || shock); // startled = bolt upright
-    const asleep = !isDead && !upright && !talking && (mood === "sad" || mood === "serious");
+    const asleep = !awake && !isDead && !upright && !talking && (mood === "sad" || mood === "serious" || mood === "sleepy");
     const crying = !isDead && upright && mood === "sad";
     const lips = talking && !isDead ? 2 + Math.abs(Math.sin(f * 0.55)) * 5.5 : 0;
     const smile = !isDead && (mood === "happy" || mood === "celebrate" || mood === "idea" || mood === "cool");
@@ -3473,7 +3604,8 @@ export const Stickman: React.FC<{
             </g>
           ) : (
             <g key={ex}>
-              <ellipse cx={ex} cy={HY} rx={4.1} ry={4.5} fill={INK} stroke="none" />
+              {awake ? <ellipse cx={ex} cy={HY - 0.5} rx={6.8} ry={7.2} fill="#FFFFFF" stroke={INK} strokeWidth={2} /> : null}
+              <ellipse cx={ex} cy={awake ? HY - 2 : HY} rx={4.1} ry={4.5} fill={INK} stroke="none" />
               <path d={`M ${ex - 5.2} ${HY - 2.6} Q ${ex} ${HY - 6.4} ${ex + 5.2} ${HY - 2.6}`} fill="none" stroke={INK} strokeWidth={2.2} strokeLinecap="round" />
               {gender === "f" && <path d={`M ${isLeft ? ex - 5.2 : ex + 5.2} ${HY - 2.6} l ${isLeft ? -2.2 : 2.2} -1.4`} fill="none" stroke={INK} strokeWidth={1.8} strokeLinecap="round" />}
               <circle cx={ex - 1.3} cy={HY - 1.5} r={1.3} fill="#FFFFFF" stroke="none" />
@@ -3560,16 +3692,17 @@ export const Stickman: React.FC<{
         })}
       </g>
     ) : null;
-    const jolt = Math.sin(f * 0.45) * 1.1; // subtle tremble after jolt awake
+    const jolt = ward ? 0 : Math.sin(f * 0.45) * 1.1; // subtle tremble after jolt awake
     const sitUp = (
       <g transform={`translate(${jolt} 0)`}>
+        {ward && <path d="M -112 -44 L -124 -140 Q -122 -152 -108 -148 L -74 -48 Z" fill="#F8FAFC" stroke={INK} strokeWidth={3.2} />}
         {/* upper body risen from the pillow (matched to standing torso width + warm 2-tone cel-shading) */}
         <path d="M -82 -102 Q -62 -116 -44 -102 L -24 -46 L -82 -46 Z" fill={SLEEVE} stroke={INK} strokeWidth={3.5} />
         <path d="M -82 -102 Q -70 -108 -62 -98 L -58 -46 L -82 -46 Z" fill="rgba(22, 12, 8, 0.18)" stroke="none" />
         <g transform="translate(18 -56)">{face}</g>
         {/* blanket still over the legs */}
-        <path d="M -52 -58 Q -28 -72 4 -70 Q 48 -67 84 -64 Q 102 -70 114 -60 Q 124 -52 124 -44 L -60 -42 Z" fill="#7C3F3F" stroke={INK} strokeWidth={3.5} />
-        <path d="M -38 -62 Q 4 -64 76 -58" fill="none" stroke="#9B5555" strokeWidth={3.5} />
+        <path d="M -52 -58 Q -28 -72 4 -70 Q 48 -67 84 -64 Q 102 -70 114 -60 Q 124 -52 124 -44 L -60 -42 Z" fill={ward ? "#8FB4C7" : "#7C3F3F"} stroke={INK} strokeWidth={3.5} />
+        <path d="M -38 -62 Q 4 -64 76 -58" fill="none" stroke={ward ? "#B5D0DD" : "#9B5555"} strokeWidth={3.5} />
         {/* both hands clutch the blanket up to the chest */}
         <g>
           <path d="M -76 -94 Q -78 -66 -50 -66" fill="none" stroke={INK} strokeWidth={15} />
@@ -3583,8 +3716,16 @@ export const Stickman: React.FC<{
           {renderLieCuff(-34, -71, 112, SLEEVE_CUFF)}
           {renderLieHand(-36, -64, 112, SKIN)}
         </g>
+        {armCast && (
+          <g fill="none">
+            <path d="M -76 -74 L -34 -80" stroke={INK} strokeWidth={22} />
+            <path d="M -76 -74 L -34 -80" stroke="#F8FAFC" strokeWidth={17.5} />
+            <path d="M -56 -106 L -46 -82" stroke="#5B7FA3" strokeWidth={5} />
+            {renderLieHand(-22, -82, -8, SKIN)}
+          </g>
+        )}
         {/* cold sweat */}
-        <path d="M -30 -150 q 6 10 0 13 q -6 -4 0 -13 Z" fill="#BFE3F5" stroke={INK} strokeWidth={1.8} />
+        <path opacity={ward ? 0 : 1} d="M -30 -150 q 6 10 0 13 q -6 -4 0 -13 Z" fill="#BFE3F5" stroke={INK} strokeWidth={1.8} />
       </g>
     );
     if (pose === "lie_ground") {
@@ -3726,15 +3867,15 @@ export const Stickman: React.FC<{
       <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale})`} opacity={opacity} strokeLinecap="round" strokeLinejoin="round" stroke={INK}>
         <ellipse cx={0} cy={5} rx={152} ry={12} fill="rgba(22, 14, 10, 0.34)" stroke="none" />
         {/* Wooden village bed calibrated 1:1 to a standing adult Stickman (284u frame, 256u mattress, waist/hip height) */}
-        {[-134, -96, 98, 122].map((lx) => <rect key={lx} x={lx} y={-50} width={12} height={52} rx={3.5} fill="#5A3720" strokeWidth={3.4} />)}
+        {(ward ? [-134, 122] : [-134, -96, 98, 122]).map((lx) => <rect key={lx} x={lx} y={-50} width={12} height={52} rx={3.5} fill={ward ? "#94A3B8" : "#5A3720"} strokeWidth={3.4} />)}
         <g transform="translate(0 -28)">
-        <path d="M -144 4 L -144 -96 Q -144 -116 -130 -121 Q -122 -128 -114 -121 Q -105 -116 -105 -96 L -105 4 Z" fill="#6B4226" strokeWidth={3.5} />
-        <rect x={-136} y={-99} width={23} height={35} rx={5} fill="#5A3720" strokeWidth={2.6} />
-        <path d="M -130 -89 q 5.5 -7 11 0 q -5.5 7 -11 0 Z" fill="#8B5A2B" strokeWidth={1.8} />
-        <path d="M 118 4 L 118 -62 Q 118 -75 130 -77 Q 142 -75 142 -62 L 142 4 Z" fill="#6B4226" strokeWidth={3.5} />
-        <rect x={-136} y={-38} width={266} height={20} rx={5} fill="#8B5A2B" strokeWidth={3.5} />
-        <path d="M -116 -28 H 108" stroke="#5A3720" strokeWidth={2.5} />
-        <rect x={-128} y={-52} width={254} height={15} rx={6} fill="#C9A66B" strokeWidth={3.1} />
+        <path d="M -144 4 L -144 -96 Q -144 -116 -130 -121 Q -122 -128 -114 -121 Q -105 -116 -105 -96 L -105 4 Z" fill={ward ? "#E2E8F0" : "#6B4226"} strokeWidth={3.5} />
+        <rect x={-136} y={-99} width={23} height={35} rx={5} fill={ward ? "#CBD5E1" : "#5A3720"} strokeWidth={2.6} />
+        <path d="M -130 -89 q 5.5 -7 11 0 q -5.5 7 -11 0 Z" fill={ward ? "#DC2626" : "#8B5A2B"} strokeWidth={1.8} />
+        <path d="M 118 4 L 118 -62 Q 118 -75 130 -77 Q 142 -75 142 -62 L 142 4 Z" fill={ward ? "#E2E8F0" : "#6B4226"} strokeWidth={3.5} />
+        <rect x={-136} y={-38} width={266} height={20} rx={5} fill={ward ? "#CBD5E1" : "#8B5A2B"} strokeWidth={3.5} />
+        <path d="M -116 -28 H 108" stroke={ward ? "#94A3B8" : "#5A3720"} strokeWidth={2.5} />
+        <rect x={-128} y={-52} width={254} height={15} rx={6} fill={ward ? "#F8FAFC" : "#C9A66B"} strokeWidth={3.1} />
         <ellipse cx={-84} cy={-59} rx={35} ry={13.5} fill="#EDE6D6" strokeWidth={3.1} />
         {/* the sleeper or dead body in bed — matched 1:1 (~212u total body length vs 230u standing height!) */}
         <g transform={ageK !== 1 ? `translate(-84 -52) scale(${ageK}) translate(84 52)` : undefined}>
@@ -3750,11 +3891,38 @@ export const Stickman: React.FC<{
               {renderLieCuff(-30.5, 6, 96, SLEEVE_CUFF)}
               {renderLieHand(-31.5, 16, 98, faceSkin)}
             </>
+          ) : awake && awake !== "quilt" ? (
+            <>
+              {/* AWAKE, LYING: on the back with open eyes, one arm folded under the head, chest free, blanket only over the legs */}
+              <g fill="none">
+                <path d="M -46 -66 L -34 -122 L -74 -116" stroke={INK} strokeWidth={16} />
+                <path d="M -46 -66 L -34 -122 L -74 -116" stroke={SLEEVE_BACK} strokeWidth={11} />
+              </g>
+              {face}
+              <path d={`M -56 -50 Q -56 ${-80 - breath * 0.6} -32 ${-82 - breath * 0.6} Q 4 ${-82 - breath * 0.6} 30 -72 L 32 -46 Z`} fill={SLEEVE} stroke={INK} strokeWidth={3.5} />
+              <path d={`M 8 -48 Q 8 -76 34 -76 Q 62 -74 82 -66 Q 98 -73 111 -63 Q 122 -54 123 -44 L 6 -42 Z`} fill={ward ? "#8FB4C7" : "#7C3F3F"} stroke={INK} strokeWidth={3.5} />
+              <path d="M 22 -64 Q 46 -68 74 -60" fill="none" stroke={ward ? "#B5D0DD" : "#A86060"} strokeWidth={3.5} />
+              {awake === "brow" ? (
+                <g>
+                  <path d="M -40 -70 L -22 -100 L -62 -104" fill="none" stroke={INK} strokeWidth={15} />
+                  <path d="M -40 -70 L -22 -100 L -62 -104" fill="none" stroke={SLEEVE} strokeWidth={11} />
+                  {renderLieCuff(-66, -104, 184, SLEEVE_CUFF)}
+                  {renderLieHand(-76, -104, 184, SKIN)}
+                </g>
+              ) : (
+                <g>
+                  <path d={`M -40 -72 L -20 ${-58 - breath * 0.4} L 2 ${-70 - breath * 0.6}`} fill="none" stroke={INK} strokeWidth={15} />
+                  <path d={`M -40 -72 L -20 ${-58 - breath * 0.4} L 2 ${-70 - breath * 0.6}`} fill="none" stroke={SLEEVE} strokeWidth={11} />
+                  {renderLieCuff(4, -71 - breath * 0.6, -26, SLEEVE_CUFF)}
+                  {renderLieHand(13, -74 - breath * 0.6, -20, SKIN)}
+                </g>
+              )}
+            </>
           ) : (
             <>
               {/* LIVING SLEEPER IN BED: warm maroon blanket tucked snugly, steady breathing rise/fall, hand on quilt, floating Z z z */}
               {face}
-              <path d={`M -58 -52 Q -45 ${-84 - breath} -8 ${-78 - breath} Q 36 ${-73 - breath} 76 -66 Q 94 -74 110 -63 Q 122 -54 123 -44 L -60 -42 Z`} fill="#7C3F3F" stroke={INK} strokeWidth={3.5} />
+              <path d={`M -58 -52 Q -45 ${-84 - breath} -8 ${-78 - breath} Q 36 ${-73 - breath} 76 -66 Q 94 -74 110 -63 Q 122 -54 123 -44 L -60 -42 Z`} fill={ward ? "#8FB4C7" : "#7C3F3F"} stroke={INK} strokeWidth={3.5} />
               <path d={`M -44 -56 Q -31 ${-75 - breath} -14 ${-68 - breath}`} fill="none" stroke="#A86060" strokeWidth={4} />
               {renderLieCuff(-39, -58, 12, SLEEVE_CUFF)}
               {renderLieHand(-30, -57, 14, SKIN)}
@@ -4254,108 +4422,27 @@ export const Stickman: React.FC<{
       {/* Character Body & Head (flipped horizontally when facing left) */}
       <g transform={`scale(${dir} 1)`} strokeLinecap="round" strokeLinejoin="round">
         {/* Full-size 2D Vietnamese Electric Bike (xe đạp điện) or Classic Bicycle (elders) with visible pedals & footrest, grounded on y = 0! */}
-        {pose === "ride_bike" && (() => {
-          const isPedalBicycle = age === "elder";
-          const wheelDeg = walkDist !== undefined ? (walkDist / effScale) * 2.1 : f * 10.5;
-          const pedAng = isPedalBicycle ? ((walkDist !== undefined ? (walkDist / Math.max(0.25, Math.abs(scale))) * 0.045 : f * 0.16) + seed) : 0;
-          const frameColors = ["#2B5B84", "#9E3632", "#2C6B5C", "#3A4860", "#6B4570"];
-          const frameC = frameColors[(colorSlot !== undefined ? colorSlot : colorSeed) % frameColors.length];
-          const bikeBob = Math.sin(f * 0.24 + seed) * 1.1;
-          const pedCx = 12;
-          const pedCy = -34;
-          const pedR = 11;
-          const pxNear = isPedalBicycle ? pedCx + Math.cos(pedAng) * pedR : 24;
-          const pyNear = isPedalBicycle ? pedCy + Math.sin(pedAng) * pedR : -30;
-          const pxFar = isPedalBicycle ? pedCx + Math.cos(pedAng + Math.PI) * pedR : 8;
-          const pyFar = isPedalBicycle ? pedCy + Math.sin(pedAng + Math.PI) * pedR : -37;
-          const renderWheel = (wx: number, wy: number) => (
-            <g transform={`translate(${wx} ${wy})`}>
-              <circle cx={0} cy={0} r={33} fill="#1E2026" stroke={INK} strokeWidth={3.4} />
-              <circle cx={0} cy={0} r={22} fill="#D8DEE6" stroke={INK} strokeWidth={2.4} />
-              <g transform={`rotate(${wheelDeg.toFixed(1)})`}>
-                {[0, 30, 60, 90, 120, 150].map((deg) => (
-                  <line
-                    key={deg}
-                    x1={Math.cos((deg * Math.PI) / 180) * -20.5}
-                    y1={Math.sin((deg * Math.PI) / 180) * -20.5}
-                    x2={Math.cos((deg * Math.PI) / 180) * 20.5}
-                    y2={Math.sin((deg * Math.PI) / 180) * 20.5}
-                    stroke="#64748B"
-                    strokeWidth={1.6}
-                  />
-                ))}
-              </g>
-              <circle cx={0} cy={0} r={6} fill="#475569" stroke={INK} strokeWidth={2} />
-            </g>
-          );
-          return (
-            <g transform={`translate(0 ${bikeBob.toFixed(1)})`}>
-              {/* Full-size 33u wheels touching exact ground y = 0 */}
-              {renderWheel(-56, -33)}
-              {renderWheel(66, -33)}
-              {/* Rear splash fender + elevated rear passenger rack / pillion cushion */}
-              <path d="M -88 -38 A 36 36 0 0 1 -24 -46" fill="none" stroke={frameC} strokeWidth={6} strokeLinecap="round" />
-              <rect x={-78} y={-84} width={44} height={9} rx={4} fill="#252830" stroke={INK} strokeWidth={2.4} />
-              <line x1={-66} y1={-75} x2={-56} y2={-33} stroke="#383E4A" strokeWidth={4.2} />
-              <line x1={-40} y1={-75} x2={-56} y2={-33} stroke="#383E4A" strokeWidth={3.5} />
-              {isPedalBicycle ? (
-                /* Tall classic Vietnamese village bicycle (xe đạp thường — Ông Hoá) */
-                <g>
-                  <path d="M -56 -33 L -12 -82 L 48 -108 L 12 -34 Z" fill="none" stroke={frameC} strokeWidth={6} strokeLinejoin="round" />
-                  <line x1={-12} y1={-82} x2={12} y2={-34} stroke={frameC} strokeWidth={6} />
-                  <line x1={48} y1={-108} x2={66} y2={-33} stroke={frameC} strokeWidth={6} />
-                  {/* Chain guard & sprocket */}
-                  <line x1={-56} y1={-33} x2={12} y2={-34} stroke="#334155" strokeWidth={4} />
-                  <circle cx={pedCx} cy={pedCy} r={10} fill="#94A3B8" stroke={INK} strokeWidth={2.2} />
-                </g>
-              ) : (
-                /* Tall authentic Vietnamese Electric Bike (xe đạp điện — full height, battery box, footrest deck, pedals, basket & headlight!) */
-                <g>
-                  {/* Rear chainstay & step-through tubular frame */}
-                  <path d="M -56 -33 L -12 -78 L 12 -34 L 44 -38 L 52 -118" fill="none" stroke={frameC} strokeWidth={8} strokeLinejoin="round" />
-                  <line x1={-56} y1={-33} x2={12} y2={-34} stroke="#334155" strokeWidth={5} />
-                  {/* Telescopic front shock fork */}
-                  <line x1={46} y1={-110} x2={66} y2={-33} stroke="#334155" strokeWidth={6.5} strokeLinecap="round" />
-                  <line x1={52} y1={-84} x2={60} y2={-54} stroke="#CBD5E1" strokeWidth={3.5} strokeLinecap="round" />
-                  {/* Full-height vertical battery box cleanly under saddle */}
-                  <rect x={-26} y={-78} width={34} height={44} rx={6} fill="#2B303A" stroke={INK} strokeWidth={2.8} />
-                  <rect x={-21} y={-69} width={24} height={11} rx={2.5} fill={frameC} stroke="none" />
-                  <line x1={-19} y1={-49} x2={1} y2={-49} stroke="#64748B" strokeWidth={2} />
-                  {/* Raised footrest floorboard deck (sàn để chân) */}
-                  <rect x={12} y={-40} width={36} height={9} rx={3.5} fill="#23262E" stroke={INK} strokeWidth={2.6} />
-                  <line x1={17} y1={-35.5} x2={43} y2={-35.5} stroke="#64748B" strokeWidth={1.6} />
-                  {/* Crank sprocket + pedal arm + rubber pedals (bàn đạp trợ lực xe đạp điện!) */}
-                  <circle cx={pedCx} cy={pedCy} r={9.5} fill="#94A3B8" stroke={INK} strokeWidth={2.2} />
-                  {/* Front splash fender */}
-                  <path d="M 38 -48 A 36 36 0 0 1 94 -34" fill="none" stroke={frameC} strokeWidth={6} strokeLinecap="round" />
-                  {/* Front wire shopping basket (giỏ xe đạp điện) */}
-                  <path d="M 60 -126 L 94 -126 L 89 -90 L 63 -90 Z" fill="rgba(30,41,59,0.28)" stroke={INK} strokeWidth={2.6} strokeLinejoin="round" />
-                  <line x1={61} y1={-114} x2={92} y2={-114} stroke={INK} strokeWidth={1.6} />
-                  <line x1={62} y1={-102} x2={91} y2={-102} stroke={INK} strokeWidth={1.6} />
-                  <line x1={77} y1={-126} x2={76} y2={-90} stroke={INK} strokeWidth={1.6} />
-                  {/* Round e-bike headlight */}
-                  <ellipse cx={76} cy={-134} rx={9} ry={7.5} fill="#FEF08A" stroke={INK} strokeWidth={2.6} />
-                  {eerie && <polygon points="85,-141 160,-160 160,-108 85,-127" fill="rgba(254, 240, 138, 0.22)" stroke="none" />}
-                </g>
-              )}
-              {/* Far pedal crank + rubber pedal block */}
-              <line x1={pedCx} y1={pedCy} x2={pxFar} y2={pyFar} stroke="#475569" strokeWidth={3.6} strokeLinecap="round" />
-              <rect x={pxFar - 8} y={pyFar - 3} width={16} height={6} rx={2} fill="#1E2026" stroke={INK} strokeWidth={2} />
-              {/* Near pedal crank + rubber pedal block (bàn đạp để chân rõ ràng!) */}
-              <line x1={pedCx} y1={pedCy} x2={pxNear} y2={pyNear} stroke="#94A3B8" strokeWidth={4} strokeLinecap="round" />
-              <rect x={pxNear - 9} y={pyNear - 3} width={18} height={6.5} rx={2} fill="#1E2026" stroke={INK} strokeWidth={2.2} />
-              <circle cx={pedCx} cy={pedCy} r={3.5} fill="#334155" stroke={INK} strokeWidth={1.6} />
-              {/* Elevated padded saddle seat right under rider's hips (y = -84) */}
-              <path d="M -28 -82 Q -6 -91 16 -82 Q 8 -73 -24 -73 Z" fill="#1F2229" stroke={INK} strokeWidth={2.8} />
-              {/* Tall steering stem + curved handlebars right at rider's hands (y = -136) */}
-              <line x1={52} y1={-114} x2={48} y2={-138} stroke="#CBD5E1" strokeWidth={6} strokeLinecap="round" />
-              <path d="M 38 -138 Q 52 -141 64 -133" fill="none" stroke="#1E2026" strokeWidth={6.5} strokeLinecap="round" />
-              {/* Rearview mirror */}
-              <line x1={55} y1={-138} x2={60} y2={-150} stroke="#475569" strokeWidth={2.4} />
-              <ellipse cx={61} cy={-152} rx={6} ry={4} fill="#334155" stroke={INK} strokeWidth={2} />
-            </g>
-          );
-        })()}
+        {pose === "ride_bike" && ride === "wheelchair" && (
+          <g>
+            {/* wheelchair: back rest, seat, foot rest, small front wheel, big wheel */}
+            <path d="M -34 -58 L -40 -134 L -58 -138" fill="none" stroke="#475569" strokeWidth={6} />
+            <path d="M -30 -60 L -36 -122 L -22 -122 L -18 -60 Z" fill="#1F3A5F" stroke={INK} strokeWidth={2.8} />
+            <rect x={-32} y={-58} width={62} height={10} rx={4} fill="#1F3A5F" stroke={INK} strokeWidth={2.8} />
+            <path d="M 26 -50 L 42 -10 L 62 -8" fill="none" stroke="#475569" strokeWidth={6} />
+            <circle cx={34} cy={-11} r={11} fill="#D8DEE6" stroke={INK} strokeWidth={4} />
+          </g>
+        )}
+        {pose === "ride_bike" && ride !== "wheelchair" && ride !== "pillion" && (
+          <BikeArt
+            isPedalBicycle={age === "elder" && ride !== "ebike"}
+            slot={bikeSlot ?? (colorSlot !== undefined ? colorSlot : colorSeed)}
+            wheelDeg={walkDist !== undefined ? (walkDist / effScale) * 2.1 : f * 10.5}
+            pedAng={age === "elder" && ride !== "ebike" ? (walkDist !== undefined ? (walkDist / Math.max(0.25, Math.abs(scale))) * 0.045 : f * 0.16) + seed : 0}
+            bikeBob={Math.sin(f * 0.24 + seed) * 1.1}
+            eerie={eerie}
+            ink={INK}
+          />
+        )}
         {/* Traditional wooden chair with backrest rails & crossbar stretcher when seated (suppressed inside cars — carSeat draws padded automotive seats!) */}
         {!carSeat && (pose === "sit" || pose === "sit_eat" || pose === "sit_type") && (
           frontal ? (
@@ -4442,11 +4529,11 @@ export const Stickman: React.FC<{
             <g transform={`translate(${headX} ${headY})`}>{hairFront(extraHair, hairCtx(view === "side"))[0]}</g>
           </g>
         )}
-        {armsInFront && backArm}
+        {armsInFront && !armCast && backArm}
         {/* During side-profile locomotion, chores, combat, sitting, bowing & ALL motion clips, `backArm` renders BEHIND the torso (true 3D depth, ZERO X-crossed arms!) */}
-        {!armsInFront && isTrueSideProfile && backArm}
+        {!armsInFront && isTrueSideProfile && !armCast && backArm}
         {armsInFront && frontArm}
-        {satchel && (
+        {satchel && !eerie && (
           <g stroke="#111827" strokeWidth={3} strokeLinejoin="round">
             <rect x={-48} y={hipY - 20} width={28} height={26} rx={5} fill="#8B5A2B" />
             <path d={`M -48 ${hipY - 9} h 28`} />
@@ -5195,7 +5282,7 @@ export const Stickman: React.FC<{
           );
         })() : null}
 
-        {armUnderHead && !isTrueSideProfile && backArm}
+        {armUnderHead && !isTrueSideProfile && !armCast && backArm}
         {armUnderHead && frontArm}
         {/* Subtle Warm Shaded Neck connecting head organically to collar (eliminates floating lollipop head!) */}
         {look && (
@@ -6639,7 +6726,7 @@ export const Stickman: React.FC<{
         )}
 
         {/* Back Arm — drawn AFTER the torso for 3/4 front-ish standing/shrug/panic; in true side-profile poses & motion clips it is ALREADY cleanly BEHIND the torso! */}
-        {!armUnderHead && !armsInFront && !isTrueSideProfile && backArm}
+        {!armUnderHead && !armsInFront && !isTrueSideProfile && !armCast && backArm}
 
         {/* Long tunic panels (áo dài / áo the) falling from the hip toward the knees, over the legs */}
         {ROBES.has(outfit) && !isSeated && drape && (
@@ -6722,13 +6809,47 @@ export const Stickman: React.FC<{
           ) : null;
         })()}
         {/* Front Arm (drawn in front of body & head so chin-touching / checklist-holding looks natural) */}
+        {pose === "ride_bike" && ride === "wheelchair" && (
+          <g>
+            <path d="M -24 -86 L 26 -86 L 28 -56" fill="none" stroke="#475569" strokeWidth={6} />
+            <g transform="translate(-10 -36)">
+              <circle r={36} fill="none" stroke={INK} strokeWidth={8} />
+              <circle r={36} fill="none" stroke="#64748B" strokeWidth={3} />
+              <g transform={`rotate(${((((walkDist ?? 0) / Math.max(0.25, Math.abs(scale))) * 180) / (Math.PI * 36)).toFixed(1)})`}>
+                {[0, 45, 90, 135].map((a) => (
+                  <line key={a} x1={-33 * Math.cos((a * Math.PI) / 180)} y1={-33 * Math.sin((a * Math.PI) / 180)} x2={33 * Math.cos((a * Math.PI) / 180)} y2={33 * Math.sin((a * Math.PI) / 180)} stroke="#94A3B8" strokeWidth={1.8} />
+                ))}
+              </g>
+              <circle r={6} fill="#475569" stroke={INK} strokeWidth={2} />
+            </g>
+          </g>
+        )}
+        {armCast && (
+          <g strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <path d={`M ${shX - 2} ${shY + 10} L ${shX - 4} ${shY + 46}`} stroke={INK} strokeWidth={16} />
+            <path d={`M ${shX - 2} ${shY + 10} L ${shX - 4} ${shY + 46}`} stroke={SLEEVE_BACK} strokeWidth={12} />
+            <path d={`M ${shX - 4} ${shY + 47} L ${shX + 34} ${shY + 38}`} stroke={INK} strokeWidth={22} />
+            <path d={`M ${shX - 4} ${shY + 47} L ${shX + 34} ${shY + 38}`} stroke="#F8FAFC" strokeWidth={17.5} />
+            <path d={`M ${shX + 4} ${shY - 2} L ${shX + 24} ${shY + 36}`} stroke="#5B7FA3" strokeWidth={5} />
+          </g>
+        )}
         {!armUnderHead && !armsInFront && frontArm}
         {/* chopsticks in the front hand */}
         {(() => {
-          const c = armsInFront ? null : floorChop ?? (look && pose === "sit_eat" ? ([rHand[0], rHand[1], 120 + eatCycle * 80] as [number, number, number]) : null);
+          const c = armsInFront ? null : floorChop ?? (look && pose === "sit_eat" ? ([rHand[0], rHand[1], 48 + eatCycle * 152] as [number, number, number]) : null);
           return c ? (
             <g transform={`translate(${c[0]} ${c[1]}) rotate(${c[2]})`}>
-              <path d="M -4 0 L 30 -3 M -4 4 L 30 3" stroke="#8B5A2B" strokeWidth={3} />
+              <path d="M -20 -1 L 32 -3 M -20 5 L 32 2" stroke="#8B5A2B" strokeWidth={3} strokeLinecap="round" />
+            </g>
+          ) : null;
+        })()}
+        {/* the bowl's front wall again, over the chopsticks: their tips are IN the rice, never outside the bowl */}
+        {(() => {
+          const b = armsInFront ? null : floorBowl ?? (look && pose === "sit_eat" ? lHand : null);
+          return b ? (
+            <g transform={`translate(${b[0]} ${b[1] - 6})`}>
+              <path d="M -16 -4 Q -14 12 0 13 Q 14 12 16 -4 Z" fill="#F3EFE6" stroke="#111827" strokeWidth={3} />
+              <path d="M -14 2 H 14" stroke="#3B82F6" strokeWidth={2.2} />
             </g>
           ) : null;
         })()}
@@ -6748,7 +6869,7 @@ export const Stickman: React.FC<{
             />
           </g>
         )}
-        {pose === "sweep" && (() => {
+        {pose === "sweep" && activeProp !== "axe" && activeProp !== "chainsaw" && (() => {
           const [ax, ay] = isSideActionPose ? rHand : lHand;
           const [bx, by] = isSideActionPose ? lHand : rHand;
           const k = (-20 - by) / Math.max(8, by - ay); // extend the upper→lower grip line cleanly to the straw bristles on ground
@@ -6774,7 +6895,7 @@ export const Stickman: React.FC<{
             <path d={`M ${((lHand[0] + rHand[0]) * 0.5 - 14).toFixed(1)} -27 q 14 -9 28 0`} stroke="#F1F5F9" strokeWidth={5.5} fill="none" />
           </g>
         )}
-        {pose === "hoe" && (() => {
+        {pose === "hoe" && activeProp !== "axe" && activeProp !== "chainsaw" && (() => {
           // Authentic LONG Vietnamese farming hoe (cây cuốc ~140u wooden handle + perpendicular iron blade digging squarely into soil y=0!)
           const [ax, ay] = isSideActionPose ? rHand : lHand;
           const [bx, by] = isSideActionPose ? lHand : rHand;
@@ -6820,7 +6941,7 @@ export const Stickman: React.FC<{
             </g>
           );
         })()}
-        {pose === "carry_pole" && (
+        {pose === "carry_pole" && activeProp !== "axe" && activeProp !== "chainsaw" && (
           <g stroke="#111827" strokeWidth={3}>
             <line x1={shX - 78} y1={shY + 6} x2={shX + 82} y2={shY + 2} stroke="#8B5A2B" strokeWidth={7} strokeLinecap="round" />
             {[shX - 74, shX + 78].map((bx, i) => (
@@ -6882,13 +7003,37 @@ export const Stickman: React.FC<{
             </g>
           );
         })()}
+        {(activeProp === "crowbar" || activeProp === "crowbar_up") && (() => {
+          // straight iron bar, bent and split at the end that goes under the lid
+          const up = activeProp === "crowbar_up";
+          const bar = "M 0 -78 L 0 62 Q 0 78 13 82";
+          return (
+            <g
+              transform={
+                up
+                  ? `translate(${((lHand[0] + rHand[0]) / 2).toFixed(1)} ${((lHand[1] + rHand[1]) / 2).toFixed(1)}) rotate(192) translate(0 38)`
+                  : `translate(${rHand[0].toFixed(1)} -84) rotate(2)`
+              }
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d={bar} stroke={INK} strokeWidth={13} />
+              <path d={bar} stroke="#6E7B8C" strokeWidth={8} />
+              <path d="M -1.8 -76 L -1.8 60" stroke="#C3CDD9" strokeWidth={2.2} />
+              <path d="M 13 82 l 8 -3 M 13 82 l 6 5" stroke={INK} strokeWidth={5} />
+            </g>
+          );
+        })()}
         {activeProp === "axe" && (
-          <g transform={`translate(${(rHand[0] + 2).toFixed(1)} ${(rHand[1] - 2).toFixed(1)}) rotate(${pose === "hoe" ? -28 + Math.sin(f * 0.22) * 32 : -36})`}>
-            {/* Hardwood axe shaft */}
-            <rect x={-3.5} y={-50} width={7} height={66} rx={3} fill="#7C4F2B" stroke={INK} strokeWidth={2.6} />
+          <g
+            transform={`translate(${(rHand[0] + (pose === "hoe" ? 8 : 6)).toFixed(1)} ${(rHand[1] - 2).toFixed(1)}) rotate(${pose === "hoe" ? (18 + ((1 - Math.cos(f * 0.22)) * 0.5) * 56).toFixed(1) : "34"})`}
+          >
+            {/* Hardwood axe shaft gripped cleanly in both hands */}
+            <rect x={-3.5} y={-52} width={7} height={70} rx={3} fill="#7C4F2B" stroke={INK} strokeWidth={2.6} />
             {/* Heavy broad forged iron axe head + bright steel cutting edge */}
-            <path d="M -5 -48 L 16 -56 C 24 -46, 24 -30, 16 -22 L -5 -32 Z" fill="#64748B" stroke={INK} strokeWidth={2.8} strokeLinejoin="round" />
-            <path d="M 13 -54 C 21 -45, 21 -31, 13 -24" fill="none" stroke="#E2E8F0" strokeWidth={3.2} strokeLinecap="round" />
+            <path d="M -5 -50 L 18 -59 C 26 -48, 26 -32, 18 -23 L -5 -34 Z" fill="#64748B" stroke={INK} strokeWidth={2.8} strokeLinejoin="round" />
+            <path d="M 15 -57 C 23 -47, 23 -33, 15 -25" fill="none" stroke="#E2E8F0" strokeWidth={3.2} strokeLinecap="round" />
           </g>
         )}
         {pose === "phone_call" && (
@@ -7039,6 +7184,31 @@ export const Stickman: React.FC<{
             <circle cx={0} cy={4} r={2.8} fill="#FFFFFF" />
           </g>
         )}
+        {activeProp === "rattle_incense" && [0, 1].map((k) => (
+          <g key={k} strokeLinecap="round">
+            <path d={`M ${rHand[0] + k * 3} ${rHand[1] + 6} L ${rHand[0] + 12 + k * 11} ${rHand[1] - 54}`} stroke="#241A16" strokeWidth={5.4} />
+            <path d={`M ${rHand[0] + k * 3} ${rHand[1] + 6} L ${rHand[0] + 12 + k * 11} ${rHand[1] - 54}`} stroke="#B5432F" strokeWidth={3} />
+            <circle cx={rHand[0] + 12 + k * 11} cy={rHand[1] - 55} r={3.6} fill="#FF7A24" />
+            <path d={`M ${rHand[0] + 12 + k * 11} ${rHand[1] - 60} q ${5 + Math.sin(f * 0.06 + k) * 3} -9 0 -18 q -5 -9 2 -20`} fill="none" stroke="rgba(226,232,240,0.5)" strokeWidth={1.8} />
+          </g>
+        ))}
+        {(activeProp === "rattle" || activeProp === "rattle_incense") && (
+          <g transform={`translate(${lHand[0]} ${lHand[1]}) rotate(${(Math.sin(f * 0.9) * 16 - 14).toFixed(1)})`} strokeLinejoin="round" strokeLinecap="round">
+            <path d="M 0 8 V -20" stroke="#241A16" strokeWidth={8} />
+            <path d="M 0 8 V -20" stroke="#E8C24A" strokeWidth={4.4} />
+            <circle cx={0} cy={-34} r={15} fill="#D8463A" stroke="#241A16" strokeWidth={2.8} />
+            <path d="M -14 -34 H 14" stroke="#F4E3B2" strokeWidth={4.4} />
+            <circle cx={-17} cy={-34} r={5} fill="#E8C24A" stroke="#241A16" strokeWidth={2.2} />
+            <circle cx={17} cy={-34} r={5} fill="#E8C24A" stroke="#241A16" strokeWidth={2.2} />
+          </g>
+        )}
+        {activeProp === "sandal" && (
+          <g transform={`translate(${propX - 2} ${propY + 4}) rotate(18)`} strokeLinejoin="round" strokeLinecap="round">
+            <path d="M -8 -4 C -9 8 -12 20 -11 32 C -10 44 11 44 12 32 C 13 20 9 8 8 -4 C 7 -11 -7 -11 -8 -4 Z" fill="#3F78A8" stroke="#241A16" strokeWidth={2.8} />
+            <path d="M -10 20 L 1 33 L 11 20" fill="none" stroke="#241A16" strokeWidth={5.6} />
+            <path d="M -10 20 L 1 33 L 11 20" fill="none" stroke="#EFE7D5" strokeWidth={3} />
+          </g>
+        )}
         {activeProp === "thermos" && (
           <g transform={`translate(${propX + 14} ${propY + 14}) rotate(-5)`} strokeLinejoin="round" strokeLinecap="round">
             {/* Iconic Vietnamese Rạng Đông vacuum thermos (Phích nước Rạng Đông cầm tay) */}
@@ -7158,11 +7328,18 @@ export const Stickman: React.FC<{
         )}
         {activeProp === "bowl" && (
           <g transform={`translate(${propX + 4} ${propY - 4})`}>
-            {/* Steaming Hot Bowl of Food + Chopsticks */}
-            <line x1={-4} y1={-16} x2={18} y2={-28} stroke="#78350F" strokeWidth={3} strokeLinecap="round" />
-            <line x1={0} y1={-12} x2={20} y2={-22} stroke="#78350F" strokeWidth={3} strokeLinecap="round" />
+            {/* Steaming Hot Bowl of Food + Chopsticks (tips in the food, leaning on the rim) */}
             <path d="M -20 -8 L 20 -8 Q 16 14 0 14 Q -16 14 -20 -8 Z" fill="#FB7185" stroke="#111827" strokeWidth={3} />
             <ellipse cx={0} cy={-8} rx={20} ry={5} fill="#FEF08A" stroke="#111827" strokeWidth={2.5} />
+            <line x1={9} y1={-9} x2={-25} y2={-21} stroke="#78350F" strokeWidth={3} strokeLinecap="round" />
+            <line x1={5} y1={-6} x2={-27} y2={-15} stroke="#78350F" strokeWidth={3} strokeLinecap="round" />
+          </g>
+        )}
+        {activeProp === "wine_cup" && !armsInFront && (
+          <g transform={`translate(${rHand[0] + 5} ${rHand[1] - 7})`}>
+            <path d="M -8 -6 Q -7 7 0 7 Q 7 7 8 -6 Z" fill="#F4EFE4" stroke="#111827" strokeWidth={2.6} />
+            <ellipse cx={0} cy={-6} rx={8} ry={2.6} fill="#E9F1F2" stroke="#111827" strokeWidth={2} />
+            <path d="M -6 0 Q 0 2.5 6 0" fill="none" stroke="#365E99" strokeWidth={1.6} />
           </g>
         )}
         {activeProp === "wheel" && (

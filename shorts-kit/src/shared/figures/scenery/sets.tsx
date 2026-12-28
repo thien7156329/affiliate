@@ -2,8 +2,10 @@
 import React from "react";
 import {BambooFence, BambooGrove, Banana, BASE, Box, Bush, Calendar, Candle, Clock, Door, Flame, Glow, GrassTuft, Ground, HangLamp, Haystack, Hills, House, IncenseBowl, LINE, OilLamp, Palm, Path, Plant, Room, Shirt, Sky, Smoke, Table, Tree, Wardrobe, WaterJar, Window, pick, rnd} from "./kit";
 import type {DrawnSpec, SetKind} from "./types";
+import {RichHouseInterior, RichHouseYard} from "./richHouse";
+import {Battlefield, DaTree, DinhBack, DinhInterior, DinhYard, GaoTree, GateYard, PondNghe} from "./dinhLang";
 
-export type SetProps = {spec: DrawnSpec; frame: number; uid: string};
+export type SetProps = {spec: DrawnSpec; frame: number; uid: string; /** Specters standing behind this set's wall (dinhLang.tsx) */ behind?: React.ReactNode};
 type SetFC = React.FC<SetProps>;
 
 const lampOn = (s: DrawnSpec) => s.time !== "day";
@@ -1265,9 +1267,13 @@ const Hospital: SetFC = ({spec, frame}) => (
     <Box x={780} y={150} w={360} h={90} fill="#b8322c" />
     <text x={960} y={213} textAnchor="middle" fontSize={54} fontWeight={900} fill="#fff" fontFamily="Be Vietnam Pro, sans-serif">{(spec.label || "CẤP CỨU").slice(0, 12).toUpperCase()}</text>
     <g>
-      <Box x={730} y={BASE - 130} w={470} h={42} fill="#f4f6f5" />
-      <Box x={744} y={BASE - 168} w={116} h={40} fill="#fff" r={18} />
-      {[770, 1160].map((x) => <g key={x}><line x1={x} y1={BASE - 88} x2={x} y2={BASE - 24} stroke={LINE} strokeWidth={8} /><circle cx={x} cy={BASE - 6} r={18} fill="#454c52" stroke={LINE} strokeWidth={4} /></g>)}
+      {/* medicine cabinet and drip stand */}
+      <Box x={1190} y={BASE - 400} w={150} h={190} fill="#eef3f2" r={8} />
+      <line x1={1265} y1={BASE - 396} x2={1265} y2={BASE - 214} stroke={LINE} strokeWidth={4} />
+      <path d={`M 1265 ${BASE - 372} v 34 M 1248 ${BASE - 355} h 34`} stroke="#b8322c" strokeWidth={9} />
+      <line x1={690} y1={BASE - 430} x2={690} y2={BASE - 6} stroke="#8794a0" strokeWidth={9} />
+      <path d={`M 662 ${BASE - 426} H 718 M 660 ${BASE - 4} H 720`} stroke="#8794a0" strokeWidth={9} strokeLinecap="round" />
+      <Box x={704} y={BASE - 420} w={34} h={62} fill="#dff0f5" r={8} />
     </g>
     <Clock x={620} y={190} r={40} frame={frame} />
   </g>
@@ -1759,7 +1765,14 @@ const FuneralTent: SetFC = ({spec, frame, uid}) => {
       <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
       <Ground y={BASE - 90} fill={night ? "#352a22" : "#b28660"} />
       <Tree x={150} y={750} frame={frame} leaf={night ? "#1b3630" : "#4e8a45"} />
-      <House x={1230} w={500} h={250} wall={night ? "#554c44" : "#d9cba8"} roof={night ? "#352a2c" : "#8d7766"} lit={night} base={BASE - 80} />
+      {(spec.floors ?? 1) > 1 ? (
+        <g>
+          <House x={1290} w={560} h={300} wall={night ? "#6b6048" : "#ecd08a"} roof={night ? "#4a2a26" : "#c0472f"} lit={night} base={BASE - 330} />
+          <House x={1290} w={560} h={250} wall={night ? "#6b6048" : "#ecd08a"} roof={night ? "#6b6048" : "#f3e3b8"} lit={night} base={BASE - 80} />
+        </g>
+      ) : (
+        <House x={1230} w={500} h={250} wall={night ? "#554c44" : "#d9cba8"} roof={night ? "#352a2c" : "#8d7766"} lit={night} base={BASE - 80} />
+      )}
       <Path d="M 150 250 L 1260 250 L 1310 340 L 100 340 Z" fill="#3667b5" />
       {Array.from({length: 19}, (_, i) => <path key={i} d={`M ${100 + i * 63.7} 340 q 32 52 64 0 Z`} fill={i % 2 ? "#e8e6dd" : "#3667b5"} stroke={LINE} strokeWidth={3} />)}
       {[170, 640, 1230].map((x) => <line key={x} x1={x} y1={340} x2={x} y2={BASE - 80} stroke="#c9ccd2" strokeWidth={14} />)}
@@ -4589,6 +4602,7 @@ const LonganCrossroads: SetFC = ({spec, frame, uid}) => {
 export const SET_ART: Record<SetKind, SetFC> = {
   main_room: MainRoom,
   old_room: OldRoom,
+  rich_house_interior: RichHouseInterior,
   rural_tiled_house: RuralTiledHouse,
   rural_mud_interior: RuralMudInterior,
   altar_room: AltarRoom,
@@ -4605,6 +4619,7 @@ export const SET_ART: Record<SetKind, SetFC> = {
   village_hall: VillageHall,
   vehicle_cab: VehicleCab,
   house_front: HouseFront,
+  rich_house_yard: RichHouseYard,
   rural_red_yard: RuralRedYard,
   rural_mud_yard: RuralMudYard,
   school_yard: SchoolYard,
@@ -4631,4 +4646,12 @@ export const SET_ART: Record<SetKind, SetFC> = {
   deep_jungle: DeepJungle,
   mountain_stream: MountainStream,
   mountain_cave: MountainCave,
+  dinh_yard: DinhYard,
+  dinh_interior: DinhInterior,
+  dinh_back: DinhBack,
+  pond_nghe: PondNghe,
+  gao_tree: GaoTree,
+  da_tree: DaTree,
+  battlefield: Battlefield,
+  gate_yard: GateYard,
 };

@@ -4,10 +4,11 @@ import {useCurrentFrame} from "remotion";
 import {Fog, Rain} from "./kit";
 import {Insert, SceneProp} from "./props";
 import {SET_ART} from "./sets";
+import {FxLayer} from "./specters";
 import {DRAWN_H, DRAWN_W, INDOOR_SETS, type DrawnSpec} from "./types";
 import {sanitizeInlineSvg} from "../sanitizeSvg";
 
-export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First frame of this backdrop, for one-shot props */ start?: number}> = ({spec, frame, start = 0}) => {
+export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First frame of this backdrop, for one-shot props */ start?: number; /** Its length in frames (moving specters) */ dur?: number}> = ({spec, frame, start = 0, dur = 150}) => {
   const now = useCurrentFrame();
   const f = frame ?? now;
   const uid = `d${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -46,10 +47,11 @@ export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First fr
         </>
       ) : (
         <>
-          <Art spec={spec} frame={f} uid={uid} />
+          <Art spec={spec} frame={f} uid={uid} behind={spec.fx?.some((x) => x.behind) ? <FxLayer items={spec.fx} behind frame={f} uid={`${uid}b`} start={start} dur={dur} /> : undefined} />
           {props.map((p) => <SceneProp key={p} kind={p} spec={spec} frame={p === "torch_drop" ? f - start : f} uid={`${uid}${p}`} />)}
         </>
       )}
+      {spec.insert ? null : <FxLayer items={spec.fx} frame={f} uid={`${uid}f`} start={start} dur={dur} />}
       {shade && !spec.insert && <rect x={0} y={0} width={DRAWN_W} height={DRAWN_H} fill={shade.c} opacity={shade.o} />}
       {props.includes("fog") && <Fog frame={f} id={`${uid}fog`} />}
       {props.includes("rain") && !indoor && <Rain frame={f} seed={spec.seed} />}

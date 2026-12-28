@@ -1478,14 +1478,14 @@ const route = async (req: Request, url: URL): Promise<Response> => {
       aspectRatio?: StudioAspectRatio;
       model?: string;
       voiceId?: string;
-      reviewMode?: "chapter" | "all";
+      reviewMode?: "chapter" | "all" | "voice";
       chapterMinutes?: number;
       parts?: number;
     };
     if (!body.prompt?.trim())
       return json({ error: "Vui lòng nhập nội dung hoặc chủ đề video!" }, 400);
     const job = startStudioCreate({
-      parts: Number(body.parts) === 2 ? 2 : 1,
+      parts: Math.min(4, Math.max(1, Math.round(Number(body.parts) || 1))),
       id: body.id,
       prompt: body.prompt.trim(),
       style: body.style ?? "stickman",
@@ -1494,7 +1494,7 @@ const route = async (req: Request, url: URL): Promise<Response> => {
       aspectRatio: body.aspectRatio === "16:9" ? "16:9" : "9:16",
       model: body.model ?? "claude-opus-5-5-medium",
       voiceId: body.voiceId ?? "vieneu:Mai Bé Phương",
-      reviewMode: body.reviewMode === "chapter" ? "chapter" : "all",
+      reviewMode: body.reviewMode === "chapter" || body.reviewMode === "voice" ? body.reviewMode : "all",
       chapterMinutes: body.chapterMinutes,
     });
     return json({ job });
@@ -1522,10 +1522,14 @@ const route = async (req: Request, url: URL): Promise<Response> => {
       const body = (await req.json().catch(() => ({}))) as {
         lines?: { scene: string; text: string }[];
         voiceId?: string;
+        voiceOnly?: boolean;
+        skipTts?: boolean;
       };
       const job = startRebuildVideo(id, {
         lines: body.lines,
         voiceId: body.voiceId,
+        voiceOnly: Boolean(body.voiceOnly),
+        skipTts: Boolean(body.skipTts),
       });
       return json({ job });
     }

@@ -7,6 +7,7 @@ export const SETS = [
   // indoors
   "main_room", // the family's front room
   "old_room", // old wooden-plank house
+  "rich_house_interior", // phòng khách nhà giàu / phú hộ: đèn chùm, hoành phi câu đối, tủ chè khảm trai, ghế salon gụ, lọ sứ lớn, nền gạch hoa
   "rural_tiled_house", // ngôi nhà làng quê Việt Nam lót gạch men bóng / gạch bông & ốp gạch chân tường
   "rural_mud_interior", // bên trong ngôi nhà tranh vách đất nền đất nện làng quê xưa
   "altar_room", // ancestor / incense altar (modern/mid-century; auto-uses rustic raw-wood altar when era="xua")
@@ -24,6 +25,7 @@ export const SETS = [
   "vehicle_cab", // seen from inside, through the windscreen
   // outdoors
   "house_front", // country house with a yard
+  "rich_house_yard", // sân biệt thự hai tầng của nhà giàu / ông bà chủ: hàng rào sắt, chậu quất, ô tô đen
   "rural_red_yard", // sân trước ngôi nhà làng quê Việt Nam lót gạch men đỏ bóng, mái ngói, hàng hiên, hàng cau & giàn hoa giấy
   "rural_mud_yard", // sân đất nện trước ngôi nhà tranh vách đất làng quê xưa có cây rơm, rào tre, cửa chống nạng & lu nước
   "school_yard", // sân trường làng quê Bắc Bộ: dãy lớp tường vàng mái ngói đỏ, cột cờ, cây bàng
@@ -51,18 +53,28 @@ export const SETS = [
   "highland_interior", // trong nhà sàn dân tộc: vách nứa, thổ cẩm, bắp ngô treo, gùi mây, bếp lửa giữa nhà
   "deep_jungle", // rừng già / rừng thiêng đại ngàn: cổ thụ rễ chùm, dây leo, tán rừng rậm, sương núi
   "mountain_stream", // suối đá & thác nước giữa núi rừng sương mù
+  // Old northern village with its communal house (dinhLang.tsx); variants through DrawnSpec.state
+  "dinh_yard", // sân đình làng Bắc Bộ: mái ngói đao cong, bia tiến sĩ đội rùa, sân gạch, cây Đề sau mái
+  "dinh_interior", // trong gian thờ đình làng: cột sơn son, hoành phi, bàn thờ Thánh, cánh cửa gỗ lớn bên phải
+  "dinh_back", // sau đình: cây Đề cổ thụ có cành trơ để đứng/ngồi, bia đá ở gốc
+  "pond_nghe", // ao làng tròn phủ bèo, bậc cầu ao, đình ở phía sau
+  "gao_tree", // cây gạo gai cổ thụ ven đồng
+  "da_tree", // cây đa đầu làng có cành trơ, cổng làng gạch
+  "battlefield", // chiến trường xưa trời đỏ, cờ giáo gãy
+  "gate_yard", // sân nhà nhìn ra cổng sắt và bức tường cao 2 mét (ma đứng ngoài cổng)
   "mountain_cave", // hang đá rừng sâu / vách núi thiêng / miếu đá cột vải đỏ
 ] as const;
 export type SetKind = (typeof SETS)[number];
 
 export const INDOOR_SETS: ReadonlySet<SetKind> = new Set<SetKind>([
-  "main_room", "old_room", "rural_tiled_house", "rural_mud_interior", "altar_room", "rustic_altar", "ancient_altar", "bedroom", "kitchen", "hallway", "stairs", "cellar", "hospital", "cafe", "office", "village_hall", "vehicle_cab", "stilt_interior", "highland_interior",
+  "main_room", "old_room", "rich_house_interior", "rural_tiled_house", "rural_mud_interior", "altar_room", "rustic_altar", "ancient_altar", "bedroom", "kitchen", "hallway", "stairs", "cellar", "hospital", "cafe", "office", "village_hall", "vehicle_cab", "stilt_interior", "highland_interior", "dinh_interior",
 ]);
 
 /** Close-up of one thing, shown instead of the set (a line about an object, nobody on stage). */
 export const INSERTS = [
   "phone", "letter", "notice", "photo", "padlock", "key", "incense", "oil_lamp", "door", "clock", "calendar", "money",
   "knife", "box", "shirt", "fire", "map", "button", "bowl",
+  "stele", "incense_omen", "handprint", "door_eyes", "tiptoe",
 ] as const;
 export type InsertKind = (typeof INSERTS)[number];
 
@@ -78,6 +90,52 @@ export const PROPS = [
 ] as const;
 export type PropKind = (typeof PROPS)[number];
 
+/**
+ * Specters and story things drawn behind the cast on ONE line (never carried over by the continuity stabiliser): specters.tsx.
+ * (x, y) = the ground under the item in the 1920×1080 frame (y defaults to the cast's floor 929; branch of dinh_back / da_tree /
+ * gao_tree: 440). `to` moves it across the line.
+ */
+export type FxItem = {
+  k:
+    | "joss" | "rider" | "army" | "whites" | "heads" | "crow" | "crows" | "boy" | "kids" | "red" | "coffin" | "dog" | "blade" | "smoke" | "cloud" | "flag"
+    | "slash" | "tray" | "votive" | "banana" | "grave" | "hand" | "splash" | "flash" | "stones" | "knock" | "girl" | "ladder" | "head" | "eyes"
+    | "horse" | "dogman";
+  x: number;
+  y?: number;
+  s?: number;
+  flip?: boolean;
+  /** Variant and pose: see the drawing of each kind */
+  v?: string;
+  pose?: string;
+  face?: string;
+  mouth?: string;
+  tilt?: number;
+  n?: number;
+  w?: number;
+  h?: number;
+  /** Empty stretch in the middle of a crowd */
+  gap?: number;
+  seed?: number;
+  /** Opacity */
+  o?: number;
+  to?: {x?: number; y?: number; s?: number};
+  /** Reaches `to` early in the line */
+  fast?: boolean;
+  /** Height of a leap on the way to `to` */
+  arc?: number;
+  /** First runs along the ground to x until this part of the line (0-1), only then leaps to `to` */
+  runup?: {x: number; until: number};
+  /** The leap goes over the wall or gate: drawn in front on the way up, behind it on the way down */
+  over?: boolean;
+  /** Not there before this part of the line (0-1) */
+  from?: number;
+  /** Behind the wall, gate, door gap or in the pond (sets of dinhLang.tsx) */
+  behind?: boolean;
+  bare?: boolean;
+  glow?: boolean;
+  incense?: boolean;
+};
+
 export type DrawnSpec = {
   set: SetKind;
   time: "day" | "dusk" | "night";
@@ -86,6 +144,11 @@ export type DrawnSpec = {
   seed: number;
   props?: PropKind[];
   insert?: InsertKind;
+  /** Variants of the dinhLang sets: tran | blood | broken | birds | ash | drained | shut | storm | ruined | gap | door_open | green | incense_out | mat | gate_open | gate_broken */
+  state?: string[];
+  fx?: FxItem[];
+  /** Same place, but a new shot: the cast is arranged afresh from this line on (nobody walks in or out) */
+  cut?: number;
   /** Short words written on a sign, paper or phone screen (from the story). */
   label?: string;
   /** Somebody lies in bed: the figure brings its own bed, the set draws none. */

@@ -48,7 +48,7 @@ const words = (alts: string) => new RegExp(`(?:^|[\\s,.:;!?-])(?:${alts})(?=$|[\
 
 const FEMALE = words("má|mẹ|bà|cô|dì|chị|thím|mợ|vợ|con gái|bé gái|cô gái|nàng|nữ|em gái|o");
 const FEMALE_GIVEN = words("lan|vân|bích|ngọc|linh|hương|hoa|mai|nhung|thảo|trang|huyền|hà|thư|dung|phượng|hiền|hạnh|vy|nhi|nga|yến|oanh|liên|hồng|đào|sương|lệ|hằng|quỳnh|tuyền|my|trâm|thủy|thúy|ngân|diễm|kiều|duyên|nhài|cúc|huệ|tuyết|nhàn|chi|mận|xoan|sen|nguyệt");
-const MALE = words("ba|bố|cha|tía|ông|chú|bác|cậu|anh|thầy|chồng|con trai|lão|thằng|nam|dượng");
+const MALE = words("ba|bố|cha|tía|ông|chú|bác|cậu|anh|thầy|chồng|con trai|lão|thằng|nam|dượng|tướng|tướng quân|vua|quan|lính|đạo sĩ|hòa thượng|sư ông|sư cụ|thanh niên");
 const GHOST = words("ma|vong|hồn|quỷ|bóng|giọng lạ|giọng u ám|tiếng lạ|người lạ mặt|oan hồn|âm binh|áo đỏ");
 
 const TAG = /^\s*\{([^}]{1,40})\}\s*/;
@@ -99,10 +99,10 @@ export const castVoices = (
         ? "m"
         : known === "f"
           ? "f"
-          : FEMALE_GIVEN.test(role)
-            ? "f"
-            : known === "m"
-              ? "m"
+          : known === "m" // what the story says wins over a guess from the name (old Mr Linh got a woman's voice)
+            ? "m"
+            : FEMALE_GIVEN.test(role)
+              ? "f"
               : ghost
                 ? "f"
                 : "m";
