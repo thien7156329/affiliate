@@ -1497,6 +1497,13 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
       return false;
     }
     if (!await ensureGeminiSafe(promptOverride || JSON.stringify(promptsObjRef.current), notes || dialogueOverride || '')) return false;
+    // The script is fetched after the modal opens. A made-up prompt here would be "repaired" by the AI and saved over the real scene.
+    const scenePrompt = promptOverride ?? (promptsObjRef.current[`prompt${partNum}`] || (partNum === 1 ? promptsObjRef.current.prompt : '') || '');
+    if (!scenePrompt.trim()) {
+      lastImageErrorRef.current = 'chưa có kịch bản cho cảnh này (có thể đang tải), đợi vài giây rồi bấm lại';
+      showToast(`❌ Part ${partNum}: ${lastImageErrorRef.current}. Chưa gửi gì cho Gemini.`, 6000);
+      return false;
+    }
     const curSceneImgs = sceneImagesRef.current;
     const effectiveImageUrl = imageUrl || curSceneImgs[0] || (curSceneImgs.find(Boolean) ?? '');
     const sIdx = partNum - 1;
@@ -1510,7 +1517,7 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
 
     try {
         const curPrompts = promptsObjRef.current;
-        const prompt = promptOverride ?? (curPrompts[`prompt${partNum}`] || (partNum === 1 ? curPrompts.prompt : '') || `3D Pixar scene ${partNum}`);
+        const prompt = scenePrompt;
         const dialogue = dialogueOverride ?? (curPrompts[`dialogue${partNum}`] || '');
 
         const effectiveImages = (galleryImages && galleryImages.length > 0)
@@ -2067,12 +2074,13 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
             if (isAbortRequested.current) break;
           }
           success = await handleRenderSingleVideo(idx + 1);
-          if (success) break;
+          // Google Flow may already have charged for a sent prompt: sending it again is the user's call
+          if (success || lastVideoErrorRef.current?.includes('đã gửi prompt')) break;
         }
         if (!success && !isAbortRequested.current) {
           completedAll = false;
           const detail = lastVideoErrorRef.current ? ` — Nguyên nhân: ${lastVideoErrorRef.current}` : '';
-          const msg = `Part ${idx + 1} render video thất bại sau ${MAX_BATCH_VID_RETRIES} lần thử${detail}`;
+          const msg = `Part ${idx + 1} render video thất bại${detail}`;
           showToast(`⛔ ${msg}`, 7000);
           setPipelineStatusText(`❌ Lỗi: ${msg}`);
           break;
@@ -2251,11 +2259,12 @@ export const GenerateVideoModal: React.FC<GenerateVideoModalProps> = memo(({
             if (isAbortRequested.current) throw new Error('Đã dừng quy trình.');
           }
           success = await handleRenderSingleVideo(partNum);
-          if (success) break;
+          // Google Flow may already have charged for a sent prompt: sending it again is the user's call
+          if (success || lastVideoErrorRef.current?.includes('đã gửi prompt')) break;
         }
         if (!success) {
           const detail = lastVideoErrorRef.current ? ` — Nguyên nhân: ${lastVideoErrorRef.current}` : '';
-          throw new Error(`Video Part ${partNum} thất bại sau ${MAX_VID_RETRIES} lần thử${detail}`);
+          throw new Error(`Video Part ${partNum} thất bại${detail}`);
         }
       }
 

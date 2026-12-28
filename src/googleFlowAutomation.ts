@@ -119,6 +119,21 @@ async function clickVisible(page: any, selector: string, text?: string): Promise
   );
 }
 
+/** A real mouse click: Chrome opens a file chooser only for input made by the user, not for el.click() from a script. */
+async function mouseClickVisible(page: any, selector: string, text: string): Promise<boolean> {
+  for (const el of await page.$$(selector)) {
+    const match = await el.evaluate((x: HTMLElement, src: string) => {
+      const r = x.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && new RegExp(src, "i").test((x.innerText || "").replace(/\s+/g, " ").trim());
+    }, text);
+    if (match) {
+      await el.click();
+      return true;
+    }
+  }
+  return false;
+}
+
 async function waitUntil<T>(check: () => Promise<T>, timeoutMs: number, stepMs = 400): Promise<T | null> {
   const end = Date.now() + timeoutMs;
   for (;;) {
@@ -269,14 +284,20 @@ async function uploadFlowReferenceImages(page: any, files: string[]): Promise<vo
     await sleep(600);
     const [chooser] = await Promise.all([
       page.waitForFileChooser({ timeout: 10_000 }),
-      waitUntil(() => clickVisible(page, ".cdk-overlay-pane button", "Upload media$"), 6_000),
+      waitUntil(() => mouseClickVisible(page, ".cdk-overlay-pane button", "Upload media$"), 6_000),
     ]);
     await chooser.accept([toHostPath(file)]);
+    // The upload may only land in the media library: then pick it there and press "Add to prompt"
+    const inList = path.basename(file).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    let picked = false;
     const done = await waitUntil(async () => {
       const notice = await page.evaluate(() => Array.from(document.querySelectorAll(".cdk-overlay-pane")).some((p) => /Rights to use this image/i.test((p as HTMLElement).innerText)));
       if (notice) return "rights";
-      return (await attached()) >= need ? "ok" : null;
-    }, 25_000, 800);
+      if ((await attached()) >= need) return "ok";
+      if (!picked) picked = await mouseClickVisible(page, ".cdk-overlay-pane button", inList);
+      else await mouseClickVisible(page, ".cdk-overlay-pane button", "^Add to prompt$");
+      return null;
+    }, 30_000, 1500);
     if (done === "rights") {
       // This is a promise made by the account owner: never accept it for them
       throw new Error('Google Flow đang hỏi quyền dùng ảnh ("Rights to use this image"). Fen mở Flow trên Chrome, thêm thử 1 ảnh, đọc rồi tự bấm "I agree", sau đó render lại. Chưa gửi, không mất credits.');
@@ -318,7 +339,7 @@ function looksLikeValidVideoBuffer(buf: Buffer): boolean {
 }
 
 /** Download video bytes using browser cookies or in-page fetch (handles blob: and signed Google URLs). */
-async function downloadFlowVideo(
+export async function downloadFlowVideo(
   page: any,
   videoUrl: string,
   targetPath: string,
@@ -396,6 +417,45 @@ async function downloadFlowVideo(
   }
 
   return false;
+}
+
+const FLOW_THUMB = 'img[alt="Generated video thumbnail"]';
+
+export async function flowThumbnailUrls(page: any): Promise<string[]> {
+  return page.evaluate((sel: string) => Array.from(document.querySelectorAll(sel)).map((i: any) => i.src), FLOW_THUMB);
+}
+
+/**
+ * URL of a clip that was not on the page before the prompt was sent, or null. The chat shows only a cover image:
+ * the <video> element appears after a real click on it, so a new cover is clicked and read on a later poll.
+ */
+export async function findNewFlowClip(page: any, oldVideos: string[], oldThumbs: string[] | null): Promise<string | null> {
+  const video: string | null = await page.evaluate((oldUrls: string[]) => {
+    const oldSet = new Set(oldUrls);
+    const vids = Array.from(document.querySelectorAll("video, video source")) as any[];
+    for (let i = vids.length - 1; i >= 0; i--) {
+      const src = vids[i].src || vids[i].currentSrc || "";
+      if (src && !oldSet.has(src) && !/gstatic\.com|\/static\//i.test(src)) return src;
+    }
+    return null;
+  }, oldVideos);
+  if (video || !oldThumbs) return video;
+
+  const covers = await page.$$(FLOW_THUMB);
+  const newest = covers[covers.length - 1];
+  if (newest && !oldThumbs.includes(await newest.evaluate((el: any) => el.src))) {
+    await newest.click().catch(() => {});
+  }
+  return null;
+}
+
+/** reasons on the chat's "Failed" cards that say the credits are refunded (they are plain text, not alerts) */
+export async function flowRefundedFailures(page: any): Promise<string[]> {
+  return page.evaluate(() =>
+    Array.from((document.body.innerText || "").matchAll(/Failed\s+([\s\S]{0,200}?)You will be refunded/g)).map(
+      (m) => (m[1] || "").replace(/\s+/g, " ").split(". ")[0].trim(),
+    ),
+  );
 }
 
 export async function runGoogleFlowAutomation(
@@ -498,6 +558,8 @@ export async function runGoogleFlowAutomation(
     if (flowModel === "omni-flash" && opts.voiceRefPath) {
       console.warn("⚠️  [GoogleFlow] Giao diện Flow mới chọn giọng ở mục Voices — chưa tự gắn file giọng mẫu được, render bằng giọng mặc định.");
     }
+    const oldThumbs = await flowThumbnailUrls(page);
+    const oldFailures = (await flowRefundedFailures(page)).length;
     submitted = true;
     if (!(await clickVisible(page, 'button[aria-label="Start generation"]'))) throw new Error("Không bấm được nút tạo trên Google Flow — chưa gửi, không mất credits.");
 
@@ -505,7 +567,7 @@ export async function runGoogleFlowAutomation(
       `🎬 [GoogleFlow] Đã gửi prompt Part ${opts.sceneIndex + 1} (${flowModel}, ${aspectRatio}). Đang chờ Google Flow render...`,
     );
 
-    // Poll up to 6 minutes for a new video URL (either network-intercepted or newly rendered <video> element)
+    // Poll up to 6 minutes for the new clip
     const maxWaitMs = 6 * 60 * 1000;
     const pollStart = Date.now();
     let finalVideoUrl: string | null = null;
@@ -514,27 +576,19 @@ export async function runGoogleFlowAutomation(
       if (isVeoTaskAborted(startTime)) {
         throw new Error("Đã hủy tiến trình render Google Flow theo yêu cầu");
       }
-      if (interceptedVideoUrls.length > 0) {
+      // a render takes well over 20s: covers that show up earlier are older clips still loading
+      finalVideoUrl = await findNewFlowClip(page, Array.from(existingVideoUrls), Date.now() - pollStart > 20_000 ? oldThumbs : null);
+      if (finalVideoUrl) break;
+
+      // Pages without cover images only: a player still buffering an older clip also sends MP4 requests
+      if (interceptedVideoUrls.length > 0 && (await flowThumbnailUrls(page)).length === 0 && oldThumbs.length === 0) {
         finalVideoUrl = interceptedVideoUrls[interceptedVideoUrls.length - 1];
         break;
       }
 
-      const domVideoUrl: string | null = await page.evaluate((oldUrls: string[]) => {
-        const oldSet = new Set(oldUrls);
-        const vids = Array.from(document.querySelectorAll("video, video source")) as any[];
-        for (let i = vids.length - 1; i >= 0; i--) {
-          const src = vids[i].src || vids[i].currentSrc || "";
-          if (src && !oldSet.has(src) && !/gstatic\.com|\/static\//i.test(src)) {
-            return src;
-          }
-        }
-        return null;
-      }, Array.from(existingVideoUrls));
-
-      if (domVideoUrl) {
-        finalVideoUrl = domVideoUrl;
-        break;
-      }
+      const failures = await flowRefundedFailures(page);
+      // refunded, so without the "sent" mark: calling again is safe
+      if (failures.length > oldFailures) throw new Error(`Google Flow báo lỗi (đã hoàn credits): ${failures[failures.length - 1]}`);
 
       // Check for policy/error toast or Material snackbar
       const pageError: string | null = await page.evaluate(() => {

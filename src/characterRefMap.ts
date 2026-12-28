@@ -623,8 +623,11 @@ export function planVideoRefs(input: VideoRefInput): RefPlan {
 
   // 2. Characters those clips do not show: the earlier clip where they are best seen
   const need = here.filter((n) => !prevParts.some((p) => shows(p).includes(n)));
+  // "Chỉ lấy cảnh hiện tại" / "Không lấy hình gốc" mean it: an older frame also brings its old props back
+  // (Treo biển part 3: a frame of part 2 put the erased word on the sign again)
+  const ownSceneOnly = refMode === "none" || (refMode === "current_only" && Boolean(storyboard));
   const anchorParts =
-    cast && !input.noAnchors
+    cast && !input.noAnchors && !ownSceneOnly
       ? pickEarlierParts(need, sceneIndex, shows, (p) => !prevParts.includes(p) && hasVideo(p), cast, 2)
       : [];
 
