@@ -1495,7 +1495,17 @@ export const Stickman: React.FC<{
         ? -1 + ((slashCyc - 0.28) / 0.22) * 2.15
         : 1.15 - ((slashCyc - 0.5) / 0.5) * 0.55;
   const sweepWave = Math.sin(f * 0.11);
-  const hoeWave = Math.sin(f * 0.13);
+  // Crisp natural hoeing cycle (42 frames ≈ 1.4s): lift overhead → brief gather → fast chop into soil → brief soil bite
+  const hoeCyc = (f % 42) / 42;
+  const hoeStrike =
+    hoeCyc < 0.44
+      ? 1 - Math.sin((hoeCyc / 0.44) * Math.PI * 0.5)
+      : hoeCyc < 0.54
+        ? 0
+        : hoeCyc < 0.76
+          ? Math.pow((hoeCyc - 0.54) / 0.22, 1.5)
+          : 1;
+  const hoeWave = 1 - hoeStrike * 2; // +1 = raised overhead, -1 = blade biting soil
   const washRub = Math.sin(f * 0.22);
   // Capoeira B: 1→2→3→4→5 3-phase high kick (stance → knee chamber → straight high snap kick → re-chamber → plant)
   const mkCyc = (f % 36) / 36;
@@ -2510,15 +2520,13 @@ export const Stickman: React.FC<{
     lGesture = "grip";
     rGesture = "grip";
   } else if (pose === "hoe") {
-    // Authentic Vietnamese farming hoe (`cuốc đất`: 1 tay duỗi + 1 tay co, wide 40-50u two-hand grip on ~145u long hoe hitting soil `y = 0`!):
-    // NEAR arm (`rHand`, in front of torso) stays BENT (`co` ~85°, d ≈ 26u) gripping the rear handle as pivot;
-    // FAR arm (`lHand`, behind torso) stays EXTENDED STRAIGHT (`duỗi` ~160-172°, d ≈ 52-56u) sweeping along a true circular arc further down the shaft!
-    const strikeFrac = (1 - hoeWave) * 0.5; // 0 = raised high overhead, 1 = slamming into soil!
-    const arcBulge = Math.sin(strikeFrac * Math.PI) * 12;
-    rElbow = [shX - 10, shY + 34];
-    rHand = [shX + 18 - strikeFrac * 8, shY + 24 + strikeFrac * 8];
-    lElbow = [shX + 30 + arcBulge * 0.5, shY + 14 + strikeFrac * 24];
-    lHand = [shX + 56 - strikeFrac * 12 + arcBulge, shY - 10 + strikeFrac * 64];
+    // Authentic Vietnamese farming hoe (cuốc đất): compact proportional handle (~95u), lifting overhead (-45°) and chopping cleanly down into the soil (+48°) right in front of the feet!
+    const strikeFrac = hoeStrike; // 0 = raised overhead, 1 = blade biting soil
+    const arcBulge = Math.sin(strikeFrac * Math.PI) * 10;
+    rElbow = [shX - 8 + strikeFrac * 4, shY + 14 + strikeFrac * 18];
+    rHand = [shX + 12 - strikeFrac * 2, shY - 6 + strikeFrac * 32];
+    lElbow = [shX + 20 + arcBulge * 0.6, shY - 12 + strikeFrac * 38];
+    lHand = [shX + 34 + arcBulge, shY - 32 + strikeFrac * 82];
     lGesture = "grip";
     rGesture = "grip";
   } else if (pose === "carry_pole") {
@@ -4588,7 +4596,7 @@ export const Stickman: React.FC<{
         {/* During side-profile locomotion, chores, combat, sitting, bowing & ALL motion clips, `backArm` renders BEHIND the torso (true 3D depth, ZERO X-crossed arms!) */}
         {!armsInFront && isTrueSideProfile && !armCast && backArm}
         {armsInFront && frontArm}
-        {satchel && !eerie && (
+        {carriesBag && !eerie && (
           <g stroke="#111827" strokeWidth={3} strokeLinejoin="round">
             <rect x={-48} y={hipY - 20} width={28} height={26} rx={5} fill="#8B5A2B" />
             <path d={`M -48 ${hipY - 9} h 28`} />
@@ -6958,44 +6966,44 @@ export const Stickman: React.FC<{
           </g>
         )}
         {pose === "hoe" && activeProp !== "axe" && activeProp !== "chainsaw" && (() => {
-          // Authentic LONG Vietnamese farming hoe (cây cuốc ~140u wooden handle + perpendicular iron blade digging squarely into soil y=0!)
+          // Authentic proportional Vietnamese farming hoe (~95u wooden handle + curved iron blade biting squarely into soil y=0)
           const [ax, ay] = isSideActionPose ? rHand : lHand;
           const [bx, by] = isSideActionPose ? lHand : rHand;
           const hLen = Math.hypot(bx - ax, by - ay) || 1;
           const ux = (bx - ax) / hLen;
           const uy = (by - ay) / hLen;
-          const backX = ax - ux * 18;
-          const backY = ay - uy * 18;
-          const shaftFwd = 104; // long sturdy wooden handle extending from extended front hand all the way down to earth!
+          const backX = ax - ux * 16;
+          const backY = ay - uy * 16;
+          const shaftFwd = 68;
           let hx = bx + ux * shaftFwd;
           let hy = by + uy * shaftFwd;
-          // Stop collar at y = -22 so the 28u perpendicular iron blade edge bites FLUSH into the y = 0 soil line!
-          const hitSoil = hy >= -26;
+          // Stop collar at y = -22 so the perpendicular iron blade edge bites FLUSH into the y = 0 soil line!
+          const hitSoil = hy >= -24;
           if (hy > -22) {
             const tGround = (-22 - by) / Math.max(0.01, uy);
             hx = bx + ux * tGround;
             hy = -22;
           }
           const angDeg = (Math.atan2(uy, ux) * 180) / Math.PI;
-          const bladeGroundX = hx - 26 * uy;
+          const bladeGroundX = hx - 22 * uy;
           return (
             <g stroke={INK} strokeWidth={2.8} strokeLinejoin="round">
-              {/* Long sturdy wooden hoe handle */}
-              <line x1={backX} y1={backY} x2={hx} y2={hy} stroke="#7A4B26" strokeWidth={7.5} strokeLinecap="round" />
-              <line x1={backX} y1={backY} x2={hx} y2={hy} stroke="#9B6336" strokeWidth={3.2} strokeLinecap="round" opacity={0.55} />
+              {/* Sturdy wooden hoe handle */}
+              <line x1={backX} y1={backY} x2={hx} y2={hy} stroke="#7A4B26" strokeWidth={7} strokeLinecap="round" />
+              <line x1={backX} y1={backY} x2={hx} y2={hy} stroke="#9B6336" strokeWidth={2.8} strokeLinecap="round" opacity={0.55} />
               {/* Forged iron hoe collar & broad curved blade perpendicular to shaft (lưỡi cuốc) */}
               <g transform={`translate(${hx.toFixed(1)} ${hy.toFixed(1)}) rotate(${angDeg.toFixed(1)})`}>
-                <rect x={-5} y={-6} width={11} height={12} rx={2.5} fill="#4B5563" stroke={INK} strokeWidth={2.2} />
-                <path d="M -3 5 L 7 4 L 5 29 Q -2 32 -8 28 Z" fill="#64748B" stroke={INK} strokeWidth={2.6} />
-                <path d="M -6 24 Q -1 28 5 25" fill="none" stroke="#CBD5E1" strokeWidth={2.2} strokeLinecap="round" />
+                <rect x={-5} y={-5.5} width={10} height={11} rx={2.5} fill="#4B5563" stroke={INK} strokeWidth={2.2} />
+                <path d="M -3 5 L 7 4 L 5 26 Q -2 29 -8 25 Z" fill="#64748B" stroke={INK} strokeWidth={2.6} />
+                <path d="M -6 21 Q -1 25 5 22" fill="none" stroke="#CBD5E1" strokeWidth={2.2} strokeLinecap="round" />
               </g>
               {/* Earthy soil clods kicking up right where the iron blade bites y = 0! */}
               {hitSoil && (
                 <g fill="#7C5332" stroke={INK} strokeWidth={1.6}>
-                  <ellipse cx={bladeGroundX - 10} cy={-2} rx={5.5} ry={3.2} />
-                  <ellipse cx={bladeGroundX + 12} cy={-2.5} rx={4.8} ry={2.8} />
-                  <circle cx={bladeGroundX - 18} cy={-12} r={2.5} />
-                  <circle cx={bladeGroundX + 16} cy={-10} r={2.2} />
+                  <ellipse cx={bladeGroundX - 9} cy={-2} rx={5.5} ry={3.2} />
+                  <ellipse cx={bladeGroundX + 11} cy={-2.5} rx={4.8} ry={2.8} />
+                  <circle cx={bladeGroundX - 16} cy={-12} r={2.6} />
+                  <circle cx={bladeGroundX + 15} cy={-11} r={2.3} />
                 </g>
               )}
               {!look && <circle cx={ax} cy={ay} r={8} fill={SKIN} />}
