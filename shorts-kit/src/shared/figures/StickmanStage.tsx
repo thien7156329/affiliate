@@ -4761,8 +4761,8 @@ export const StickmanStage: React.FC<{
   /** null = outdoors with nothing to sit on: the others stand. */
   const placeSeat = seatOf(activeBackdropScene?.set);
   const crowdSeat = placeSeat === "squat" ? null : placeSeat;
-  /** Outdoors people sit on a bench or squat, never on the bare ground; round a tray on its mat they stay on the mat. */
-  const castSeat = minimalUi && rawSetPieceNow !== "meal_floor" && rawSetPieceNow !== "tea_floor" ? placeSeat : undefined;
+  /** Outdoors people sit on a bench or squat, never on the bare ground; round a tray on its mat or a spirit board they stay on the mat/ground. */
+  const castSeat = minimalUi && rawSetPieceNow !== "meal_floor" && rawSetPieceNow !== "tea_floor" && !lineBeat?.board ? placeSeat : undefined;
   const setPieceNow: SetPieceKind | undefined = rawSetPieceNow === "altar" && backdropHasAltar ? undefined : rawSetPieceNow;
   const gathered = setPieceNow && setPieceNow !== "altar";
   const setCenter = (leftX + rightX) / 2;
@@ -6461,10 +6461,11 @@ export const StickmanStage: React.FC<{
     })();
 
     /** Benches of the cast stay where they are while their owner stands beside them; a seated owner draws their own. */
+    const stageSeat = isVehicleCab || boardRun ? undefined : castSeat;
     const tableNow = setPieceNow === "tea_table" || setPieceNow === "meal_table";
-    const thirdInRow = trioVisible && !tableNow && castSeat === "bench" && Boolean(lineBeat?.benches?.includes("third") || effectiveActBeats?.some((b) => b.third && !b.third.hidden && (b.third.pose === "sit_floor" || b.third.pose === "sit_floor_eat")));
+    const thirdInRow = trioVisible && !tableNow && stageSeat === "bench" && Boolean(lineBeat?.benches?.includes("third") || effectiveActBeats?.some((b) => b.third && !b.third.hidden && (b.third.pose === "sit_floor" || b.third.pose === "sit_floor_eat")));
     const castBenches =
-      castSeat === "bench" && !isVehicleCab
+      stageSeat === "bench"
         ? (lineBeat?.benches ?? []).map((side) => {
             const c = lineBeat?.[side];
             if (c && !c.hidden && (c.pose === "sit_floor" || c.pose === "sit_floor_eat") && !c.enter) return null;
@@ -8154,7 +8155,7 @@ export const StickmanStage: React.FC<{
                   y={leftScreenY}
                   scale={leftScaleNow}
                   pose={leftPoseNow}
-                  seat={isVehicleCab ? undefined : castSeat}
+                  seat={stageSeat}
                   ride={rideOf("left")}
                   bikeSlot={bikeSlotOf("left")}
                   ward={isWard}
@@ -8242,7 +8243,7 @@ export const StickmanStage: React.FC<{
                   y={isVehicleCab ? 1095 : rightAct?.y ?? (floorY - 6) + rightDepth * 46 + placeOf("right").dy}
                   scale={rightScaleNow}
                   pose={rightPoseNow}
-                  seat={isVehicleCab ? undefined : castSeat}
+                  seat={stageSeat}
                   ride={rideOf("right")}
                   bikeSlot={bikeSlotOf("right")}
                   ward={isWard}
@@ -8399,7 +8400,7 @@ export const StickmanStage: React.FC<{
                   y={thirdScreenY}
                   scale={thirdScaleNow}
                   pose={thirdPoseNow}
-                  seat={isVehicleCab ? undefined : castSeat}
+                  seat={stageSeat}
                   ride={rideOf("third")}
                   bikeSlot={bikeSlotOf("third")}
                   ward={isWard}
@@ -8479,7 +8480,7 @@ export const StickmanStage: React.FC<{
                 y={isVehicleCab ? 1095 : fourthAct?.y ?? floorY - 6 + placeOf("fourth").dy}
                 scale={fourthScaleNow}
                 pose={fourthPoseNow}
-                seat={isVehicleCab ? undefined : castSeat}
+                seat={stageSeat}
                   ride={rideOf("fourth")}
                   bikeSlot={bikeSlotOf("fourth")}
                   ward={isWard}
@@ -8541,7 +8542,7 @@ export const StickmanStage: React.FC<{
                 y={isVehicleCab ? 1095 : fifthAct?.y ?? floorY - 6 + placeOf("fifth").dy}
                 scale={fifthScaleNow}
                 pose={fifthPoseNow}
-                seat={isVehicleCab ? undefined : castSeat}
+                seat={stageSeat}
                   ride={rideOf("fifth")}
                   bikeSlot={bikeSlotOf("fifth")}
                   ward={isWard}
@@ -8603,7 +8604,7 @@ export const StickmanStage: React.FC<{
                 y={isVehicleCab ? 1095 : sixthAct?.y ?? floorY - 6 + placeOf("sixth").dy}
                 scale={sixthScaleNow}
                 pose={sixthPoseNow}
-                seat={isVehicleCab ? undefined : castSeat}
+                seat={stageSeat}
                   ride={rideOf("sixth")}
                   bikeSlot={bikeSlotOf("sixth")}
                   ward={isWard}
@@ -8665,7 +8666,7 @@ export const StickmanStage: React.FC<{
                 y={isVehicleCab ? 1095 : seventhAct?.y ?? floorY - 6 + placeOf("seventh").dy}
                 scale={seventhScaleNow}
                 pose={seventhPoseNow}
-                seat={isVehicleCab ? undefined : castSeat}
+                seat={stageSeat}
                   ride={rideOf("seventh")}
                   bikeSlot={bikeSlotOf("seventh")}
                   ward={isWard}
