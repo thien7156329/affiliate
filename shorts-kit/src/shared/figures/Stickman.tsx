@@ -2520,15 +2520,16 @@ export const Stickman: React.FC<{
     lGesture = "grip";
     rGesture = "grip";
   } else if (pose === "hoe") {
-    // Authentic Vietnamese farming hoe (cuốc đất): 1 tay co ngắn ở đuôi cán (`rHand`) + 1 tay duỗi thẳng dài vươn xa trên cán (`lHand`)!
+    // Authentic Vietnamese farming hoe (cuốc đất) using exact 2-bone FK:
+    // - Tay gần (`rArm`): CO NGẮN (khuỷu gập ~105-120°) sát ngực/hông làm điểm tựa giữ đuôi cán
+    // - Tay xa (`lArm`): DUỖI THẲNG DÀI (khuỷu gần thẳng ~8°, vươn hết 64u) nắm xa trên cán quét từ trên cao bổ phập xuống đất!
     const strikeFrac = hoeStrike; // 0 = raised overhead, 1 = blade biting soil
-    const arcBulge = Math.sin(strikeFrac * Math.PI) * 16;
-    // Tay gần (rHand): CO NGẮN sát ngực/hông làm điểm tựa xoay cán cuốc
-    rElbow = [shX - 12, shY + 24 + strikeFrac * 4];
-    rHand = [shX + 8 + strikeFrac * 2, shY + 10 + strikeFrac * 6];
-    // Tay xa (lHand): DUỖI DÀI THẲNG (55-62u) quét vòng cung rộng từ trên cao bổ xuống đất
-    lElbow = [shX + 22 + arcBulge * 0.55, shY - 16 + strikeFrac * 42];
-    lHand = [shX + 42 - strikeFrac * 6 + arcBulge, shY - 36 + strikeFrac * 86];
+    const lA = armFK(armRootL, 128 - strikeFrac * 94, 8);
+    const rA = armFK(armRootR, -28 + strikeFrac * 8, 122 - strikeFrac * 10);
+    lElbow = lA.el;
+    lHand = lA.ha;
+    rElbow = rA.el;
+    rHand = rA.ha;
     lGesture = "grip";
     rGesture = "grip";
   } else if (pose === "carry_pole") {
@@ -2855,6 +2856,7 @@ export const Stickman: React.FC<{
       pose === "explain" ||
       pose === "point" ||
       pose === "point-right" ||
+      pose === "hoe" ||
       pose === "carry");
   if (!customRig?.joints && !armsInFront && !isFkArmPose) {
     // Side view: both human arms face +X → elbow ALWAYS bends +1 (bicep flexion, never broken backwards!).
@@ -6976,7 +6978,7 @@ export const Stickman: React.FC<{
           const uy = (by - ay) / hLen;
           const backX = ax - ux * 16;
           const backY = ay - uy * 16;
-          const shaftFwd = 74;
+          const shaftFwd = 72;
           let hx = bx + ux * shaftFwd;
           let hy = by + uy * shaftFwd;
           // Stop collar at y = -22 so the perpendicular iron blade edge bites FLUSH into the y = 0 soil line!
