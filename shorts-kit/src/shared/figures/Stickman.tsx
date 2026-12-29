@@ -1242,6 +1242,7 @@ export const Stickman: React.FC<{
     const sway = isFrontalLoc ? 0 : Math.sin(f * 0.06 + fSeed) * 1.5;
     const fShY = -144 + fBounce;
     const isFrontExpressive = view === "front" && pose === "stand" && !talking && prop === "none" && !customPropSvg;
+    const isFrontHold = view === "front" && (prop !== "none" || Boolean(customPropSvg));
     const isFrontLaugh = view === "front" && pose === "laugh_belly";
     const isFrontPoint = view === "front" && (pose === "point" || pose === "point-right") && prop === "none" && !customPropSvg;
     const isFrontExplain = view === "front" && pose === "explain" && prop === "none" && !customPropSvg;
@@ -1253,6 +1254,16 @@ export const Stickman: React.FC<{
             const rB = armFK([24, fShY + 10], 20 + fChuckle * 2.5, -82 - fChuckle * 5);
             return {lElbow: lB.el, lHand: lB.ha, rElbow: rB.el, rHand: rB.ha};
           })()
+        : isFrontHold
+          ? (() => {
+              const rH = armFK([24, fShY + 10], 18 + fBreath * 1.2, 92 - fBreath * 1.4);
+              return {
+                lElbow: [-33, -112 + fBounce + armF * 0.4] as [number, number],
+                lHand: [-36 - sway, -76 + fBounce + armF] as [number, number],
+                rElbow: rH.el,
+                rHand: rH.ha,
+              };
+            })()
         : isFrontPoint
           ? (() => {
               const lP = armFK([-24, fShY + 10], -10 + fBreath * 0.8, 6);
@@ -6928,7 +6939,9 @@ export const Stickman: React.FC<{
           ) : null;
         })()}
 
-        {/* Handheld Props (Strictly 1 exclusive activeProp at a time, ALWAYS clamped below chin/face level shY + 32!) */}
+        {/* Handheld Props (Strictly 1 exclusive activeProp at a time, hidden behind torso when sitting facing away `armsInFront`!) */}
+        {!armsInFront && (
+          <>
         {activeProp === "checklist" && (
           <g transform={`translate(${Math.max(propX + 5, shX + 52)} ${Math.max(propY, shY + 30)}) scale(0.88) rotate(-6)`}>
             {/* White Paper Sheet with big Checkmark (matches Image 3) */}
@@ -7569,6 +7582,8 @@ export const Stickman: React.FC<{
             />
           ) : null;
         })()}
+          </>
+        )}
         {longBackHair && (
           <g transform={`rotate(${(headTiltDeg * 0.35).toFixed(2)} ${headX} ${headY + 34})`}>
             {/* a hat stays on top of the hair */}

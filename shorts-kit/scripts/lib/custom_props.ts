@@ -294,8 +294,8 @@ Trả về DUY NHẤT JSON: [{"key": "...", "svg": "<g>...</g>"}]`;
     if (drawn) saveCache(cache);
   }
 
-  // Place custom props on safe outer floor lanes (never blocking center cast x=620..1300)
-  const LANE_XS = [255, 1665, 420];
+  // Place custom props on safe outer floor lanes (clear of up to 7 standing characters x=360..1560)
+  const LANE_XS = [195, 1725, 345];
   const out = items.map((it, idx) => {
     const names = itemProps[idx];
     if (!names.length) return it;

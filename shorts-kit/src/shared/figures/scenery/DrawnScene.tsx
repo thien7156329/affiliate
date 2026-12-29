@@ -20,7 +20,7 @@ export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First fr
   const customBg = useMemo(() => (!spec.insert ? sanitizeInlineSvg(spec.customSvg, 18000) : ""), [spec.insert, spec.customSvg]);
   const customPropsClean = useMemo(() => {
     if (spec.insert || !spec.customProps?.length) return [];
-    const defaultXs = [260, 1660, 410, 1510];
+    const defaultXs = [195, 1725, 345, 1575];
     return spec.customProps
       .map((cp, idx) => {
         const svg = sanitizeInlineSvg(cp?.svg, 8000);
