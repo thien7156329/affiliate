@@ -2520,13 +2520,15 @@ export const Stickman: React.FC<{
     lGesture = "grip";
     rGesture = "grip";
   } else if (pose === "hoe") {
-    // Authentic Vietnamese farming hoe (cuốc đất): compact proportional handle (~95u), lifting overhead (-45°) and chopping cleanly down into the soil (+48°) right in front of the feet!
+    // Authentic Vietnamese farming hoe (cuốc đất): 1 tay co ngắn ở đuôi cán (`rHand`) + 1 tay duỗi thẳng dài vươn xa trên cán (`lHand`)!
     const strikeFrac = hoeStrike; // 0 = raised overhead, 1 = blade biting soil
-    const arcBulge = Math.sin(strikeFrac * Math.PI) * 10;
-    rElbow = [shX - 8 + strikeFrac * 4, shY + 14 + strikeFrac * 18];
-    rHand = [shX + 12 - strikeFrac * 2, shY - 6 + strikeFrac * 32];
-    lElbow = [shX + 20 + arcBulge * 0.6, shY - 12 + strikeFrac * 38];
-    lHand = [shX + 34 + arcBulge, shY - 32 + strikeFrac * 82];
+    const arcBulge = Math.sin(strikeFrac * Math.PI) * 16;
+    // Tay gần (rHand): CO NGẮN sát ngực/hông làm điểm tựa xoay cán cuốc
+    rElbow = [shX - 12, shY + 24 + strikeFrac * 4];
+    rHand = [shX + 8 + strikeFrac * 2, shY + 10 + strikeFrac * 6];
+    // Tay xa (lHand): DUỖI DÀI THẲNG (55-62u) quét vòng cung rộng từ trên cao bổ xuống đất
+    lElbow = [shX + 22 + arcBulge * 0.55, shY - 16 + strikeFrac * 42];
+    lHand = [shX + 42 - strikeFrac * 6 + arcBulge, shY - 36 + strikeFrac * 86];
     lGesture = "grip";
     rGesture = "grip";
   } else if (pose === "carry_pole") {
@@ -6974,7 +6976,7 @@ export const Stickman: React.FC<{
           const uy = (by - ay) / hLen;
           const backX = ax - ux * 16;
           const backY = ay - uy * 16;
-          const shaftFwd = 68;
+          const shaftFwd = 74;
           let hx = bx + ux * shaftFwd;
           let hy = by + uy * shaftFwd;
           // Stop collar at y = -22 so the perpendicular iron blade edge bites FLUSH into the y = 0 soil line!
