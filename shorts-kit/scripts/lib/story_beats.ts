@@ -21,6 +21,7 @@ import {
   inferRoleTraits,
   type StoryWorld,
 } from "./story_world";
+import { BUILT_IN_HOLD_PROPS } from "./custom_props";
 
 type RunPrompt = (prompt: string, timeoutSec: number) => Promise<string | null>;
 type Log = (s: string) => void;
@@ -122,7 +123,9 @@ export type Beat = {
   empty?: boolean; // a line about scenery / a letter / a sound: no one on stage
   set?: string; // code-drawn set of this place (long stories), one of SETS
   props?: string[]; // things the line puts in the set, from PROPS
-  hold?: Record<string, string>; // who has what in their hand: {"Tên": "oil_lamp"}
+  /** Custom ground/stage objects NOT in PROPS (short Vietnamese names; auto-drawn as 2D SVG props & cached). */
+  customProps?: string[];
+  hold?: Record<string, string>; // who has what in their hand: built-in StickProp ("oil_lamp", "axe", "book"...) OR short Vietnamese name of any custom handheld object ("bùa giấy vàng", "hũ cốt", "con dao"...)
   insert?: string | null; // close-up of one object when nobody is on stage, one of INSERTS
   stumble?: boolean; // the one fleeing falls at the end of the line
 };
@@ -131,6 +134,8 @@ export type Storyboard = {
   world?: StoryWorld;
   cast: CastMember[];
   beats: Beat[];
+  /** Auto-drawn & cached 2D SVG markup keyed by custom handheld prop label from `beats[].hold`. */
+  handPropSvgs?: Record<string, string>;
 };
 
 const OUTFITS = new Set([
@@ -325,7 +330,8 @@ Với MỖI câu bên dưới, ghi đúng sự thật trong câu (không bịa, 
   • Ngoài trời (indoor=false): dinh_yard (sân đình làng Bắc Bộ), dinh_back (cây Đề sau đình), pond_nghe (ao làng trước đình), gao_tree (cây gạo), da_tree (cây đa cổng làng), battlefield (chiến trường xưa), gate_yard (sân nhà nhìn ra cổng sắt), rich_house_yard (sân biệt thự hai tầng nhà giàu, có ô tô), mountain_village (bản làng vùng cao/nhà sàn sườn núi/ruộng bậc thang), deep_jungle (rừng già/rừng thiêng/tìm trầm/Trường Sơn), mountain_stream (suối đá/thác nước rừng), mountain_cave (hang đá/vách núi/miếu đá), rural_red_yard (sân trước nhà làng quê lót gạch men đỏ, mái ngói 3 gian, giàn hoa giấy & hàng cau), rural_mud_yard (sân đất nện trước ngôi nhà tranh vách đất xưa có cây rơm vàng, hàng rào tre, cửa chống nạng & lu nước), house_front (sân trước nhà), back_yard (vườn sau), village_road (đường làng), forest_road (đường rừng cao su/đèo), city_street, bridge, field, water (sông/ao), graveyard (nghĩa địa/mộ), shrine (miếu/chùa), communal_house (đình làng/sân đình/hội làng), village_well (giếng làng đầu xóm), lotus_pond (đầm sen/ao sen), river_ferry (bến đò ngang), tea_stall (quán nước chè gốc đa ven đường), veggie_garden (vườn rau, giàn bầu bí), harvest_yard (sân phơi thóc mùa gặt), brick_lane (ngõ gạch/cổng làng), old_town (phố cổ), funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine.
   (QUAN TRỌNG: cùng 1 nơi nhưng đi từ ngoài sân vào trong nhà phải đổi indoor & đổi "set" tương ứng, không giữ set ngoài trời khi đã vào nhà!)
 - "props": 0–4 thứ thuộc bối cảnh này, CHỈ chọn trong: ${PROPS.join(", ")} (vật nuôi làng quê — BẮT BUỘC gắn khi câu nhắc tới: pig = con heo/lợn, cow = con bò vàng, buffalo = con trâu, dog = con chó, cat = con mèo, chicken = đàn gà trống mái con, duck = cặp vịt; đạo cụ rừng/tâm linh: campfire = đống lửa rừng, bamboo_torch = đuốc tre, spirit_totem = cột nêu/bùa vải đỏ, agarwood_tree = cây dó bầu trầm hương, gui_basket = gùi mây, dark_figure = bóng người lạ / ma, dark_row = nhiều bóng đứng hàng). QUY TẮC ĐỒ VẬT: RIÊNG bóng ma (dark_figure / dark_row) được phép hiện/ẩn giữa cảnh, còn MỌI đồ vật khác (cây đa, giếng, quan tài, xe cộ, con vật, mâm cơm "meal", đám đông "crowd"…) phải GIỮ XUYÊN SUỐT TỪ CÂU ĐẦU ĐẾN CÂU CUỐI của nơi đó, chỉ thay đổi khi CHUYỂN CẢNH!
-- "hold": ai ĐANG CẦM cây đèn dầu / đèn bão trên tay: {"Tên": "oil_lamp"}, không ai cầm thì {}. Ghi ở MỌI câu từ lúc cầm tới lúc đặt xuống hoặc đưa cho người khác (đưa đèn: câu đưa xong thì đổi sang tên người nhận). "lantern" trong "props" CHỈ là lồng đèn giấy đỏ treo ngày hội, TUYỆT ĐỐI không dùng cho đèn dầu cầm tay.
+- "customProps": 0–3 tên ngắn tiếng Việt của ĐỒ VẬT QUAN TRỌNG ĐẶT TRÊN MẶT ĐẤT/SÀN trong câu chuyện mà KHÔNG CÓ trong danh sách "props" (vd ["chum sành cổ", "rương gỗ cũ", "tượng đá"]) — hệ thống sẽ TỰ VẼ SVG đặt lên sân khấu và giữ xuyên suốt nơi đó! Không có đồ lạ thì [].
+- "hold": ai ĐANG CẦM ĐỒ VẬT GÌ TRÊN TAY: dùng mã có sẵn ("oil_lamp" đèn dầu, "incense" nhang, "axe" rìu, "chainsaw" máy cưa, "crowbar" xà beng, "rattle" lục lạc, "book" sách, "phone" điện thoại, "fan" quạt, "thermos" phích nước, "water_bottle" chai nước, "bowl" bát, "wine_cup" chén rượu, "sword" kiếm, "scroll" cuộn giấy, "money" tiền) HOẶC ghi trực tiếp tên ngắn tiếng Việt cho BẤT KỲ ĐỒ CẦM TAY LẠ NÀO chưa có sẵn (vd {"Thầy cúng": "bùa giấy vàng", "Bà Tư": "hũ cốt sành", "Anh Ba": "con dao bầu", "Chị Lan": "chiếc gương soi"}) → hệ thống sẽ TỰ VẼ SVG cầm gọn trên tay nhân vật! Không ai cầm gì thì {}. Ghi ở MỌI câu từ lúc cầm tới lúc đặt xuống hoặc đưa người khác. "lantern" trong "props" CHỈ là lồng đèn giấy đỏ treo ngày hội, KHÔNG dùng cho đèn dầu cầm tay.
 - "insert": CHỈ khi "empty": true và câu nói về MỘT đồ vật cần quay cận: ${INSERTS.join(", ")}; còn lại null
 Giữ mạch: nơi chốn, người có mặt, đồ vật tĩnh, mâm cơm và đám đông KHÔNG chớp ẩn hiện giữa chừng trong cùng một cảnh — 1 là chuyển cảnh hẳn, 2 là render sẵn từ đầu cảnh.
 
@@ -335,7 +341,7 @@ ${before.length ? `NGAY TRƯỚC ĐÓ (để nối mạch): ${JSON.stringify(bef
 CÁC CÂU:
 ${lines.map((l) => `${l.i}. ${l.role ? `{${l.role}} ` : ""}${l.text}`).join("\n")}
 
-Trả về DUY NHẤT JSON: [{"i": <số câu>, "place": "...", "where": "...", "time": "...", "indoor": true, "present": [], "speaker": null, "act": {}, "mood": {}, "target": null, "meal": false, "crowd": null, "see": "...", "empty": false, "set": "...", "props": [], "hold": {}, "insert": null}] — đủ một phần tử cho mỗi câu.`;
+Trả về DUY NHẤT JSON: [{"i": <số câu>, "place": "...", "where": "...", "time": "...", "indoor": true, "present": [], "speaker": null, "act": {}, "mood": {}, "target": null, "meal": false, "crowd": null, "see": "...", "empty": false, "set": "...", "props": [], "customProps": [], "hold": {}, "insert": null}] — đủ một phần tử cho mỗi câu.`;
 
 const checkPrompt = (
   cast: CastMember[],
@@ -438,9 +444,20 @@ const cleanBeat = (
     props: (Array.isArray(raw?.props) ? raw.props : [])
       .filter((x: any) => (PROPS as readonly string[]).includes(x))
       .slice(0, 4),
-    ...(raw?.hold && typeof raw.hold === "object"
-      ? { hold: Object.fromEntries(Object.entries(raw.hold).filter(([n, v]) => v === "oil_lamp" && present.includes(n))) as Record<string, string> }
-      : {}),
+    ...(() => {
+      const cp = (Array.isArray(raw?.customProps) ? raw.customProps : [])
+        .filter((x: any): x is string => typeof x === "string" && x.trim().length > 1 && !(PROPS as readonly string[]).includes(x.trim()))
+        .map((x: string) => x.trim().slice(0, 48))
+        .slice(0, 3);
+      return cp.length ? { customProps: cp } : {};
+    })(),
+    ...(() => {
+      if (!raw?.hold || typeof raw.hold !== "object") return {};
+      const entries = Object.entries(raw.hold)
+        .filter(([n, v]) => present.includes(n) && typeof v === "string" && v.trim().length > 0 && v.trim() !== "none")
+        .map(([n, v]) => [n, String(v).trim().slice(0, 48)] as const);
+      return entries.length ? { hold: Object.fromEntries(entries) as Record<string, string> } : {};
+    })(),
     insert: (INSERTS as readonly string[]).includes(raw?.insert)
       ? raw.insert
       : null,
@@ -1328,6 +1345,19 @@ export const stabilizeStoryboardContinuity = (
       }
     }
 
+    // Stabilize custom ground/stage props across the entire location stretch (pre-rendered from line 1, never popping in mid-scene!)
+    const runCustomProps: string[] = [];
+    for (const idx of run) {
+      for (const cp of beats[idx].customProps ?? []) {
+        if (cp && !runCustomProps.includes(cp) && runCustomProps.length < 3) runCustomProps.push(cp);
+      }
+    }
+    if (runCustomProps.length) {
+      for (const idx of run) {
+        if (!beats[idx].insert) beats[idx].customProps = [...runCustomProps];
+      }
+    }
+
     // Stabilize crowd & crowdAge across the entire location stretch until explicit dispersal
     const crowdEntries = run
       .map((idx, pos) => ({ pos, crowd: beats[idx].crowd, age: beats[idx].crowdAge }))
@@ -1834,6 +1864,16 @@ export const applyStoryboard = (
         const isImmobileBody = a === "hanging" || a === "corpse" || a === "lie";
         const enterKind = enteringMidScene ? (isGhostCast(n) ? "fade" : isImmobileBody ? undefined : "walk") : undefined;
         const exitKind = exitingMidScene ? (isGhostCast(n) ? "fade" : isImmobileBody ? undefined : "walk") : undefined;
+        const held = b.hold?.[n]?.trim();
+        const heldBuiltIn =
+          held && held.startsWith("oil_lamp")
+            ? LAMP_ACTS.has(a)
+              ? held
+              : undefined
+            : held && BUILT_IN_HOLD_PROPS.has(held) && held !== "none"
+              ? held
+              : undefined;
+        const heldCustomSvg = held && !heldBuiltIn ? sb.handPropSvgs?.[held] : undefined;
         keep[s] = {
           ...(isDynamicCast && member
             ? {
@@ -1854,8 +1894,8 @@ export const applyStoryboard = (
                   : {}),
               }
             : {}),
-          ...(p.pose ? { pose: b.hold?.[n] && a === "carry" ? "stand" : p.pose } : {}),
-          ...(b.hold?.[n]?.startsWith("oil_lamp") && LAMP_ACTS.has(a) ? { prop: b.hold[n] } : isSacredBow ? { prop: "incense" } : {}),
+          ...(p.pose ? { pose: held && a === "carry" ? "stand" : p.pose } : {}),
+          ...(heldBuiltIn ? { prop: heldBuiltIn } : heldCustomSvg ? { customPropSvg: heldCustomSvg } : isSacredBow ? { prop: "incense" } : {}),
           ...(b.indoor && member && OUTDOOR_HATS.has(hatForMember(member, n)) ? { hat: "none" } : {}),
           mood,
           ...(p.motion ? { motion: p.motion } : {}),

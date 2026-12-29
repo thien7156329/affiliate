@@ -290,6 +290,8 @@ export type StickmanCharBeat = {
   customOutfitColor?: string;
   customOutfitSvg?: string;
   customHatSvg?: string;
+  /** Story mode: auto-drawn 2D SVG markup for a custom handheld prop not in built-in StickProp. */
+  customPropSvg?: string;
 };
 export type StickmanLineBeat = {
   /** Outdoors: whose bench stands here during the whole stay in this place. */
@@ -5257,6 +5259,14 @@ export const StickmanStage: React.FC<{
   const effFifthCustomHatSvg = (minimalUi && lineBeat?.fifth?.customHatSvg) || activeAct?.fifthCustomHatSvg;
   const effSixthCustomHatSvg = (minimalUi && lineBeat?.sixth?.customHatSvg) || activeAct?.sixthCustomHatSvg;
   const effSeventhCustomHatSvg = (minimalUi && lineBeat?.seventh?.customHatSvg) || activeAct?.seventhCustomHatSvg;
+  const storyCustomProp = (svg?: string) => (minimalUi && isValidCustomPropSvg(svg) ? svg : undefined);
+  const effLeftCustomPropSvg = storyCustomProp(lineBeat?.left?.customPropSvg) ?? effectiveLeftCustomPropSvg;
+  const effRightCustomPropSvg = storyCustomProp(lineBeat?.right?.customPropSvg) ?? effectiveRightCustomPropSvg;
+  const effThirdCustomPropSvg = storyCustomProp(lineBeat?.third?.customPropSvg);
+  const effFourthCustomPropSvg = storyCustomProp(lineBeat?.fourth?.customPropSvg);
+  const effFifthCustomPropSvg = storyCustomProp(lineBeat?.fifth?.customPropSvg);
+  const effSixthCustomPropSvg = storyCustomProp(lineBeat?.sixth?.customPropSvg);
+  const effSeventhCustomPropSvg = storyCustomProp(lineBeat?.seventh?.customPropSvg);
   const showRightInStory = !isSolo || Boolean(minimalUi && (rightVis > 0.01) && (lineBeat?.right?.name || prevLineBeat?.right?.name));
   const showThirdInStory = Boolean(minimalUi && (activeAct?.charThird || lineBeat?.third?.name) && thirdVis > 0.01);
   const showFourthInStory = Boolean(minimalUi && (activeAct?.charFourth || lineBeat?.fourth?.name) && fourthVis > 0.01);
@@ -8193,7 +8203,7 @@ export const StickmanStage: React.FC<{
                   storyLook
                   moodFx={!minimalUi}
                   opacity={leftOpacityNow}
-                  customPropSvg={effectiveLeftCustomPropSvg}
+                  customPropSvg={isVehicleCab ? undefined : effLeftCustomPropSvg}
                   customOutfitColor={effLeftCustomOutfitColor}
                   customOutfitSvg={effLeftCustomOutfitSvg}
                   customHatSvg={effLeftCustomHatSvg}
@@ -8281,7 +8291,7 @@ export const StickmanStage: React.FC<{
                   storyLook
                   moodFx={!minimalUi}
                   opacity={rightOpacityNow}
-                  customPropSvg={effectiveRightCustomPropSvg}
+                  customPropSvg={isVehicleCab ? undefined : effRightCustomPropSvg}
                   customOutfitColor={effRightCustomOutfitColor}
                   customOutfitSvg={effRightCustomOutfitSvg}
                   customHatSvg={effRightCustomHatSvg}
@@ -8432,6 +8442,7 @@ export const StickmanStage: React.FC<{
                   storyLook
                   moodFx={false}
                   opacity={thirdOpacityNow}
+                  customPropSvg={isVehicleCab ? undefined : effThirdCustomPropSvg}
                   customOutfitColor={effThirdCustomOutfitColor}
                   customOutfitSvg={effThirdCustomOutfitSvg}
                   customHatSvg={effThirdCustomHatSvg}
@@ -8512,6 +8523,7 @@ export const StickmanStage: React.FC<{
                 storyLook
                 moodFx={false}
                 opacity={fourthOpacityNow}
+                customPropSvg={isVehicleCab ? undefined : effFourthCustomPropSvg}
                 customOutfitColor={effFourthCustomOutfitColor}
                 customOutfitSvg={effFourthCustomOutfitSvg}
                 customHatSvg={effFourthCustomHatSvg}
@@ -8574,6 +8586,7 @@ export const StickmanStage: React.FC<{
                 storyLook
                 moodFx={false}
                 opacity={fifthOpacityNow}
+                customPropSvg={isVehicleCab ? undefined : effFifthCustomPropSvg}
                 customOutfitColor={effFifthCustomOutfitColor}
                 customOutfitSvg={effFifthCustomOutfitSvg}
                 customHatSvg={effFifthCustomHatSvg}
@@ -8636,6 +8649,7 @@ export const StickmanStage: React.FC<{
                 storyLook
                 moodFx={false}
                 opacity={sixthOpacityNow}
+                customPropSvg={isVehicleCab ? undefined : effSixthCustomPropSvg}
                 customOutfitColor={effSixthCustomOutfitColor}
                 customOutfitSvg={effSixthCustomOutfitSvg}
                 customHatSvg={effSixthCustomHatSvg}
@@ -8698,6 +8712,7 @@ export const StickmanStage: React.FC<{
                 storyLook
                 moodFx={false}
                 opacity={seventhOpacityNow}
+                customPropSvg={isVehicleCab ? undefined : effSeventhCustomPropSvg}
                 customOutfitColor={effSeventhCustomOutfitColor}
                 customOutfitSvg={effSeventhCustomOutfitSvg}
                 customHatSvg={effSeventhCustomHatSvg}
@@ -8962,7 +8977,7 @@ export const StickmanStage: React.FC<{
             storyLook
             moodFx={!minimalUi}
             opacity={leftVis}
-          customPropSvg={effectiveLeftCustomPropSvg}
+          customPropSvg={effLeftCustomPropSvg}
           customOutfitColor={effLeftCustomOutfitColor}
           customOutfitSvg={effLeftCustomOutfitSvg}
           customHatSvg={effLeftCustomHatSvg}
@@ -9007,7 +9022,7 @@ export const StickmanStage: React.FC<{
             storyLook
             moodFx={!minimalUi}
             opacity={rightVis}
-            customPropSvg={effectiveRightCustomPropSvg}
+            customPropSvg={effRightCustomPropSvg}
             customOutfitColor={effRightCustomOutfitColor}
             customOutfitSvg={effRightCustomOutfitSvg}
             customHatSvg={effRightCustomHatSvg}
@@ -9047,6 +9062,7 @@ export const StickmanStage: React.FC<{
             storyLook
             moodFx={!minimalUi}
             opacity={thirdVis}
+            customPropSvg={effThirdCustomPropSvg}
             customOutfitColor={effThirdCustomOutfitColor}
             customOutfitSvg={effThirdCustomOutfitSvg}
             customHatSvg={effThirdCustomHatSvg}

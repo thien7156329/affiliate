@@ -32,6 +32,7 @@ import { planBackdrops, renderBackdrops, writeBackdrops } from "./stickman_bg";
 import { applyStoryboard, backdropHints, buildStoryboard, type Storyboard } from "./story_beats";
 import { castVoices, splitRole } from "./voice_cast";
 import { planDrawnScenes, redrawScenes, spliceScenes, synthesizeCustomDrawnScenes, type DrawnItem } from "./drawn_bg";
+import { synthesizeCustomHandProps, synthesizeCustomSceneProps } from "./custom_props";
 import { sanitizeHexColor, sanitizeInlineSvg } from "../../src/shared/figures/sanitizeSvg";
 import { detectStoryWorld, hasWord, plainWords } from "./story_world";
 import { isClonedVoice, resolveVoice } from "./engines/voice_clones";
@@ -1390,6 +1391,8 @@ const sanitizeLineBeats = (raw: unknown, smooth = true): StickmanSceneAct["lineB
     if (co) o.customOutfitSvg = co;
     const ch = sanitizeInlineSvg(c.customHatSvg, 6000);
     if (ch) o.customHatSvg = ch;
+    const cp = sanitizeInlineSvg(c.customPropSvg, 6000);
+    if (cp) o.customPropSvg = cp;
     if (POSE_SET.has(c.pose)) o.pose = c.pose;
     if (MOOD_SET.has(c.mood)) o.mood = c.mood;
     if (PROP_SET.has(c.prop)) o.prop = c.prop;
@@ -3249,8 +3252,15 @@ const writeDrawnBackdrops = async (dir: string, job: StudioJob, topic = "", mode
     sb = null;
   }
   const planned = planDrawnScenes(lines, sb, topic);
-  const items = await synthesizeCustomDrawnScenes(
+  const withCustomSets = await synthesizeCustomDrawnScenes(
     planned,
+    sb,
+    topic,
+    (p, t) => runAgyPrompt(p, model, t, job),
+    (l) => job.logs.push(l),
+  );
+  const items = await synthesizeCustomSceneProps(
+    withCustomSets,
     sb,
     topic,
     (p, t) => runAgyPrompt(p, model, t, job),
@@ -3839,6 +3849,12 @@ export const startCreateAndRender = (opts: {
           );
           if (sb) {
             keepLooks(sb, part?.prevId);
+            await synthesizeCustomHandProps(
+              sb,
+              opts.prompt,
+              (p, t) => runAgyPrompt(p, storyboardModel, t, job),
+              (l) => job.logs.push(l),
+            );
             // The storyboard knows each character's gender; the voice caster only sees "{Lệ}" otherwise.
             (job as any).castGender = Object.fromEntries(sb.cast.map((c) => [c.name, c.gender]));
             const acts = [...(plan.stickmanActs ?? [])];
@@ -4325,6 +4341,12 @@ export const startRebuildVideo = (
             );
             if (sb) {
               keepLooks(sb, def.part?.prevId);
+              await synthesizeCustomHandProps(
+                sb,
+                topicStr,
+                (p, t) => runAgyPrompt(p, defModel, t, job),
+                (l) => job.logs.push(l),
+              );
               const acts = [...(plan.stickmanActs ?? [])];
               for (const sid of sceneOrder) if (!acts.some((a) => a.id === sid)) acts.push({ id: sid } as any);
               plan = { ...plan, stickmanActs: applyStoryboard(acts as any[], sceneLines, sb, true) };

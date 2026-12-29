@@ -5,7 +5,7 @@ import {Fog, MirrorCtx, Rain, SceneCtx} from "./kit";
 import {Insert, SceneProp} from "./props";
 import {SET_ART} from "./sets";
 import {FxLayer} from "./specters";
-import {DRAWN_H, DRAWN_W, INDOOR_SETS, type DrawnSpec, type PropKind, type SetKind} from "./types";
+import {DRAWN_FEET, DRAWN_H, DRAWN_W, INDOOR_SETS, type DrawnSpec, type PropKind, type SetKind} from "./types";
 import {sanitizeInlineSvg} from "../sanitizeSvg";
 
 /** Things a set already shows: the story prop of the same kind would stand there twice. */
@@ -18,6 +18,23 @@ export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First fr
   const Art = SET_ART[spec.set] ?? SET_ART.main_room;
   const indoor = INDOOR_SETS.has(spec.set);
   const customBg = useMemo(() => (!spec.insert ? sanitizeInlineSvg(spec.customSvg, 18000) : ""), [spec.insert, spec.customSvg]);
+  const customPropsClean = useMemo(() => {
+    if (spec.insert || !spec.customProps?.length) return [];
+    const defaultXs = [260, 1660, 410, 1510];
+    return spec.customProps
+      .map((cp, idx) => {
+        const svg = sanitizeInlineSvg(cp?.svg, 8000);
+        if (!svg) return null;
+        return {
+          key: `${cp.name || "prop"}-${idx}`,
+          svg,
+          x: typeof cp.x === "number" && Number.isFinite(cp.x) ? cp.x : defaultXs[idx % defaultXs.length],
+          y: typeof cp.y === "number" && Number.isFinite(cp.y) ? cp.y : DRAWN_FEET,
+          s: typeof cp.s === "number" && Number.isFinite(cp.s) ? Math.max(0.4, Math.min(2.2, cp.s)) : 1,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+  }, [spec.insert, spec.customProps]);
   const props = (spec.props ?? []).filter((p) => !OWN_PROPS[spec.set]?.includes(p));
   const ctx = useMemo(() => ({time: spec.time, era: spec.era, seed: spec.seed}), [spec.time, spec.era, spec.seed]);
   // Calibrated standard alpha tint (replaces CPU-heavy full-frame mixBlendMode="multiply" with equivalent look)
@@ -49,6 +66,12 @@ export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First fr
           <line x1={0} y1={760} x2={DRAWN_W} y2={760} stroke="#111827" strokeWidth={3} opacity={0.35} />
           <g dangerouslySetInnerHTML={{__html: customBg}} />
           {props.map((p) => <SceneProp key={p} kind={p} spec={spec} frame={f} uid={`${uid}${p}`} />)}
+          {customPropsClean.map((cp) => (
+            <g key={cp.key} transform={`translate(${cp.x} ${cp.y}) scale(${cp.s})`}>
+              <ellipse cx={0} cy={3} rx={44} ry={8} fill="#000" opacity={0.22} />
+              <g dangerouslySetInnerHTML={{__html: cp.svg}} />
+            </g>
+          ))}
         </>
       ) : (
         <>
@@ -58,6 +81,12 @@ export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First fr
             </MirrorCtx.Provider>
           </g>
           {props.map((p) => <SceneProp key={p} kind={p} spec={spec} frame={p === "torch_drop" ? f - start : f} uid={`${uid}${p}`} />)}
+          {customPropsClean.map((cp) => (
+            <g key={cp.key} transform={`translate(${cp.x} ${cp.y}) scale(${cp.s})`}>
+              <ellipse cx={0} cy={3} rx={44} ry={8} fill="#000" opacity={0.22} />
+              <g dangerouslySetInnerHTML={{__html: cp.svg}} />
+            </g>
+          ))}
         </>
       )}
       {spec.insert ? null : <FxLayer items={spec.fx} frame={f} uid={`${uid}f`} start={start} dur={dur} />}

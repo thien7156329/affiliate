@@ -160,6 +160,19 @@ export type FxItem = {
   incense?: boolean;
 };
 
+export type CustomSceneProp = {
+  /** Short descriptive name of the ground/stage object (for cache & debug). */
+  name: string;
+  /** Ground-anchored 2D vector SVG markup (origin 0,0 = bottom-center resting on floor; x: -95..95, y: -190..10). */
+  svg: string;
+  /** Horizontal stage coordinate in 1920px frame (defaults to an outer lane beside the cast). */
+  x?: number;
+  /** Floor Y anchor (default DRAWN_FEET = 929). */
+  y?: number;
+  /** Scale multiplier (default 1). */
+  s?: number;
+};
+
 export type DrawnSpec = {
   set: SetKind;
   time: "day" | "dusk" | "night";
@@ -167,6 +180,8 @@ export type DrawnSpec = {
   /** Stable per place: the same place always gets the same colours and arrangement. */
   seed: number;
   props?: PropKind[];
+  /** Auto-drawn bespoke 2D SVG props grounded on the stage when a story object is not in built-in PROPS. */
+  customProps?: CustomSceneProp[];
   insert?: InsertKind;
   /** Variants of the dinhLang sets: tran | blood | broken | birds | ash | drained | shut | storm | ruined | gap | door_open | green | incense_out | mat | gate_open | gate_broken */
   state?: string[];

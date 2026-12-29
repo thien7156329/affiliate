@@ -7560,16 +7560,15 @@ export const Stickman: React.FC<{
             <rect x={-11} y={14} width={22} height={6} rx={2} fill="#78350F" stroke="#111827" strokeWidth={2.5} />
           </g>
         )}
-        {hasCustomPropSvg && (
-          <g
-            transform={`translate(${propX + 12} ${propY - 5}) rotate(-8) scale(1.06)`}
-            dangerouslySetInnerHTML={{
-              __html: (customPropSvg ?? "")
-                .replace(/<\/?svg[^>]*>/gi, "")
-                .replace(/<script[\s\S]*?<\/script>/gi, ""),
-            }}
-          />
-        )}
+        {hasCustomPropSvg && (() => {
+          const cleanCustomProp = sanitizeInlineSvg(customPropSvg, 6000);
+          return cleanCustomProp ? (
+            <g
+              transform={`translate(${propX + 12} ${propY - 5}) rotate(-8) scale(1.06)`}
+              dangerouslySetInnerHTML={{__html: cleanCustomProp}}
+            />
+          ) : null;
+        })()}
         {longBackHair && (
           <g transform={`rotate(${(headTiltDeg * 0.35).toFixed(2)} ${headX} ${headY + 34})`}>
             {/* a hat stays on top of the hair */}
