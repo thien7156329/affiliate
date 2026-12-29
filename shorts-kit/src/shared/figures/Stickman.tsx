@@ -6978,18 +6978,31 @@ export const Stickman: React.FC<{
           const uy = (by - ay) / hLen;
           const backX = ax - ux * 16;
           const backY = ay - uy * 16;
-          const shaftFwd = 80;
+          const shaftFwd = 82;
           let hx = bx + ux * shaftFwd;
           let hy = by + uy * shaftFwd;
           // Stop collar at y = -22 so the perpendicular iron blade edge bites FLUSH into the y = 0 soil line!
-          const hitSoil = hy >= -24;
           if (hy > -22) {
             const tGround = (-22 - by) / Math.max(0.01, uy);
             hx = bx + ux * tGround;
             hy = -22;
           }
           const angDeg = (Math.atan2(uy, ux) * 180) / Math.PI;
-          const bladeGroundX = hx - 22 * uy;
+          const bladeGroundX = hx - 20 * uy;
+          // Animated soil burst starting at exact impact (f % 42 === 32, lasting 16 frames across bite & pull-up!)
+          const burstF = (f - 32 + 42) % 42;
+          const showBurst = burstF < 16;
+          const bp = burstF / 16; // 0 = exact strike, 1 = clods settled
+          const burstX = shX + 94; // anchored to the struck spot on the ground even as hoe lifts
+          const clods: [number, number, number, number, string][] = [
+            [-32, 68, 5.2, 3.6, "#6E4728"],
+            [-18, 86, 4.2, 3.0, "#8B5E34"],
+            [-46, 48, 3.6, 2.5, "#59381E"],
+            [18, 82, 4.8, 3.4, "#6E4728"],
+            [36, 62, 4.0, 2.8, "#8B5E34"],
+            [50, 44, 3.2, 2.3, "#59381E"],
+            [-4, 96, 3.4, 2.6, "#7A502E"],
+          ];
           return (
             <g stroke={INK} strokeWidth={2.8} strokeLinejoin="round">
               {/* Sturdy wooden hoe handle */}
@@ -7001,13 +7014,56 @@ export const Stickman: React.FC<{
                 <path d="M -3 5 L 7 4 L 5 26 Q -2 29 -8 25 Z" fill="#64748B" stroke={INK} strokeWidth={2.6} />
                 <path d="M -6 21 Q -1 25 5 22" fill="none" stroke="#CBD5E1" strokeWidth={2.2} strokeLinecap="round" />
               </g>
-              {/* Earthy soil clods kicking up right where the iron blade bites y = 0! */}
-              {hitSoil && (
-                <g fill="#7C5332" stroke={INK} strokeWidth={1.6}>
-                  <ellipse cx={bladeGroundX - 9} cy={-2} rx={5.5} ry={3.2} />
-                  <ellipse cx={bladeGroundX + 11} cy={-2.5} rx={4.8} ry={2.8} />
-                  <circle cx={bladeGroundX - 16} cy={-12} r={2.6} />
-                  <circle cx={bladeGroundX + 15} cy={-11} r={2.3} />
+              {/* Fresh turned dirt mound right under the hoe blade */}
+              {hoeStrike > 0.9 && (
+                <g fill="#754D2C" stroke={INK} strokeWidth={1.8}>
+                  <path d={`M ${(bladeGroundX - 18).toFixed(1)} 1 Q ${(bladeGroundX - 6).toFixed(1)} -10 ${(bladeGroundX + 8).toFixed(1)} -5 Q ${(bladeGroundX + 18).toFixed(1)} -9 ${(bladeGroundX + 24).toFixed(1)} 1 Z`} />
+                </g>
+              )}
+              {/* Lively parabolic flying soil clods + warm dust puffs + crisp strike lines right when the blade bites y = 0! */}
+              {showBurst && (
+                <g>
+                  {/* Warm expanding dust puffs */}
+                  {bp < 0.72 && (() => {
+                    const dp = bp / 0.72;
+                    const op = (1 - dp) * 0.55;
+                    return (
+                      <g fill="#C6A278" stroke="none" opacity={op.toFixed(2)}>
+                        <circle cx={burstX - 12 - dp * 20} cy={-7 - dp * 14} r={6 + dp * 9} />
+                        <circle cx={burstX + 12 + dp * 22} cy={-6 - dp * 12} r={5.5 + dp * 8.5} />
+                        <circle cx={burstX + dp * 4} cy={-11 - dp * 18} r={5 + dp * 7} />
+                      </g>
+                    );
+                  })()}
+                  {/* Crisp comic impact ticks on strike frame */}
+                  {bp < 0.28 && (
+                    <g stroke="#5C3A20" strokeWidth={2.2} strokeLinecap="round" opacity={(1 - bp / 0.28).toFixed(2)}>
+                      <line x1={burstX - 16} y1={-12} x2={burstX - 28} y2={-24} />
+                      <line x1={burstX + 2} y1={-16} x2={burstX + 4} y2={-30} />
+                      <line x1={burstX + 18} y1={-12} x2={burstX + 30} y2={-22} />
+                    </g>
+                  )}
+                  {/* Parabolic flying dirt clods */}
+                  {clods.map(([vx, vy, rx, ry, col], ci) => {
+                    const cx = burstX + vx * bp;
+                    const cy = Math.min(-1.5, -5 - vy * bp + 96 * bp * bp);
+                    const op = bp > 0.75 ? Math.max(0, 1 - (bp - 0.75) / 0.25) : 1;
+                    const rot = (vx > 0 ? 1 : -1) * bp * 160 + ci * 28;
+                    return (
+                      <ellipse
+                        key={ci}
+                        cx={cx.toFixed(1)}
+                        cy={cy.toFixed(1)}
+                        rx={rx}
+                        ry={ry}
+                        fill={col}
+                        stroke={INK}
+                        strokeWidth={1.6}
+                        opacity={op.toFixed(2)}
+                        transform={`rotate(${rot.toFixed(0)} ${cx.toFixed(1)} ${cy.toFixed(1)})`}
+                      />
+                    );
+                  })}
                 </g>
               )}
               {!look && <circle cx={ax} cy={ay} r={8} fill={SKIN} />}

@@ -146,6 +146,14 @@ Every time a render shows a new kind of error and it gets fixed, add one line he
 | A real camera tripod stands in the picture (mouse wedding 8) | The prompt said "locked on a tripod" | Say "camera completely still"; never name film equipment. |
 | Roof colour and signboard differ from the part before (mouse wedding 8) | The board panels were cropped, so the model invented the top of the frame | Use full 9:16 panels (2x2) built on the last frame of the part before. |
 | Extra dishes when the board and the walking order disagree (mouse wedding 8) | The follower stops left, the leader right; the board showed their dishes the other way round | The dish that ends furthest right belongs to the mouse who leads. |
+| Carriers come out much bigger than in the part before (mouse wedding 8) | Size given only in words | Put real rendered mice, at the size of the part before, into the first-frame picture (last frame of that part + the two mice at the edge). |
+| Extra plates and mice from a multi-panel board (mouse wedding 8) | The model mixes the later panels into the shot | Use one single picture and start the prompt with `FIRST FRAME:`; `src/veoAutomation.ts` then drops its "2x3 panels" sentence. |
+| "Banh chung with banh day" becomes two plates (mouse wedding 8) | Read as two dishes | Say "ONE plate holding both, only one such plate exists". |
+| A third carrier walks in and an earlier one disappears behind another (mouse wedding 8) | "Two mice" alone does not close the picture edge | Say both are already in the first frame, the edge behind them stays empty, and they never overlap. Check every 5th-8th frame, not only the end. |
+| An extra dish fades in after everybody has left (mouse wedding 8) | The model fills the empty half of the table | If nobody passes in front, cover that spot with the clean frames just before it. |
+| A dish changes shape while it is set down (mouse wedding 9: coin heap became flat coins) | The dish in the first frame was drawn and not believable, the model swapped it | Take the realistic dish the model made itself from a finished take, put that into the first frame, and state that the dishes look the same from first to last frame. |
+| Carriers bow to the table instead of the host behind it (mouse wedding 9) | "Face him and bow" does not fix the body direction | Describe what the camera sees: "backs to the camera, we see the backs of their heads, both ears and tails, no snout". |
+| Figures grow when they turn their backs (mouse wedding 9) | They step in front of the table, nearer to the camera; "same size" alone is ignored | Turn on the spot, and tie the height to things in the picture ("ear tips reach only the top of the wine jar"). |
 
 ## Working rules
 
