@@ -529,8 +529,8 @@ export type StudioJob = {
   startedAt: number;
   finishedAt?: number;
   error?: string;
-  /** "chapter": stop after every ~2 min chapter draft and wait for Next; "all" (default): run start to end. */
-  reviewMode?: "chapter" | "all";
+  /** "chapter": stop after every ~2 min chapter draft and wait for Next; "voice": stop right after TTS for audio review; "all" (default): run start to end. */
+  reviewMode?: "chapter" | "all" | "voice";
   /** Draft chapters for review (file is relative to shorts-kit/; v busts the browser cache after a re-render). */
   chapters?: { n: number; from: number; to: number; file: string; v: number; lines: { i: number; text: string }[] }[];
   /** Chapter length the user picked, in minutes. */
@@ -1258,11 +1258,21 @@ QUY TẮC BẮT BUỘC:
 
   if (!scriptObj) return null;
 
-  // Explainer style: visuals come from directExplainer (AI backgrounds), not the SVG stage director.
-  if (style === "stickman-explainer") {
+  // Explainer style or voice-only audio preview: skip the heavy SVG Visual Director until full video render.
+  if (style === "stickman-explainer" || job?.reviewMode === "voice") {
     const fbPlan = buildFallbackPlan(prompt);
+    const cleanCover = (s?: string) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().toUpperCase() : "");
+    const scriptCover =
+      cleanCover(scriptObj.coverLine1) && cleanCover(scriptObj.coverLine2)
+        ? {
+            coverKicker: cleanCover(scriptObj.coverKicker) || fbPlan.coverKicker,
+            coverLine1: cleanCover(scriptObj.coverLine1),
+            coverLine2: cleanCover(scriptObj.coverLine2),
+          }
+        : {};
     return {
       ...fbPlan,
+      ...scriptCover,
       caption: scriptObj.caption || fbPlan.caption,
       pinned: scriptObj.pinned || fbPlan.pinned,
       scenes: scriptObj.scenes,
@@ -1299,9 +1309,9 @@ QUY TẮC BẮT BUỘC:
   };
 };
 
-const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","reach","lie_ground","lie_bed","dead_bed","sit_bed","sit_floor","sit_floor_eat","laugh_belly"]);
-const MOOD_SET = new Set(["happy","shock","serious","sad","cool","idea","celebrate","confused","scheming","dead"]);
-const PROP_SET = new Set(["none","phone","money","coffee","laptop","chart","question","bulb","peach","scroll","fan","sword","checklist","magnifier","pointer","gold","bowl","wheel","book","notebook","megaphone","soccer_ball","frying_pan","dumbbell","microphone","trophy","soda_can","water_bottle","oil_lamp","oil_lamp_off"]);
+const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","ride_bike","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","reach_up","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","slap","punch","recoil_hit","martial_kick","dodge_low","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","lie_ground","lie_bed","dead_bed","sit_bed","sit_floor","sit_floor_eat","laugh_belly","hanging","panic","despair","fall_sit","trip"]);
+const MOOD_SET = new Set(["happy","shock","serious","sad","cool","idea","celebrate","confused","scheming","dead","angry","cry","shy","sleepy","tired","love"]);
+const PROP_SET = new Set(["none","phone","money","coffee","laptop","chart","question","bulb","peach","scroll","fan","sword","checklist","magnifier","pointer","gold","bowl","wheel","book","notebook","megaphone","soccer_ball","frying_pan","dumbbell","microphone","trophy","soda_can","water_bottle","oil_lamp","oil_lamp_off","thermos","incense","chainsaw","axe"]);
 const MOVE_SET = new Set(["stay","forward","back","left","right","near","far"]);
 const STORY_SFX_IDS = new Set(["stinger","footsteps","knock","creak","scream","howl","owl","bell","whisper","heartbeat","thud"]);
 const STORY_AMB_IDS = new Set(["crickets","rain","wind","clock","none"]);
@@ -1310,7 +1320,7 @@ const STORY_AMB_IDS = new Set(["crickets","rain","wind","clock","none"]);
 /** Living characters stay on stage across the act (pre-rendered, zero gap blinks); ONLY ghosts may appear/vanish mid-scene! */
 const GHOST_CHAR_NAME_RE = /(hồn|ma|vong|bóng đen|bóng người|cô hồn|oan hồn|linh hồn|ma nữ|bóng trắng)/iu;
 export const stabilizePresence = <T extends Record<string, any>>(beats: T[]): T[] => {
-  for (const side of ["left", "right", "third"] as const) {
+  for (const side of ["left", "right", "third", "fourth", "fifth", "sixth", "seventh"] as const) {
     const on = beats.map((b) => Boolean(b?.[side]) && !b[side].hidden);
     if (!on.some(Boolean)) continue;
     const isGhostSlot = beats.some((b) => typeof b?.[side]?.name === "string" && GHOST_CHAR_NAME_RE.test(b[side].name));
@@ -1398,6 +1408,10 @@ const sanitizeLineBeats = (raw: unknown, smooth = true): StickmanSceneAct["lineB
     left: one(b?.left),
     right: one(b?.right),
     third: one(b?.third),
+    ...(one(b?.fourth) ? { fourth: one(b?.fourth) } : {}),
+    ...(one(b?.fifth) ? { fifth: one(b?.fifth) } : {}),
+    ...(one(b?.sixth) ? { sixth: one(b?.sixth) } : {}),
+    ...(one(b?.seventh) ? { seventh: one(b?.seventh) } : {}),
     ...(typeof b?.sfx === "string" && STORY_SFX_IDS.has(b.sfx) ? { sfx: b.sfx, sfxPause: Math.min(3, Math.max(0, Number(b.sfxPause) || 0)) } : {}),
     ...(["push", "medium_left", "medium_right", "medium_center", "closeup_left", "closeup_right", "closeup_center"].includes(b?.camera) ? { camera: b.camera } : {}),
     ...(Number.isFinite(Number(b?.tension)) && Number(b.tension) > 0 ? { tension: Math.min(3, Math.round(Number(b.tension))) } : {}),
@@ -3405,6 +3419,15 @@ const runStoryCreate = async (
   await runStepCmd(job, `Đang lồng tiếng bằng giọng ${voice.voice} (${voice.engine})…`, 32, ["run", "tts", id, "--force"]);
   syncStoryboard(id);
 
+  if (job.reviewMode === "voice") {
+    job.logs.push(`[Chỉ lồng tiếng] Đã tạo xong audio voice.mp3 — dừng trước bước vẽ tranh & render MP4 để bạn nghe duyệt trước.`);
+    job.status = "done";
+    job.step = `🎙️ Đã lồng tiếng xong (${voice.voice})! Nghe duyệt audio trước — nếu OK bấm "Render Video Hoàn Chỉnh".`;
+    job.progress = 100;
+    job.finishedAt = Date.now();
+    return;
+  }
+
   const assets = await renderStoryAssets(id, plan, aspectRatio, ui, 35, 80);
   writeStoryFiles(dir, plan, assets);
 
@@ -3551,19 +3574,26 @@ const keepLooks = (sb: Storyboard, prevId?: string) => {
   sb.cast = sb.cast.map((c) => before.find((b: any) => b.name === c.name) ?? c);
 };
 
-/** Create from the UI. parts = 2 (long ghost story): episode 2 starts by itself when episode 1 is done. */
+/** Create from the UI. parts = 2..4 (long ghost story): next episode starts automatically when the previous one is done. */
 export const startStudioCreate = (opts: Parameters<typeof startCreateAndRender>[0] & { parts?: number }): StudioJob => {
   const { parts, ...rest } = opts;
-  if (parts !== 2 || rest.style !== "spirit") return startCreateAndRender(rest);
-  const first = startCreateAndRender({ ...rest, part: { n: 1, of: 2 } });
-  first.logs.push("[Chia tập] Phần 2 sẽ tự chạy sau khi phần 1 xong (đừng tắt hay khởi động lại server).");
-  const wait = setInterval(() => {
-    if (first.status === "error") clearInterval(wait);
-    if (first.status !== "done") return;
-    clearInterval(wait);
-    startCreateAndRender({ ...rest, part: { n: 2, of: 2, prevId: first.id } });
-  }, 5000);
-  return first;
+  const totalParts = Math.min(4, Math.max(1, Math.round(Number(parts) || 1)));
+  if (totalParts <= 1 || rest.style !== "spirit") return startCreateAndRender(rest);
+
+  const launchPart = (n: number, prevId?: string): StudioJob => {
+    const cur = startCreateAndRender({ ...rest, part: { n, of: totalParts, ...(prevId ? { prevId } : {}) } });
+    if (n < totalParts) {
+      cur.logs.push(`[Chia tập] Phần ${n + 1}/${totalParts} sẽ tự chạy sau khi phần ${n} xong (đừng tắt hay khởi động lại server).`);
+      const wait = setInterval(() => {
+        if (cur.status === "error") clearInterval(wait);
+        if (cur.status !== "done") return;
+        clearInterval(wait);
+        launchPart(n + 1, cur.id);
+      }, 5000);
+    }
+    return cur;
+  };
+  return launchPart(1);
 };
 
 export const startCreateAndRender = (opts: {
@@ -3575,8 +3605,8 @@ export const startCreateAndRender = (opts: {
   aspectRatio?: StudioAspectRatio;
   voiceId?: string;
   model?: string;
-  /** "chapter": pause after every draft chapter until the user presses Next. */
-  reviewMode?: "chapter" | "all";
+  /** "chapter": pause after every draft chapter; "voice": stop right after TTS for audio preview before rendering MP4. */
+  reviewMode?: "chapter" | "all" | "voice";
   /** Chapter length in minutes (1–10, default 2). */
   chapterMinutes?: number;
   /** One episode of a split story. prevId: the episode before it (same names, looks and voices). */
@@ -3621,7 +3651,7 @@ export const startCreateAndRender = (opts: {
     logs: [],
     startedAt: Date.now(),
     ...(part ? { partNo: part.n } : {}),
-    reviewMode: opts.reviewMode === "chapter" ? "chapter" : "all",
+    reviewMode: opts.reviewMode === "chapter" || opts.reviewMode === "voice" ? opts.reviewMode : "all",
     chapterMinutes: Math.min(10, Math.max(1, Number(opts.chapterMinutes) || 2)),
   };
   if (auto) {
@@ -3650,7 +3680,7 @@ export const startCreateAndRender = (opts: {
 
       let storyPartial = false; // the page holds only part of the story
       const partRules = part
-        ? `\n\nĐÂY LÀ PHẦN ${part.n}/${part.of} của một truyện chia tập. ${part.n < part.of ? "Dừng ở chỗ đang gay cấn, KHÔNG kết truyện." : "Mở đầu bằng 1–2 câu nhắc lại việc đang dở ở phần trước rồi kể tiếp."} KHÔNG tự viết câu \"còn tiếp\" hay lời mời xem phần sau (hệ thống tự thêm).${previousEpisode(part.prevId)}`
+        ? `\n\nĐÂY LÀ PHẦN ${part.n}/${part.of} của một truyện chia tập.${part.n > 1 ? " Mở đầu bằng 1–2 câu nhắc lại việc đang dở ở phần trước rồi kể tiếp." : ""}${part.n < part.of ? " Dừng ở chỗ đang gay cấn, KHÔNG kết truyện." : ""} KHÔNG tự viết câu \"còn tiếp\" hay lời mời xem phần sau (hệ thống tự thêm).${previousEpisode(part.prevId)}`
         : "";
       // A ghost-story topic carrying a story link → read every chapter, retell from the full text.
       const storyUrl = style === "spirit" || style === "story" ? findStoryUrl(opts.prompt) : null;
@@ -3660,35 +3690,45 @@ export const startCreateAndRender = (opts: {
         try {
           const st = await fetchStoryFromUrl(storyUrl, (l) => job.logs.push(l));
           storyPartial = st.partial;
-          // Split multi-chapter stories by balanced cumulative word count (not raw chapter count)
-          // so a story with a huge middle chapter (e.g. Ch 6 = 7,500 words) splits evenly into ~50/50 episodes.
-          let splitAt = Math.ceil(st.chapters.length / (part?.of ?? 1));
-          if (part?.of === 2 && st.chapters.length >= 2) {
-            const counts = st.chapters.map((c) => c.text.trim().split(/\s+/).filter(Boolean).length);
-            const totalW = counts.reduce((a, b) => a + b, 0);
-            const targetW = totalW / 2;
-            let bestIdx = 1;
-            let bestDiff = Infinity;
+          // Split multi-chapter stories into `part.of` balanced slices by cumulative word count
+          // so every episode gets a near-equal share of words (even when middle chapters are huge).
+          const partitionByWords = (chapters: { text: string }[], k: number): [number, number][] => {
+            const n = chapters.length;
+            if (k <= 1 || n <= 1) return [[0, n]];
+            const counts = chapters.map((c) => c.text.trim().split(/\s+/).filter(Boolean).length);
+            const total = counts.reduce((a, b) => a + b, 0);
+            const cuts: number[] = [0];
             let cum = 0;
-            for (let ci = 0; ci < counts.length - 1; ci++) {
-              cum += counts[ci];
-              const diff = Math.abs(cum - targetW);
-              if (diff < bestDiff) {
-                bestDiff = diff;
-                bestIdx = ci + 1;
+            let curIdx = 0;
+            for (let p = 1; p < k; p++) {
+              const target = (total * p) / k;
+              let bestIdx = Math.min(n - (k - p), curIdx + 1);
+              let bestDiff = Infinity;
+              let scanCum = cum;
+              for (let ci = curIdx; ci < n - (k - p); ci++) {
+                scanCum += counts[ci];
+                const diff = Math.abs(scanCum - target);
+                if (diff < bestDiff) {
+                  bestDiff = diff;
+                  bestIdx = ci + 1;
+                }
               }
+              while (curIdx < bestIdx) {
+                cum += counts[curIdx];
+                curIdx++;
+              }
+              cuts.push(bestIdx);
             }
-            splitAt = bestIdx;
-          }
+            cuts.push(n);
+            const ranges: [number, number][] = [];
+            for (let i = 0; i < k; i++) ranges.push([cuts[i], cuts[i + 1]]);
+            return ranges;
+          };
           job.logs.push(`[Truyện] "${st.title}": ${st.chapters.length} chương, ${st.words} chữ`);
-          const mine = !part
-            ? st.chapters
-            : part.of === 2
-              ? part.n === 1
-                ? st.chapters.slice(0, splitAt)
-                : st.chapters.slice(splitAt)
-              : st.chapters.slice((part.n - 1) * splitAt, part.n * splitAt);
-          const chStart = !part ? 1 : part.of === 2 ? (part.n === 1 ? 1 : splitAt + 1) : (part.n - 1) * splitAt + 1;
+          const ranges = part ? partitionByWords(st.chapters, part.of) : [[0, st.chapters.length] as [number, number]];
+          const [sIdx, eIdx] = part ? (ranges[part.n - 1] ?? [0, st.chapters.length]) : [0, st.chapters.length];
+          const mine = st.chapters.slice(sIdx, eIdx);
+          const chStart = sIdx + 1;
           if (part) job.logs.push(`[Chia tập] Phần ${part.n}/${part.of}: chương ${chStart}–${chStart + mine.length - 1} (${mine.reduce((a, c) => a + c.text.trim().split(/\s+/).length, 0)} chữ)`);
           const material = mine.map((c) => c.text).join("\n\n");
           const firstPara = (mine[0]?.text ?? "").split(/\n+/).find((x) => x.trim().length > 40)?.trim().slice(0, 700) ?? "";
@@ -3753,7 +3793,8 @@ export const startCreateAndRender = (opts: {
         throw new Error("Viết kịch bản thất bại (AI không trả về kịch bản hợp lệ). Đã dừng, không đọc nguyên văn tư liệu. Bấm tạo lại hoặc đổi model.");
       }
       let plan = written ?? buildFallbackPlan(opts.prompt);
-      if (style !== "stickman-explainer" && !plan.stickmanActs?.length) {
+      const deferVisuals = job.reviewMode === "voice";
+      if (!deferVisuals && style !== "stickman-explainer" && !plan.stickmanActs?.length) {
         const vis = await designVisualsFromScenes(
           plan.scenes,
           opts.prompt,
@@ -3764,17 +3805,23 @@ export const startCreateAndRender = (opts: {
         plan = { ...plan, ...vis, scenes: plan.scenes };
       }
       // Split stories: every episode but the last (and a story the page only half holds) ends with "to be continued".
+      const nextPartWord = part ? (["", "một", "hai", "ba", "bốn"][part.n + 1] ?? String(part.n + 1)) : "";
+      const thanksCard =
+        style === "spirit" && aspectRatio === "16:9"
+          ? { title: "CẢM ƠN BẠN ĐÃ LẮNG NGHE", sub: "Hẹn gặp lại trong câu chuyện sau trên Mây TV", line: "Câu chuyện đến đây là hết. Cảm ơn các bạn đã lắng nghe, hẹn gặp lại trong câu chuyện sau trên Mây TV." }
+          : null;
       const endCard = !part
-        ? null
+        ? thanksCard
         : part.n < part.of
-          ? { title: "CÒN TIẾP…", sub: `Đón xem PHẦN ${part.n + 1} trên Mây TV`, line: `Còn tiếp. Mời bạn đón xem phần ${part.n === 1 ? "hai" : part.n + 1} trên Mây TV.` }
+          ? { title: "CÒN TIẾP…", sub: `Đón xem PHẦN ${part.n + 1} trên Mây TV`, line: `Cảm ơn các bạn đã lắng nghe. Câu chuyện còn tiếp, mời các bạn đón xem phần ${nextPartWord} trên Mây TV.` }
           : storyPartial
-            ? { title: "CÒN TIẾP…", sub: "Đón xem phần sau trên Mây TV", line: "Câu chuyện còn tiếp. Mời bạn đón xem phần sau trên Mây TV." }
-            : null;
+            ? { title: "CÒN TIẾP…", sub: "Đón xem phần sau trên Mây TV", line: "Cảm ơn các bạn đã lắng nghe. Câu chuyện còn tiếp, mời các bạn đón xem phần sau trên Mây TV." }
+            : thanksCard;
       if (endCard) plan = { ...plan, scenes: { ...plan.scenes, share: [...(plan.scenes.share ?? []), endCard.line] } };
       // Story videos: the storyboard (who / where / doing what, per line) decides the acting; the director's camera,
       // sound and cards are kept. Saved next to the video so the backgrounds and later fixes read the same facts.
-      if (style === "spirit") {
+      // In voice-only preview mode, defer Visual Director & Storyboard until the user approves audio and triggers full render!
+      if (!deferVisuals && style === "spirit") {
         try {
           job.step = "Đang lập bảng phân cảnh: ai ở đâu, làm gì trong từng câu…";
           job.progress = 34;
@@ -3910,7 +3957,23 @@ export const startCreateAndRender = (opts: {
         if (items.length) job.logs.push(`[SFX] ${items.length} tiếng động: ${items.map((i) => i.id).join(", ")}`);
       }
 
-      if (style === "stickman-explainer") {
+      if (deferVisuals) {
+        writeFileSync(
+          join(dir, "deferred_visuals.json"),
+          `${JSON.stringify({
+            style,
+            aspectRatio,
+            model: visualModel,
+            prompt: opts.prompt.slice(0, 1400),
+            part: part ?? null,
+            endCard: endCard ?? null,
+            coverKicker: plan.coverKicker,
+            coverLine1: plan.coverLine1,
+            coverLine2: plan.coverLine2,
+          }, null, 2)}\n`,
+        );
+        writeStickmanFiles(dir, plan, aspectRatio, style === "spirit");
+      } else if (style === "stickman-explainer") {
         const direction = await directExplainer(plan.scenes, opts.prompt, job, visualModel, aspectRatio);
         writeExplainerFiles(dir, plan, direction, aspectRatio);
       } else if (style === "vietnam-map") writeVietnamMapFiles(dir, plan);
@@ -3938,6 +4001,16 @@ export const startCreateAndRender = (opts: {
         ["run", "tts", id, "--force"],
       );
       syncStoryboard(id);
+
+      if (job.reviewMode === "voice") {
+        job.logs.push(`[Chỉ lồng tiếng] Đã tạo xong audio public/audio/${id}/voice.mp3 — dừng trước bước dựng cảnh & render MP4 để bạn nghe thử.`);
+        job.status = "done";
+        job.step = `🎙️ Đã lồng tiếng xong (${chosenVoice.voice})! Mở nghe thử — nếu OK bấm "Render Video Hoàn Chỉnh".`;
+        job.progress = 100;
+        job.finishedAt = Date.now();
+        return;
+      }
+
       if (style === "stickman-explainer") await renderExplainerBackgrounds(id, job, 50, 64);
       if (style === "stickman" || style === "spirit") await buildStickmanBackdrops(id, opts.prompt, job, visualModel, aspectRatio, style, 50, 64);
       if (job.reviewMode === "chapter") await reviewChapters(job, id, aspectRatio);
@@ -4016,20 +4089,32 @@ export const startCreateAndRender = (opts: {
 
 export const startRebuildVideo = (
   id: string,
-  opts?: { lines?: { scene: string; text: string }[]; voiceId?: string },
+  opts?: {
+    lines?: { scene: string; text: string }[];
+    voiceId?: string;
+    /** True: re-run TTS only so the user can listen before rendering the full MP4. */
+    voiceOnly?: boolean;
+    /** True: reuse already-approved voice.mp3 + voice.json and jump straight to backdrops → render → encode → S3 sync. */
+    skipTts?: boolean;
+  },
 ): StudioJob => {
   const dir = join(REPO, "src", "videos", id);
   const narPath = join(dir, "narration.json");
   const nar = JSON.parse(readFileSync(narPath, "utf8"));
   nar.outroHold = 0;
+  const prevVoiceId = `${nar.voice?.engine ?? "vieneu"}:${nar.voice?.voice ?? ""}`;
+  let voiceChanged = false;
   if (opts?.voiceId) {
     const chosen = parseVoiceOption(opts.voiceId);
+    const nextVoiceId = `${chosen.engine}:${chosen.voice}`;
+    if (nextVoiceId !== prevVoiceId) voiceChanged = true;
     nar.voice = {
       engine: chosen.engine,
       voice: chosen.voice,
       tempo: 1.0,
     };
   }
+  let linesChanged = false;
   if (opts?.lines?.length) {
     const factId = ensureFactForVideo(id, `Cập nhật kịch bản ${id}`);
     for (const s of nar.scenes) {
@@ -4037,14 +4122,30 @@ export const startRebuildVideo = (
         (u) => u.scene === s.id && u.text.trim(),
       );
       if (matching.length) {
-        s.lines = matching.map((m) => ({
-          text: sanitizeSpoken(m.text),
-          ...(s.id === "share" ? {} : { fact: factId }),
-        }));
+        const oldLines: any[] = Array.isArray(s.lines) ? s.lines : [];
+        const sameCount = oldLines.length === matching.length;
+        const nextLines = matching.map((m, idx) => {
+          const prev = sameCount ? oldLines[idx] : undefined;
+          const clean = sanitizeSpoken(m.text);
+          if (!prev || prev.text !== clean) linesChanged = true;
+          return {
+            ...(prev && !voiceChanged ? { ...(prev.role ? { role: prev.role } : {}), ...(prev.voice ? { voice: prev.voice } : {}), ...(prev.fx ? { fx: prev.fx } : {}), ...(prev.holdAfter ? { holdAfter: prev.holdAfter } : {}) } : {}),
+            text: clean,
+            ...(s.id === "share" ? {} : { fact: prev?.fact ?? factId }),
+          };
+        });
+        if (!sameCount) linesChanged = true;
+        s.lines = nextLines;
       }
     }
   }
   writeFileSync(narPath, `${JSON.stringify(nar, null, 2)}\n`);
+
+  const voiceOnly = Boolean(opts?.voiceOnly);
+  const hasExistingVoice =
+    existsSync(join(REPO, "public", "audio", id, "voice.mp3")) &&
+    existsSync(join(dir, "voice.json"));
+  const shouldSkipTts = Boolean(opts?.skipTts) && !voiceOnly && !linesChanged && !voiceChanged && hasExistingVoice;
 
   const voiceLabel = `${nar.voice?.engine ?? "vieneu"}:${nar.voice?.voice ?? "Thiện Minh"}`;
   const job: StudioJob = {
@@ -4053,12 +4154,19 @@ export const startRebuildVideo = (
     mode: "manual",
     aspectRatio: nar.aspectRatio === "16:9" ? "16:9" : "9:16",
     voiceId: voiceLabel,
-    prompt: `Render lại video ${id} (${voiceLabel})`,
+    prompt: voiceOnly
+      ? `Chỉ đọc lại giọng ${id} (${voiceLabel})`
+      : shouldSkipTts
+        ? `Render hoàn chỉnh từ bản lồng tiếng ${id}`
+        : `Render lại video ${id} (${voiceLabel})`,
     status: "running",
-    step: `Đang lồng tiếng lại bằng giọng ${nar.voice?.voice ?? "Thiện Minh"}…`,
-    progress: 15,
+    step: shouldSkipTts
+      ? `Giữ nguyên bản lồng tiếng đã duyệt — chuẩn bị dựng bối cảnh & render MP4…`
+      : `Đang lồng tiếng lại bằng giọng ${nar.voice?.voice ?? "Thiện Minh"}…`,
+    progress: shouldSkipTts ? 35 : 15,
     logs: [],
     startedAt: Date.now(),
+    reviewMode: voiceOnly ? "voice" : "all",
   };
   cancelledJobs.delete(id);
   jobs.set(id, job);
@@ -4067,7 +4175,7 @@ export const startRebuildVideo = (
     try {
       // Story videos: narration always comes from story.json (keeps panel ↔ line indices in sync).
       const storyForNar = readStoryPlan(dir);
-      if (storyForNar) {
+      if (storyForNar && !opts?.lines?.length) {
         const factId = nar.scenes?.[0]?.lines?.[0]?.fact;
         nar.scenes = Object.entries(storyActs(storyForNar).acts).map(([sid, lines]) => ({
           id: sid,
@@ -4076,7 +4184,7 @@ export const startRebuildVideo = (
         writeFileSync(narPath, `${JSON.stringify(nar, null, 2)}\n`);
       }
       // Story videos keep their panels (story.json); only voice + assets + render are redone.
-      if (opts?.lines?.length && !existsSync(join(dir, "story.json"))) {
+      if (!voiceOnly && linesChanged && opts?.lines?.length && !existsSync(join(dir, "story.json")) && !existsSync(join(dir, "beats.json"))) {
         const sceneOrder = [
           "hook",
           "problem",
@@ -4137,22 +4245,130 @@ export const startRebuildVideo = (
         );
         }
       }
-      await runStepCmd(
-        job,
-        `Tổng hợp giọng đọc ${nar.voice?.voice ?? ""} (bun run tts)`,
-        30,
-        ["run", "tts", id, "--force"],
-      );
-      syncStoryboard(id);
-      if (existsSync(join(dir, "explainer.json"))) await renderExplainerBackgrounds(id, job, 40, 58);
-      if (existsSync(join(dir, "backdrops.json"))) {
-        let cur: { src: string | null }[] = [];
-        try { cur = JSON.parse(readFileSync(join(dir, "backdrops.json"), "utf8")); } catch {}
-        if (opts?.lines?.length || !cur.some((b) => b.src)) {
-          const brief = existsSync(join(REPO, "briefs", `${id}.md`)) ? readFileSync(join(REPO, "briefs", `${id}.md`), "utf8") : "";
-          const st: StudioStyle = /\*\*Style:\*\*\s*spirit/.test(brief) ? "spirit" : "stickman";
-          await buildStickmanBackdrops(id, nar.scenes.flatMap((x: any) => x.lines.map((l: any) => l.text)).join(" ").slice(0, 400), job, VISUAL_MODEL, nar.aspectRatio === "16:9" ? "16:9" : "9:16", st, 40, 58);
+
+      if (shouldSkipTts) {
+        job.logs.push(`[Giữ nguyên giọng] Dùng lại file public/audio/${id}/voice.mp3 đã nghe duyệt (bỏ qua bước TTS).`);
+        syncStoryboard(id);
+      } else {
+        await runStepCmd(
+          job,
+          `Tổng hợp giọng đọc ${nar.voice?.voice ?? ""} (bun run tts)`,
+          30,
+          ["run", "tts", id, "--force"],
+        );
+        syncStoryboard(id);
+      }
+
+      if (voiceOnly) {
+        job.logs.push(`[Chỉ lồng tiếng] Đã cập nhật xong audio public/audio/${id}/voice.mp3 — dừng trước bước render MP4 để bạn nghe lại.`);
+        job.status = "done";
+        job.step = `🎙️ Đã đọc lại giọng xong (${nar.voice?.voice ?? ""})! Nghe duyệt lại — nếu OK bấm "Render Video Hoàn Chỉnh".`;
+        job.progress = 100;
+        job.finishedAt = Date.now();
+        return;
+      }
+
+      // Deferred visuals from voice-only preview: run full Visual Director + Storyboard now that audio is approved!
+      const deferredPath = join(dir, "deferred_visuals.json");
+      if (existsSync(deferredPath)) {
+        try {
+          const def = JSON.parse(readFileSync(deferredPath, "utf8")) as {
+            style?: StudioStyle;
+            aspectRatio?: StudioAspectRatio;
+            model?: string;
+            prompt?: string;
+            part?: StoryPart | null;
+            endCard?: { title: string; sub: string; line: string } | null;
+            coverKicker?: string;
+            coverLine1?: string;
+            coverLine2?: string;
+          };
+          const defStyle: StudioStyle = def.style ?? "spirit";
+          const defAr: StudioAspectRatio = def.aspectRatio === "16:9" ? "16:9" : nar.aspectRatio === "16:9" ? "16:9" : "9:16";
+          const defModel = def.model ?? VISUAL_MODEL;
+          const sceneOrder = ["hook", "problem", "layer1", "layer2", "hardest", "payoff", "share"] as const;
+          const scenesObj: GeneratedPlan["scenes"] = { hook: [], problem: [], layer1: [], layer2: [], hardest: [], payoff: [], share: [] };
+          const taggedLines: string[] = [];
+          const sceneLines = sceneOrder.map((sid) => {
+            const sc = (nar.scenes || []).find((x: any) => x.id === sid);
+            const arr = (sc?.lines || []).map((l: any) => String(l.text || ""));
+            scenesObj[sid] = arr;
+            for (const l of sc?.lines || []) taggedLines.push(l.role ? `{${l.role}} ${l.text}` : String(l.text || ""));
+            return { id: sid, count: arr.length };
+          });
+          const topicStr = def.prompt || taggedLines.slice(0, 8).join(" ");
+          let plan: GeneratedPlan = {
+            ...buildFallbackPlan(topicStr),
+            ...(def.coverKicker ? { coverKicker: def.coverKicker } : {}),
+            ...(def.coverLine1 ? { coverLine1: def.coverLine1 } : {}),
+            ...(def.coverLine2 ? { coverLine2: def.coverLine2 } : {}),
+            scenes: scenesObj,
+          };
+          if (defStyle !== "stickman-explainer") {
+            const vis = await designVisualsFromScenes(scenesObj, topicStr, job, defModel, defStyle);
+            plan = {
+              ...plan,
+              ...vis,
+              ...(def.coverLine1 && def.coverLine2 ? { coverKicker: def.coverKicker || vis.coverKicker, coverLine1: def.coverLine1, coverLine2: def.coverLine2 } : {}),
+              scenes: scenesObj,
+            };
+          }
+          if (defStyle === "spirit") {
+            job.step = "Đang lập bảng phân cảnh: ai ở đâu, làm gì trong từng câu…";
+            job.progress = 38;
+            const sb = await buildStoryboard(
+              taggedLines,
+              topicStr,
+              (p, t) => runAgyPrompt(p, defModel, t, job),
+              (p, t) => runAgyPrompt(p, defModel, t, job),
+              (l) => job.logs.push(l),
+            );
+            if (sb) {
+              keepLooks(sb, def.part?.prevId);
+              const acts = [...(plan.stickmanActs ?? [])];
+              for (const sid of sceneOrder) if (!acts.some((a) => a.id === sid)) acts.push({ id: sid } as any);
+              plan = { ...plan, stickmanActs: applyStoryboard(acts as any[], sceneLines, sb, true) };
+              writeFileSync(join(dir, "beats.json"), `${JSON.stringify(sb, null, 1)}\n`);
+            }
+          }
+          if (defStyle === "stickman-explainer") {
+            const direction = await directExplainer(scenesObj, topicStr, job, defModel, defAr);
+            writeExplainerFiles(dir, plan, direction, defAr);
+          } else if (defStyle === "vietnam-map") writeVietnamMapFiles(dir, plan);
+          else if (defStyle === "nature-sky") writeNatureSkyFiles(dir, plan);
+          else if (defStyle === "infographic") writeInfographicFiles(dir, plan);
+          else writeStickmanFiles(dir, plan, defAr, defStyle === "spirit");
+          if (defStyle !== "stickman" && defAr === "16:9") writeEntryTsx(dir, defAr);
+          writeVideoTsx(dir, { horrorBed: defStyle === "spirit", endCard: def.endCard ?? null, part: def.part ?? undefined });
+          rmSync(deferredPath, { force: true });
+          job.logs.push(`[Hoạt cảnh] Đã hoàn tất thiết kế nhân vật & bảng phân cảnh từ bản audio đã duyệt.`);
+        } catch (defErr) {
+          job.logs.push(`[Hoạt cảnh] Lỗi dựng deferred visuals: ${(defErr as Error).message}`);
         }
+      }
+
+      if (existsSync(join(dir, "explainer.json"))) await renderExplainerBackgrounds(id, job, 40, 58);
+      const brief = existsSync(join(REPO, "briefs", `${id}.md`)) ? readFileSync(join(REPO, "briefs", `${id}.md`), "utf8") : "";
+      const briefStyleMatch = brief.match(/\*\*Style:\*\*\s*([a-z-]+)/i);
+      const briefStyle = (briefStyleMatch?.[1]?.toLowerCase() ?? "stickman") as StudioStyle;
+      const backdropsPath = join(dir, "backdrops.json");
+      const needStickmanBackdrops =
+        !existsSync(join(dir, "story.json")) &&
+        !existsSync(join(dir, "explainer.json")) &&
+        (briefStyle === "spirit" || briefStyle === "stickman") &&
+        (() => {
+          if (!existsSync(backdropsPath)) return true;
+          try {
+            const cur = JSON.parse(readFileSync(backdropsPath, "utf8"));
+            if (!Array.isArray(cur) || !cur.some((b: any) => b?.src || b?.scene)) return true;
+          } catch {
+            return true;
+          }
+          return Boolean(linesChanged && opts?.lines?.length);
+        })();
+      if (needStickmanBackdrops) {
+        const st: StudioStyle = briefStyle === "spirit" ? "spirit" : "stickman";
+        await buildStickmanBackdrops(id, nar.scenes.flatMap((x: any) => x.lines.map((l: any) => l.text)).join(" ").slice(0, 400), job, VISUAL_MODEL, nar.aspectRatio === "16:9" ? "16:9" : "9:16", st, 40, 58);
       }
       const storyPlan = readStoryPlan(dir);
       if (storyPlan) {

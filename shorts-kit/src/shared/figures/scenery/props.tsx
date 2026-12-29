@@ -4,6 +4,7 @@ import {Bust, Picture, type Who} from "./pictures";
 import {BASE, BanyanTree, Box, Calendar, Clock, Door, Flame, Glow, IncenseBowl, LINE, OilLamp, Path, Shirt, Smoke, Tree, rnd} from "./kit";
 import {Altar, Grave} from "./sets";
 import {AnimalProp} from "./animals";
+import {StoryInserts} from "./dinhLang";
 import {INDOOR_SETS, type DrawnSpec, type InsertKind, type PropKind} from "./types";
 
 type P = {spec: DrawnSpec; frame: number; uid: string};
@@ -619,7 +620,25 @@ const Scribble: React.FC<{x: number; y: number; w: number; n: number; gap?: numb
 
 /** The object of a close-up, centred around (960, 480). */
 const INSERT_ART: Record<InsertKind, React.FC<P>> = {
+  ...StoryInserts,
   phone: ({spec, frame}) => {
+    // label "wallpaper": nobody is calling, the screen shows a girl's photo
+    if (spec.label === "wallpaper") {
+      return (
+        <g transform="rotate(-4 960 480)">
+          <Box x={780} y={120} w={360} h={720} fill="#1d1d22" r={54} sw={8} />
+          <Box x={806} y={168} w={308} h={624} fill="#bfe0ea" r={24} />
+          <circle cx={1040} cy={330} r={34} fill="#f6d873" />
+          <text x={960} y={268} textAnchor="middle" fontSize={64} fontWeight={700} fill="#ffffff" fontFamily={FONT}>11:30</text>
+          <Path d="M 1012 470 Q 1092 500 1070 640 Q 1050 600 1020 560 Z" fill="#241a16" />
+          <Path d="M 838 788 Q 846 676 916 662 H 1004 Q 1074 676 1082 788 Z" fill="#6fa58c" />
+          <circle cx={960} cy={540} r={104} fill="#f0cda9" stroke={LINE} strokeWidth={6} />
+          <Path d="M 854 548 Q 842 420 960 420 Q 1078 420 1066 548 Q 1030 478 960 484 Q 890 478 854 548 Z" fill="#241a16" />
+          {[922, 998].map((x) => <circle key={x} cx={x} cy={552} r={9} fill={LINE} />)}
+          <path d="M 926 588 Q 960 620 994 588" fill="none" stroke={LINE} strokeWidth={6} strokeLinecap="round" />
+        </g>
+      );
+    }
     const ring = Math.sin(frame / 2) * (frame % 60 < 30 ? 2.4 : 0);
     return (
       <g transform={`rotate(${ring} 960 480)`}>
@@ -722,7 +741,7 @@ const INSERT_ART: Record<InsertKind, React.FC<P>> = {
       </g>
     );
   },
-  clock: ({frame}) => <Clock x={960} y={470} r={320} frame={frame * 6} />,
+  clock: ({spec, frame}) => <Clock x={960} y={470} r={320} frame={frame * 6} time={spec.label} />,
   calendar: ({spec}) => <Calendar x={960} y={150} s={6} day={Number(spec.label?.match(/\d{1,2}/)?.[0]) || 1 + Math.floor(rnd(spec.seed, "day") * 28)} />,
   money: () => (
     <g>

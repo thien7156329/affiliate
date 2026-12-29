@@ -14,7 +14,7 @@ export const ContinueCard: React.FC<{from: number; title: string; sub: string}> 
     <AbsoluteFill style={{opacity: k, pointerEvents: "none"}}>
       <AbsoluteFill style={{background: "rgba(4, 6, 12, 0.62)"}} />
       <div style={{position: "absolute", left: 0, right: 0, top: height * 0.3, textAlign: "center", fontFamily: FONT.sans, color: "#FFFFFF", textShadow: "0 4px 24px #000", transform: `translateY(${(1 - k) * 24}px)`}}>
-        <div style={{fontSize: 132 * s, fontWeight: 900, letterSpacing: 3}}>{title}</div>
+        <div style={{fontSize: (title.length > 16 ? 96 : 132) * s, fontWeight: 900, letterSpacing: 3}}>{title}</div>
         <div style={{marginTop: 26, fontSize: 56 * s, fontWeight: 700, color: "#3FD0FF"}}>{sub}</div>
       </div>
     </AbsoluteFill>

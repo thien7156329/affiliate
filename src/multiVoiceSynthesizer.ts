@@ -13,15 +13,13 @@ import { fileURLToPath } from "url";
 import { getCharacter, loadCharacters, CharacterDefinition } from "./characterRegistry.js";
 import { DialogueSegment } from "./videoAnalyzer.js";
 import { generateVietnameseTts } from "./ttsHelper.js";
+import { getFfmpegCmd } from "./scheduler.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMP_DIR = path.resolve(__dirname, "../data/downloads");
 
 function getFfmpeg(): string {
-  for (const c of ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "ffmpeg"]) {
-    try { execSync(`"${c}" -version`, { stdio: "ignore" }); return c; } catch {}
-  }
-  return "ffmpeg";
+  return getFfmpegCmd();
 }
 
 export interface SynthesizedAudioSegment {

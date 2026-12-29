@@ -5,16 +5,14 @@
  * using FFmpeg complex filter `adelay` + `amix`.
  */
 
-import { exec, execSync } from "child_process";
+import { exec } from "child_process";
 import fs from "fs";
 import path from "path";
 import { SynthesizedAudioSegment } from "./multiVoiceSynthesizer.js";
+import { getFfmpegCmd, probeVideoHasAudio } from "./scheduler.js";
 
 function getFfmpeg(): string {
-  for (const c of ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "ffmpeg"]) {
-    try { execSync(`"${c}" -version`, { stdio: "ignore" }); return c; } catch {}
-  }
-  return "ffmpeg";
+  return getFfmpegCmd();
 }
 
 /**
@@ -63,12 +61,8 @@ export async function muxTimestampedAudioSegments(
   const numAudioInputs = mixInputs.length;
   let filterComplex = "";
 
-  // Check if original video has an audio stream
-  let hasOrigAudio = false;
-  try {
-    const probe = execSync(`"${ffmpeg}" -i "${videoPath}" 2>&1`, { encoding: "utf8" });
-    hasOrigAudio = probe.includes("Audio:");
-  } catch {}
+  // Check if original video has an audio stream (cross-platform via ffmpeg-static)
+  const hasOrigAudio = probeVideoHasAudio(videoPath);
 
   if (hasOrigAudio) {
     // Preserve original Gemini audio track (ambient sound, suối, nhạc nền) at 35% volume under dialogue

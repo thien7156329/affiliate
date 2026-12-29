@@ -42,7 +42,10 @@ export type StoryWorldInfo = {
 };
 
 const HIGHLAND_PAT =
-  "ban lang|vung cao|mien nui|tay bac|tay nguyen|dong bac|truong son|dai ngan|ruong bac thang|dan toc|nguoi mong|h mong|nguoi dao|nguoi thai|nguoi tay|nguoi nung|nguoi muong|nguoi e de|ba na|gia rai|gia lang|thay mo|truong ban|tim tram|tram huong|cay do bau|phu tram|rung gia|rung thieng|rung sau|nui rung|suoi rung|suoi da|hang da|chiec gui|cai gui|khan pieu|tho cam|bep lua nha san|nha trinh tuong|kiem lam|bien phong|ban muong|deo cao|son la|ha giang|lao cai|yen bai|lai chau|dien bien|cao bang|lang son|kon tum|gia lai|dak lak|lam dong|hoa binh|moc chau|sa pa|sapa|suon nui|vach nui|dinh nui|ban xa|dau ban|cuoi ban";
+  "ban lang|vung cao|mien nui|tay bac|tay nguyen|vung dong bac|truong son|dai ngan|ruong bac thang|dan toc|nguoi mong|h mong|nguoi dao|nguoi thai|nguoi tay|nguoi nung|nguoi muong|nguoi e de|ba na|gia rai|gia lang|thay mo|truong ban|tim tram|tram huong|cay do bau|phu tram|rung gia|rung thieng|rung sau|nui rung|suoi rung|suoi da|hang da|chiec gui|cai gui|khan pieu|tho cam|bep lua nha san|nha trinh tuong|kiem lam|bien phong|ban muong|deo cao|son la|ha giang|lao cai|yen bai|tinh lai chau|dien bien|cao bang|lang son|kon tum|gia lai|dak lak|lam dong|hoa binh|cao nguyen moc chau|sa pa|sapa|suon nui|vach nui|dinh nui|ban xa|dau ban|cuoi ban";
+/** Red River delta village: "gió Đông Bắc", "hướng Đông Bắc" and the like must never turn these stories into highland ones. */
+const LOWLAND_PAT =
+  "dinh lang|san dinh|cong dinh|trong dinh|gian tho dinh|ao nghe|ao dinh|ao lang|luy tre|cay da|cay gao|cong lang|dau lang|hai duong|hung yen|thai binh|nam dinh|bac ninh|ha nam|hai phong";
 const JUNGLE_PAT =
   "rung gia|rung sau|rung thieng|dai ngan|truong son|tim tram|cay do bau|phu tram|di rung|lac rung|san thu|rung cam|rung ma|hang da|suoi rung|thac nuoc";
 const MEKONG_PAT =
@@ -60,6 +63,7 @@ export const detectStoryWorld = (topic: string, lines: string[]): StoryWorldInfo
 
   const score = (pat: string) => countMatches(topicP, pat) * 3 + countMatches(bodyP, pat);
   const highlandScore = score(HIGHLAND_PAT);
+  const lowlandScore = score(LOWLAND_PAT);
   const jungleScore = score(JUNGLE_PAT);
   const mekongScore = score(MEKONG_PAT);
   const urbanScore = score(MODERN_URBAN_PAT);
@@ -67,7 +71,7 @@ export const detectStoryWorld = (topic: string, lines: string[]): StoryWorldInfo
   const hasOfficials = score(OFFICIALS_PAT) >= 1;
 
   let world: StoryWorld = "lowland";
-  if (highlandScore >= 3 && highlandScore >= mekongScore && highlandScore >= urbanScore) {
+  if (highlandScore >= 3 && highlandScore >= mekongScore && highlandScore >= urbanScore && highlandScore > lowlandScore) {
     world = "highland";
   } else if (mekongScore >= 3 && mekongScore >= urbanScore) {
     world = "mekong";

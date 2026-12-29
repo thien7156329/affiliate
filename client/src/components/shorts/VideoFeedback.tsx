@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { FullscreenVideoOverlay, VideoSeekControls, useIsElementFullscreen, useVideoSeekHud } from '../video/VideoSeekControls';
 
 type Note = { id: string; from: number; to: number; text: string; status: 'new' | 'applied' | 'failed'; reply?: string; segment?: string };
 type State = {
@@ -34,6 +35,10 @@ export default function VideoFeedback({ id, title, onClose }: { id: string; titl
   const [to, setTo] = useState<number | null>(null);
   const [text, setText] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
+  const videoBoxRef = useRef<HTMLDivElement | null>(null);
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
+  const { isFullscreen: isFeedbackFullscreen, toggleFullscreen: toggleFeedbackFullscreen } = useIsElementFullscreen(videoBoxRef);
+  const { hud: seekHud, flashHud: flashSeekHud } = useVideoSeekHud();
   const api = `/api/shorts-studio/feedback/${id}`;
 
   const call = useCallback(async (url: string, init?: RequestInit) => {
@@ -91,14 +96,56 @@ export default function VideoFeedback({ id, title, onClose }: { id: string; titl
         ) : (
           <>
             {data.video ? (
-              <video
-                ref={videoRef}
-                key={data.video}
-                controls
-                src={`/api/shorts-studio/file/${data.video}`}
-                onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
-                style={{ width: '100%', borderRadius: 10, background: '#000' }}
-              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div
+                  ref={videoBoxRef}
+                  style={{
+                    position: 'relative',
+                    background: '#000',
+                    borderRadius: isFeedbackFullscreen ? 0 : 10,
+                    overflow: 'hidden',
+                    width: '100%',
+                    height: isFeedbackFullscreen ? '100vh' : undefined,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <FullscreenVideoOverlay
+                    videoEl={videoEl}
+                    containerRef={videoBoxRef}
+                    hudLabel={seekHud}
+                    onSeekFeedback={flashSeekHud}
+                  />
+                  <video
+                    ref={(el) => {
+                      videoRef.current = el;
+                      setVideoEl(el);
+                    }}
+                    key={data.video}
+                    controls
+                    controlsList="nofullscreen"
+                    onDoubleClick={toggleFeedbackFullscreen}
+                    src={`/api/shorts-studio/file/${data.video}`}
+                    onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
+                    style={{
+                      width: '100%',
+                      height: isFeedbackFullscreen ? '100%' : undefined,
+                      maxHeight: isFeedbackFullscreen ? '100vh' : undefined,
+                      objectFit: 'contain',
+                      borderRadius: isFeedbackFullscreen ? 0 : 10,
+                      background: '#000',
+                      display: 'block',
+                    }}
+                  />
+                </div>
+                <VideoSeekControls
+                  videoEl={videoEl}
+                  active={Boolean(data.video)}
+                  fullscreenTargetRef={videoBoxRef}
+                  onSeekFeedback={flashSeekHud}
+                />
+              </div>
             ) : (
               <div style={{ fontSize: 13, color: '#8b949e' }}>Chưa có video đầy đủ. Vẫn ghi góp ý theo mốc thời gian được, mỗi đoạn sửa sẽ dựng thành file riêng.</div>
             )}

@@ -21,20 +21,22 @@
  *
  * Every video registers the composition ids `Video` and `Cover`.
  */
+import {spawn} from "node:child_process";
 import {createHash} from "node:crypto";
-import {existsSync, readFileSync, statSync, writeFileSync} from "node:fs";
-import {join} from "node:path";
+import {existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from "node:fs";
+import os from "node:os";
+import {basename, join} from "node:path";
 import {bundle} from "@remotion/bundler";
 import {openBrowser, renderMedia, selectComposition} from "@remotion/renderer";
 import {FPS} from "../src/shared/theme";
 import {spokenEndSeconds, type Voice} from "../src/shared/timings";
-import {detectHwH264Encoder, enhanceRemotionFfmpegArgs, optimalConcurrency, preferredGlRenderer} from "./lib/hw_encode";
+import {detectHwH264Encoder, enhanceRemotionFfmpegArgs, optimalConcurrency, preferredGlRenderer, resolveRemotionFfmpeg} from "./lib/hw_encode";
 import {loadNarration, voiceHash} from "./lib/narration";
 import {die, ensureDir, flag, outDir, p, videoDir} from "./lib/paths";
 import {duration, must, run, tool} from "./lib/proc";
 
 const [mode, id] = process.argv.slice(2).filter((a) => !a.startsWith("-"));
-const MODES = ["dev", "still", "render", "cover", "chapter"];
+const MODES = ["dev", "still", "render", "cover", "chapter", "lane"];
 if (mode === "dev" && !id) {
   await import("./preview");
   await new Promise(() => {});
@@ -86,11 +88,14 @@ const createRenderSession = async (entryAbsPath: string, inputProps: Record<stri
   const concurrency = optimalConcurrency();
   const gl = preferredGlRenderer();
   const useHw = (process.env.HW_ENCODER || "auto").trim().toLowerCase() !== "cpu";
-  const hwInfo = detectHwH264Encoder(tool("ffmpeg"));
+  // Probe Remotion's OWN bundled ffmpeg binary (not ffmpeg-static) so driver/API mismatches (e.g. NVENC 12.2 vs 12.1) cleanly fall back to libx264 instead of EPIPE!
+  const remotionFfmpeg = resolveRemotionFfmpeg(p(), tool("ffmpeg"));
+  const hwInfo = detectHwH264Encoder(remotionFfmpeg);
+  const hwActive = useHw && hwInfo.isHardware;
 
   const t0 = Date.now();
   console.log(
-    `[Render Engine] Bundling once | encoder: ${useHw ? hwInfo.label : "CPU (libx264)"} | GPU: ${gl ?? "default"} | concurrency: ${concurrency}`,
+    `[Render Engine] Bundling once | encoder: ${hwActive ? hwInfo.label : "CPU (libx264)"} | GPU: ${gl ?? "default"} | concurrency: ${concurrency}`,
   );
   const serveUrl = await bundle({
     entryPoint: entryAbsPath,
@@ -116,6 +121,10 @@ const createRenderSession = async (entryAbsPath: string, inputProps: Record<stri
   const cleanup = async () => {
     try {
       await browser.close({silent: true});
+    } catch {}
+    try {
+      // the bundle (with its own 1.4 GB copy of public/) is only for this run; left behind they filled drive C
+      if (basename(serveUrl).startsWith("remotion-webpack-bundle-")) rmSync(serveUrl, {recursive: true, force: true});
     } catch {}
   };
   const onSig = () => {
@@ -144,9 +153,9 @@ const createRenderSession = async (entryAbsPath: string, inputProps: Record<stri
     let lastPct = -10;
     let lastLogMs = 0;
 
-    // Remotion disables hardware acceleration if explicit `crf` is passed; only pass `crf` when caller forces CPU crf.
+    // Remotion disables hardware acceleration if explicit `crf` is passed; only enable hwAccel when Remotion's own ffmpeg passed the hardware probe.
     const explicitCrf = opts.crf !== undefined && Number.isFinite(opts.crf) ? opts.crf : undefined;
-    const hwAccel = useHw && explicitCrf === undefined ? "if-possible" : "disable";
+    const hwAccel = hwActive && explicitCrf === undefined ? "if-possible" : "disable";
 
     await renderMedia({
       composition,
@@ -423,6 +432,58 @@ if (mode === "render") {
     const hw = detectHwH264Encoder(tool("ffmpeg"));
     let session: Awaited<ReturnType<typeof createRenderSession>> | null = null;
     const manifestEntries: ChunkManifest["chunks"] = [];
+
+    // Two render processes side by side: one Chrome alone leaves part of the CPU and GPU idle
+    // (GTX 970 + 8 threads: 12.5 fps with 1 process x 6 tabs, 15.2 fps with 2 x 4). RENDER_LANES=1 turns it off.
+    const lanesEnv = Number(process.env.RENDER_LANES);
+    const lanes = Number.isInteger(lanesEnv) && lanesEnv >= 1 ? lanesEnv : os.cpus().length >= 8 && os.totalmem() / 1024 ** 3 >= 15 ? 2 : 1;
+    const todo = planned.filter((c) => {
+      const f = join(chunksDir, c.file);
+      const prev = prevMap.get(c.part);
+      const good = existsSync(f) && statSync(f).size > 0 && Boolean(prev && prev.fromFrame === c.fromFrame && prev.toFrame === c.toFrame);
+      if (forceAll) return true;
+      if (hasExplicitTarget) return explicitParts.has(c.part) || (!good && !canBootstrapFromFull);
+      return !good || (visualsChanged && !resumeOnly);
+    });
+    const laneDone = new Map<number, Promise<void>>();
+    const laneProcs: ReturnType<typeof spawn>[] = [];
+    if (lanes > 1 && todo.length > 1) {
+      const settle = new Map<number, {ok: () => void; bad: (e: Error) => void}>();
+      for (const c of todo) {
+        const pr = new Promise<void>((ok, bad) => settle.set(c.part, {ok, bad}));
+        pr.catch(() => {}); // reported where it is awaited
+        laneDone.set(c.part, pr);
+      }
+      const n = Math.min(lanes, todo.length);
+      const tabs = process.env.RENDER_CONCURRENCY || String(Math.max(2, Math.round(os.cpus().length / n)));
+      console.log(`[Render Engine] ${n} render processes × ${tabs} tabs`);
+      for (let k = 0; k < n; k++) {
+        const mine = todo.filter((_, i) => i % n === k);
+        const jobs = join(chunksDir, `lane-${k + 1}.json`);
+        writeFileSync(jobs, JSON.stringify(mine));
+        const child = spawn(process.execPath, [process.argv[1], "lane", id, `--jobs=${jobs}`, ...(safe ? ["--safe"] : [])], {
+          cwd: process.cwd(),
+          env: {...process.env, RENDER_CONCURRENCY: tabs},
+          stdio: ["ignore", "pipe", "inherit"],
+        });
+        laneProcs.push(child);
+        let buf = "";
+        child.stdout!.on("data", (d) => {
+          buf += d;
+          const rows = buf.split("\n");
+          buf = rows.pop() ?? "";
+          for (const row of rows) {
+            const m = row.match(/^@@done (\d+)/);
+            if (m) settle.get(Number(m[1]))?.ok();
+            else console.log(row);
+          }
+        });
+        child.on("close", (code) => {
+          for (const c of mine) settle.get(c.part)?.bad(new Error(`render process ${k + 1} stopped (exit ${code}) before ${c.file} was finished`));
+        });
+      }
+    }
+
     try {
       for (const c of planned) {
         const partPath = join(chunksDir, c.file);
@@ -466,16 +527,18 @@ if (mode === "render") {
         }
 
         if (shouldRender) {
-          if (!session) session = await createRenderSession(entry, inputProps);
-          const partStart = Date.now() - 1000;
+          if (!laneDone.has(c.part) && !session) session = await createRenderSession(entry, inputProps);
+          const partStart = laneDone.has(c.part) ? started : Date.now() - 1000;
           console.log(
             `  [Render ${c.part}/${planned.length}] ${c.file} (${fmtMMSS(c.fromSec)}–${fmtMMSS(c.toSec)} | lines ${c.fromLine}..${c.toLine} | frames ${c.fromFrame}-${c.toFrame})`,
           );
-          await session.renderRange({
-            outputLocation: partPath,
-            frameRange: [c.fromFrame, c.toFrame],
-            label: `Part ${c.part}/${planned.length}`,
-          });
+          if (laneDone.has(c.part)) await laneDone.get(c.part);
+          else
+            await session!.renderRange({
+              outputLocation: partPath,
+              frameRange: [c.fromFrame, c.toFrame],
+              label: `Part ${c.part}/${planned.length}`,
+            });
           mustExist(partPath, partStart);
         } else {
           console.log(`  [Cached ${c.part}/${planned.length}] ${c.file} (${fmtMMSS(c.fromSec)}–${fmtMMSS(c.toSec)} | skipped)`);
@@ -501,6 +564,7 @@ if (mode === "render") {
       }
     } finally {
       if (session) await session.close();
+      if (manifestEntries.length < planned.length) for (const c of laneProcs) if (c.exitCode === null) c.kill();
     }
 
     // Stitch all parts with instant video stream-copy (-c:v copy) + clean gapless AAC audio track
@@ -528,6 +592,24 @@ if (mode === "render") {
   console.log(`+ out/${id}/${id}.mp4  ${got.toFixed(2)} s${voice ? ` (voice ${spokenEndSeconds(voice).toFixed(2)} s ≈ ${want.toFixed(2)} s)` : ""}`);
   if (voice && Math.abs(got - want) > 0.5) console.warn(`! duration differs from voice end by ${(got - want).toFixed(2)} s`);
   console.log(`  Next: pull frames from the mp4 and look, then \`bun run normalize ${id}\`.`);
+}
+
+if (mode === "lane") {
+  // internal: one of the parallel render processes started by `render`
+  const jobs = JSON.parse(readFileSync(String(flag("jobs")), "utf8")) as ChunkDef[];
+  const session = await createRenderSession(entry, inputProps);
+  try {
+    for (const c of jobs) {
+      const target = join(out, "chunks", c.file);
+      const tmp = target.replace(/\.mp4$/, ".new.mp4");
+      await session.renderRange({outputLocation: tmp, frameRange: [c.fromFrame, c.toFrame], label: `Part ${c.part}`});
+      renameSync(tmp, target);
+      console.log(`@@done ${c.part}`);
+    }
+  } finally {
+    await session.close();
+  }
+  process.exit(0);
 }
 
 if (mode === "chapter") {

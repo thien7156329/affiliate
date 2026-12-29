@@ -127,6 +127,8 @@ const SET_WORDS: [SetKind, string][] = [
   ["altar_room", "ban tho|phong tho|gian tho|altar room|ancestor"],
   ["khmer_pagoda", "chua khmer|khmer|thap cot|chua co|pagoda"],
   ["swamp_shrine", "mieu am nuong|mieu hoang|giua bung|goc gon|cay gon"],
+  ["rich_house_yard", "san nha giau|san nha phu ho|san biet thu|san nha ong ba chu|cong nha giau|rich family yard|mansion front|villa yard"],
+  ["rich_house_interior", "trong nha giau|phong khach nha giau|gian chinh nha giau|gian giua nha giau|nha phu ho|biet thu|rich family drawing room|mansion interior"],
   ["rural_red_yard", "san gach do|san gach men do|san nha gach do|san lot gach do|san lot gach men do|san gach que|red tiled yard|red tile courtyard"],
   ["rural_mud_yard", "nha tranh|nha dat|vach dat|san dat|san dat nen|nha la vach dat|cay rom|mud house|thatched house|earth yard"],
   ["rural_mud_interior", "trong nha dat|trong nha tranh|trong vach dat|nen dat nen|mud interior"],
@@ -139,8 +141,16 @@ const SET_WORDS: [SetKind, string][] = [
   ["stilt_interior", "vach nua|mung rach|nha ong sau|trong nha san mien tay"],
   ["stilt_house", "nha san|ben rach|san nha san|mai la"],
   ["mekong_canal", "rach mung|luc binh|van khe|miet duoi|song nuoc|xuong|ghe"],
-  ["graveyard", "nghia dia|nghia trang|khu mo|ngoi mo|go ma|graveyard|cemetery|tomb|graves?"],
-  ["shrine", "mieu|ngoi chua|san chua|cay da|shrine|temple|pagoda|banyan"],
+  ["dinh_back", "sau dinh|cay de|goc de|behind the communal house"],
+  ["dinh_interior", "trong dinh|gian tho dinh|gian trong dinh|hau cung|inside the communal house"],
+  ["dinh_yard", "san dinh|dinh lang|cong dinh|truoc dinh|communal house"],
+  ["pond_nghe", "ao nghe|ao lang|ao dinh|bo ao lang|village pond"],
+  ["gao_tree", "cay gao|goc gao|kapok"],
+  ["da_tree", "cay da|goc da|cong lang|dau lang|village gate|banyan"],
+  ["battlefield", "chien truong|bai chien|tran danh|battlefield"],
+  ["gate_yard", "cong sat|ngoai cong nha|trong san nhin ra cong|yard gate|iron gate"],
+  ["graveyard", "nghia dia|bai tha ma|tha ma|nghia trang|khu mo|ngoi mo|go ma|graveyard|cemetery|tomb|graves?"],
+  ["shrine", "mieu|ngoi chua|san chua|shrine|temple|pagoda"],
   ["cellar", "ham|ho dat|duoi gam|nha kho|cellar|basement|pit|storage"],
   ["stairs", "cau thang|stairs|staircase"],
   ["hallway", "hanh lang|hallway|corridor"],
@@ -178,6 +188,8 @@ const LINE_WORDS: [SetKind, string][] = [
   ["altar_room", "bàn thờ|phòng thờ|bát nhang|lư hương"],
   ["khmer_pagoda", "chùa khmer|sư cụ|tháp cốt|vườn chùa"],
   ["swamp_shrine", "miếu âm nương|miếu hoang|gốc gòn|cây gòn"],
+  ["rich_house_yard", "nhà giàu|nhà phú hộ|biệt thự|nhà ông bà chủ"],
+  ["rich_house_interior", "nhà giàu|nhà phú hộ|biệt thự|nhà ông bà chủ"],
   ["rural_red_yard", "sân gạch đỏ|sân gạch men đỏ|sân nhà gạch đỏ|sân lót gạch đỏ|sân lót gạch men đỏ|sân nhà quê lót gạch"],
   ["rural_mud_yard", "nhà tranh|nhà đất|vách đất|sân đất|sân đất nện|nhà lá vách đất|cây rơm"],
   ["rural_mud_interior", "trong nhà đất|trong nhà tranh|trong vách đất|nền đất nện"],
@@ -329,6 +341,7 @@ const flipIndoorOutdoor = (set: SetKind, wantIndoor: boolean, era: StoryEra, wor
     if (adapted === "mountain_village" || adapted === "deep_jungle" || adapted === "mountain_stream" || adapted === "mountain_cave") return "highland_interior";
     if (adapted === "tea_stall") return "cafe";
     if (adapted === "communal_house") return "ancient_altar";
+    if (adapted === "rich_house_yard") return "rich_house_interior";
     if (adapted === "rural_red_yard") return "rural_tiled_house";
     if (adapted === "rural_mud_yard") return "rural_mud_interior";
     if (adapted === "stilt_house" || adapted === "mekong_canal") return "stilt_interior";
@@ -336,6 +349,7 @@ const flipIndoorOutdoor = (set: SetKind, wantIndoor: boolean, era: StoryEra, wor
     return worldInfo.defaultIndoorSet(era);
   }
   if (adapted === "highland_interior") return "mountain_village";
+  if (adapted === "rich_house_interior") return "rich_house_yard";
   if (adapted === "rural_tiled_house") return "rural_red_yard";
   if (adapted === "rural_mud_interior") return "rural_mud_yard";
   if (adapted === "stilt_interior") return "stilt_house";
@@ -837,8 +851,8 @@ export const redrawScenes = async (
 ${worldInfo.promptSummaryVi}
 Với từng câu, chọn:
 - "set": chọn trong: ${SETS.join(", ")} HOẶC ghi "custom" nếu yêu cầu của người xem là bối cảnh đặc thù KHÔNG CÓ trong danh sách (hệ thống sẽ TỰ VẼ SVG 1920×1080 mới khớp 100%!)
-  • Trong nhà: main_room, old_room, rural_tiled_house (nhà quê lót gạch men/gạch bông), rural_mud_interior (trong nhà tranh vách đất nền đất nện), highland_interior (nhà sàn dân tộc/bếp lửa), stilt_interior (nhà sàn miền Tây), rustic_altar (bàn thờ gỗ mộc đơn sơ nhà nghèo / nhà nông bình thường ngày xưa), ancient_altar (từ đường / nhà thờ họ / bàn thờ cổ nhà giàu địa chủ có cột gỗ lim, cửa võng, đỉnh đồng hạc chầu), altar_room (phòng thờ/bàn thờ hiện đại), bedroom, kitchen, hallway, stairs, cellar, hospital (bệnh viện/trạm xá), cafe, office (văn phòng/đồn công an/ủy ban), vehicle_cab.
-  • Ngoài trời: rural_red_yard (sân nhà quê lót gạch men đỏ), rural_mud_yard (sân đất nện trước nhà tranh vách đất có cây rơm), mountain_village (bản làng vùng cao/sườn núi), deep_jungle (rừng già/tìm trầm), mountain_stream (suối/thác rừng), mountain_cave (hang đá/vách núi), house_front, back_yard, village_road, forest_road, city_street, bridge, field, water, graveyard, shrine, funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine, communal_house (đình làng), village_well (giếng làng), lotus_pond (đầm sen), river_ferry (bến đò), tea_stall (quán nước chè), veggie_garden (vườn rau), harvest_yard (sân phơi thóc), brick_lane (ngõ gạch), old_town (phố cổ).
+  • Trong nhà: dinh_interior (gian thờ trong đình làng), main_room, old_room, rich_house_interior (phòng khách nhà giàu / phú hộ), rural_tiled_house (nhà quê lót gạch men/gạch bông), rural_mud_interior (trong nhà tranh vách đất nền đất nện), highland_interior (nhà sàn dân tộc/bếp lửa), stilt_interior (nhà sàn miền Tây), rustic_altar (bàn thờ gỗ mộc đơn sơ nhà nghèo / nhà nông bình thường ngày xưa), ancient_altar (từ đường / nhà thờ họ / bàn thờ cổ nhà giàu địa chủ có cột gỗ lim, cửa võng, đỉnh đồng hạc chầu), altar_room (phòng thờ/bàn thờ hiện đại), bedroom, kitchen, hallway, stairs, cellar, hospital (bệnh viện/trạm xá), cafe, office (văn phòng/đồn công an/ủy ban), vehicle_cab.
+  • Ngoài trời: dinh_yard (sân đình làng Bắc Bộ), dinh_back (cây Đề sau đình), pond_nghe (ao làng trước đình), gao_tree (cây gạo), da_tree (cây đa cổng làng), battlefield (chiến trường xưa), gate_yard (sân nhà nhìn ra cổng sắt), rich_house_yard (sân biệt thự nhà giàu, có ô tô), rural_red_yard (sân nhà quê lót gạch men đỏ), rural_mud_yard (sân đất nện trước nhà tranh vách đất có cây rơm), mountain_village (bản làng vùng cao/sườn núi), deep_jungle (rừng già/tìm trầm), mountain_stream (suối/thác rừng), mountain_cave (hang đá/vách núi), house_front, back_yard, village_road, forest_road, city_street, bridge, field, water, graveyard, shrine, funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine, communal_house (đình làng), village_well (giếng làng), lotus_pond (đầm sen), river_ferry (bến đò), tea_stall (quán nước chè), veggie_garden (vườn rau), harvest_yard (sân phơi thóc), brick_lane (ngõ gạch), old_town (phố cổ).
 - "where" (tuỳ chọn, khi set="custom"): mô tả ngắn tiếng Việt bối cảnh cần vẽ
 - "indoor": true (trong nhà) | false (ngoài trời)
 - "time": day | dusk | night

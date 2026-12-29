@@ -8,9 +8,10 @@
  * Output PNG is overlaid onto the video using FFmpeg's `overlay` filter.
  */
 
-import { exec, execSync } from "child_process";
+import { exec } from "child_process";
 import fs from "fs";
 import path from "path";
+import { getFfmpegCmd } from "./scheduler.js";
 
 export interface SubtitleOptions {
   text: string;           // Dialogue text (Vietnamese)
@@ -176,12 +177,6 @@ export async function burnSubtitlePngOntoVideo(
   audioDelayMs: number = 0,
   atempoFilter: string = ""
 ): Promise<string> {
-  const getFfmpegCmd = (): string => {
-    for (const c of ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "ffmpeg"]) {
-      try { execSync(`"${c}" -version`, { stdio: "ignore" }); return c; } catch {}
-    }
-    return "ffmpeg";
-  };
   const ffmpeg = getFfmpegCmd();
 
   return new Promise((resolve, reject) => {
@@ -225,12 +220,6 @@ export async function concatenateVideos(
   videoPaths: string[],
   outputPath: string
 ): Promise<string> {
-  const getFfmpegCmd = (): string => {
-    for (const c of ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "ffmpeg"]) {
-      try { execSync(`"${c}" -version`, { stdio: "ignore" }); return c; } catch {}
-    }
-    return "ffmpeg";
-  };
   const ffmpeg = getFfmpegCmd();
 
   if (videoPaths.length === 0) {

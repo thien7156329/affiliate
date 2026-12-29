@@ -30,10 +30,12 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 export const SegmentTimeline: React.FC<{
   lines: TimelineLine[];
   fixes?: SegmentFix[];
-  videoEl: HTMLVideoElement | null;
+  videoEl: HTMLMediaElement | null;
   busy?: boolean;
+  /** Audio-only preview mode (before MP4 render): click a sentence to jump & play; hide video-fix form */
+  voiceOnly?: boolean;
   onSubmit: (fix: { from: number; to: number; note: string; redrawBackground: boolean }) => Promise<void>;
-}> = ({ lines, fixes = [], videoEl, busy, onSubmit }) => {
+}> = ({ lines, fixes = [], videoEl, busy, voiceOnly = false, onSubmit }) => {
   const [now, setNow] = useState(0);
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [anchor, setAnchor] = useState<number | null>(null);
@@ -65,10 +67,18 @@ export const SegmentTimeline: React.FC<{
   const seek = (t: number) => {
     if (videoEl) {
       videoEl.currentTime = t;
-      videoEl.pause();
+      if (voiceOnly) {
+        videoEl.play().catch(() => {});
+      } else {
+        videoEl.pause();
+      }
     }
   };
   const down = (i: number, e: React.MouseEvent) => {
+    if (voiceOnly) {
+      seek(lines[i].start);
+      return;
+    }
     if (e.shiftKey && anchor !== null) {
       setSel([anchor, i]);
     } else {
@@ -124,7 +134,9 @@ export const SegmentTimeline: React.FC<{
     <div style={{ background: 'linear-gradient(180deg,#0f172a,#0b1220)', border: '1px solid #1e293b', borderRadius: '12px', padding: '12px 14px 10px', userSelect: 'none' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
         <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#e2e8f0' }}>Dòng thời gian từng câu</span>
-        <span style={{ fontSize: '11px', color: '#64748b' }}>Bấm để tua · kéo hoặc Shift+bấm để chọn đoạn lỗi</span>
+        <span style={{ fontSize: '11px', color: '#64748b' }}>
+          {voiceOnly ? 'Bấm vào bất kỳ câu nào để nhảy tới đúng giây đó và nghe thử' : 'Bấm để tua · kéo hoặc Shift+bấm để chọn đoạn lỗi'}
+        </span>
       </div>
 
       {/* chapter bands */}
@@ -229,7 +241,8 @@ export const SegmentTimeline: React.FC<{
         ))}
       </div>
 
-      {/* pick A → B: mark while watching, or type the line numbers */}
+      {/* pick A → B: mark while watching, or type the line numbers (hidden during voice-only preview) */}
+      {!voiceOnly && (
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '8px', flexWrap: 'wrap' }}>
         <button
           onClick={() => {
@@ -279,6 +292,7 @@ export const SegmentTimeline: React.FC<{
           style={numBox}
         />
       </div>
+      )}
 
       {/* the line being played */}
       {playing !== undefined && !range && (

@@ -4,7 +4,7 @@ import { exec, execSync } from "child_process";
 import { promisify } from "util";
 import { fileURLToPath } from "url";
 import { generateSpeechWithVieneu } from "./vieneuClient.js";
-import { mergeJobVideoSegments } from "./scheduler.js";
+import { getFfmpegCmd, mergeJobVideoSegments, probeVideoDuration } from "./scheduler.js";
 import { loadCharacters } from "./characterRegistry.js";
 import { loadProducts as dbLoadProducts } from "./database.js";
 
@@ -592,27 +592,18 @@ export async function dubVideoWithVieneu(options: DubVideoOptions & { promptsObj
           applyWatermark: false,
         });
 
+        const ffmpegBin = getFfmpegCmd();
         if (fs.existsSync(rawWav) && fs.statSync(rawWav).size > 0) {
           // Khử khoảng lặng ở đầu và cuối để âm thanh bắt vào ngay tức thì, không bị delay
           try {
             await execAsync(
-              `ffmpeg -y -i "${rawWav}" -af "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-45dB:detection=peak,areverse,silenceremove=start_periods=1:start_duration=0.02:start_threshold=-45dB:detection=peak,areverse" -ar 44100 "${trimmedWav}"`
+              `"${ffmpegBin}" -y -i "${rawWav}" -af "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-45dB:detection=peak,areverse,silenceremove=start_periods=1:start_duration=0.02:start_threshold=-45dB:detection=peak,areverse" -ar 44100 "${trimmedWav}"`
             );
           } catch {
             fs.copyFileSync(rawWav, trimmedWav);
           }
 
-          let dur = 2.5;
-          try {
-            const probeOut = execSync(
-              `ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${trimmedWav}"`,
-              { encoding: "utf-8" }
-            );
-            const parsedD = parseFloat(probeOut.trim());
-            if (!isNaN(parsedD) && parsedD > 0) dur = parsedD;
-          } catch (probeErr: any) {
-            console.warn(`ffprobe check: ${probeErr.message}`);
-          }
+          let dur = probeVideoDuration(trimmedWav, 2.5);
 
           // ═══ TIMING CHÍNH: Ưu tiên startSec gốc từ parseDialogueTurns ═══
           // parseDialogueTurns đã tính startSec từ Veo prompt timestamps (nếu có)
@@ -630,7 +621,7 @@ export async function dubVideoWithVieneu(options: DubVideoOptions & { promptsObj
             const speedRatio = Math.min(1.25, Math.max(1.05, dur / remainingTime));
             const speedWav = path.join(tempDir, `speed_${clipCounter}.wav`);
             try {
-              await execAsync(`ffmpeg -y -i "${trimmedWav}" -af "atempo=${speedRatio.toFixed(2)}" -ar 44100 "${speedWav}"`);
+              await execAsync(`"${ffmpegBin}" -y -i "${trimmedWav}" -af "atempo=${speedRatio.toFixed(2)}" -ar 44100 "${speedWav}"`);
               if (fs.existsSync(speedWav)) {
                 fs.renameSync(speedWav, trimmedWav);
                 dur = dur / speedRatio;
@@ -657,7 +648,7 @@ export async function dubVideoWithVieneu(options: DubVideoOptions & { promptsObj
 
     // 4. Khử giọng nói gốc bằng Demucs AI (chỉ giữ âm thanh nền & SFX)
     const origAudio = path.join(tempDir, "orig_audio.wav");
-    await execAsync(`ffmpeg -y -i "${mergedVideoPath}" -vn -acodec pcm_s16le -ar 44100 -ac 2 "${origAudio}"`);
+    await execAsync(`"${getFfmpegCmd()}" -y -i "${mergedVideoPath}" -vn -acodec pcm_s16le -ar 44100 -ac 2 "${origAudio}"`);
 
     let cleanBgAudio = origAudio;
     const localNoVocals = path.join(downloadsDir, "no_vocals.wav");
@@ -714,7 +705,7 @@ export async function dubVideoWithVieneu(options: DubVideoOptions & { promptsObj
       fullMixFilter = `[0:a]volume=${bgmVolume},loudnorm=I=-16:TP=-1.5:LRA=11[aout]`;
     }
 
-    const ffmpegMixCmd = `ffmpeg -y ${inputArgs.join(" ")} -filter_complex "${fullMixFilter}" -map "[aout]" -ar 48000 "${mixedAudio}"`;
+    const ffmpegMixCmd = `"${getFfmpegCmd()}" -y ${inputArgs.join(" ")} -filter_complex "${fullMixFilter}" -map "[aout]" -ar 48000 "${mixedAudio}"`;
     console.log(`🎚️ [VideoDubbing] Đang hòa âm và cân bằng loudness chuẩn -16 LUFS...`);
     await execAsync(ffmpegMixCmd, { maxBuffer: 50 * 1024 * 1024 });
 
@@ -727,7 +718,7 @@ export async function dubVideoWithVieneu(options: DubVideoOptions & { promptsObj
     const voicedVideoPath = path.join(downloadsDir, voicedFilename);
 
     console.log(`🎬 [VideoDubbing] Đang ghép video hoàn chỉnh vào: ${voicedVideoPath}`);
-    const remuxCmd = `ffmpeg -y -i "${mergedVideoPath}" -i "${mixedAudio}" -c:v copy -c:a aac -b:a 192k -map 0:v:0 -map 1:a:0 -shortest "${voicedVideoPath}"`;
+    const remuxCmd = `"${getFfmpegCmd()}" -y -i "${mergedVideoPath}" -i "${mixedAudio}" -c:v copy -c:a aac -b:a 192k -map 0:v:0 -map 1:a:0 -shortest "${voicedVideoPath}"`;
     await execAsync(remuxCmd);
 
     // Đồng thời đồng bộ sang ${productSlug}_voiced.mp4 để giữ tương thích ngược

@@ -10,8 +10,27 @@ import React from "react";
 
 const OUT = "#1E1714";
 
-const Dishes: React.FC<{y: number; w: number}> = ({y, w}) => (
+/** A rice bowl somebody has put down: tips in the rice, handles on the rim towards whoever sits on that side (never upright). */
+const RiceBowl: React.FC<{x: number; y: number}> = ({x, y}) => (
+  <g transform={`translate(${x} ${y}) scale(${x < 0 ? -1 : 1} 1)`}>
+    <path d="M -9 -6 Q 0 -13 9 -6 Z" fill="#FFFFFF" stroke={OUT} strokeWidth={1.8} />
+    <path d="M -4 -7 L 17 -13 M -2 -5 L 18 -9.5" stroke="#8B5A2B" strokeWidth={1.9} />
+    <path d="M -10 -6 Q -9 4 0 4 Q 9 4 10 -6 Z" fill="#F4EFE4" stroke={OUT} strokeWidth={2.2} />
+    <path d="M -8 -2 Q 0 1 8 -2" fill="none" stroke="#365E99" strokeWidth={1.4} />
+  </g>
+);
+
+const WineBottle: React.FC<{x: number; y: number}> = ({x, y}) => (
+  <g transform={`translate(${x} ${y})`}>
+    <path d="M -7 0 V -22 Q -7 -28 -3 -30 V -38 H 3 V -30 Q 7 -28 7 -22 V 0 Z" fill="#DDEBE4" stroke={OUT} strokeWidth={2.2} />
+    <path d="M -5.5 -1.5 V -17 H 5.5 V -1.5 Z" fill="#F7FAF7" stroke="none" />
+    <path d="M -3.5 -38 L -2.5 -45 H 2.5 L 3.5 -38 Z" fill="#A98A4E" stroke={OUT} strokeWidth={1.8} />
+  </g>
+);
+
+const Dishes: React.FC<{y: number; w: number; bowls?: number; wine?: boolean}> = ({y, w, bowls = 2, wine = false}) => (
   <g>
+    {wine && <WineBottle x={w * 0.17} y={y - 4} />}
     {/* Clay rice pot (Nồi cơm đất) with steamed rice mound */}
     <path d={`M ${-w * 0.64} ${y} C ${-w * 0.68} ${y - 16} ${-w * 0.62} ${y - 28} ${-w * 0.44} ${y - 30} C ${-w * 0.26} ${y - 28} ${-w * 0.2} ${y - 16} ${-w * 0.24} ${y} Z`} fill="#7A4426" stroke={OUT} strokeWidth={2.6} />
     <ellipse cx={-w * 0.44} cy={y - 29} rx={w * 0.19} ry={5} fill="#FAF7F0" stroke={OUT} strokeWidth={2.2} />
@@ -28,13 +47,7 @@ const Dishes: React.FC<{y: number; w: number}> = ({y, w}) => (
     <ellipse cx={-w * 0.16} cy={y + 3} rx={w * 0.08} ry={3.2} fill="#F4EFE4" stroke={OUT} strokeWidth={1.8} />
     <ellipse cx={-w * 0.16} cy={y + 2.5} rx={w * 0.055} ry={2} fill="#B8531E" />
     {/* Individual rice bowls & bamboo chopsticks */}
-    {[-0.24, 0.68].map((k) => (
-      <g key={k}>
-        <path d={`M ${w * k - 10} ${y - 6} Q ${w * k - 9} ${y + 4} ${w * k} ${y + 4} Q ${w * k + 9} ${y + 4} ${w * k + 10} ${y - 6} Z`} fill="#F4EFE4" stroke={OUT} strokeWidth={2.2} />
-        <path d={`M ${w * k - 8} ${y - 2} Q ${w * k} ${y + 1} ${w * k + 8} ${y - 2}`} fill="none" stroke="#365E99" strokeWidth={1.4} />
-        <path d={`M ${w * k - 6} ${y - 9} L ${w * k + 16} ${y - 15}`} stroke="#8B5A2B" strokeWidth={2.2} />
-      </g>
-    ))}
+    {[-0.24, 0.68].slice(0, bowls).map((k) => <RiceBowl key={k} x={w * k} y={y} />)}
   </g>
 );
 
@@ -42,8 +55,8 @@ export type SetPieceKind = "meal_floor" | "meal_table" | "tea_floor" | "tea_tabl
 export const SET_PIECES: SetPieceKind[] = ["meal_floor", "meal_table", "tea_floor", "tea_table", "altar"];
 
 /** Ready-made foreground props placed between the cast on the floor line, calibrated 1:1 to standing/seated Stickman. */
-export const SetPiece: React.FC<{kind: SetPieceKind; x: number; y: number; scale: number; frame?: number; hideThermos?: boolean}> = ({kind, x, y, scale, frame = 0, hideThermos = false}) => {
-  if (kind === "meal_floor" || kind === "meal_table") return <MealSet kind={kind === "meal_floor" ? "floor" : "table"} x={x} y={y} scale={scale} />;
+export const SetPiece: React.FC<{kind: SetPieceKind; x: number; y: number; scale: number; frame?: number; hideThermos?: boolean; /** rice bowls standing on the tray and mat (people who are not eating right now) */ bowls?: number; /** wine bottle on the tray */ wine?: boolean}> = ({kind, x, y, scale, frame = 0, hideThermos = false, bowls, wine}) => {
+  if (kind === "meal_floor" || kind === "meal_table") return <MealSet kind={kind === "meal_floor" ? "floor" : "table"} x={x} y={y} scale={scale} bowls={bowls} wine={wine} />;
   return (
     <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale})`} strokeLinecap="round" strokeLinejoin="round">
       {kind === "tea_table" ? (
@@ -254,7 +267,10 @@ export const SetPiece: React.FC<{kind: SetPieceKind; x: number; y: number; scale
   );
 };
 
-export const MealSet: React.FC<{kind: "floor" | "table"; x: number; y: number; scale: number}> = ({kind, x, y, scale}) => (
+/** Where bowls no. 3 to 6 stand: on the mat, on both sides of the tray. */
+const MAT_BOWLS: [number, number][] = [[-97, -5], [97, -5], [-120, 0], [120, 0]];
+
+export const MealSet: React.FC<{kind: "floor" | "table"; x: number; y: number; scale: number; bowls?: number; wine?: boolean}> = ({kind, x, y, scale, bowls = 2, wine}) => (
   <g transform={`translate(${Math.round(x)} ${Math.round(y)}) scale(${scale})`} strokeLinecap="round" strokeLinejoin="round">
     {kind === "floor" ? (
       <>
@@ -264,7 +280,8 @@ export const MealSet: React.FC<{kind: "floor" | "table"; x: number; y: number; s
         {/* Round copper/aluminum family tray (Mâm cơm) */}
         <ellipse cx={0} cy={-18} rx={78} ry={11} fill="#7A3B22" stroke={OUT} strokeWidth={2.8} />
         <ellipse cx={0} cy={-23} rx={78} ry={11} fill="#9C4A2A" stroke={OUT} strokeWidth={2.8} />
-        <Dishes y={-25} w={70} />
+        <Dishes y={-25} w={70} bowls={bowls} wine={wine} />
+        {MAT_BOWLS.slice(0, Math.max(0, bowls - 2)).map(([bx, by]) => <RiceBowl key={bx} x={bx} y={by} />)}
       </>
     ) : (
       <>
@@ -272,7 +289,7 @@ export const MealSet: React.FC<{kind: "floor" | "table"; x: number; y: number; s
         <rect x={-92} y={-76} width={184} height={14} rx={5} fill="#8B5A2B" stroke={OUT} strokeWidth={3.2} />
         <rect x={-80} y={-62} width={12} height={62} fill="#6B4226" stroke={OUT} strokeWidth={2.8} />
         <rect x={68} y={-62} width={12} height={62} fill="#6B4226" stroke={OUT} strokeWidth={2.8} />
-        <Dishes y={-78} w={78} />
+        <Dishes y={-78} w={78} bowls={bowls} wine={wine} />
       </>
     )}
   </g>

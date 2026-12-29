@@ -13,7 +13,9 @@
  * - `VT_QUALITY=68` (VideoToolbox `-q:v`, 1..100, higher = crisper; 68 ≈ CRF 18)
  */
 import {spawnSync} from "node:child_process";
+import {existsSync} from "node:fs";
 import os from "node:os";
+import {join} from "node:path";
 
 export type HwEncoderName = "h264_videotoolbox" | "h264_nvenc" | "h264_qsv" | "h264_amf" | "libx264";
 
@@ -93,7 +95,30 @@ const buildVideoArgs = (encoder: HwEncoderName, opts?: {quality?: "high" | "fast
   }
 };
 
-/** Run a ~100ms 1-frame encode probe to verify the hardware encoder driver actually works on this machine. */
+/**
+ * Resolve Remotion's own bundled compositor ffmpeg binary (e.g. FFmpeg 7.1), which may require a newer
+ * GPU driver (NVENC 12.2 / Nvidia 551.76+) than ffmpeg-static (FFmpeg 6.x). Falls back to `fallback`.
+ */
+export const resolveRemotionFfmpeg = (repoRoot: string, fallback: string): string => {
+  const pkg =
+    process.platform === "win32"
+      ? "@remotion/compositor-win32-x64-msvc"
+      : process.platform === "darwin"
+        ? process.arch === "arm64"
+          ? "@remotion/compositor-darwin-arm64"
+          : "@remotion/compositor-darwin-x64"
+        : process.arch === "arm64"
+          ? "@remotion/compositor-linux-arm64-gnu"
+          : "@remotion/compositor-linux-x64-gnu";
+  const exe = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
+  const cand = join(repoRoot, "node_modules", ...pkg.split("/"), exe);
+  return existsSync(cand) ? cand : fallback;
+};
+
+/** 256x256 grey JPEG. Remotion's own ffmpeg has no rawvideo and no lavfi input: probing with those always "failed" and hid a working GPU encoder. */
+const PROBE_JPEG = Buffer.from("/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYwLjMxLjEwMgD/2wBDAAg+Pkk+SVVVVVVVVWRdZGhoaGRkZGRoaGhwcHCDg4NwcHBoaHBwfHyDg4+Tj4eHg4eTk5ubm7q6srLZ2eD/////xABKAAEAAAAAAAAAAAAAAAAAAAAAAQEAAAAAAAAAAAAAAAAAAAAAEAEAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgBAAEAAwEiAAIRAAMRAP/aAAwDAQACEQMRAD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/9k=", "base64");
+
+/** Encode one frame for real, to verify that the hardware encoder and its driver work with this ffmpeg binary. */
 const probeWorkingEncoder = (ffmpegBin: string, encoder: HwEncoderName): boolean => {
   try {
     const args = [
@@ -101,19 +126,23 @@ const probeWorkingEncoder = (ffmpegBin: string, encoder: HwEncoderName): boolean
       "-loglevel",
       "error",
       "-f",
-      "lavfi",
+      "image2pipe",
+      "-c:v",
+      "mjpeg",
       "-i",
-      "color=c=black:s=256x256:r=30:d=0.05",
+      "pipe:0",
       "-frames:v",
       "1",
       "-pix_fmt",
       "yuv420p",
       ...buildVideoArgs(encoder, {quality: "fast"}),
       "-f",
-      "null",
-      "-",
+      "mp4",
+      "-movflags",
+      "frag_keyframe+empty_moov",
+      "pipe:1",
     ];
-    const r = spawnSync(ffmpegBin, args, {stdio: "ignore", timeout: 6000});
+    const r = spawnSync(ffmpegBin, args, {input: PROBE_JPEG, stdio: ["pipe", "ignore", "ignore"], timeout: 6000});
     return r.status === 0;
   } catch {
     return false;

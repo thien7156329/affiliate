@@ -64,7 +64,7 @@ export const ACTIVITIES = [
   "sweep",
   "wash",
   "hoe",
-  "carry", // carrying a shoulder pole
+  "carry", // carrying a shoulder pole with two buckets — ONLY when the line says "gánh nước / gánh hàng…"
   "cook",
   "phone_call",
   "read_phone",
@@ -72,6 +72,8 @@ export const ACTIVITIES = [
   "cry",
   "scared",
   "hanging", // hanged figure suspended by rope (horror / tragedy)
+  "reach_up", // reaches both hands high overhead (e.g. looping cloth/rope over a high tree branch)
+  "climb", // climbs up a tree trunk, ledge or wall
   "lift_heavy", // bends, squats, and hoists a heavy weight/object overhead
   "heave_throw", // picks up a heavy rock/object and slams/throws it down
   "carry_putdown", // lifts a heavy bundle, carries it leaning back, and puts it down
@@ -293,16 +295,34 @@ Với MỖI câu bên dưới, ghi đúng sự thật trong câu (không bịa, 
 - "speaker": tên người nói nếu câu là lời thoại của người đó (câu có {Tên vai} ở đầu là lời của vai đó), còn lại null
 - "act": mỗi người có mặt đang làm gì, CHỈ chọn trong: ${ACTIVITIES.join(", ")}
   (đang ăn cơm → eat; ngồi uống trà → tea; ngồi nói chuyện / ngồi nghe → sit; ĐANG SỐNG ngủ / ốm nằm trên giường → lie; giật mình tỉnh dậy → wake; ĐÃ CHẾT / tắt thở / xác chết nằm trên giường hoặc dưới đất / ngoài trời → corpse (PHẢI tách bạch rõ: ngủ còn sống = lie, đã chết / xác = corpse, TUYỆT ĐỐI KHÔNG dùng lie cho người đã chết!); treo cổ / xác treo lơ lửng → hanging; chắp tay vái → bow; quỳ khấn → kneel; quỳ lạy rạp xuống → kneel_bow; ngã → fall; trúng đòn văng ngửa / bị hất văng → knockback_fall; lồm cồm chống tay đứng dậy → get_up; choáng váng khuỵu gối ngất xỉu → collapse_faint; giật bắn mình nhảy lùi → startle_jump; ngã ngồi lết lùi sợ hãi → crawl_scramble; cúi thấp bò tới rình mò → crouch_crawl; cúi nhặt vật soi xét → pickup_inspect; nâng vật nặng qua đầu → lift_heavy; bê chồng đồ nặng đặt xuống → carry_putdown; nhấc đá quăng đập → heave_throw; xô đẩy / đẩy cửa nặng → push_shove; bổ củi / đào đất / chặt cây → dig_chop; nhảy bật vui sướng → leap_joy; ăn mừng chiến thắng → cheer_victory; đi đường → travel; bị đuổi đánh / bỏ chạy → flee, người đuổi theo → chase; rơi / bị kéo chìm XUỐNG NƯỚC → sink; đi vào / lại gần → arrive; bỏ đi → leave; người đang đứng nói → talk; người đang đứng nghe → stand).
+  LUẬT DÀN CẢNH (người xem đã góp ý, KHÔNG được lặp lại lỗi):
+  · carry = GÁNH HAI XÔ bằng đòn gánh, CHỈ dùng khi câu nói gánh nước / gánh hàng. Bưng, bê, xách, cầm rìu, cầm cưa, bế người → KHÔNG dùng carry.
+  · Nhiều người phụ việc nhà (dọn mâm, nấu cơm, dọn dẹp): MỖI NGƯỜI MỘT VIỆC KHÁC NHAU (sweep, wash, cook, carry_putdown, stand…), không để cả nhóm làm cùng một động tác.
+  · Đi xe: từ lúc lên xe tới lúc truyện nói xuống xe, dùng "travel" khi xe chạy và "stand" khi dừng xe nói chuyện (hình tự giữ chiếc xe). KHÔNG xen sit / crouch vào giữa chuyến đi.
+  · Thăm người ốm: người ốm đang nói chuyện hoặc nghe bạn nói thì act là "talk" / "wake" (tỉnh, ngồi tựa trên giường), KHÔNG phải "lie". "lie" chỉ khi truyện nói đang ngủ hoặc mê man.
+  · Người đã ngã bất tỉnh thì các câu sau vẫn nằm đó, KHÔNG đứng dậy, cho tới khi được đưa đi hoặc tỉnh lại.
+  · Sợ hãi chỉ thể hiện trên NÉT MẶT: mood "shock", act giữ nguyên stand / sit. KHÔNG nhảy giật mình (startle_jump), KHÔNG lết lùi (crawl_scramble), KHÔNG ôm đầu, ôm mặt. Chỉ dùng flee khi câu kể là họ CHẠY THẬT; câu giục nhau chạy thì chưa chạy.
+  · Đi đường: mọi người cùng đi phải cùng "travel" ở mọi câu trên đường, kể cả câu thoại; không để một người đứng yên cạnh người đang đi. "xua đuổi", "đánh đuổi" KHÔNG phải flee / chase.
+  · Chơi cầu cơ / đánh bài / xem chung một món đồ: mọi người ngồi quây quanh món đó, act "sit" ở mọi câu của cảnh chơi (hình tự đặt bàn cầu cơ ở giữa và cận cảnh ngón tay khi con cơ chạy). Câu kể đứng dậy, thu dọn, ra về thì chuyển sang stand / leave.
+  · Đi vào, đi ra: đi bộ từ tốn (arrive / leave), không chạy nếu truyện không nói chạy.
+  · "Cúi gằm mặt", "nghẹn ngào", "đau lòng" là nét mặt: act giữ nguyên stand / sit, KHÔNG đổi sang crouch.
+  · Ai làm hoặc nói trong câu thì phải có trong "present", kể cả vai phụ (người mẹ, hàng xóm, người giả dạng). Người đang mất tích, đã về, chưa tới thì KHÔNG ghi.
+  · Bệnh nhân ở trên giường suốt cảnh (act "lie" hoặc "sit"), trừ khi truyện nói xuống giường.
+  · Họp dân, đưa tang: "crowdAge" đúng tuổi; truyện nói mọi người đã về hết thì "crowd": null.
+  · Quần áo được tả trong truyện ("mặc nguyên cây trắng") phải giữ đúng ở mọi câu của khoảng thời gian đó, kể cả các câu trước lời tả.
+  · Đi ô tô: "set": "vehicle_cab", mọi người act "sit". "props" chỉ gồm đồ mà câu chuyện dùng tới, KHÔNG gắn motorbike chỉ vì câu có chữ "xe".
+  · "present" chỉ gồm người thật sự có mặt: truyện nói "một mình" thì chỉ một người.
   QUAN TRỌNG VỀ TƯ THẾ NGỒI / NẰM / QUỲ: nếu câu trước nhân vật đang ngồi (sit / eat / tea), đang nằm (lie) hay đang quỳ (kneel), mà sang câu này họ NÓI CHUYỆN hoặc NGHE trong cùng căn phòng và truyện KHÔNG nói đứng dậy → PHẢI GIỮ NGUYÊN sit / eat / tea / lie / kneel (chỉ đặt "speaker": tên họ để mở miệng nói), KHÔNG đổi sang "talk" hay "stand"!
 - "mood": mỗi người có mặt: serious | sad | shock | confused | scheming | happy | angry | cry | shy | sleepy | tired | celebrate | love
-- "target": nếu có bow / kneel: altar (bàn thờ, miếu) | grave (mộ) | person ; còn lại null
+- "target": nếu có bow / kneel: altar (bàn thờ, miếu, vong linh) | grave (nghĩa địa, mộ) | person (cha mẹ, ông bà, người còn sống — KHÔNG cầm nhang, chỉ chắp tay bái/chào!) ; còn lại null
 - "meal": true nếu cảnh đang có mâm cơm / bữa ăn
 - "crowd": village | funeral | market | highland | cadre | friends | elders | kids | festival nếu cảnh đông người. CHỈ GẮN khi chính lời kể ở nơi đó nhắc tới nhiều người (bà con, hàng xóm, cả làng, xúm lại, đông nghịt, đám cưới, phiên chợ đông…). Truyện KHÔNG nhắc thì để null, dù là chợ, bến đò, quán nước hay sân đình: chỉ vẽ đúng các nhân vật có mặt (hội làng / lễ hội → festival, nhóm bạn trẻ / sinh viên / thanh niên / đồng nghiệp → friends, các cụ già / bô lão → elders, lũ trẻ con / học sinh nhỏ → kids, cả làng đủ lứa tuổi → village, dân bản vùng cao → highland, đoàn cán bộ/công an/kiểm lâm → cadre, đám tang → funeral, chợ → market), còn lại null
 - "crowdAge" (khi có "crowd"): young (chỉ người trẻ, KHÔNG lẫn người già) | adult (trung niên/trưởng thành) | elder (chỉ người già, KHÔNG lẫn người trẻ) | child (chỉ trẻ con) | mixed (đủ lứa tuổi). BẮT BUỘC chọn khớp nội dung: bạn bè/thanh niên → "young", các cụ/bô lão → "elder", lũ trẻ → "child"!
 - "see": tiếng Anh, 3–12 chữ: thứ hình nền PHẢI có ở câu này (đồ vật, dấu vết, ánh sáng) — không tả người
 - "set": cảnh vẽ sẵn KHỚP ĐÚNG NƠI CHỐN & ĐÚNG indoor/outdoor, chọn trong: ${SETS.join(", ")} HOẶC **ƯU TIÊN ĐẶT "custom"** mỗi khi địa điểm thực tế trong truyện có bố cục/kiến trúc đặc thù KHÔNG KHỚP sát với các cảnh vẽ sẵn (vd xưởng nhang, chuồng heo/trại chăn nuôi, nhà máy, công trường, đồn công an, phòng hỏi cung, nhà thờ, phòng trọ chật, nhà nghỉ, ga tàu, bến phà lớn, lò gạch, trại hòm, tiệm tạp hóa, quán nhậu…) → hệ thống sẽ TỰ VẼ SVG bối cảnh 1920×1080 MỚI RIÊNG khớp 100% mô tả "where" + "see", KHÔNG ép nhét vào các phòng cũ không liên quan!
-  • Trong nhà (indoor=true): main_room (nhà hiện đại/thường), old_room (nhà gỗ xưa), rural_tiled_house (ngôi nhà làng quê lót gạch men/gạch bông, ốp gạch chân tường, có tủ thờ & cửa mở ra sân vườn), rural_mud_interior (bên trong nhà tranh vách đất nền đất nện xưa), highland_interior (trong nhà sàn dân tộc có bếp lửa/thổ cẩm), stilt_interior (trong nhà sàn miền Tây), rustic_altar (bàn thờ gỗ mộc đơn sơ của nhà nghèo / nhà nông bình thường ngày xưa — gỗ mộc mộc mạc, vách đất/ván gỗ, đèn dầu hột vịt, bát nhang gốm, mâm chuối), ancient_altar (bàn thờ cổ nhà giàu / địa chủ / từ đường / nhà thờ họ — cột gỗ lim, cửa võng thếp vàng, bài vị, đỉnh đồng, đôi hạc đồng), altar_room (phòng thờ/bàn thờ trung lưu/hiện đại), bedroom (buồng ngủ), kitchen (nhà bếp), hallway, stairs, cellar (hầm/kho), hospital (bệnh viện/phòng khám), cafe, office, vehicle_cab (trong xe).
-  • Ngoài trời (indoor=false): mountain_village (bản làng vùng cao/nhà sàn sườn núi/ruộng bậc thang), deep_jungle (rừng già/rừng thiêng/tìm trầm/Trường Sơn), mountain_stream (suối đá/thác nước rừng), mountain_cave (hang đá/vách núi/miếu đá), rural_red_yard (sân trước nhà làng quê lót gạch men đỏ, mái ngói 3 gian, giàn hoa giấy & hàng cau), rural_mud_yard (sân đất nện trước ngôi nhà tranh vách đất xưa có cây rơm vàng, hàng rào tre, cửa chống nạng & lu nước), house_front (sân trước nhà), back_yard (vườn sau), village_road (đường làng), forest_road (đường rừng cao su/đèo), city_street, bridge, field, water (sông/ao), graveyard (nghĩa địa/mộ), shrine (miếu/chùa), communal_house (đình làng/sân đình/hội làng), village_well (giếng làng đầu xóm), lotus_pond (đầm sen/ao sen), river_ferry (bến đò ngang), tea_stall (quán nước chè gốc đa ven đường), veggie_garden (vườn rau, giàn bầu bí), harvest_yard (sân phơi thóc mùa gặt), brick_lane (ngõ gạch/cổng làng), old_town (phố cổ), funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine.
+  • GIÀU NGHÈO PHẢI KHỚP TRUYỆN: truyện nói gia đình đó GIÀU (phú hộ, ông bà chủ, có xe hơi, có người làm…) → MỌI cảnh ở nhà họ dùng rich_house_interior / rich_house_yard, TUYỆT ĐỐI KHÔNG dùng old_room, rural_red_yard, back_yard; nhà nghèo → rural_mud_interior / rural_mud_yard. Giữ nguyên suốt truyện.
+  • Trong nhà (indoor=true): dinh_interior (gian thờ trong đình làng), main_room (nhà hiện đại/thường), old_room (nhà gỗ xưa), rich_house_interior (phòng khách nhà giàu: đèn chùm, hoành phi, tủ chè, ghế gụ), rural_tiled_house (ngôi nhà làng quê lót gạch men/gạch bông, ốp gạch chân tường, có tủ thờ & cửa mở ra sân vườn), rural_mud_interior (bên trong nhà tranh vách đất nền đất nện xưa), highland_interior (trong nhà sàn dân tộc có bếp lửa/thổ cẩm), stilt_interior (trong nhà sàn miền Tây), rustic_altar (bàn thờ gỗ mộc đơn sơ của nhà nghèo / nhà nông bình thường ngày xưa — gỗ mộc mộc mạc, vách đất/ván gỗ, đèn dầu hột vịt, bát nhang gốm, mâm chuối), ancient_altar (bàn thờ cổ nhà giàu / địa chủ / từ đường / nhà thờ họ — cột gỗ lim, cửa võng thếp vàng, bài vị, đỉnh đồng, đôi hạc đồng), altar_room (phòng thờ/bàn thờ trung lưu/hiện đại), bedroom (buồng ngủ), kitchen (nhà bếp), hallway, stairs, cellar (hầm/kho), hospital (bệnh viện/phòng khám), cafe, office, vehicle_cab (trong xe).
+  • Ngoài trời (indoor=false): dinh_yard (sân đình làng Bắc Bộ), dinh_back (cây Đề sau đình), pond_nghe (ao làng trước đình), gao_tree (cây gạo), da_tree (cây đa cổng làng), battlefield (chiến trường xưa), gate_yard (sân nhà nhìn ra cổng sắt), rich_house_yard (sân biệt thự hai tầng nhà giàu, có ô tô), mountain_village (bản làng vùng cao/nhà sàn sườn núi/ruộng bậc thang), deep_jungle (rừng già/rừng thiêng/tìm trầm/Trường Sơn), mountain_stream (suối đá/thác nước rừng), mountain_cave (hang đá/vách núi/miếu đá), rural_red_yard (sân trước nhà làng quê lót gạch men đỏ, mái ngói 3 gian, giàn hoa giấy & hàng cau), rural_mud_yard (sân đất nện trước ngôi nhà tranh vách đất xưa có cây rơm vàng, hàng rào tre, cửa chống nạng & lu nước), house_front (sân trước nhà), back_yard (vườn sau), village_road (đường làng), forest_road (đường rừng cao su/đèo), city_street, bridge, field, water (sông/ao), graveyard (nghĩa địa/mộ), shrine (miếu/chùa), communal_house (đình làng/sân đình/hội làng), village_well (giếng làng đầu xóm), lotus_pond (đầm sen/ao sen), river_ferry (bến đò ngang), tea_stall (quán nước chè gốc đa ven đường), veggie_garden (vườn rau, giàn bầu bí), harvest_yard (sân phơi thóc mùa gặt), brick_lane (ngõ gạch/cổng làng), old_town (phố cổ), funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine.
   (QUAN TRỌNG: cùng 1 nơi nhưng đi từ ngoài sân vào trong nhà phải đổi indoor & đổi "set" tương ứng, không giữ set ngoài trời khi đã vào nhà!)
 - "props": 0–4 thứ thuộc bối cảnh này, CHỈ chọn trong: ${PROPS.join(", ")} (vật nuôi làng quê — BẮT BUỘC gắn khi câu nhắc tới: pig = con heo/lợn, cow = con bò vàng, buffalo = con trâu, dog = con chó, cat = con mèo, chicken = đàn gà trống mái con, duck = cặp vịt; đạo cụ rừng/tâm linh: campfire = đống lửa rừng, bamboo_torch = đuốc tre, spirit_totem = cột nêu/bùa vải đỏ, agarwood_tree = cây dó bầu trầm hương, gui_basket = gùi mây, dark_figure = bóng người lạ / ma, dark_row = nhiều bóng đứng hàng). QUY TẮC ĐỒ VẬT: RIÊNG bóng ma (dark_figure / dark_row) được phép hiện/ẩn giữa cảnh, còn MỌI đồ vật khác (cây đa, giếng, quan tài, xe cộ, con vật, mâm cơm "meal", đám đông "crowd"…) phải GIỮ XUYÊN SUỐT TỪ CÂU ĐẦU ĐẾN CÂU CUỐI của nơi đó, chỉ thay đổi khi CHUYỂN CẢNH!
 - "hold": ai ĐANG CẦM cây đèn dầu / đèn bão trên tay: {"Tên": "oil_lamp"}, không ai cầm thì {}. Ghi ở MỌI câu từ lúc cầm tới lúc đặt xuống hoặc đưa cho người khác (đưa đèn: câu đưa xong thì đổi sang tên người nhận). "lantern" trong "props" CHỈ là lồng đèn giấy đỏ treo ngày hội, TUYỆT ĐỐI không dùng cho đèn dầu cầm tay.
@@ -793,13 +813,15 @@ export const stageFromText = (
       }
       if (keptMealSeat && prev.meal && !b.meal) b.meal = true;
     }
-    // no beds outdoors: whoever "lies" there is a body on the ground; whoever wakes up there is alive and on their feet;
+    // no beds outdoors: whoever "lies" there is a body on the ground (UNLESS drunk/fainted alive -> collapse_faint);
     // indoors, explicitly dead/stopped-breathing -> corpse (dead_bed / lie_ground), NEVER sleeping!
     const DEAD_TEXT_RE =
       /(đã chết|chết cứng|chết ngất|tắt thở|ngừng thở|không còn thở|hết thở|qua đời|tử vong|mất mạng|xác chết|thi thể|tử thi|cái xác)/;
+    const ALIVE_FAINT_RE =
+      /(say khướt|say rượu|uống rượu say|ngất lịm|ngất xỉu|thôi miên|co giật|tiếng ú ớ|còn thở|nhắm chặt mắt ngất|nằm cuộn tròn)/;
     if (!b.indoor)
       for (const p of who) {
-        if (b.act[p] === "lie") b.act[p] = "corpse";
+        if (b.act[p] === "lie") b.act[p] = ALIVE_FAINT_RE.test(t) ? "collapse_faint" : "corpse";
         else if (b.act[p] === "wake") b.act[p] = "scared";
       }
     if (b.indoor && DEAD_TEXT_RE.test(t))
@@ -807,6 +829,7 @@ export const stageFromText = (
     if (
       !b.indoor &&
       /(^|\s)(xác|thi thể|tử thi)(\s|[,.]|$)/.test(t) &&
+      !/(treo lơ lửng|treo cổ|thắt cổ|đung đưa.*cành)/i.test(t) &&
       who.length === 1 &&
       b.act[who[0]] === "stand"
     )
@@ -814,7 +837,7 @@ export const stageFromText = (
     if (
       !b.indoor &&
       who.length >= 2 &&
-      /(đuổi (đánh|theo|bắt|giết|chém)|bị[^,.]{0,24}đuổi|rượt)/.test(t)
+      /(đuổi (đánh|theo|bắt|giết|chém)|bị[^,.]{0,24}đuổi|(?<![\p{L}])rượt)/u.test(t)
     ) {
       const bi = t.indexOf(" bị ");
       const named =
@@ -857,6 +880,7 @@ export const stageFromText = (
     const samePlaceAsPrev = Boolean(prev && prev.place === b.place && prev.indoor === b.indoor);
     const pickActor = (preferred: Activity[], avoidRepeat?: Activity): string | undefined => {
       const eligible = who.filter((p) => {
+        if (GHOST_NAME_RE.test(p)) return false;
         const cur = b.act[p];
         if (cur && PROTECTED_ACTS.has(cur)) return false;
         if (avoidRepeat && samePlaceAsPrev && prev?.act[p] === avoidRepeat) return false;
@@ -864,8 +888,18 @@ export const stageFromText = (
       });
       return eligible.find((p) => preferred.includes((b.act[p] ?? "stand") as Activity)) ?? eligible[0];
     };
-    if (/(treo cổ|thắt cổ|lủng lẳng trên xà|lơ lửng trên cành)/.test(t)) {
-      const victim = who.find((p) => b.act[p] === "corpse" || b.act[p] === "hanging") ?? who[0];
+    if (/(vắt ngang cành|vung lên.*cành|buộc.*dây.*cành|buộc.*khăn.*cành|trèo lên xà.*buộc)/i.test(t)) {
+      const actor = pickActor(["stand", "talk", "cry"]);
+      if (actor) b.act[actor] = "reach_up";
+    } else if (/(trèo lên chạc|trèo lên cành|trèo lên cây|vịn thân cây trèo)/i.test(t)) {
+      const actor = pickActor(["stand", "talk", "reach_up"]);
+      if (actor) b.act[actor] = "climb";
+    } else if (/(vùng vẫy.*(khăn|dây)|cào cấu gỡ chiếc khăn|giãy giụa.*(khăn|dây)|siết chặt.*treo lơ lửng)/i.test(t)) {
+      const victim = who.find((p) => b.act[p] === "hanging" || b.act[p] === "fall" || b.act[p] === "scared") ?? who[0];
+      b.act[victim] = "hanging";
+      b.mood[victim] = "shock";
+    } else if (/(treo cổ|thắt cổ|lủng lẳng trên xà|lơ lửng trên cành|treo lơ lửng.*cành|đung đưa.*cành|cành.*đung đưa.*(thi thể|bóng|xác))/i.test(t) && !/(chắc chắn có con ma|kể lại|nhắc tới|nói về)/i.test(t)) {
+      const victim = who.find((p) => b.act[p] === "corpse" || b.act[p] === "hanging" || GHOST_NAME_RE.test(p)) ?? who[0];
       b.act[victim] = "hanging";
       b.mood[victim] = "dead";
     } else if (/(ngất xỉu|ngất lịm|khuỵu gối|khuỵu xuống|đổ gục|xỉu ngang|lả đi)/.test(t)) {
@@ -1262,7 +1296,7 @@ export const stabilizeStoryboardContinuity = (
           beat.empty = false;
           continue;
         }
-        if (beat.present.length >= 3) continue;
+        if (beat.present.length >= 5) continue;
         // Find nearest originally-present beat of this character in this run (prefer preceding, else following)
         let refPos = posList[0];
         for (const p of posList) {
@@ -1418,11 +1452,15 @@ const poseFor = (
     case "look_down":
       return { pose: "crouch_inspect" };
     case "scared":
-      return {pose: "panic"};
+      return {pose: "stand"}; // fear shows on the face only (mood), never hands on the head
     case "cry":
       return {pose: "despair"};
     case "hanging":
       return {pose: "hanging"};
+    case "reach_up":
+      return {pose: "reach_up"};
+    case "climb":
+      return {pose: "climb"};
     case "lift_heavy":
       return {pose: "stand", motion: "lift-heavy"};
     case "heave_throw":
@@ -1494,18 +1532,18 @@ export const applyStoryboard = (
     const beats = sb.beats.slice(g, g + sc.count);
     g += sc.count;
     if (!act || !beats.length) continue;
-    // the up-to-three people most present in this scene; sides follow the story order (stable across scenes)
+    // Up to 7 named cast members per scene (supports full 5-kid group + both grandparents simultaneously!)
     const count = new Map<string, number>();
     for (const b of beats)
       for (const n of b.present) count.set(n, (count.get(n) ?? 0) + 1);
     const chosen = [...count.entries()]
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
+      .slice(0, 7)
       .map(([n]) => n)
       .sort(
         (a, b) => (byName.get(a)?.order ?? 99) - (byName.get(b)?.order ?? 99),
       );
-    const slots = ["left", "right", "third"] as const;
+    const slots = ["left", "right", "third", "fourth", "fifth", "sixth", "seventh"] as const;
     const slotOf = new Map(chosen.map((n, k) => [n, slots[k]]));
     act.fromStoryboard = true; // who is on stage per line is decided here: no "stay on stage" smoothing later
     act.mode =
@@ -1524,6 +1562,10 @@ export const applyStoryboard = (
         delete act[`${s}${k}`];
     }
     delete act.charThird;
+    delete act.charFourth;
+    delete act.charFifth;
+    delete act.charSixth;
+    delete act.charSeventh;
     // Helper to derive appropriate headwear for any cast member in this scene
     const hatForMember = (c: CastMember & { order: number }, n: string) => {
       if (c.customHatSvg) return "none";
@@ -1569,7 +1611,11 @@ export const applyStoryboard = (
       const s = slots[k];
       if (s === "left") act.charLeft = n;
       else if (s === "right") act.charRight = n;
-      else act.charThird = n;
+      else if (s === "third") act.charThird = n;
+      else if (s === "fourth") act.charFourth = n;
+      else if (s === "fifth") act.charFifth = n;
+      else if (s === "sixth") act.charSixth = n;
+      else act.charSeventh = n;
       act[`${s}Age`] = c.age;
       act[`${s}Gender`] = c.gender;
       if (c.outfit) act[`${s}Outfit`] = c.outfit;
@@ -1646,7 +1692,7 @@ export const applyStoryboard = (
       // First pin any act-level `chosen` cast members who appear in this run to their canonical slot
       for (const nm of runFreq.keys()) {
         const ci = chosen.indexOf(nm);
-        if (ci >= 0 && ci < 3) {
+        if (ci >= 0 && ci < 7) {
           assigned.set(nm, ci);
           takenSlots.add(ci);
         }
@@ -1664,7 +1710,7 @@ export const applyStoryboard = (
           return (byName.get(a)?.order ?? 99) - (byName.get(b)?.order ?? 99);
         });
       for (const nm of extraInRun) {
-        const free = [0, 1, 2].find((si) => !takenSlots.has(si));
+        const free = [0, 1, 2, 3, 4, 5, 6].find((si) => !takenSlots.has(si));
         if (free !== undefined) {
           assigned.set(nm, free);
           takenSlots.add(free);
@@ -1732,7 +1778,7 @@ export const applyStoryboard = (
       const presentNow = resolvedPresent[li];
       const rIdx = runIdByLine[li];
       const lockedSlots = rIdx >= 0 ? runSlotMap.get(rIdx) : undefined;
-      const slotAssign: (string | null)[] = [null, null, null];
+      const slotAssign: (string | null)[] = [null, null, null, null, null, null, null];
       const overflow: string[] = [];
       for (const nm of presentNow) {
         const fixedIdx = lockedSlots?.get(nm);
@@ -1740,7 +1786,7 @@ export const applyStoryboard = (
           slotAssign[fixedIdx] = nm;
         } else {
           const defaultIdx = chosen.indexOf(nm);
-          if (defaultIdx >= 0 && defaultIdx < 3 && slotAssign[defaultIdx] === null) {
+          if (defaultIdx >= 0 && defaultIdx < 7 && slotAssign[defaultIdx] === null) {
             slotAssign[defaultIdx] = nm;
           } else {
             overflow.push(nm);
@@ -1764,6 +1810,14 @@ export const applyStoryboard = (
         const a = b.act[n] ?? (b.speaker === n ? "talk" : "stand");
         const bed = bedState(beats, li, n);
         const p = bed === "up" ? { pose: "sit_bed", speak: a === "talk" } : poseFor(a, b, sb);
+        // Incense ONLY for altar / grave / cemetery / spirit worship (NEVER when bowing/kneeling to living parents/people!)
+        const isSacredBow =
+          (a === "bow" || a === "kneel") &&
+          b.target !== "person" &&
+          (b.target === "altar" ||
+            b.target === "grave" ||
+            ["altar_room", "rustic_altar", "ancient_altar", "graveyard", "shrine", "funeral_tent", "khmer_pagoda", "swamp_shrine"].includes(b.set ?? "") ||
+            presentNow.some((nm) => isGhostCast(nm)));
         let mood = b.mood[n] ?? "serious";
         if (spirit && mood === "happy" && !b.cheer) mood = "serious";
         if (a === "wake") mood = "shock";
@@ -1774,11 +1828,12 @@ export const applyStoryboard = (
         const isDynamicCast = chosen[si] !== n;
         const member = byName.get(n);
         // Genuine mid-scene entrance / exit inside the SAME location stretch:
-        // living characters walk in/out from off-screen edge; ghosts fade eerily; scene cuts hard-cut cleanly!
+        // living mobile characters walk in/out from off-screen edge; ghosts fade eerily; static corpses/hanging bodies NEVER walk in!
         const enteringMidScene = sameRunPrev && !resolvedPresent[li - 1].includes(n);
         const exitingMidScene = sameRunNext && !resolvedPresent[li + 1].includes(n);
-        const enterKind = enteringMidScene ? (isGhostCast(n) ? "fade" : "walk") : undefined;
-        const exitKind = exitingMidScene ? (isGhostCast(n) ? "fade" : "walk") : undefined;
+        const isImmobileBody = a === "hanging" || a === "corpse" || a === "lie";
+        const enterKind = enteringMidScene ? (isGhostCast(n) ? "fade" : isImmobileBody ? undefined : "walk") : undefined;
+        const exitKind = exitingMidScene ? (isGhostCast(n) ? "fade" : isImmobileBody ? undefined : "walk") : undefined;
         keep[s] = {
           ...(isDynamicCast && member
             ? {
@@ -1800,7 +1855,7 @@ export const applyStoryboard = (
               }
             : {}),
           ...(p.pose ? { pose: b.hold?.[n] && a === "carry" ? "stand" : p.pose } : {}),
-          ...(b.hold?.[n]?.startsWith("oil_lamp") && LAMP_ACTS.has(a) ? { prop: b.hold[n] } : {}),
+          ...(b.hold?.[n]?.startsWith("oil_lamp") && LAMP_ACTS.has(a) ? { prop: b.hold[n] } : isSacredBow ? { prop: "incense" } : {}),
           ...(b.indoor && member && OUTDOOR_HATS.has(hatForMember(member, n)) ? { hat: "none" } : {}),
           mood,
           ...(p.motion ? { motion: p.motion } : {}),

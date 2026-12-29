@@ -2695,6 +2695,29 @@
     ]
   },
   {
+    "id": "f-studio-sau-luy-tre-lan",
+    "claim": "Sau Lũy Tre Làng — https://truyenmacothat.net/truyen/sau-luy-tre-lang/\n\nĐÂY LÀ PHẦN 1/3 của một truyện chia tập. Dừng ở chỗ đang gay cấn, KH",
+    "value": "sau-luy-tre-lang-tap-1",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-26",
+    "usedIn": [
+      {
+        "video": "sau-luy-tre-lang-tap-3",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
     "id": "f-studio-ai-phat-hien-ch",
     "claim": "AI phát hiện chi tiết bị bỏ qua 58 năm trong ảnh Apollo 8. Nhờ trí tuệ nhân tạo, một nhà nghiên cứu phát hiện tàu vũ trụ Apollo 8 có thể đã ",
     "value": "ai-phat-hien-chi-tiet-bi-bo",
