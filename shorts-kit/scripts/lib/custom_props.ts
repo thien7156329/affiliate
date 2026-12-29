@@ -176,7 +176,7 @@ ${worldInfo.promptSummaryVi}
 Hãy vẽ ${todo.length} món ĐỒ VẬT CẦM TAY dưới đây (tỷ lệ vừa vặn cầm gọn trên bàn tay nhân vật, KHÔNG vẽ người hay bàn tay):
 
 QUY TẮC BẮT BUỘC:
-1. Gốc tọa độ (0, 0) là điểm tay nắm giữa món đồ. Phạm vi hình vẽ gọn trong khung x từ -34 đến +34, y từ -52 đến +32 (đồ dài như dao/đuốc/gậy ngắn có thể tới y=-62..+36).
+1. Gốc tọa độ (0, 0) BẮT BUỘC nằm ngay trên phần tay cầm/cán hoặc cạnh món đồ nơi nắm tay nhân vật bóp chặt vào (phần nét/thân món đồ phải đi xuyên qua (0, 0), TUYỆT ĐỐI không để khoảng trống quanh (0, 0) để đồ dính sát tay không bị lơ lửng). Phạm vi hình vẽ gọn trong khung x từ -34 đến +34, y từ -52 đến +32 (đồ dài như dao/đuốc/gậy ngắn có thể tới y=-62..+36).
 2. Phong cách hoạt hình 2D sách truyện Việt Nam: nét viền rõ stroke='#241A16' stroke-width='2.6' (hoặc '2.2'), stroke-linejoin='round', stroke-linecap='round', màu sắc tự nhiên hài hòa, có 1–2 nét sáng/chi tiết để nhìn phát nhận ra ngay món gì (vd bùa giấy vàng có viền đỏ & nét chữ ngoằn ngoèo; hũ cốt sành nâu có nắp & dây buộc đỏ; dao bầu có cán gỗ & lưỡi xám bạc; lồng chim có nan tre & móc treo; gương soi có viền gỗ & mặt kính xanh nhạt).
 3. CHỈ dùng dấu nháy đơn '...' trong thuộc tính SVG (TUYỆT ĐỐI không dùng nháy kép "..."), KHÔNG bọc thẻ <svg>, KHÔNG dùng <script>/<image>. Mỗi món khoảng 5–16 thẻ SVG sắc nét.
 

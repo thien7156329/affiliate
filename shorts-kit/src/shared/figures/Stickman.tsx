@@ -2912,9 +2912,9 @@ export const Stickman: React.FC<{
     : 3.8 + Math.sin(f * 0.05) * 0.5;
   const pupilShiftY = isLookingAtHeldObject ? 1.8 : 0;
 
-  // Safe prop anchor: ALWAYS anchor to rHand so the prop never teleports to the back hand (`lHand`) on `think`!
-  const propX = rHand[0] + 4;
-  const propY = rHand[1] - 2;
+  // Safe prop anchor: ALWAYS anchor tightly to rHand so held props sit flush inside the palm with zero air gap!
+  const propX = rHand[0] + 2;
+  const propY = rHand[1] - 1;
 
   // Auto-wrap & balance speech bubble (1–3 balanced lines, never leaving a 1-word orphan line!)
   const rawBubble = bubble?.trim() ?? "";
@@ -6930,7 +6930,7 @@ export const Stickman: React.FC<{
 
         {/* Handheld Props (Strictly 1 exclusive activeProp at a time, ALWAYS clamped below chin/face level shY + 32!) */}
         {activeProp === "checklist" && (
-          <g transform={`translate(${Math.max(propX + 12, shX + 58)} ${Math.max(propY, shY + 32)}) scale(0.88) rotate(-6)`}>
+          <g transform={`translate(${Math.max(propX + 5, shX + 52)} ${Math.max(propY, shY + 30)}) scale(0.88) rotate(-6)`}>
             {/* White Paper Sheet with big Checkmark (matches Image 3) */}
             <rect x={-22} y={-28} width={44} height={54} rx={3} fill="#FFFFFF" stroke="#111827" strokeWidth={3.5} />
             <polyline
@@ -7173,7 +7173,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "phone" && pose !== "phone_call" && (
-          <g transform={`translate(${Math.max(propX + 4, shX + 52)} ${Math.max(propY, shY + 26)}) rotate(-15)`}>
+          <g transform={`translate(${rHand[0] + 4} ${Math.max(rHand[1] - 2, shY + 22)}) rotate(-12)`}>
             <rect x={-11} y={-22} width={22} height={38} rx={4} fill="#0F172A" stroke="#111827" strokeWidth={3} />
             <rect x={-8} y={-16} width={16} height={26} rx={2} fill="#38BDF8" opacity={0.8 + Math.sin(f * 0.25) * 0.2} />
             {/* Animated notification / news feed bars on screen */}
@@ -7234,7 +7234,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "money" && (
-          <g transform={`translate(${propX + 4} ${propY - 6}) rotate(-10)`}>
+          <g transform={`translate(${rHand[0] + 4} ${rHand[1] - 4}) rotate(-10)`}>
             {/* Thick Fanned Stack of Cash Bills with Gold Band */}
             <rect x={-20} y={-18} width={40} height={24} rx={3} transform="rotate(-14)" fill="#16A34A" stroke="#111827" strokeWidth={2.8} />
             <rect x={-20} y={-15} width={40} height={24} rx={3} transform="rotate(-5)" fill="#22C55E" stroke="#111827" strokeWidth={2.8} />
@@ -7258,7 +7258,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "coffee" && (
-          <g transform={`translate(${propX + 4} ${propY - 4})`}>
+          <g transform={`translate(${rHand[0] + 4} ${rHand[1] - 3})`}>
             {/* Angled Red Straw */}
             <line x1={2} y1={-14} x2={9} y2={-30} stroke="#EF4444" strokeWidth={4} strokeLinecap="round" />
             {/* Takeaway Cup Body (tapered trapezoid, never a candle!) */}
@@ -7274,7 +7274,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "soda_can" && (
-          <g transform={`translate(${propX + 13} ${propY - 6}) rotate(-8)`}>
+          <g transform={`translate(${rHand[0] + 4} ${rHand[1] - 2}) rotate(-6)`}>
             {/* Fizzy Carbonation Bubbles above Open Can Tab */}
             <circle cx={-3} cy={-25 - ((f * 0.35) % 8)} r={2.3} fill="#BAE6FD" stroke="#111827" strokeWidth={1.4} />
             <circle cx={5} cy={-29 - (((f + 11) * 0.35) % 8)} r={1.9} fill="#FFFFFF" stroke="#111827" strokeWidth={1.3} />
@@ -7303,7 +7303,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "water_bottle" && (
-          <g transform={`translate(${propX + 12} ${propY - 6}) rotate(-8)`}>
+          <g transform={`translate(${rHand[0] + 4} ${rHand[1] - 2}) rotate(-6)`}>
             {/* Bottle Cap & Neck */}
             <rect x={-6} y={-24} width={12} height={6} rx={2} fill="#4A6FA5" stroke="#111827" strokeWidth={2.4} />
             <polygon points="-7,-18 7,-18 12,-10 -12,-10" fill="#E0F2FE" stroke="#111827" strokeWidth={2.6} />
@@ -7340,7 +7340,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "thermos" && (
-          <g transform={`translate(${propX + 14} ${propY + 14}) rotate(-5)`} strokeLinejoin="round" strokeLinecap="round">
+          <g transform={`translate(${rHand[0] + 3} ${rHand[1] + 30}) rotate(-3)`} strokeLinejoin="round" strokeLinecap="round">
             {/* Iconic Vietnamese Rạng Đông vacuum thermos (Phích nước Rạng Đông cầm tay) */}
             {/* Top carry handle loop attached to hand */}
             <path d="M -9 -25 C -9 -36 9 -36 9 -25" fill="none" stroke="#E8DEC8" strokeWidth={4} />
@@ -7364,7 +7364,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {(activeProp === "oil_lamp" || activeProp === "oil_lamp_off") && (
-          <g transform={`translate(${propX + 2} ${propY + 4}) rotate(${Math.sin(f / 16 + seed) * 4})`} strokeLinejoin="round" strokeLinecap="round">
+          <g transform={`translate(${rHand[0] + 3} ${rHand[1] + 1}) rotate(${Math.sin(f / 16 + seed) * 4})`} strokeLinejoin="round" strokeLinecap="round">
             {/* Đèn bão / đèn dầu xách tay: hangs from the fist, soft warm light around it */}
             {activeProp === "oil_lamp" && <><circle cx={0} cy={34} r={74 + Math.sin(f / 5) * 2} fill="#FFB84D" opacity={0.1} />
             <circle cx={0} cy={34} r={46 + Math.sin(f / 5) * 1.5} fill="#FFC765" opacity={0.18} /></>}
@@ -7379,13 +7379,13 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "laptop" && (
-          <g transform={`translate(${propX + 6} ${propY - 2})`}>
+          <g transform={`translate(${rHand[0] + 4} ${rHand[1] - 2})`}>
             <rect x={-20} y={-18} width={36} height={24} rx={3} fill="#334155" stroke="#111827" strokeWidth={3} />
             <line x1={-24} y1={6} x2={20} y2={6} stroke="#E2E8F0" strokeWidth={4.5} />
           </g>
         )}
         {activeProp === "chart" && (
-          <g transform={`translate(${propX + 8} ${propY - 4}) scale(0.84)`}>
+          <g transform={`translate(${rHand[0] + 6} ${rHand[1] - 3}) scale(0.84)`}>
             <rect x={-22} y={-24} width={44} height={46} rx={5} fill="#0F172A" stroke="#111827" strokeWidth={3.5} />
             <rect x={-14} y={0} width={7} height={14} rx={1.5} fill="#38BDF8" />
             <rect x={-3} y={-8} width={7} height={22} rx={1.5} fill="#FACC15" />
@@ -7393,13 +7393,13 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "peach" && (
-          <g transform={`translate(${propX + 4} ${propY - 6})`}>
+          <g transform={`translate(${rHand[0] + 4} ${rHand[1] - 4})`}>
             <path d="M 0 -20 C 16 -20 20 -2 0 16 C -20 -2 -16 -20 0 -20 Z" fill="#FB7185" stroke="#111827" strokeWidth={3} />
             <ellipse cx={7} cy={-15} rx={8} ry={4.5} transform="rotate(-25 7 -15)" fill="#22C55E" stroke="#111827" strokeWidth={2.5} />
           </g>
         )}
         {activeProp === "scroll" && (
-          <g transform={`translate(${propX + 8} ${propY - 2}) rotate(-8)`}>
+          <g transform={`translate(${rHand[0] + 6} ${rHand[1] - 2}) rotate(-8)`}>
             {/* Clipboard Backing Board */}
             <rect x={-19} y={-24} width={38} height={48} rx={4.5} fill="#D97706" stroke="#111827" strokeWidth={3} />
             {/* White Contract / Document Sheet */}
@@ -7417,7 +7417,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "fan" && (
-          <g transform={`translate(${propX + 4} ${propY - 4}) rotate(-15)`}>
+          <g transform={`translate(${rHand[0] + 3} ${rHand[1] - 10}) rotate(-15)`}>
             <path d="M 0 12 L -20 -14 Q 0 -28 20 -14 Z" fill="#FEF08A" stroke="#111827" strokeWidth={3} />
             <line x1={0} y1={12} x2={-9} y2={-16} stroke="#B45309" strokeWidth={2} />
             <line x1={0} y1={12} x2={9} y2={-16} stroke="#B45309" strokeWidth={2} />
@@ -7449,7 +7449,7 @@ export const Stickman: React.FC<{
           );
         })()}
         {activeProp === "magnifier" && (
-          <g transform={`translate(${propX + 6} ${propY - 10}) rotate(-18)`}>
+          <g transform={`translate(${rHand[0] + 3} ${rHand[1] - 16}) rotate(-16)`}>
             <rect x={-4} y={10} width={8} height={24} rx={3} fill="#78350F" stroke="#111827" strokeWidth={2.8} />
             <circle cx={0} cy={-12} r={22} fill="rgba(56, 189, 248, 0.35)" stroke="#111827" strokeWidth={4} />
             <circle cx={0} cy={-12} r={17} fill="none" stroke="#BAE6FD" strokeWidth={2.5} />
@@ -7457,13 +7457,13 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "pointer" && (
-          <g transform={`translate(${propX + 4} ${propY - 4}) rotate(-28)`}>
+          <g transform={`translate(${rHand[0] + 2} ${rHand[1] - 6}) rotate(-24)`}>
             <line x1={0} y1={8} x2={58} y2={-38} stroke="#B45309" strokeWidth={5} strokeLinecap="round" />
             <circle cx={58} cy={-38} r={5.5} fill="#EF4444" stroke="#111827" strokeWidth={2.5} />
           </g>
         )}
         {activeProp === "gold" && (
-          <g transform={`translate(${propX + 4} ${propY - 6})`}>
+          <g transform={`translate(${rHand[0] + 4} ${rHand[1] - 4})`}>
             {/* Heavy Stack of 999.9 Gold Bullion Bars */}
             <polygon points="-24,6 24,6 18,-8 -18,-8" fill="#F59E0B" stroke="#111827" strokeWidth={3} />
             <polygon points="-18,-8 18,-8 13,-21 -13,-21" fill="#FACC15" stroke="#111827" strokeWidth={3} />
@@ -7472,7 +7472,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "bowl" && (
-          <g transform={`translate(${propX + 4} ${propY - 4})`}>
+          <g transform={`translate(${rHand[0] + 4} ${rHand[1] - 4})`}>
             {/* Steaming Hot Bowl of Food + Chopsticks (tips in the food, leaning on the rim) */}
             <path d="M -20 -8 L 20 -8 Q 16 14 0 14 Q -16 14 -20 -8 Z" fill="#FB7185" stroke="#111827" strokeWidth={3} />
             <ellipse cx={0} cy={-8} rx={20} ry={5} fill="#FEF08A" stroke="#111827" strokeWidth={2.5} />
@@ -7546,14 +7546,14 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "microphone" && (
-          <g transform={`translate(${propX + 4} ${propY - 8}) rotate(-18)`}>
+          <g transform={`translate(${rHand[0] + 3} ${rHand[1] - 6}) rotate(-16)`}>
             <rect x={-4} y={-2} width={8} height={22} rx={3} fill="#334155" stroke="#111827" strokeWidth={2.6} />
             <circle cx={0} cy={-8} r={9} fill="#94A3B8" stroke="#111827" strokeWidth={2.8} />
             <line x1={-6} y1={-8} x2={6} y2={-8} stroke="#111827" strokeWidth={2} />
           </g>
         )}
         {activeProp === "trophy" && (
-          <g transform={`translate(${propX + 6} ${propY - 10})`}>
+          <g transform={`translate(${rHand[0] + 3} ${rHand[1] - 10})`}>
             <path d="M -14 -18 L 14 -18 Q 12 4 0 6 Q -12 4 -14 -18 Z" fill="#FACC15" stroke="#111827" strokeWidth={2.8} />
             <path d="M -14 -14 C -22 -14, -22 -2, -11 -2 M 14 -14 C 22 -14, 22 -2, 11 -2" fill="none" stroke="#F59E0B" strokeWidth={3} />
             <rect x={-4} y={6} width={8} height={8} fill="#F59E0B" stroke="#111827" strokeWidth={2.2} />
@@ -7564,7 +7564,7 @@ export const Stickman: React.FC<{
           const cleanCustomProp = sanitizeInlineSvg(customPropSvg, 6000);
           return cleanCustomProp ? (
             <g
-              transform={`translate(${propX + 12} ${propY - 5}) rotate(-8) scale(1.06)`}
+              transform={`translate(${rHand[0] + 3} ${rHand[1] - 1}) rotate(-6) scale(1.04)`}
               dangerouslySetInnerHTML={{__html: cleanCustomProp}}
             />
           ) : null;
