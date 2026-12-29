@@ -196,8 +196,8 @@ export const EXTRA_HATS: readonly ExtraHat[] = ["mu_tai_beo", "mu_bao_ho", "mu_b
 export const MODERN_HATS = new Set<string>(["mu_tai_beo", "mu_bao_ho", "mu_bao_hiem", "mu_len"]);
 export const isExtraHat = (h: string): h is ExtraHat => (EXTRA_HATS as readonly string[]).includes(h);
 
-/** Drawn at the head centre, radius 42; the brow line is about y = -14. `back` = seen from behind. */
-export const ExtraHatArt: React.FC<{hat: string; ink: string; seed: number; back?: boolean}> = ({hat, ink, seed, back}) => {
+/** Drawn at the head centre, radius 42; the brow line is about y = -14. `back` = seen from behind, `side` = side profile (+x). */
+export const ExtraHatArt: React.FC<{hat: string; ink: string; seed: number; back?: boolean; side?: boolean}> = ({hat, ink, seed, back, side}) => {
   const sw = 3.2;
   switch (hat) {
     case "mu_tai_beo": {
@@ -212,14 +212,42 @@ export const ExtraHatArt: React.FC<{hat: string; ink: string; seed: number; back
     }
     case "khan_van":
       return <g strokeLinejoin="round"><path d="M -44 -4 C -52 -34 -34 -58 0 -58 C 34 -58 52 -34 44 -4 C 40 -26 22 -36 0 -36 C -22 -36 -40 -26 -44 -4 Z" fill={["#3A2438", "#5A2430", "#23313F"][seed % 3]} stroke={ink} strokeWidth={sw} /><path d="M -36 -36 L -28 -28 M -20 -49 L -15 -38 M 0 -56 V -38 M 20 -49 L 15 -38 M 36 -36 L 28 -28" stroke="rgba(255,240,220,0.26)" strokeWidth={3} strokeLinecap="round" /></g>;
-    case "khan_mo_qua":
+    case "khan_mo_qua": {
+      const base = "#F2ECE0";
+      const stripe = "#2B2723";
+      const patId = `kmq-pat-${seed}-${back ? "b" : side ? "s" : "f"}`;
+      const shapeD = back
+        ? "M -45 6 C -48 -32, -28 -48, 0 -48 C 28 -48, 48 -32, 45 6 C 42 26, 20 44, 0 54 C -20 44, -42 26, -45 6 Z"
+        : side
+          ? "M 0 -48 C 28 -48, 46 -32, 46 -2 C 46 22, 34 38, 14 43 L -8 43 C -30 40, -46 26, -46 4 C -47 -32, -28 -48, 0 -48 Z M 10 -19 C 20 -27, 30 -27, 38 -15 C 42 -4, 42 14, 33 28 C 26 36, 17 39, 8 39 C -4 39, -14 34, -19 24 C -24 12, -24 -6, -18 -18 C -10 -28, 0 -27, 10 -19 Z"
+          : "M 0 -48 C 28 -48, 47 -32, 46 4 C 45 25, 30 39, 10 43 L -10 43 C -30 39, -45 25, -46 4 C -47 -32, -28 -48, 0 -48 Z M 0 -18 C 11 -27, 25 -29, 34 -17 C 39 -5, 39 14, 31 27 C 23 36, 11 39, 0 39 C -11 39, -23 36, -31 27 C -39 14, -39 -5, -34 -17 C -25 -29, -11 -27, 0 -18 Z";
       return (
         <g strokeLinejoin="round">
-          <path d={back ? "M -46 14 C -54 -34 -32 -60 0 -60 C 32 -60 54 -34 46 14 L 26 46 Q 0 56 -26 46 Z" : "M -46 16 C -54 -34 -32 -58 -2 -62 L 4 -70 L 10 -61 C 38 -56 52 -32 46 6 C 42 -16 26 -28 6 -34 C -16 -28 -32 -14 -34 8 C -36 24 -40 34 -46 40 Z"} fill="#26242C" stroke={ink} strokeWidth={sw} />
-          <path d={back ? "M -30 -34 Q 0 -20 30 -34" : "M 5 -60 V -36 M -34 -34 Q -24 -46 -6 -50"} fill="none" stroke="rgba(255,240,220,0.24)" strokeWidth={2.6} strokeLinecap="round" />
-          <path d="M -44 34 C -58 40 -60 54 -54 64 L -44 58 C -46 50 -42 44 -36 40 Z" fill="#26242C" stroke={ink} strokeWidth={2.6} />
+          <defs>
+            <pattern id={patId} width={12} height={12} patternUnits="userSpaceOnUse" patternTransform="rotate(22)">
+              <rect width={12} height={12} fill={base} />
+              <rect x={0} y={0} width={4.6} height={12} fill={stripe} opacity={0.72} />
+              <rect x={0} y={0} width={12} height={4.6} fill={stripe} opacity={0.72} />
+              <rect x={6.4} y={0} width={1.2} height={12} fill={stripe} opacity={0.38} />
+              <rect x={0} y={6.4} width={12} height={1.2} fill={stripe} opacity={0.38} />
+            </pattern>
+          </defs>
+          <path d={shapeD} fill={`url(#${patId})`} fillRule="evenodd" stroke={ink} strokeWidth={sw} />
+          {!back &&
+            (side ? (
+              <g>
+                <path d="M 10 42 L 0 51 L 7 54 L 13 46 Z M 14 42 L 24 50 L 18 54 L 11 46 Z" fill={`url(#${patId})`} stroke={ink} strokeWidth={2.2} />
+                <ellipse cx={12} cy={42} rx={6} ry={4.2} fill={`url(#${patId})`} stroke={ink} strokeWidth={2.2} />
+              </g>
+            ) : (
+              <g>
+                <path d="M -2 42 L -13 51 L -6 54 L 1 46 Z M 2 42 L 13 51 L 6 54 L -1 46 Z" fill={`url(#${patId})`} stroke={ink} strokeWidth={2.2} />
+                <ellipse cx={0} cy={42} rx={6.2} ry={4.2} fill={`url(#${patId})`} stroke={ink} strokeWidth={2.2} />
+              </g>
+            ))}
         </g>
       );
+    }
     case "mu_len": {
       const c = ["#A85C4E", "#4F6E8C", "#6B7F5B", "#B08A4C"][seed % 4];
       return <g strokeLinejoin="round"><path d="M -43 -18 C -46 -54 -22 -66 0 -66 C 24 -66 46 -54 43 -18 Z" fill={c} stroke={ink} strokeWidth={sw} /><circle cx={0} cy={-70} r={10} fill="#F1E8D4" stroke={ink} strokeWidth={2.6} /><path d="M -45 -27 Q 0 -38 45 -27 L 45 -12 Q 0 -24 -45 -12 Z" fill="#F1E8D4" stroke={ink} strokeWidth={sw} /><path d="M -34 -28 V -17 M -20 -31 V -20 M -6 -32 V -21 M 8 -32 V -21 M 22 -31 V -20 M 35 -28 V -17" stroke={ink} strokeWidth={1.8} opacity={0.4} /></g>;

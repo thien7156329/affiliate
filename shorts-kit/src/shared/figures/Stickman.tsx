@@ -1318,7 +1318,7 @@ export const Stickman: React.FC<{
   // young women's old default (long hair + small bun) is replaced by the long side-swept style; middle-aged get mature defaults
   if (look && hairStyle === "none" && gender === "f" && (age === "adult" || age === "teen")) hairStyle = "long";
   if (look && hairStyle === "none" && age === "middle") hairStyle = gender === "f" ? "chignon_clip" : "slick_part";
-  const extraHair = isExtraHair(hairStyle) ? hairStyle : undefined;
+  const extraHair = hat === "khan_mo_qua" ? undefined : isExtraHair(hairStyle) ? hairStyle : undefined;
   const hairCtx = (side: boolean) => ({...hairColours(age === "elder", gender === "f", age === "middle"), side, hatOn: hasAnyHat});
   const colorSeed = colorKey ? hashKey(colorKey) : seed;
   // ghost stories: a spirit character ("Hồn ma", "Ma nữ"…) is a pale, see-through figure hovering;
@@ -4018,7 +4018,7 @@ export const Stickman: React.FC<{
       </g>
     ) : (
       <g>
-        <g transform={`translate(0 ${headY}) scale(${headR / 42})`}>{ears}</g>
+        {hat !== "khan_mo_qua" && <g transform={`translate(0 ${headY}) scale(${headR / 42})`}>{ears}</g>}
         <circle cx={0} cy={headY} r={headR} fill={hair} stroke={hairLine} strokeWidth={3.4} />
         {gender === "f" ? (
           <g>
@@ -4147,8 +4147,8 @@ export const Stickman: React.FC<{
   // sitting / kneeling in a long skirt: the cloth covers the legs down to the ankle, never bare thighs
   const seatedSkirt = look && bottom === "long_skirt" && isSeated;
   // back view: long-haired women's hair is drawn AFTER the arms (it falls over the shoulders and upper arms)
-  const longBackHair = view === "back" && (extraHair ? extraHair === "long" : gender === "f" && age !== "elder" && age !== "child");
-          const backHair = view !== "back" ? null : (() => {
+  const longBackHair = view === "back" && hat !== "khan_mo_qua" && (extraHair ? extraHair === "long" : gender === "f" && age !== "elder" && age !== "child");
+          const backHair = view !== "back" || hat === "khan_mo_qua" ? null : (() => {
     // seen from behind (picture-book style). Same colours as the front hair.
     const grey = age === "elder";
     const f = gender === "f";
@@ -5357,7 +5357,7 @@ export const Stickman: React.FC<{
           {view !== "back" && extraHair && extraHair !== "long" && extraHair !== "half_up" && extraHair !== "parted_shoulder" && (
             <g transform={`translate(${headX} ${headY})`}>{hairFront(extraHair, hairCtx(view === "side"))[0]}</g>
           )}
-          {look && view !== "back" && hairStyle === "none" && gender === "f" && (age === "adult" || age === "teen") ? (
+          {look && view !== "back" && hat !== "khan_mo_qua" && hairStyle === "none" && gender === "f" && (age === "adult" || age === "teen") ? (
             <path
               transform={`translate(${headX} ${headY})`}
               d="M -46 -18 Q -52 22 -44 58 Q -32 66 -20 58 L 20 58 Q 32 66 44 58 Q 52 22 46 -18 Q 0 -68 -46 -18 Z"
@@ -5368,7 +5368,7 @@ export const Stickman: React.FC<{
             />
           ) : null}
           {/* Grandma default back chignon bun (when hairStyle === "none") */}
-          {look && view !== "back" && hairStyle === "none" && gender === "f" && age === "elder" && view === "side" && (
+          {look && view !== "back" && hat !== "khan_mo_qua" && hairStyle === "none" && gender === "f" && age === "elder" && view === "side" && (
             <g transform={`translate(${headX} ${headY})`}>
               <path d="M -52 -6 L -30 28" stroke="#5C3824" strokeWidth={3.4} strokeLinecap="round" />
               <circle cx={-53} cy={-7} r={3.4} fill="#8C5230" stroke={INK} strokeWidth={1.6} />
@@ -5378,7 +5378,7 @@ export const Stickman: React.FC<{
             </g>
           )}
           {/* Delicate Storybook Ears tucked cleanly behind the jaw edge (front view: both sides; side view: near ear drawn on top after hair!) */}
-          {look && view === "front" && (
+          {look && view === "front" && hat !== "khan_mo_qua" && (
             <g transform={`translate(${headX} ${headY})`}>
               {[-1, 1].map((sd) => (
                 <g key={sd}>
@@ -5467,7 +5467,7 @@ export const Stickman: React.FC<{
                   </g>
                 )}
                 {/* Delicate Side-View Ear resting organically over temple hairline edge (gives instant 3/4 depth!) */}
-                {look && view === "side" && extraHair !== "long" && extraHair !== "mai_ngo" && extraHair !== "wavy_lob" && extraHair !== "wolf_bob" && (
+                {look && view === "side" && hat !== "khan_mo_qua" && extraHair !== "long" && extraHair !== "mai_ngo" && extraHair !== "wavy_lob" && extraHair !== "wolf_bob" && (
                   <g transform={`translate(${headX} ${headY})`}>
                     <path
                       d="M -36 -3 C -44 -5, -47 4, -44 12 C -41 17, -34 17, -32 11"
@@ -5506,7 +5506,7 @@ export const Stickman: React.FC<{
                 )}
 
                 {/* Age / gender hair when no explicit hair style is set */}
-                {look && view !== "back" && hairStyle === "none" && (age !== "adult" || gender) && (() => {
+                {look && view !== "back" && hat !== "khan_mo_qua" && hairStyle === "none" && (age !== "adult" || gender) && (() => {
                   const grey = age === "elder";
                   const fill = grey ? "#DFDAD0" : "#1E1918";
                   const f = gender === "f";
@@ -5674,7 +5674,7 @@ export const Stickman: React.FC<{
 
           {isExtraHat(hat) && (
             <g transform={`translate(${headX} ${headY})`}>
-              <ExtraHatArt hat={hat} ink={INK} seed={colorSeed} back={view === "back"} />
+              <ExtraHatArt hat={hat} ink={INK} seed={colorSeed} back={view === "back"} side={view === "side"} />
             </g>
           )}
           {hat === "non_la" && (
