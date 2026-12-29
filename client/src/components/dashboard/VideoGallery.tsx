@@ -15,6 +15,7 @@ interface VideoGalleryProps {
   onOpenConcatModal: () => void;
   onPlayVideo: (video: VideoItem) => void;
   onPublishVideo: (id: string) => void;
+  onDeleteVideo?: (video: VideoItem) => void;
 }
 
 export const VideoGallery: React.FC<VideoGalleryProps> = ({
@@ -30,6 +31,7 @@ export const VideoGallery: React.FC<VideoGalleryProps> = ({
   onOpenConcatModal,
   onPlayVideo,
   onPublishVideo,
+  onDeleteVideo,
 }) => {
   return (
     <div id="sectionDashboard">
@@ -136,6 +138,7 @@ export const VideoGallery: React.FC<VideoGalleryProps> = ({
                 onPlay={onPlayVideo}
                 onRefresh={onRefresh}
                 onPublish={onPublishVideo}
+                onDelete={onDeleteVideo}
               />
             );
           })}

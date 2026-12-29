@@ -928,12 +928,19 @@ const runClaudePrompt = async (
     await proc.exited;
     clearTimeout(timer);
     const env = JSON.parse(out.trim());
-    if (env?.is_error || typeof env?.result !== "string") return null;
+    if (env?.is_error || typeof env?.result !== "string") {
+      claudeWhy = String(env?.result || env?.subtype || "không rõ").replace(/\s+/g, " ").slice(0, 160);
+      return null;
+    }
+    if (!env.result.trim()) claudeWhy = "trả lời rỗng";
     return env.result.trim() || null;
-  } catch {
+  } catch (e) {
+    claudeWhy = `không đọc được trả lời (${(e as Error).message.slice(0, 80)})`;
     return null;
   }
 };
+/** Why the last Claude call failed, for the job log (one AI call at a time, so one slot is enough). */
+let claudeWhy = "";
 
 /** Fallback Gemini: a valid AGY model id when the primary model fails or is unrecognized. */
 const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-4-carbon-medium";
@@ -991,13 +998,19 @@ const runAiPromptInner = async (
     // Opus viết JSON hoạt cảnh 7 cảnh + SVG có thể mất 8–12 phút → cho tối đa CLAUDE_TIMEOUT_SEC (mặc định 30 phút)
     const claudeTimeout = Math.max(timeoutSec + 120, Number(process.env.CLAUDE_TIMEOUT_SEC || 1800));
     const t0 = Date.now();
-    const viaClaude = await runClaudePrompt(fullPrompt, model, claudeTimeout, job);
+    claudeWhy = "";
+    let viaClaude = await runClaudePrompt(fullPrompt, model, claudeTimeout, job);
+    // a dropped connection is worth one more try; a used-up plan is not
+    if (!viaClaude && !isCancelled(job) && Date.now() - t0 < claudeTimeout * 500 && !/limit|quota|credit|log ?in|auth/i.test(claudeWhy)) {
+      job?.logs.push(`[Claude Code] ${model} lỗi: ${claudeWhy || "không rõ"} → thử lại 1 lần`);
+      viaClaude = await runClaudePrompt(fullPrompt, model, claudeTimeout, job);
+    }
     if (isCancelled(job)) return null;
     if (viaClaude) {
       job?.logs.push(`[Claude Code] ${model} xong sau ${Math.round((Date.now() - t0) / 1000)}s`);
       return viaClaude;
     }
-    const why = Date.now() - t0 >= claudeTimeout * 1000 - 2000 ? `quá ${claudeTimeout}s` : "lỗi";
+    const why = Date.now() - t0 >= claudeTimeout * 1000 - 2000 ? `quá ${claudeTimeout}s` : `lỗi${claudeWhy ? ` (${claudeWhy})` : ""}`;
     const msg = `[Claude Code] ${model} ${why} → fallback ${GEMINI_FALLBACK_MODEL}`;
     console.warn(msg);
     if (job) {
@@ -1288,7 +1301,7 @@ QUY TẮC BẮT BUỘC:
 
 const POSE_SET = new Set(["stand","walk","run","wave","point","explain","think","jump","cheer","dance","shrug","sit","tired","present_check","drive","sit_eat","sit_type","climb","analyze","carry","read_book","write_note","check_phone","reach","slump","crouch_inspect","step_back","kick_ball","dribble_ball","cook_toss","lift_weight","boxing_punch","sword_slash","sword_parry","bow_respect","kneel_pray","phone_call","sweep","wash","hoe","carry_pole","kneel_back","bow_back","travel","reach","lie_ground","lie_bed","dead_bed","sit_bed","sit_floor","sit_floor_eat","laugh_belly"]);
 const MOOD_SET = new Set(["happy","shock","serious","sad","cool","idea","celebrate","confused","scheming","dead"]);
-const PROP_SET = new Set(["none","phone","money","coffee","laptop","chart","question","bulb","peach","scroll","fan","sword","checklist","magnifier","pointer","gold","bowl","wheel","book","notebook","megaphone","soccer_ball","frying_pan","dumbbell","microphone","trophy","soda_can","water_bottle"]);
+const PROP_SET = new Set(["none","phone","money","coffee","laptop","chart","question","bulb","peach","scroll","fan","sword","checklist","magnifier","pointer","gold","bowl","wheel","book","notebook","megaphone","soccer_ball","frying_pan","dumbbell","microphone","trophy","soda_can","water_bottle","oil_lamp","oil_lamp_off"]);
 const MOVE_SET = new Set(["stay","forward","back","left","right","near","far"]);
 const STORY_SFX_IDS = new Set(["stinger","footsteps","knock","creak","scream","howl","owl","bell","whisper","heartbeat","thud"]);
 const STORY_AMB_IDS = new Set(["crickets","rain","wind","clock","none"]);
@@ -1343,10 +1356,12 @@ const OUTFIT_KINDS = new Set([
   "ao_ba_ba", "ao_dai", "ao_the", "ao_tang", "ao_thay_cung", "ao_nau_song", "ao_va", "ao_yem",
   "ao_tho_cam", "ao_cham_nu", "ao_thay_mo", "ao_di_rung",
   "ao_can_bo", "ao_cong_an", "ao_dai_can",
+  "ao_khan_ran", "ao_gi_le", "ao_hoc_sinh", "ao_tu_than", "ao_giao_hang", "ao_cong_nhan", "ao_len", "ao_khoac", "ao_do_bo", "ao_caro", "ao_tap_de",
 ]);
 const HAT_KINDS = new Set([
   "none", "cap", "tophat", "crown", "scholar", "official", "non_la", "headband", "chef_hat",
   "three_tuft", "khan_dong", "khan_piau", "khan_dao", "khan_ran_rung", "mu_coi", "mu_kepi",
+  "mu_tai_beo", "mu_bao_ho", "mu_bao_hiem", "khan_van", "khan_mo_qua", "mu_len", "khan_ran",
 ]);
 const sanitizeLineBeats = (raw: unknown, smooth = true): StickmanSceneAct["lineBeats"] => {
   if (!Array.isArray(raw)) return undefined;
@@ -1388,6 +1403,7 @@ const sanitizeLineBeats = (raw: unknown, smooth = true): StickmanSceneAct["lineB
     ...(Number.isFinite(Number(b?.tension)) && Number(b.tension) > 0 ? { tension: Math.min(3, Math.round(Number(b.tension))) } : {}),
     ...(["left", "right", "back"].includes(b?.shadow) ? { shadow: b.shadow } : {}),
     ...(SET_PIECE_KINDS.has(b?.setPiece) ? { setPiece: b.setPiece } : {}),
+    ...(Array.isArray(b?.benches) ? { benches: b.benches.filter((x: unknown) => x === "left" || x === "right" || x === "third") } : {}),
     ...(b?.crowd === "none" || CROWD_KINDS.has(b?.crowd) ? { crowd: b.crowd } : {}),
     ...(CROWD_AGE_KINDS.has(b?.crowdAge) ? { crowdAge: b.crowdAge } : {}),
     ...(typeof b?.card === "string" && b.card.trim() ? { card: b.card.trim().slice(0, 40) } : {}),
@@ -1449,7 +1465,7 @@ const HAIR_STYLES = new Set([
   "comma_hair",
   "undercut_quiff",
 ]);
-const CROWD_KINDS = new Set(["village", "funeral", "market", "highland", "cadre", "friends", "elders", "kids", "mourner_ghosts"]);
+const CROWD_KINDS = new Set(["village", "funeral", "market", "highland", "cadre", "friends", "elders", "kids", "festival", "mourner_ghosts"]);
 const CROWD_AGE_KINDS = new Set(["young", "adult", "elder", "child", "mixed"]);
 const SET_PIECE_KINDS = new Set(["meal_floor", "meal_table", "tea_floor", "altar"]);
 const FIGURE_LOOK_RULE = `
@@ -1460,8 +1476,8 @@ KIỂU TÓC (tuỳ chọn, "leftHair" | "rightHair" | "thirdHair" trong stickman
   · nam trung niên (middle — Chú/Bác/Bố/Ba): "slick_part" (rẽ ngôi 7/3 chải gọn điểm bạc), "receding_neat" (trán cao trung niên), "buzz_cut" (húi cua đầu đinh gọn)
   · bé trai: "ba_chom" (đầu ba chỏm, xưa), "trai_dao" (chỏm trái đào), "tousled" (tóc rối bồng, nay); bé gái: "mai_ngo" (mái ngố), "space_buns" (búi 2 bên), "top_tuft" (cột chỏm), "pigtails", "headband_tail" (bờm hồng + cột tóc, nay)
   · cụ ông không đội gì → tự là ông hói râu bạc; cụ bà → búi tóc bạc ("bun_low" cũng được).
-NÓN / KHĂN ĐỘI ĐẦU: "khan_dong" (cụ ông trang trọng/cúng lễ); "non_la" (ra đồng/đi đường); vùng cao dân tộc → "khan_piau" (phụ nữ/thầy mo), "khan_dao" (phụ nữ Dao đỏ/bà già vùng cao), "khan_ran_rung" (thợ rừng/nam vùng cao); công an → "mu_kepi"; cán bộ / kiểm lâm / biên phòng → "mu_coi"; ở nhà/ban đêm/bệnh viện → "none". KHÔNG BAO GIỜ "cap", "tophat", "headband", "chef_hat" cho người già.
-ĐÁM ĐÔNG ("crowd" & "crowdAge" trong stickmanActs, tuỳ chọn): nhóm bạn trẻ / sinh viên / thanh niên / đồng nghiệp → "friends" (crowdAge: "young", TUYỆT ĐỐI KHÔNG lẫn người già); các cụ già / bô lão → "elders" (crowdAge: "elder", TUYỆT ĐỐI KHÔNG lẫn người trẻ); lũ trẻ con / học sinh nhỏ → "kids" (crowdAge: "child"); cả làng đồng bằng đủ lứa tuổi → "village"; dân bản vùng cao / dân tộc → "highland" (kèm crowdAge "young"/"elder"/"mixed" đúng nội dung); đoàn cán bộ / công an / kiểm lâm → "cadre"; đám tang → "funeral"; chợ → "market". Họ đứng yên phía sau nhân vật chính (không thoại). "crowdCount": 6–12. Chỉ dùng khi câu chuyện thật sự có đông người; cảnh riêng tư/trong nhà hẹp thì bỏ trống.
+NÓN / KHĂN ĐỘI ĐẦU: "khan_dong" (cụ ông trang trọng/cúng lễ); "non_la" (ra đồng/đi đường); vùng cao dân tộc → "khan_piau" (phụ nữ/thầy mo), "khan_dao" (phụ nữ Dao đỏ/bà già vùng cao), "khan_ran_rung" (thợ rừng/nam vùng cao); công an → "mu_kepi"; cán bộ / kiểm lâm / biên phòng → "mu_coi"; miền Tây → "khan_ran"; phụ nữ Bắc xưa → "khan_mo_qua" (khăn mỏ quạ) hoặc "khan_van" (khăn vấn); đời nay → "mu_tai_beo", "mu_len" (trời lạnh), "mu_bao_hiem" (đi xe máy / shipper), "mu_bao_ho" (công nhân); ở nhà/ban đêm/bệnh viện → "none". KHÔNG BAO GIỜ "mu_tai_beo", "mu_bao_ho", "mu_bao_hiem", "mu_len", "cap", "tophat", "headband", "chef_hat" cho người già.
+ĐÁM ĐÔNG ("crowd" & "crowdAge" trong stickmanActs, tuỳ chọn): nhóm bạn trẻ / sinh viên / thanh niên / đồng nghiệp → "friends" (crowdAge: "young", TUYỆT ĐỐI KHÔNG lẫn người già); các cụ già / bô lão → "elders" (crowdAge: "elder", TUYỆT ĐỐI KHÔNG lẫn người trẻ); lũ trẻ con / học sinh nhỏ → "kids" (crowdAge: "child"); cả làng đồng bằng đủ lứa tuổi → "village"; dân bản vùng cao / dân tộc → "highland" (kèm crowdAge "young"/"elder"/"mixed" đúng nội dung); đoàn cán bộ / công an / kiểm lâm → "cadre"; đám tang → "funeral"; chợ → "market"; hội làng / lễ hội → "festival". Họ tụm thành từng nhóm sát hai bên nhân vật chính (không thoại). "crowdCount": 4–6. CHỈ dùng khi chính lời kể nhắc tới nhiều người (bà con, hàng xóm, cả làng, xúm lại, đông nghịt…); lời kể không nhắc thì bỏ trống, dù là nơi công cộng.
 CẢNH DỰNG SẴN ("setPiece" trong stickmanActs, tuỳ chọn, đặt giữa các nhân vật): "meal_floor" (mâm cơm trên chiếu — nhà quê / ngày xưa, ngồi pose "sit_floor" hoặc "sit_floor_eat"), "meal_table" (bàn ăn — nhà phố / nay, ngồi "sit" hoặc "sit_eat"), "tea_floor" (khay trà trên chiếu, ngồi "sit_floor"), "altar" (bàn thờ có nhang đèn — cúng giỗ, khấn vái, đứng "bow_respect" hoặc quỳ "kneel_pray"). NGỒI: đang ngồi (sit / sit_floor / sit_eat / sit_floor_eat) mà nói chuyện ở câu tiếp theo thì GIỮ NGUYÊN tư thế ngồi, KHÔNG đổi sang đứng nếu truyện không nói đứng dậy.`;
 const AGE_GENDER_RULE = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | middle | elder và "leftGender" | "rightGender" | "thirdGender": m | f — PHẢI phân biệt rõ middle (trung niên 35–55: dì, cô, mợ, thím, mẹ, má, chú, bác, bố, ba) với teen/adult (thanh niên, cháu lớn, anh, chị) và elder (ông bà cụ). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.`;
 const LINE_BEATS_RULES = `TUỔI & GIỚI TÍNH NHÂN VẬT: trong mỗi phần tử "stickmanActs" thêm "leftAge" | "rightAge" | "thirdAge": child | teen | adult | middle | elder và "leftGender" | "rightGender" | "thirdGender": m | f — đúng với vai (ông bà → elder, dì/cô/mẹ/má/chú/bác/ba/bố → middle, anh/chị/thanh niên → adult, cháu lớn/em → teen, con nhỏ → child). Cùng một vai giữ nguyên tuổi/giới tính ở mọi phân cảnh.
@@ -1567,9 +1583,9 @@ QUY TẮC SÁNG TẠO HÌNH ẢNH MỚI THEO KỊCH BẢN:
 5. Đạo cụ cầm tay ĐỘNG theo từng cảnh ("leftCustomPropSvg", "rightCustomPropSvg") + Thư viện chuẩn (leftProp, rightProp):
    - ƯU TIÊN SỐ 1 — AI TỰ VẼ ĐẠO CỤ CẦM TAY ĐỘNG ("leftCustomPropSvg", "rightCustomPropSvg"): Với mọi vật thể đặc trưng xuất hiện trong lời kể từng phân cảnh (ví dụ: lon nước ngọt Zero, bát đường, miếng bánh kem, viên thuốc/vi sinh, quả cam tươi, ly nước lọc, chìa khóa xe, biển số xe, thẻ căn cước/ngân hàng, sổ BHXH, hộp sữa, hóa đơn điện, chùm chìa khóa căn hộ...), HÃY TỰ VẼ thẻ SVG 2D sắc nét (tâm tại 0,0, tọa độ từ -22 đến 22, kết hợp từ 2-4 hình <path>/<polygon>/<circle>/<rect> có chi tiết rõ ràng, viền stroke='#111827' stroke-width='3') vào "leftCustomPropSvg" hoặc "rightCustomPropSvg" để đạo cụ trên tay nhân vật biến đổi linh hoạt 100% theo đúng mạch chuyện từng chặng!
    - Thư viện chuẩn có sẵn (dùng cho leftProp / rightProp khi nhân vật cầm công cụ phân tích phổ thông): "magnifier" (kính lúp), "chart" (bảng biểu đồ), "scroll" (bảng kẹp hồ sơ/hợp đồng), "money" (xấp tiền), "gold" (thỏi vàng), "phone" (điện thoại), "megaphone" (loa cảnh báo), "soda_can" (lon nước ngọt), "water_bottle" (chai nước lọc), "trophy" (cúp), "microphone" (mic), "fan" (quạt), "bowl" (CHỈ dùng cho tô phở/mì thực sự), "coffee" (CHỈ dùng cho ly trà sữa/cà phê thực sự).
-6. Danh sách mũ đội đầu (leftHat, rightHat, thirdHat): Mặc định là "none" hoặc "cap" (người già: chỉ "none", "khan_dong", "non_la", "khan_dao", "khan_piau"). Dùng "non_la" cho Cô Bán Hàng Rong; "mu_kepi" cho Công an/Cảnh sát; "mu_coi" cho Cán bộ/Kiểm lâm/Biên phòng; "khan_piau"/"khan_dao"/"khan_ran_rung" cho nhân vật vùng cao dân tộc; "headband" cho Kiếm khách / Võ sĩ / Gymer; "chef_hat" cho Đầu bếp; "three_tuft" cho Cậu bé đầu 3 chõm; CHỈ dùng "tophat" khi là Đại Gia / Tỷ Phú; "crown", "scholar", "official". Nếu nhân vật có mũ/nón đặc thù không có sẵn (vd mũ bảo hộ công nhân, mũ lính cứu hỏa, mũ phi công…), hãy TỰ VẼ SVG bằng nháy đơn vào "leftCustomHatSvg" / "rightCustomHatSvg" (khung x:-40..40, y:-52..6, gốc 0,0 là tâm đầu) và đặt Hat="none".
+6. Danh sách mũ đội đầu (leftHat, rightHat, thirdHat): Mặc định là "none" hoặc "cap" (người già: chỉ "none", "khan_dong", "non_la", "khan_dao", "khan_piau"). Dùng "non_la" cho Cô Bán Hàng Rong; "mu_kepi" cho Công an/Cảnh sát; "mu_coi" cho Cán bộ/Kiểm lâm/Biên phòng; "khan_piau"/"khan_dao"/"khan_ran_rung" cho nhân vật vùng cao dân tộc; "headband" cho Kiếm khách / Võ sĩ / Gymer; "chef_hat" cho Đầu bếp; "three_tuft" cho Cậu bé đầu 3 chõm; CHỈ dùng "tophat" khi là Đại Gia / Tỷ Phú; "crown", "scholar", "official". Nếu nhân vật có mũ/nón đặc thù không có sẵn (vd mũ lính cứu hỏa, mũ phi công…), hãy TỰ VẼ SVG bằng nháy đơn vào "leftCustomHatSvg" / "rightCustomHatSvg" (khung x:-40..40, y:-52..6, gốc 0,0 là tâm đầu) và đặt Hat="none".
 7. Danh sách phụ kiện đeo cổ (leftAccessory, rightAccessory): Mặc định là "none" hoặc "necktie". CHỈ đeo "gold_chain" khi câu thoại nhắc trực tiếp tới Đại Gia / Nhà Giàu / Tỷ Phú!
-8. Danh sách trang phục (leftOutfit, rightOutfit) & Hành động ("action"): Chọn trang phục chuẩn vai diễn ("doctor_coat" cho Bác sĩ/Y tá, "ao_cong_an" cho Công an/Cảnh sát/Điều tra viên, "ao_can_bo" cho Cán bộ/Kiểm lâm/Biên phòng, "ao_dai_can" cho Chủ tịch xã/Trưởng thôn/Bí thư, "ao_tho_cam"/"ao_cham_nu"/"ao_thay_mo"/"ao_di_rung" cho nhân vật dân tộc vùng cao núi rừng, "suit" cho Chuyên gia/Giám đốc/Đại gia, "office_shirt" cho Dân công sở/Văn phòng, "hoodie" cho Người trẻ/Điềm đạm, "vendor_apron" cho Cô bán hàng, "uniform" cho Trật tự/Bảo vệ, "royal_robe" cho Vua/Quan cổ trang, "martial_gi" cho Võ sư/Võ sĩ, "soccer_jersey" cho Cầu thủ, "chef_coat" cho Đầu bếp, "gym_tank" cho Gymer). Nếu nhân vật có trang phục đặc thù chưa có sẵn (vd bệnh nhân áo sọc bệnh viện, công nhân áo phản quang, học sinh khăn quàng đỏ, lính cứu hỏa, shipper…), hãy TỰ VẼ bằng "leftCustomOutfitColor" / "rightCustomOutfitColor" (mã hex) + "leftCustomOutfitSvg" / "rightCustomOutfitSvg" (SVG nháy đơn, khung x:-24..24, y:-34..34). "action" ưu tiên dùng "analyzing_board", "present_board", "compare_two", "relax_celebrate" để 2 nhân vật đối thoại tự nhiên (KHÔNG dùng "sword_duel" khi 2 nhân vật chỉ đang trò chuyện/giải thích kiến thức!).
+8. Danh sách trang phục (leftOutfit, rightOutfit) & Hành động ("action"): Chọn trang phục chuẩn vai diễn ("doctor_coat" cho Bác sĩ/Y tá, "ao_cong_an" cho Công an/Cảnh sát/Điều tra viên, "ao_can_bo" cho Cán bộ/Kiểm lâm/Biên phòng, "ao_dai_can" cho Chủ tịch xã/Trưởng thôn/Bí thư, "ao_tho_cam"/"ao_cham_nu"/"ao_thay_mo"/"ao_di_rung" cho nhân vật dân tộc vùng cao núi rừng, "suit" cho Chuyên gia/Giám đốc/Đại gia, "office_shirt" cho Dân công sở/Văn phòng, "hoodie" cho Người trẻ/Điềm đạm, "vendor_apron" cho Cô bán hàng, "uniform" cho Trật tự/Bảo vệ, "royal_robe" cho Vua/Quan cổ trang, "martial_gi" cho Võ sư/Võ sĩ, "soccer_jersey" cho Cầu thủ, "chef_coat" cho Đầu bếp, "gym_tank" cho Gymer, "ao_khan_ran" cho Nông dân miền Tây, "ao_gi_le" cho Đàn ông lao động ngày xưa, "ao_tu_than" cho Phụ nữ Bắc xưa / đi hội, "ao_tap_de" cho Nội trợ nấu bếp, "ao_hoc_sinh" cho Học sinh khăn quàng đỏ, "ao_giao_hang" cho Shipper / xe ôm, "ao_cong_nhan" cho Công nhân áo phản quang, "ao_len" / "ao_khoac" / "ao_caro" / "ao_do_bo" cho đồ thường ngày đời nay). Nếu nhân vật có trang phục đặc thù chưa có sẵn (vd bệnh nhân áo sọc bệnh viện, lính cứu hỏa…), hãy TỰ VẼ bằng "leftCustomOutfitColor" / "rightCustomOutfitColor" (mã hex) + "leftCustomOutfitSvg" / "rightCustomOutfitSvg" (SVG nháy đơn, khung x:-24..24, y:-34..34). "action" ưu tiên dùng "analyzing_board", "present_board", "compare_two", "relax_celebrate" để 2 nhân vật đối thoại tự nhiên (KHÔNG dùng "sword_duel" khi 2 nhân vật chỉ đang trò chuyện/giải thích kiến thức!).
 9. "dialogues" & "speakers" — QUY TẮC GIAO TIẾP HƯỚNG VỀ NHAU (BẮT BUỘC):
    - Mảng câu thoại đối đáp nhập vai trực tiếp (5-8 chữ/câu) và mảng người nói ("left" | "right"), số lượng phần tử tương ứng với số câu thoại của phân cảnh đó (tối thiểu 2–6 câu đối đáp luân phiên để nhân vật tương tác sinh động xuyên suốt phân cảnh).
    - Khi có từ 2 nhân vật trở lên ("duo", "trio", "crowd"), nhân vật bên trái (charLeft) và bên phải (charRight) PHẢI luôn hướng mặt, ánh mắt và cử chỉ trực diện vào nhau để đối thoại tự nhiên (người nói hỏi/giải thích hướng về người nghe, người nghe nhìn thẳng vào người nói để phản hồi). Tuyệt đối KHÔNG để nhân vật quay ngang sang hướng vô định hoặc độc thoại lệch hướng!

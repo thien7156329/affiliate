@@ -3,6 +3,7 @@ import {useCurrentFrame} from "remotion";
 import {autoHair, hairBack, hairColours, hairFront, isExtraHair, type ExtraHair} from "./hairStyles";
 import {sanitizeHexColor, sanitizeInlineSvg} from "./sanitizeSvg";
 import {ARM_FORE, ARM_UPPER, shoulderRoots} from "./motion";
+import {EXTRA_SANDAL, ExtraDetail, ExtraHatArt, ExtraPattern, NOT_FOR_ELDERS, MODERN_HATS, extraFill, extraPants, isExtraHat, isExtraOutfit, type ExtraHat, type ExtraOutfit} from "./outfitsExtra";
 
 export type StickPose =
   | "stand"
@@ -140,7 +141,9 @@ export type StickProp =
   | "trophy"
   | "soda_can"
   | "water_bottle"
-  | "thermos";
+  | "thermos"
+  | "oil_lamp"
+  | "oil_lamp_off";
 
 export type StickHat =
   | "none"
@@ -164,7 +167,8 @@ export type StickHat =
   /** Vietnamese olive pith helmet (mũ cối cán bộ / kiểm lâm / bộ đội) */
   | "mu_coi"
   /** Vietnamese officer peaked cap with red band & gold star (mũ kê-pi công an / biên phòng) */
-  | "mu_kepi";
+  | "mu_kepi"
+  | ExtraHat;
 
 /** Hair drawn under the hat. */
 export type StickHair = "none" | "side_swoop" | ExtraHair;
@@ -253,7 +257,8 @@ export type StickOutfit =
   /** Vietnamese police / militia uniform with crimson epaulets, tie & chest badge (áo công an / cảnh sát) */
   | "ao_cong_an"
   /** Classic 4-pocket Vietnamese cadre tunic with lapel pin & pocket pen (áo đại cán — chủ tịch xã / trưởng thôn / thanh tra) */
-  | "ao_dai_can";
+  | "ao_dai_can"
+  | ExtraOutfit;
 
 export interface StickCustomRig {
   leanX?: number;
@@ -660,7 +665,9 @@ const CartoonHand: React.FC<{
 
 /** Torso/sleeve colour of an outfit (sleeves share it so arms read as clothing, visible on any backdrop). */
 const outfitFill = (outfit: StickOutfit, seed: number, color: string): string =>
-  outfit === "suit"
+  isExtraOutfit(outfit)
+  ? extraFill(outfit, seed)
+  : outfit === "suit"
   ? "#1E293B"
   : outfit === "office_shirt"
   ? "#7FA7C9"
@@ -755,6 +762,24 @@ const hashKey = (k: string) => {
 };
 const LIMB_OUTLINE = "#0B0F17";
 
+/** Long plank bench (ghế dài). y = ground line, top = top of the seat, in the caller's units. */
+export const LongSeat: React.FC<{x1: number; x2: number; y: number; top: number; k?: number}> = ({x1, x2, y, top, k = 1}) => {
+  const ink = "#241A16";
+  const w = x2 - x1;
+  return (
+    <g strokeLinejoin="round" strokeLinecap="round">
+      <ellipse cx={(x1 + x2) / 2} cy={y + 3 * k} rx={w / 2 + 6 * k} ry={8 * k} fill="#1a120c" opacity={0.22} />
+      <path d={`M ${x1 + 22 * k} ${y - 13 * k} H ${x2 - 22 * k}`} stroke={ink} strokeWidth={8 * k} />
+      <path d={`M ${x1 + 22 * k} ${y - 13 * k} H ${x2 - 22 * k}`} stroke="#5A3720" strokeWidth={4 * k} />
+      {[[x1 + 16 * k, -5], [x2 - 16 * k, 5]].map(([x, d]) => (
+        <path key={x} d={`M ${x - 5 * k} ${top + 8 * k} L ${x - 5 * k + d * k} ${y} H ${x + 5 * k + d * k} L ${x + 5 * k} ${top + 8 * k} Z`} fill="#4E2F1B" stroke={ink} strokeWidth={2.6 * k} />
+      ))}
+      <rect x={x1} y={top} width={w} height={11 * k} rx={3.5 * k} fill="#8A5A34" stroke={ink} strokeWidth={2.8 * k} />
+      <path d={`M ${x1 + w * 0.08} ${top + 5.5 * k} H ${x1 + w * 0.4} M ${x1 + w * 0.56} ${top + 6 * k} H ${x1 + w * 0.9}`} stroke={ink} strokeWidth={1.4 * k} opacity={0.35} />
+    </g>
+  );
+};
+
 export const Stickman: React.FC<{
   x: number;
   y: number;
@@ -765,6 +790,13 @@ export const Stickman: React.FC<{
   hat?: StickHat;
   hair?: StickHair;
   accessory?: StickAccessory;
+  /** Keeps the school bag on after a walk ("travel") has arrived. */
+  carriesBag?: boolean;
+  /**
+   * What a "sit_floor" pose sits on outdoors, so nobody sits on the bare ground: their own long bench,
+   * "squat" = nothing to sit on, they squat; or "shared" = a bench drawn by the parent for a whole row (see LongSeat).
+   */
+  seat?: "bench" | "squat" | "shared";
   outfit?: StickOutfit;
   talking?: boolean;
   /** Mouth opening 0..1 from the voice level; overrides the generic talking flap when set. */
@@ -861,6 +893,8 @@ export const Stickman: React.FC<{
   customHatSvg,
   gaze = "auto",
   eyeStyle = "auto",
+  carriesBag = false,
+  seat,
 }) => {
   const now = useCurrentFrame();
   const f = frameProp ?? now;
@@ -876,8 +910,10 @@ export const Stickman: React.FC<{
   if (look && color === "#FFFFFF") color = mood === "dead" ? "#CFD6DF" : eerie ? "#EED6BE" : "#F5DFC8";
   // bowing reads clearly only in profile with the palms pressed together
   if (pose === "bow_back") pose = "bow_respect";
-  const satchel = pose === "travel";
-  if (satchel) pose = "walk";
+  const satchel = pose === "travel" || carriesBag;
+  if (pose === "travel") pose = "walk";
+  const raised = seat && !customRig ? (seat === "squat" ? (pose === "sit_floor" || pose === "sit_floor_eat" ? "crouch_inspect" : null) : pose === "sit_floor" ? "sit" : pose === "sit_floor_eat" ? "sit_eat" : null) : null;
+  if (raised) pose = raised;
   // story mode: characters do things; they do not stand there lecturing with a pointing hand
   if (eerie && (pose === "explain" || pose === "point")) pose = "stand";
   // sitting on the floor (mat / chiếu): a jointed skeleton, legs folded cross-legged in front, back upright
@@ -1106,7 +1142,7 @@ export const Stickman: React.FC<{
   const cleanCustomOutfitSvg = sanitizeInlineSvg(customOutfitSvg, 6000);
   const cleanCustomHatSvg = sanitizeInlineSvg(customHatSvg, 6000);
   // elders wear old-style/cultural clothes unless their role has a dedicated professional uniform or custom drawn costume
-  if (look && age === "elder" && !cleanCustomOutfitSvg && !cleanCustomOutfitColor && !/^ao_|royal_robe|doctor_coat|uniform/.test(outfit)) {
+  if (look && age === "elder" && !cleanCustomOutfitSvg && !cleanCustomOutfitColor && !(/^ao_|royal_robe|doctor_coat|uniform/.test(outfit) && !NOT_FOR_ELDERS.has(outfit))) {
     outfit = gender === "f" ? "ao_ba_ba" : "ao_nau_song";
   }
   if (look) {
@@ -1116,7 +1152,7 @@ export const Stickman: React.FC<{
       if (hair === "none") hair = /^ao_/.test(outfit) ? "ba_chom" : "trai_dao";
     }
     // elders never wear modern headwear (cap, top hat, headband, chef hat): bare head (the approved bald / bun look)
-    if (age === "elder" && (hat === "cap" || hat === "tophat" || hat === "headband" || hat === "chef_hat")) hat = "none";
+    if (age === "elder" && (hat === "cap" || hat === "tophat" || hat === "headband" || hat === "chef_hat" || MODERN_HATS.has(hat))) hat = "none";
   }
   const hasAnyHat = hat !== "none" || Boolean(cleanCustomHatSvg);
   // hair: explicit style, else (story body) one picked from the person's name for variety — same name, same hair
@@ -1147,7 +1183,8 @@ export const Stickman: React.FC<{
         : outfitFill(outfit, colorSeed, color),
   );
   const PANTS_C = tone(
-    colorKey && outfit === "ao_dai" ? "#F1F5F9"
+    extraPants(outfit, colorSeed) ? extraPants(outfit, colorSeed)!
+    : colorKey && outfit === "ao_dai" ? "#F1F5F9"
     : outfit === "ao_tang" ? "#D9D2C3"
     : outfit === "ao_nau_song" ? "#5E4630"
     : outfit === "ao_thay_cung" ? "#1F2933"
@@ -1164,9 +1201,9 @@ export const Stickman: React.FC<{
   );
   // per-character silhouette: women trousers / knee skirt / long skirt, little boys shorts
   const bottom: "trousers" | "shorts" | "skirt" | "long_skirt" =
-    outfit === "ao_yem" || outfit === "ao_cham_nu" || (outfit === "ao_tho_cam" && gender === "f")
+    outfit === "ao_yem" || outfit === "ao_cham_nu" || (outfit === "ao_tu_than" && gender !== "m") || (outfit === "ao_tho_cam" && gender === "f")
       ? "long_skirt"
-      : outfit === "ao_ba_ba" || outfit === "ao_di_rung" || outfit === "ao_can_bo" || outfit === "ao_cong_an" || outfit === "ao_dai_can" || !colorKey || ROBES.has(outfit) || outfit === "suit" || outfit === "doctor_coat"
+      : isExtraOutfit(outfit) || outfit === "ao_ba_ba" || outfit === "ao_di_rung" || outfit === "ao_can_bo" || outfit === "ao_cong_an" || outfit === "ao_dai_can" || !colorKey || ROBES.has(outfit) || outfit === "suit" || outfit === "doctor_coat"
       ? "trousers"
       : gender === "f"
         ? age === "elder"
@@ -2697,7 +2734,8 @@ export const Stickman: React.FC<{
         ? SHIRT_PALETTE[colorSlot !== undefined ? (colorSlot * 3) % SHIRT_PALETTE.length : colorSeed % SHIRT_PALETTE.length]
         : outfitFill(outfit, colorSeed, color);
     const rawHPants =
-      outfit === "ao_dai" ? "#EDE9E0"
+      extraPants(outfit, colorSeed) ? extraPants(outfit, colorSeed)!
+      : outfit === "ao_dai" ? "#EDE9E0"
       : outfit === "ao_tang" ? "#D9D2C3"
       : outfit === "ao_nau_song" ? "#5E4630"
       : outfit === "ao_thay_cung" ? "#1F2933"
@@ -2730,9 +2768,10 @@ export const Stickman: React.FC<{
       outfit === "ao_thay_mo" ||
       outfit === "royal_robe" ||
       outfit === "doctor_coat";
-    const isLongSkirt = outfit === "ao_yem" || outfit === "ao_cham_nu" || (outfit === "ao_tho_cam" && gender === "f");
+    const isLongSkirt = outfit === "ao_yem" || (outfit === "ao_tu_than" && gender !== "m") || outfit === "ao_cham_nu" || (outfit === "ao_tho_cam" && gender === "f");
     const isKneeSkirt = !isLongRobe && !isLongSkirt && bottom === "skirt";
     const isSandal =
+      EXTRA_SANDAL.has(outfit) ||
       outfit === "ao_ba_ba" ||
       outfit === "ao_va" ||
       outfit === "ao_nau_song" ||
@@ -2882,6 +2921,12 @@ export const Stickman: React.FC<{
               </g>
             )}
 
+            {isExtraOutfit(outfit) && (
+              <g>
+                <ExtraPattern outfit={outfit} cx={0} top={topY} hem={hemY} ink={INK} seed={colorSeed} />
+                <ExtraDetail outfit={outfit} cx={0} top={topY} hem={hemY} ink={INK} seed={colorSeed} />
+              </g>
+            )}
             {outfit === "ao_va" && (
               <g>
                 <rect x={-18} y={topY + 22} width={15} height={14} rx={2} fill="#A89A7C" stroke="#3F3A33" strokeWidth={1.5} strokeDasharray="3 2" transform={`rotate(-7 -10 ${topY + 29})`} />
@@ -3411,6 +3456,7 @@ export const Stickman: React.FC<{
         </>
       );
       const isLieSandal =
+        EXTRA_SANDAL.has(outfit) ||
         outfit === "ao_ba_ba" ||
         outfit === "ao_va" ||
         outfit === "ao_nau_song" ||
@@ -3462,7 +3508,7 @@ export const Stickman: React.FC<{
           <path d="M -37 -18 Q -8 -14 21 -18 Q 22 -12 20 -9 Q -8 -4 -38 -9 Q -41 -14 -37 -18 Z" fill="rgba(22, 12, 8, 0.18)" stroke="none" />
           {/* Supine outfit markings so corpses on the ground reflect their real story attire */}
           <g>
-            {(outfit === "ao_ba_ba" || outfit === "ao_the" || outfit === "office_shirt") && (
+            {(outfit === "ao_ba_ba" || outfit === "ao_the" || outfit === "office_shirt" || (isExtraOutfit(outfit) && outfit !== "ao_tu_than" && outfit !== "ao_tap_de")) && (
               <>
                 <line x1={-34} y1={-25} x2={18} y2={-22} stroke="rgba(18,12,8,0.36)" strokeWidth={1.8} />
                 {[-20, -6, 8].map((bx) => (
@@ -3637,7 +3683,11 @@ export const Stickman: React.FC<{
     );
     // headwear seen from behind (the head is drawn on its own here, so the hat must be too)
     const hatBack =
-      hat === "khan_dong" ? (
+      isExtraHat(hat) ? (
+        <g transform={`translate(0 ${headY}) scale(${headR / 42})`}>
+          <ExtraHatArt hat={hat} ink={INK} seed={colorSeed} back />
+        </g>
+      ) : hat === "khan_dong" ? (
         <g transform={`translate(0 ${headY}) scale(${headR / 42})`}>
           <path d="M -42 -12 Q -44 -48 0 -50 Q 44 -48 42 -12 Q 0 -4 -42 -12 Z" fill="#1F2430" stroke={INK} strokeWidth={3.4} />
           <path d="M -40 -22 Q 0 -14 40 -22 M -38 -33 Q 0 -26 38 -33 M -30 -43 Q 0 -38 30 -43" fill="none" stroke="#3A4152" strokeWidth={2.4} />
@@ -3740,6 +3790,8 @@ export const Stickman: React.FC<{
     const pt = (t: number) => [(1 - t) * (1 - t) * a[0] + 2 * t * (1 - t) * c[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * c[1] + t * t * b[1]];
     return [0, 0.11, 0.22, 0.33, 0.45].map((t, i) => `${i ? "L" : "M"} ${pt(t).map((v) => v.toFixed(1)).join(" ")}`).join(" ");
   };
+  // sitting / kneeling in a long skirt: the cloth covers the legs down to the ankle, never bare thighs
+  const seatedSkirt = look && bottom === "long_skirt" && isSeated;
   // back view: long-haired women's hair is drawn AFTER the arms (it falls over the shoulders and upper arms)
   const longBackHair = view === "back" && (extraHair ? extraHair === "long" : gender === "f" && age !== "elder" && age !== "child");
           const backHair = view !== "back" ? null : (() => {
@@ -3881,6 +3933,7 @@ export const Stickman: React.FC<{
     );
   };
   const isVillageSandalOutfit =
+    EXTRA_SANDAL.has(outfit) ||
     outfit === "ao_ba_ba" ||
     outfit === "ao_va" ||
     outfit === "ao_nau_song" ||
@@ -3966,7 +4019,7 @@ export const Stickman: React.FC<{
         </g>
       );
     }
-    const isModernSneaker = outfit === "hoodie" || outfit === "office_shirt" || outfit === "teacher_shirt" || outfit === "uniform" || outfit === "gym_tank" || outfit === "soccer_jersey";
+    const isModernSneaker = outfit === "ao_khoac" || outfit === "ao_caro" || outfit === "ao_giao_hang" || outfit === "ao_cong_nhan" || outfit === "hoodie" || outfit === "office_shirt" || outfit === "teacher_shirt" || outfit === "uniform" || outfit === "gym_tank" || outfit === "soccer_jersey";
     return (
       <g transform={xform}>
         <path d={sideFootD} fill={isModernSneaker ? (isBack ? "#5B4A3E" : "#7A6252") : shoeBody} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
@@ -4068,7 +4121,8 @@ export const Stickman: React.FC<{
       {/* Character Body & Head (flipped horizontally when facing left) */}
       <g transform={`scale(${dir} 1)`} strokeLinecap="round" strokeLinejoin="round">
         {/* Traditional wooden chair with backrest rails & crossbar stretcher when seated (back-view backrest drawn IN FRONT of sitter later!) */}
-        {(pose === "sit" || pose === "sit_eat" || pose === "sit_type") && (
+        {raised && seat === "bench" && <LongSeat x1={-66} x2={66} y={0} top={hipY + 1} />}
+        {!raised && (pose === "sit" || pose === "sit_eat" || pose === "sit_type") && (
           frontal ? (
             <g>
               {/* Symmetric chair legs & seat plank (for view="front" include backrest behind sitter; for view="back" backrest renders OVER torso!) */}
@@ -4105,8 +4159,8 @@ export const Stickman: React.FC<{
         {(() => {
           const lKneelFoot = isKneel || Boolean(lFootO?.flat);
           const rKneelFoot = isKneel || Boolean(rFootO?.flat);
-          const lEndY = look && !lKneelFoot && bottom === "trousers" ? lFootY - 4 : lFootY;
-          const rEndY = look && !rKneelFoot && bottom === "trousers" ? rFootY - 4 : rFootY;
+          const lEndY = look && !lKneelFoot && (bottom === "trousers" || seatedSkirt) ? lFootY - 4 : lFootY;
+          const rEndY = look && !rKneelFoot && (bottom === "trousers" || seatedSkirt) ? rFootY - 4 : rFootY;
           const sharpKnee =
             Boolean(customRig?.joints) ||
             isKneel ||
@@ -4117,16 +4171,16 @@ export const Stickman: React.FC<{
           const rLegD = sharpKnee ? `M ${legRootR[0]} ${legRootR[1]} L ${rKneeX} ${rKneeY} L ${rFootX} ${rEndY}` : `M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rEndY}`;
           return (
             <>
-              <path d={lLegD} stroke={INK} strokeWidth={look ? (bottom === "trousers" ? 20 : 16) : 6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-              <path d={lLegD} stroke={look ? (bottom === "trousers" ? PANTS_BACK : mixHex(SKIN, "#241A16", 0.08)) : INK} strokeWidth={look ? (bottom === "trousers" ? 15.5 : 12) : 0} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              <path d={lLegD} stroke={INK} strokeWidth={look ? (seatedSkirt ? 27 : bottom === "trousers" ? 20 : 16) : 6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              <path d={lLegD} stroke={look ? (bottom === "trousers" || seatedSkirt ? PANTS_BACK : mixHex(SKIN, "#241A16", 0.08)) : INK} strokeWidth={look ? (seatedSkirt ? 22 : bottom === "trousers" ? 15.5 : 12) : 0} strokeLinecap="round" strokeLinejoin="round" fill="none" />
               {bottom === "shorts" ? (
                 <path d={shortsPath(legRootL, [lKneeX, lKneeY], [lFootX, lFootY])} stroke={PANTS_BACK} strokeWidth={17} strokeLinecap="butt" fill="none" />
               ) : null}
               {((bottom as string) === "shorts" || (look && (bottom as string) === "trousers")) && pose !== "crouch_inspect" && pose !== "wash" && !isMartialKick ? (
                 <>
                   {/* Front leg of shorts / trousers: under the shirt, so its rounded top never pokes over the hem */}
-                  <path d={rLegD} stroke={INK} strokeWidth={look ? (bottom === "trousers" ? 20 : 16) : 6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-                  <path d={rLegD} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : INK} strokeWidth={look ? (bottom === "trousers" ? 15.5 : 12) : 0} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                  <path d={rLegD} stroke={INK} strokeWidth={look ? (seatedSkirt ? 27 : bottom === "trousers" ? 20 : 16) : 6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                  <path d={rLegD} stroke={look ? (bottom === "trousers" || seatedSkirt ? PANTS_C : SKIN) : INK} strokeWidth={look ? (seatedSkirt ? 22 : bottom === "trousers" ? 15.5 : 12) : 0} strokeLinecap="round" strokeLinejoin="round" fill="none" />
                   {bottom === "shorts" ? (
                     <path d={shortsPath(legRootR, [rKneeX, rKneeY], [rFootX, rFootY])} stroke={PANTS_C} strokeWidth={17} strokeLinecap="butt" fill="none" />
                   ) : null}
@@ -4236,9 +4290,11 @@ export const Stickman: React.FC<{
                         <circle key={i} cx={-30 + (i % 6) * 13 + (Math.floor(i / 6) % 2) * 6} cy={shY + 12 + Math.floor(i / 6) * 22} r={2.6} fill="rgba(255,255,255,0.22)" />
                       ))
                     : null}
+                {isExtraOutfit(outfit) && <ExtraPattern outfit={outfit} cx={shX + 5} top={shY} hem={hipY} ink={INK} seed={colorSeed} />}
               </g>
               {/* buttons, pockets, collars… are on the front: a back view shows plain cloth (same colour + pattern) */}
               <g clipPath={`url(#${torsoClipId})`} display={view === "back" ? "none" : undefined}>
+                {isExtraOutfit(outfit) && <ExtraDetail outfit={outfit} cx={shX + 5} top={shY} hem={hipY} ink={INK} seed={colorSeed} />}
                 {outfit === "suit" && (
                   <g>
                     {/* Crisp White V-Shirt Insert */}
@@ -4839,14 +4895,14 @@ export const Stickman: React.FC<{
         {!((bottom as string) === "shorts" || (look && (bottom as string) === "trousers")) || pose === "crouch_inspect" || pose === "wash" || isMartialKick ? (
           (() => {
             const rKneelFoot = isKneel || Boolean(rFootO?.flat);
-            const rEndY = look && !rKneelFoot && bottom === "trousers" ? rFootY - 4 : rFootY;
+            const rEndY = look && !rKneelFoot && (bottom === "trousers" || seatedSkirt) ? rFootY - 4 : rFootY;
             const sharpR = Boolean(customRig?.joints) || isKneel || useLegIK || (isSeated && !customRig?.joints) || pose === "crouch_inspect";
             const rPath = sharpR ? `M ${legRootR[0]} ${legRootR[1]} L ${rKneeX} ${rKneeY} L ${rFootX} ${rEndY}` : `M ${legRootR[0]} ${legRootR[1]} Q ${rKneeX} ${rKneeY} ${rFootX} ${rEndY}`;
             return (
               <>
                 {/* Front Leg (trouser colour + warm ink outline; crisp articulated 2-bone knee for locomotion & deep squat) */}
-                <path d={rPath} stroke={INK} strokeWidth={look ? (bottom === "trousers" ? 20 : 16) : 6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-                <path d={rPath} stroke={look ? (bottom === "trousers" ? PANTS_C : SKIN) : INK} strokeWidth={look ? (bottom === "trousers" ? 15.5 : 12) : 0} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                <path d={rPath} stroke={INK} strokeWidth={look ? (seatedSkirt ? 27 : bottom === "trousers" ? 20 : 16) : 6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                <path d={rPath} stroke={look ? (bottom === "trousers" || seatedSkirt ? PANTS_C : SKIN) : INK} strokeWidth={look ? (seatedSkirt ? 22 : bottom === "trousers" ? 15.5 : 12) : 0} strokeLinecap="round" strokeLinejoin="round" fill="none" />
                 {bottom === "shorts" ? (
                   <path d={shortsPath(legRootR, [rKneeX, rKneeY], [rFootX, rFootY])} stroke={PANTS_C} strokeWidth={17} strokeLinecap="butt" fill="none" />
                 ) : null}
@@ -5239,6 +5295,11 @@ export const Stickman: React.FC<{
             </g>
           )}
 
+          {isExtraHat(hat) && (
+            <g transform={`translate(${headX} ${headY})`}>
+              <ExtraHatArt hat={hat} ink={INK} seed={colorSeed} back={view === "back"} />
+            </g>
+          )}
           {hat === "non_la" && (
             <g transform={`translate(${headX} ${headY - 30})`}>
               {/* Delicate traditional cloth chin-strap (quai nón lá) curving softly along the jaw */}
@@ -6717,6 +6778,21 @@ export const Stickman: React.FC<{
             <rect x={-13} y={22} width={26} height={5} rx={2} fill="#E8DEC8" stroke="#241A16" strokeWidth={2.2} />
           </g>
         )}
+        {(activeProp === "oil_lamp" || activeProp === "oil_lamp_off") && (
+          <g transform={`translate(${propX + 2} ${propY + 4}) rotate(${Math.sin(f / 16 + seed) * 4})`} strokeLinejoin="round" strokeLinecap="round">
+            {/* Đèn bão / đèn dầu xách tay: hangs from the fist, soft warm light around it */}
+            {activeProp === "oil_lamp" && <><circle cx={0} cy={34} r={74 + Math.sin(f / 5) * 2} fill="#FFB84D" opacity={0.1} />
+            <circle cx={0} cy={34} r={46 + Math.sin(f / 5) * 1.5} fill="#FFC765" opacity={0.18} /></>}
+            <path d="M -13 18 C -15 -4 15 -4 13 18" fill="none" stroke="#241A16" strokeWidth={2.6} />
+            <path d="M -14 50 V 20 M 14 50 V 20" stroke="#241A16" strokeWidth={5} />
+            <path d="M -14 50 V 20 M 14 50 V 20" stroke="#8C8F8A" strokeWidth={2.2} />
+            <path d="M -6 9 H 6 L 9 17 H -9 Z" fill="#8C8F8A" stroke="#241A16" strokeWidth={2.4} />
+            <path d="M -8 17 Q -14 32 -8 47 H 8 Q 14 32 8 17 Z" fill={activeProp === "oil_lamp" ? "#FFF1C2" : "#C9D0CB"} stroke="#241A16" strokeWidth={2.4} />
+            {activeProp === "oil_lamp" && <path d={`M 0 ${23 + Math.sin(f / 4) * 1.5} Q 6 35 0 43 Q -6 35 0 ${23 + Math.sin(f / 4) * 1.5} Z`} fill="#F28A2B" stroke="#C4551A" strokeWidth={1.2} />}
+            <path d="M -15 47 H 15 L 17 60 H -17 Z" fill="#7E827C" stroke="#241A16" strokeWidth={2.6} />
+            <line x1={-11} y1={53} x2={6} y2={53} stroke="#B9BDB4" strokeWidth={2.2} />
+          </g>
+        )}
         {activeProp === "laptop" && (
           <g transform={`translate(${propX + 6} ${propY - 2})`}>
             <rect x={-20} y={-18} width={36} height={24} rx={3} fill="#334155" stroke="#111827" strokeWidth={3} />
@@ -6902,7 +6978,19 @@ export const Stickman: React.FC<{
             }}
           />
         )}
-        {longBackHair && <g transform={`rotate(${(headTiltDeg * 0.35).toFixed(2)} ${headX} ${headY + 34})`}>{backHair}</g>}
+        {longBackHair && (
+          <g transform={`rotate(${(headTiltDeg * 0.35).toFixed(2)} ${headX} ${headY + 34})`}>
+            {/* a hat stays on top of the hair */}
+            {(hat === "non_la" || isExtraHat(hat)) && (
+              <defs>
+                <clipPath id={`back-hair-clip-${seed}-${Math.round(x)}-${Math.round(y)}`}>
+                  <rect x={headX - 130} y={headY - 13} width={260} height={320} />
+                </clipPath>
+              </defs>
+            )}
+            <g clipPath={hat === "non_la" || isExtraHat(hat) ? `url(#back-hair-clip-${seed}-${Math.round(x)}-${Math.round(y)})` : undefined}>{backHair}</g>
+          </g>
+        )}
         {customRig?.customPropNode}
 
         {/* Front Cartoon Hand with Fingers */}
@@ -6981,7 +7069,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {/* Back-view chair backrest drawn cleanly OVER the sitter's torso (Image 3 Row 2 Col 7 — fixes back-view chair sitting!) */}
-        {view === "back" && (pose === "sit" || pose === "sit_eat" || pose === "sit_type") && (
+        {!raised && view === "back" && (pose === "sit" || pose === "sit_eat" || pose === "sit_type") && (
           <g>
             {/* Chair rear posts, contoured wooden slats & solid seat back hiding lower torso naturally */}
             <rect x={-35} y={hipY - 62} width={8} height={74} rx={3} fill={look ? "#5A3720" : "#B45309"} stroke={INK} strokeWidth={2.6} />

@@ -1,5 +1,6 @@
 /** Things the story mentions, standing in a set; and close-ups of one object. */
 import React from "react";
+import {Bust, Picture, type Who} from "./pictures";
 import {BASE, BanyanTree, Box, Calendar, Clock, Door, Flame, Glow, IncenseBowl, LINE, OilLamp, Path, Shirt, Smoke, Tree, rnd} from "./kit";
 import {Altar, Grave} from "./sets";
 import {AnimalProp} from "./animals";
@@ -340,8 +341,10 @@ export const SceneProp: React.FC<P & {kind: PropKind}> = ({kind, spec, frame, ui
     case "boat":
       return (
         <g transform={`translate(${left ? 520 : 1390} ${706 + Math.sin(frame / 24) * 5})`}>
-          <Path d="M -190 -20 H 190 Q 150 46 90 46 H -100 Q -170 30 -190 -20 Z" fill="#7a5234" />
-          <line x1={40} y1={-20} x2={96} y2={-150} stroke={LINE} strokeWidth={8} />
+          <ellipse cx={0} cy={46} rx={190} ry={12} fill="#0b1d25" opacity={0.3} />
+          <Path d="M 118 -30 L 196 -160" fill="none" sw={12} /><path d="M 118 -30 L 196 -160" stroke={spec.time === "night" ? "#5e4a30" : "#a97f4a"} strokeWidth={6} />
+          <Path d="M -224 -50 Q -160 -26 0 -26 Q 160 -26 230 -56 Q 196 18 126 46 H -126 Q -192 18 -224 -50 Z" fill={spec.time === "night" ? "#3a2c22" : "#7b5334"} />
+          <path d="M -206 -26 Q -140 -4 0 -4 Q 150 -4 210 -32 M -178 4 Q -120 18 0 18 Q 124 18 182 0" fill="none" stroke={spec.time === "night" ? "#524032" : "#a9784c"} strokeWidth={5} />
         </g>
       );
     case "cradle": {
@@ -651,18 +654,31 @@ const INSERT_ART: Record<InsertKind, React.FC<P>> = {
       <Scribble x={710} y={650} w={500} n={4} seed={spec.seed} />
     </g>
   ),
-  photo: ({spec}) => (
-    <g transform="rotate(-2 960 480)">
-      <Box x={650} y={130} w={620} h={700} fill="#8a5a32" r={14} />
-      <Box x={706} y={186} w={508} h={588} fill="#d8cdb2" />
-      <circle cx={960} cy={420} r={120} fill="#7d705c" />
-      <Path d="M 760 774 Q 780 560 960 552 Q 1140 560 1160 774 Z" fill="#7d705c" sw={0} />
-      <circle cx={918} cy={410} r={11} fill={LINE} />
-      <circle cx={1002} cy={410} r={11} fill={LINE} />
-      <path d="M 920 478 Q 960 496 1000 478" fill="none" stroke={LINE} strokeWidth={8} strokeLinecap="round" />
-      <rect x={706} y={186} width={508} height={588} fill="#6e5530" opacity={0.14 + 0.08 * rnd(spec.seed, "age")} />
-    </g>
-  ),
+  /* An old photo held up to us; the label says who is on it ("bà", "ông", "mẹ", "nón", "gia đình", "cưới"…) */
+  photo: ({spec, uid}) => {
+    const l = ` ${(spec.label ?? "").normalize("NFC").toLowerCase()} `;
+    const says = (re: string) => new RegExp(`(^|[^\\p{L}])(${re})(?=$|[^\\p{L}])`, "u").test(l);
+    const group = says("gia đình|cả nhà|đại gia đình") ? "family" : says("cưới|vợ chồng|cô dâu") ? "photo" : null;
+    const who: Who = says("bà|cụ bà") ? "ba" : says("ông|cụ") ? "ong" : says("con gái|bé gái|em gái") ? "gai" : says("con trai|bé trai|thằng bé|đứa bé|em bé|cậu bé") ? "trai" : says("mẹ|má|cô|chị|vợ|dì|thím|nàng|thiếu nữ") ? "me" : "bo";
+    const wide = group === "family";
+    const [x, y, w, h] = wide ? [560, 220, 800, 533] : [706, 186, 508, 588];
+    return (
+      <g transform="rotate(-2 960 480)">
+        <rect x={x - 44} y={y - 42} width={w + 112} height={h + 112} rx={14} fill="#1a120c" opacity={0.25} />
+        <Box x={x - 56} y={y - 56} w={w + 112} h={h + 112} fill="#8a5a32" r={14} />
+        <path d={`M ${x - 44} ${y + h + 40} V ${y - 44} H ${x + w + 42}`} fill="none" stroke="#d9a868" strokeWidth={6} opacity={0.6} />
+        <Box x={x - 14} y={y - 14} w={w + 28} h={h + 28} fill="#f1e6cb" r={3} />
+        {group ? (
+          <Picture kind={group} x={x} y={y} w={w} h={h} pick={0} time="day" />
+        ) : (
+          <g><clipPath id={`${uid}ph`}><rect x={x} y={y} width={w} height={h} /></clipPath><g clipPath={`url(#${uid}ph)`}><g transform={`translate(${x + w / 2} ${y - 6}) scale(5.1)`}><Bust who={who} hat={says("nón")} /></g></g></g>
+        )}
+        <rect x={x} y={y} width={w} height={h} fill="#6e5530" opacity={0.08 + 0.08 * rnd(spec.seed, "age")} stroke={LINE} strokeWidth={4} />
+        {/* creases of an old print */}
+        <path d={`M ${x} ${y + h * 0.16} L ${x + w * 0.13} ${y} M ${x + w} ${y + h * 0.86} L ${x + w * 0.88} ${y + h}`} stroke="#fff6df" strokeWidth={5} opacity={0.65} />
+      </g>
+    );
+  },
   padlock: () => (
     <g>
       <line x1={420} y1={560} x2={1500} y2={560} stroke="#5d6066" strokeWidth={34} />

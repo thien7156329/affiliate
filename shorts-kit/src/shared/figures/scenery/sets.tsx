@@ -2,6 +2,10 @@
 import React from "react";
 import {BambooFence, BambooGrove, Banana, BASE, Box, Bush, Calendar, Candle, Clock, Door, Flame, Glow, GrassTuft, Ground, HangLamp, Haystack, Hills, House, IncenseBowl, LINE, OilLamp, Palm, Path, Plant, Room, Shirt, Sky, Smoke, Table, Tree, Wardrobe, WaterJar, Window, pick, rnd} from "./kit";
 import type {DrawnSpec, SetKind} from "./types";
+import {Bust, Picture} from "./pictures";
+import {ForestRoad, KhmerPagoda, MekongCanal, StiltHouse, StiltInterior, SwampShrine} from "./delta";
+import {BackYard, Beach, Bedroom, BrickLane, Bridge, Cafe, Cellar, CityStreet, CommunalHouse, CountryHouseFront, Field, Graveyard, Hallway, HarvestYard, Kitchen, LotusPond, MainRoom, Market, OldRoom, OldTown, RiverFerry, SchoolYard, Shrine, Stairs, TeaStall, VeggieGarden, VillageWell, Water} from "./village";
+import {BambooBed, BasketOf, BigJar, Broom, HungHat, HungString, Stool, Tray} from "./village_kit";
 
 export type SetProps = {spec: DrawnSpec; frame: number; uid: string};
 type SetFC = React.FC<SetProps>;
@@ -44,13 +48,10 @@ export const Altar: React.FC<{x: number; w?: number; frame: number; uid: string;
           <Box x={fx - 58} y={topY - 178} w={116} h={160} fill={woodDark} r={5} sw={3.4} />
           <rect x={fx - 50} y={topY - 170} width={100} height={144} rx={3} fill="none" stroke={gold} strokeWidth={3} />
           <Box x={fx - 43} y={topY - 163} w={86} h={130} fill="#ddd3bc" r={2} sw={2} />
-          {/* Aged sepia oval mat & respectful ancestor silhouette */}
-          <ellipse cx={fx} cy={topY - 98} rx={34} ry={52} fill="#c6b99d" stroke="#9e8f72" strokeWidth={1.6} />
-          {/* Traditional Vietnamese áo dài / khăn đóng dignified elder silhouette */}
-          <path d={`M ${fx - 26} ${topY - 54} C ${fx - 24} ${topY - 82} ${fx - 12} ${topY - 88} ${fx} ${topY - 88} C ${fx + 12} ${topY - 88} ${fx + 24} ${topY - 82} ${fx + 26} ${topY - 54} Q ${fx} ${topY - 46} ${fx - 26} ${topY - 54} Z`} fill="#6f6556" />
-          <path d={`M ${fx - 8} ${topY - 86} Q ${fx} ${topY - 81} ${fx + 8} ${topY - 86}`} fill="none" stroke="#a69a84" strokeWidth={2} />
-          <circle cx={fx} cy={topY - 110} r={17} fill="#7c7262" />
-          <path d={`M ${fx - 17} ${topY - 115} Q ${fx} ${topY - 134} ${fx + 17} ${topY - 115} Q ${fx} ${topY - 120} ${fx - 17} ${topY - 115} Z`} fill="#4f473c" />
+          {/* The ancestor, face to face with the room */}
+          <clipPath id={`${uid}anc${idx}`}><rect x={fx - 43} y={topY - 163} width={86} height={130} rx={2} /></clipPath>
+          <g clipPath={`url(#${uid}anc${idx})`}><g transform={`translate(${fx} ${topY - 163})`}><Bust who={idx === 0 ? "ong" : "ba"} tone="grey" calm /></g></g>
+          <rect x={fx - 43} y={topY - 163} width={86} height={130} rx={2} fill="none" stroke={LINE} strokeWidth={2} />
           {/* Corner brass frame ornaments */}
           {[[-52, -172], [44, -172], [-52, -32], [44, -32]].map(([ox, oy], ci) => (
             <rect key={ci} x={fx + ox} y={topY + oy} width={8} height={8} rx={1.5} fill={gold} stroke={LINE} strokeWidth={1.2} />
@@ -217,76 +218,6 @@ export const Altar: React.FC<{x: number; w?: number; frame: number; uid: string;
   );
 };
 
-const MainRoom: SetFC = ({spec, frame, uid}) => {
-  const modern = spec.era === "nay";
-  const [wall, low] = pick(spec.seed, "wall", modern ? [["#c9bd9a", "#2f5d5c"], ["#d4c7ad", "#5a6b7d"], ["#cdbfa5", "#7d4b43"]] : [["#bda982", "#4f6a52"], ["#b59d78", "#6a4a38"], ["#c2ae86", "#476b6b"]]);
-  const flip = rnd(spec.seed, "flip") > 0.5;
-  return (
-    <g>
-      <Room wall={wall} low={low} floor="#7c5d49" tiles />
-      <Window x={flip ? 150 : 1540} y={180} time={spec.time} frame={frame} curtain="#e4dccb" />
-      <Clock x={flip ? 1330 : 590} y={200} frame={frame} />
-      <Calendar x={flip ? 560 : 1360} y={220} day={dayOf(spec)} />
-      {/* sofa (modern) or long wooden bench */}
-      <g transform={`translate(${flip ? 1330 : 130} 0)`}>
-        {modern ? (
-          <g>
-            <Box x={0} y={BASE - 230} w={420} h={140} fill="#7d5560" r={22} />
-            <Box x={-34} y={BASE - 150} w={64} h={140} fill="#6b4650" r={18} />
-            <Box x={390} y={BASE - 150} w={64} h={140} fill="#6b4650" r={18} />
-            <Box x={18} y={BASE - 108} w={384} h={90} fill="#8d626d" r={14} />
-            <Box x={290} y={BASE - 178} w={86} h={66} fill="#cfa85c" r={12} />
-          </g>
-        ) : (
-          <g>
-            <Box x={0} y={BASE - 250} w={440} h={26} fill="#6e4a30" />
-            {[20, 110, 200, 290, 380].map((dx) => <Box key={dx} x={dx} y={BASE - 226} w={26} h={110} fill="#7a5436" />)}
-            <Box x={-14} y={BASE - 116} w={468} h={34} fill="#8a603e" />
-            {[6, 408].map((dx) => <Box key={dx} x={dx} y={BASE - 82} w={26} h={88} fill="#6e4a30" />)}
-          </g>
-        )}
-      </g>
-      {modern ? (
-        <g transform={`translate(${flip ? 180 : 1180} 0)`}>
-          <Box x={0} y={BASE - 560} w={290} h={560} fill="#6d4a33" />
-          {[0, 1, 2, 3].map((r) => (
-            <g key={r}>
-              <Box x={14} y={BASE - 540 + r * 134} w={262} h={110} fill="#3d2a20" sw={3} />
-              {Array.from({length: 9}, (_, i) => <Box key={i} x={22 + i * 27} y={BASE - 530 + r * 134 + rnd(spec.seed, `bk${r}${i}`) * 26} w={20} h={96 - rnd(spec.seed, `bk${r}${i}`) * 26} fill={pick(spec.seed, `bc${r}${i}`, ["#b4563f", "#4e7a8c", "#c9a14a", "#648a52", "#d8cdb4"])} sw={2} r={2} />)}
-            </g>
-          ))}
-        </g>
-      ) : (
-        <Wardrobe x={flip ? 230 : 1210} />
-      )}
-      <Table x={flip ? 620 : 640} w={250} h={96} />
-      <Plant x={flip ? 1840 : 1790} />
-      <HangLamp x={960} frame={frame} id={`${uid}l`} on={lampOn(spec)} />
-    </g>
-  );
-};
-
-const OldRoom: SetFC = ({spec, frame, uid}) => {
-  const flip = rnd(spec.seed, "flip") > 0.5;
-  return (
-    <g>
-      <Room wall={pick(spec.seed, "w", ["#6f5439", "#665040", "#755a3c"])} floor="#80664c" planks />
-      <Window x={flip ? 230 : 1450} y={230} w={220} h={240} time={spec.time} frame={frame} />
-      <Shirt x={flip ? 1560 : 380} y={170} s={1.1} />
-      <Path d={`M ${flip ? 1270 : 640} 190 l 66 52 h -132 Z`} fill="#d9bd7a" />
-      <Clock x={flip ? 680 : 1240} y={220} r={38} frame={frame} />
-      <Wardrobe x={flip ? 1580 : 90} w={230} h={500} fill="#5c3a26" />
-      <g transform={`translate(${flip ? 140 : 1260} 0)`}>
-        <Box x={0} y={BASE - 128} w={470} h={30} fill="#9a744c" />
-        {[16, 436].map((dx) => <Box key={dx} x={dx} y={BASE - 98} w={22} h={104} fill="#79583a" />)}
-        <Path d={`M 60 ${BASE - 128} q 10 -46 46 -46 q 38 0 46 46 Z`} fill="#d8d0bd" />
-      </g>
-      <Box x={flip ? 780 : 760} y={BASE - 70} w={70} h={76} fill="#7d8b64" r={22} />
-      <HangLamp x={flip ? 1060 : 860} y={130} frame={frame} id={`${uid}l`} on={lampOn(spec)} />
-    </g>
-  );
-};
-
 /**
  * Authentic Ancient Vietnamese Ancestral Hall & Altar (Bàn thờ cổ ngày xưa / Gian giữa nhà gỗ lim 3 gian / Từ đường):
  * Zero modern objects (no clock, no calendar, no electric bulb, no modern photo).
@@ -395,13 +326,7 @@ const AncientAltarRoom: SetFC = ({spec, frame, uid}) => {
         {[664, 1244].map((ex) => (
           <rect key={ex} x={ex} y={40} width={12} height={70} rx={4} fill={goldDim} stroke={LINE} strokeWidth={2.4} />
         ))}
-        {/* Calligraphic antique-gold glyphs (Đức Lưu Quang) */}
-        <g stroke="#e6c36c" strokeWidth={3.8} strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <path d="M 776 58 H 806 M 780 68 H 802 L 800 80 H 782 Z M 791 54 V 91 M 776 90 Q 791 84 806 91" />
-          <path d="M 896 57 H 910 L 904 71 M 915 57 H 929 L 925 73 M 898 77 H 927 L 923 91 H 902 Z M 912 72 V 91" />
-          <path d="M 1022 54 V 73 M 1009 61 L 1016 69 M 1035 61 L 1028 69 M 1005 75 H 1039 M 1016 75 Q 1014 88 1006 92 M 1028 75 V 88 Q 1028 92 1038 91" />
-          <path d="M 1126 58 H 1152 M 1139 58 V 89 M 1128 72 H 1150 M 1124 89 Q 1139 83 1154 90" />
-        </g>
+        <PlaqueText cx={960} cy={75} w={420} size={52} fill="#e6c36c" han />
       </g>
 
       {/* Ornate arched wooden Cửa võng spanning between the two central ironwood columns (x=500..1420) */}
@@ -453,19 +378,7 @@ const AncientAltarRoom: SetFC = ({spec, frame, uid}) => {
           {/* Curved pillar couplet board mounted directly onto the ironwood column (Câu đối lòng máng ốp cột) */}
           <Box x={colX + 10} y={182} w={48} h={388} fill="#461611" r={10} sw={3} />
           <rect x={colX + 16} y={192} width={36} height={368} rx={6} fill="none" stroke={gold} strokeWidth={2.2} />
-          {[0, 1, 2, 3, 4, 5, 6].map((gi) => {
-            const gy = 224 + gi * 48;
-            const mx = colX + 34;
-            const v = (gi + ci * 2) % 4;
-            return (
-              <g key={gi} stroke="#e6c36c" strokeWidth={2.6} strokeLinecap="round" fill="none">
-                {v === 0 && <path d={`M ${mx - 8} ${gy - 7} H ${mx + 8} M ${mx} ${gy - 11} V ${gy + 9} M ${mx - 7} ${gy + 4} Q ${mx} ${gy + 1} ${mx + 8} ${gy + 7}`} />}
-                {v === 1 && <path d={`M ${mx - 7} ${gy - 8} H ${mx + 7} L ${mx + 5} ${gy + 2} H ${mx - 5} Z M ${mx} ${gy + 2} V ${gy + 10} M ${mx - 8} ${gy + 10} H ${mx + 8}`} />}
-                {v === 2 && <path d={`M ${mx} ${gy - 10} V ${gy + 10} M ${mx - 8} ${gy - 2} H ${mx + 8} M ${mx - 6} ${gy - 7} L ${mx - 2} ${gy - 3} M ${mx + 6} ${gy + 3} L ${mx + 2} ${gy + 8}`} />}
-                {v === 3 && <path d={`M ${mx - 7} ${gy - 8} Q ${mx} ${gy - 12} ${mx + 7} ${gy - 6} M ${mx - 8} ${gy} H ${mx + 8} M ${mx - 5} ${gy} Q ${mx - 7} ${gy + 8} ${mx - 9} ${gy + 10} M ${mx + 4} ${gy} V ${gy + 9} H ${mx + 8}`} />}
-              </g>
-            );
-          })}
+          <CoupletText cx={colX + 34} top={224} step={50} size={31} side={ci} fill="#e6c36c" han />
         </g>
       ))}
 
@@ -511,12 +424,9 @@ const AncientAltarRoom: SetFC = ({spec, frame, uid}) => {
         <path d="M -26 -24 L -26 -142 Q 0 -158 26 -142 L 26 -24 Z" fill="#6b1d15" stroke={gold} strokeWidth={2.8} strokeLinejoin="round" />
         <path d="M -18 -34 V -134 Q 0 -144 18 -134 V -34 Z" fill="none" stroke={goldDim} strokeWidth={1.5} />
         {/* Vertical antique-gold calligraphy strokes on Spirit Tablet (Tổ Tiên Chi Vị) */}
-        <g stroke="#f0d178" strokeWidth={2.4} strokeLinecap="round" fill="none">
-          <path d="M -6 -124 H 6 M 0 -128 V -114 M -7 -114 H 7" />
-          <path d="M -6 -102 H 6 M -5 -96 H 5 V -88 H -5 Z M 0 -106 V -86" />
-          <path d="M -7 -76 H 7 M 0 -76 V -64 M -6 -66 Q 0 -62 6 -66" />
-          <path d="M -6 -52 H 6 M 0 -55 V -42 M -7 -42 H 7" />
-        </g>
+        {["祖", "先", "之", "位"].map((c, i) => (
+          <text key={c} x={0} y={-116 + i * 25} textAnchor="middle" fontFamily={HAN_FONT} fontSize={21} fontWeight={700} fill="#f0d178">{c}</text>
+        ))}
       </g>
 
       {/* B. PAIR OF ANTIQUE BRONZE CRANES STANDING ON TORTOISES (Đôi Hạc đồng cưỡi rùa chầu hai bên đỉnh đồng!) */}
@@ -758,42 +668,9 @@ const RusticAltarRoom: SetFC = ({spec, frame, uid}) => {
       {/* Humble dark raw-wood portrait frame */}
       <Box x={-58} y={-74} w={116} h={148} fill={woodDark} r={3} sw={3.2} />
       <rect x={-50} y={-66} width={100} height={132} rx={1.5} fill={woodMid} stroke={LINE} strokeWidth={1.4} />
-      {/* Aged cream-sepia matte paper */}
-      <rect x={-44} y={-60} width={88} height={120} rx={1} fill={night ? "#9c917d" : "#cfc4ae"} stroke="#5c4d3c" strokeWidth={1.5} />
-      {/* Soft inner oval studio vignette */}
-      <ellipse cx={0} cy={-6} rx={34} ry={44} fill={night ? "#8a7f6c" : "#bfb39b"} opacity={0.55} />
-      {/* Traditional Vietnamese elder bust in dignified charcoal-sepia ink */}
-      <g>
-        {/* Shoulders & traditional collared Vietnamese dark tunic (áo dài/bà ba cổ đứng) */}
-        <path d="M -34 60 C -33 34 -22 22 0 22 C 22 22 33 34 34 60 Z" fill={night ? "#362e27" : "#4a4036"} stroke="#261f1a" strokeWidth={2} />
-        <path d="M -7 22 L 0 32 L 7 22" fill="none" stroke={night ? "#9c917d" : "#cfc4ae"} strokeWidth={1.8} />
-        {/* Neck */}
-        <rect x={-6.5} y={11} width={13} height={14} rx={3} fill={night ? "#7d715f" : "#a89a84"} />
-        {female ? (
-          <>
-            {/* Classic Vietnamese elder woman headscarf (Khăn mỏ quạ / khăn vấn truyền thống Việt Nam) */}
-            <path d="M -21 -6 C -24 -28 -14 -40 0 -41 C 14 -40 24 -28 21 -6 C 19 6 12 14 0 15 C -12 14 -19 6 -21 -6 Z" fill={night ? "#302822" : "#3f352c"} stroke="#241d18" strokeWidth={1.8} />
-            <ellipse cx={0} cy={-6} rx={14.5} ry={18} fill={night ? "#8c7f6c" : "#b8aa93"} stroke="#382f27" strokeWidth={1.6} />
-            {/* Iconic pointed peak of khăn mỏ quạ above forehead */}
-            <path d="M -15 -14 Q 0 -24 15 -14 L 0 -19 Z" fill={night ? "#302822" : "#3f352c"} />
-          </>
-        ) : (
-          <>
-            {/* Classic Vietnamese elder man with combed silver-gray hair & gentle temples */}
-            <ellipse cx={0} cy={-7} rx={15.5} ry={19} fill={night ? "#8c7f6c" : "#b8aa93"} stroke="#382f27" strokeWidth={1.6} />
-            <path d="M -16 -9 C -18 -24 -10 -31 0 -31 C 10 -31 18 -24 16 -9 C 15 -14 13 -19 10 -21 Q 0 -24 -10 -21 C -13 -19 -15 -14 -16 -9 Z" fill={night ? "#a89f8e" : "#cfc7b7"} />
-            <path d="M -16 -9 C -18 -24 -10 -31 0 -31 C 10 -31 18 -24 16 -9" fill="none" stroke="#4a4036" strokeWidth={1.5} />
-            {/* Gentle elder goatee / mustache */}
-            <path d="M -6 3 Q 0 1 6 3 M -3 8 Q 0 13 3 8" fill="none" stroke="#4f453b" strokeWidth={1.7} strokeLinecap="round" />
-          </>
-        )}
-        {/* Serene dignified eyes, nose & calm mouth */}
-        <path d="M -8 -10 H -3 M 3 -10 H 8" stroke="#362d26" strokeWidth={1.7} strokeLinecap="round" />
-        <circle cx={-5.5} cy={-6.5} r={1.3} fill="#261f1a" />
-        <circle cx={5.5} cy={-6.5} r={1.3} fill="#261f1a" />
-        <path d="M 0 -7 V -1" stroke="#52463a" strokeWidth={1.3} strokeLinecap="round" />
-        <path d="M -4 4 Q 0 6 4 4" fill="none" stroke="#3d332a" strokeWidth={1.4} strokeLinecap="round" />
-      </g>
+      <g transform="translate(0 -60) scale(0.88 0.923)"><Bust who={female ? "ba" : "ong"} tone="sepia" calm /></g>
+      {night && <rect x={-44} y={-60} width={88} height={120} fill="#1a140e" opacity={0.3} />}
+      <rect x={-44} y={-60} width={88} height={120} rx={1} fill="none" stroke="#5c4d3c" strokeWidth={1.5} />
       {/* Subtle diagonal aged glass sheen */}
       <path d="M -42 -42 L -20 -60 M -42 -28 L -6 -60" stroke="#fff8e8" strokeWidth={2.5} opacity={0.14} />
     </g>
@@ -1106,32 +983,14 @@ const AltarRoom: SetFC = ({spec, frame, uid}) => {
         {[636, 1272].map((ex) => (
           <rect key={ex} x={ex} y={68} width={12} height={76} rx={5} fill="#b88a30" stroke={LINE} strokeWidth={2.4} />
         ))}
-        {/* Traditional 4-character calligraphic Hán-Nôm style strokes (Đức Lưu Quang) */}
-        <g stroke="#f0d178" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <path d="M 744 88 H 776 M 748 99 H 772 L 770 112 H 750 Z M 760 84 V 124 M 744 122 Q 760 116 776 123" />
-          <path d="M 876 87 H 890 L 884 102 M 896 87 H 910 L 906 104 M 878 108 H 908 L 904 123 H 882 Z M 893 103 V 123" />
-          <path d="M 1028 84 V 104 M 1014 91 L 1021 100 M 1042 91 L 1035 100 M 1010 106 H 1046 M 1022 106 Q 1020 120 1011 124 M 1034 106 V 120 Q 1034 124 1045 123" />
-          <path d="M 1146 88 H 1174 M 1160 88 V 121 M 1148 103 H 1172 M 1144 121 Q 1160 115 1176 122" />
-        </g>
+        <PlaqueText cx={960} cy={106} w={560} size={spec.era === "nay" ? 42 : 56} fill="#f0d178" han={spec.era !== "nay"} />
       </g>
       {/* Flanking vertical red-and-gold Câu Đối couplets framing the altar */}
-      {[536, 1336].map((cx, ci) => (
+      {[512, 1336].map((cx, ci) => (
         <g key={cx}>
-          <Box x={cx} y={184} w={48} h={346} fill="#6e2018" r={5} sw={3.2} />
-          <rect x={cx + 7} y={194} width={34} height={326} rx={2} fill="none" stroke="#e2bc5b" strokeWidth={2.4} />
-          {[0, 1, 2, 3, 4, 5, 6].map((gi) => {
-            const gy = 222 + gi * 44;
-            const mx = cx + 24;
-            const v = (gi + ci * 2) % 4;
-            return (
-              <g key={gi} stroke="#f0d178" strokeWidth={2.8} strokeLinecap="round" fill="none">
-                {v === 0 && <path d={`M ${mx - 9} ${gy - 7} H ${mx + 9} M ${mx} ${gy - 11} V ${gy + 9} M ${mx - 8} ${gy + 4} Q ${mx} ${gy + 1} ${mx + 9} ${gy + 7}`} />}
-                {v === 1 && <path d={`M ${mx - 8} ${gy - 8} H ${mx + 8} L ${mx + 6} ${gy + 2} H ${mx - 6} Z M ${mx} ${gy + 2} V ${gy + 10} M ${mx - 9} ${gy + 10} H ${mx + 9}`} />}
-                {v === 2 && <path d={`M ${mx} ${gy - 10} V ${gy + 10} M ${mx - 9} ${gy - 2} H ${mx + 9} M ${mx - 7} ${gy - 7} L ${mx - 2} ${gy - 3} M ${mx + 7} ${gy + 3} L ${mx + 2} ${gy + 8}`} />}
-                {v === 3 && <path d={`M ${mx - 8} ${gy - 8} Q ${mx} ${gy - 12} ${mx + 8} ${gy - 6} M ${mx - 9} ${gy} H ${mx + 9} M ${mx - 6} ${gy} Q ${mx - 8} ${gy + 8} ${mx - 10} ${gy + 10} M ${mx + 4} ${gy} V ${gy + 9} H ${mx + 9}`} />}
-              </g>
-            );
-          })}
+          <Box x={cx} y={184} w={72} h={346} fill="#6e2018" r={5} sw={3.2} />
+          <rect x={cx + 6} y={192} width={60} height={330} rx={2} fill="none" stroke="#e2bc5b" strokeWidth={2.4} />
+          <CoupletText cx={cx + 36} top={224} step={46} size={spec.era === "nay" ? 21 : 34} side={ci} fill="#f0d178" han={spec.era !== "nay"} />
         </g>
       ))}
       <Altar x={620} w={680} frame={frame} uid={uid} bowls={3} portraits={spec.portraits} />
@@ -1144,118 +1003,6 @@ const AltarRoom: SetFC = ({spec, frame, uid}) => {
     </g>
   );
 };
-
-const Bedroom: SetFC = ({spec, frame, uid}) => {
-  const flip = rnd(spec.seed, "flip") > 0.5;
-  const old = spec.era !== "nay";
-  return (
-    <g>
-      <Room wall={old ? "#7a6247" : pick(spec.seed, "w", ["#9fb0a0", "#a9a7b4", "#c0ab94"])} low={old ? undefined : "#3d5a54"} floor="#7a604d" planks={old} tiles={!old} />
-      <Window x={flip ? 330 : 1350} y={190} time={spec.time} frame={frame} curtain="#ddd5c2" />
-      <Shirt x={flip ? 1600 : 330} y={180} fill={old ? "#6a4632" : "#5c6f86"} />
-      <Clock x={flip ? 1250 : 700} y={190} r={36} frame={frame} />
-      <Wardrobe x={flip ? 1600 : 70} w={220} h={470} />
-      {!spec.noBed && (
-        <g transform={`translate(${flip ? 180 : 1180} 0)`}>
-          <Box x={0} y={BASE - 250} w={34} h={256} fill="#6e4a30" />
-          <Box x={520} y={BASE - 170} w={30} h={176} fill="#6e4a30" />
-          <Box x={26} y={BASE - 128} w={500} h={62} fill={old ? "#b98f5e" : "#dfe3e8"} />
-          <Box x={40} y={BASE - 170} w={120} h={46} fill="#f2efe6" r={20} />
-          <Box x={200} y={BASE - 146} w={330} h={76} fill={pick(spec.seed, "bl", ["#6d86a8", "#a7625a", "#7a8f66"])} r={14} />
-        </g>
-      )}
-      <Table x={flip ? 1000 : 780} w={150} h={110} />
-      <Candle x={flip ? 1075 : 855} y={BASE - 128} frame={frame} id={`${uid}c`} />
-      <HangLamp x={960} y={120} frame={frame} id={`${uid}l`} on={spec.time === "dusk"} />
-    </g>
-  );
-};
-
-const Kitchen: SetFC = ({spec, frame, uid}) => {
-  const modern = spec.era === "nay";
-  return (
-    <g>
-      <Room wall={modern ? "#cfc8b4" : "#6b5340"} floor={modern ? "#8d8378" : "#79604a"} planks={!modern} tiles={modern} />
-      {modern ? (
-        <g>
-          <g stroke={LINE} strokeWidth={2} opacity={0.25}>
-            {Array.from({length: 6}, (_, r) => <line key={r} x1={180} y1={310 + r * 46} x2={1240} y2={310 + r * 46} />)}
-            {Array.from({length: 22}, (_, i) => <line key={i} x1={180 + i * 50} y1={310} x2={180 + i * 50} y2={BASE - 240} />)}
-          </g>
-          <Box x={180} y={BASE - 240} w={1060} h={34} fill="#dcd8cc" />
-          <Box x={190} y={BASE - 206} w={1040} h={212} fill="#8b9096" />
-          {[0, 1, 2, 3].map((i) => <Box key={i} x={206 + i * 258} y={BASE - 188} w={236} h={176} fill="#9aa0a6" />)}
-          <Box x={330} y={BASE - 300} w={150} h={62} fill="#4d5560" r={14} />
-          <Smoke x={380} y={BASE - 306} frame={frame} />
-          <Smoke x={430} y={BASE - 306} frame={frame} phase={2} />
-          <Box x={960} y={BASE - 280} w={170} h={40} fill="#b9c0c8" />
-          <Door x={1440} w={230} h={540} open />
-        </g>
-      ) : (
-        <g>
-          <Window x={1430} y={230} w={220} h={220} time={spec.time} frame={frame} bars />
-          <Box x={260} y={BASE - 120} w={520} h={126} fill="#8a5a44" />
-          {[380, 640].map((x, i) => (
-            <g key={x}>
-              <Glow id={`${uid}f${i}`} x={x} y={BASE - 60} r={150} color="#ff9a3c" opacity={0.55} />
-              <Path d={`M ${x - 56} ${BASE - 20} v -50 q 56 -34 112 0 v 50 Z`} fill="#1c100b" />
-              <path d={`M ${x - 24} ${BASE - 22} q 8 -${42 + 10 * Math.sin(frame / 4 + i)} 24 -14 q 18 -34 26 14 Z`} fill="#ff9d2e" />
-              <Path d={`M ${x - 74} ${BASE - 120} q 0 -86 74 -86 q 74 0 74 86 Z`} fill="#33302e" />
-              <Smoke x={x} y={BASE - 212} frame={frame} phase={i * 2} />
-            </g>
-          ))}
-          {[1000, 1090, 1180].map((x, i) => <Path key={x} d={`M ${x} 330 q -${30 + i * 4} 50 0 96 q ${30 + i * 4} -46 0 -96 M ${x} 330 v -50`} fill="#8f8578" />)}
-          <Box x={940} y={BASE - 150} w={150} h={156} fill="#9c6b48" r={52} />
-          <Door x={1720} w={170} h={480} />
-        </g>
-      )}
-      <Clock x={900} y={170} r={36} frame={frame} />
-      <HangLamp x={700} y={90} frame={frame} id={`${uid}l`} on={lampOn(spec)} />
-    </g>
-  );
-};
-
-const Hallway: SetFC = ({spec, frame, uid}) => (
-  <g>
-    <Room wall={pick(spec.seed, "w", ["#b3ab98", "#a89c86", "#9fa69c"])} low="#3e5a5a" floor="#6f655c" tiles />
-    <Door x={260} />
-    <Door x={850} open={spec.time === "night"} />
-    <Door x={1440} />
-    <Clock x={1230} y={190} r={36} frame={frame} />
-    <Calendar x={650} y={250} day={dayOf(spec)} />
-    <Plant x={1800} s={0.9} />
-    <HangLamp x={640} y={80} frame={frame} id={`${uid}l`} on={lampOn(spec)} />
-  </g>
-);
-
-const Stairs: SetFC = ({spec, frame, uid}) => (
-  <g>
-    <Room wall="#8b8271" low="#34504f" floor="#68594e" tiles />
-    <g>
-      {Array.from({length: 12}, (_, i) => <Box key={i} x={330 + i * 94} y={BASE - 52 - i * 56} w={108} h={52 + i * 56} fill={i % 2 ? "#77573d" : "#82603f"} r={2} />)}
-      {Array.from({length: 7}, (_, i) => <line key={i} x1={384 + i * 188} y1={BASE - 60 - i * 112} x2={384 + i * 188} y2={BASE - 220 - i * 112} stroke={LINE} strokeWidth={8} />)}
-      <line x1={350} y1={BASE - 214} x2={1580} y2={BASE - 946} stroke={LINE} strokeWidth={16} />
-    </g>
-    <Door x={1620} w={200} h={420} />
-    <Clock x={250} y={220} r={38} frame={frame} />
-    <HangLamp x={520} y={100} frame={frame} id={`${uid}l`} on={lampOn(spec)} />
-  </g>
-);
-
-const Cellar: SetFC = ({spec, frame, uid}) => (
-  <g>
-    <Room wall="#241a16" floor="#3a2b20" />
-    {Array.from({length: 60}, (_, i) => <ellipse key={i} cx={rnd(spec.seed, `sx${i}`) * 1920} cy={rnd(spec.seed, `sy${i}`) * 780} rx={16 + rnd(spec.seed, `sr${i}`) * 34} ry={10 + rnd(spec.seed, `sr${i}`) * 16} fill="#35261e" />)}
-    {[260, 960, 1660].map((x) => <Box key={x} x={x - 22} y={-20} w={44} h={BASE + 20} fill="#4a3322" />)}
-    <Box x={-60} y={96} w={2040} h={40} fill="#4a3322" />
-    <Box x={560} y={360} w={420} h={18} fill="#5c4029" />
-    {[600, 690, 780, 870].map((x) => <Box key={x} x={x} y={286} w={56} h={74} fill="#8e7a5e" r={18} />)}
-    {[[1280, 120], [1400, 150], [1340, 250]].map(([x, h], i) => <Path key={i} d={`M ${x - 76} ${BASE} q -14 -${h} 76 -${h + 20} q 90 20 76 ${h + 20} Z`} fill="#9b8765" />)}
-    <Box x={150} y={BASE - 190} w={150} h={196} fill="#6e4a30" r={44} />
-    <Candle x={460} y={BASE} frame={frame} id={`${uid}c`} />
-    <Glow id={`${uid}g`} x={460} y={700} r={620} opacity={0.22} />
-  </g>
-);
 
 const Hospital: SetFC = ({spec, frame}) => (
   <g>
@@ -1270,30 +1017,6 @@ const Hospital: SetFC = ({spec, frame}) => (
       {[770, 1160].map((x) => <g key={x}><line x1={x} y1={BASE - 88} x2={x} y2={BASE - 24} stroke={LINE} strokeWidth={8} /><circle cx={x} cy={BASE - 6} r={18} fill="#454c52" stroke={LINE} strokeWidth={4} /></g>)}
     </g>
     <Clock x={620} y={190} r={40} frame={frame} />
-  </g>
-);
-
-const Cafe: SetFC = ({spec, frame, uid}) => (
-  <g>
-    <Room wall="#a98a63" low="#6b4b36" floor="#84685a" tiles />
-    <Box x={560} y={90} w={800} h={100} fill="#2f5d4f" />
-    <text x={960} y={160} textAnchor="middle" fontSize={56} fontWeight={800} fill="#f6e7bf" fontFamily="Be Vietnam Pro, sans-serif">{(spec.label || "QUÁN NƯỚC").slice(0, 20).toUpperCase()}</text>
-    {[310, 400].map((y) => (
-      <g key={y}>
-        <Box x={620} y={y} w={680} h={16} fill="#6b4630" />
-        {Array.from({length: 9}, (_, i) => <Box key={i} x={645 + i * 72} y={y - 62} w={38} h={62} fill={pick(spec.seed, `b${y}${i}`, ["#7aa36a", "#c78a45", "#a24c43", "#d9d2bd"])} r={10} sw={3} />)}
-      </g>
-    ))}
-    <Window x={140} y={240} w={270} h={280} time={spec.time} frame={frame} bars={false} />
-    {[190, 1450].map((x) => (
-      <g key={x}>
-        <Table x={x} w={270} h={130} fill="#8b5e3c" />
-        {[x - 70, x + 285].map((sx) => <Box key={sx} x={sx} y={BASE - 74} w={58} h={80} fill="#3f6fb0" />)}
-        <Box x={x + 100} y={BASE - 196} w={52} h={50} fill="#d9d2bd" r={14} />
-      </g>
-    ))}
-    <HangLamp x={430} frame={frame} id={`${uid}l`} on={lampOn(spec)} />
-    <HangLamp x={1500} frame={frame} id={`${uid}l2`} on={lampOn(spec)} />
   </g>
 );
 
@@ -1351,18 +1074,6 @@ const Rows: React.FC<{frame: number; time: string; leaf: string}> = ({time, leaf
 
 const leafOf = (t: string) => (t === "night" ? "#1f3340" : t === "dusk" ? "#b9822f" : "#9cb53f");
 
-const ForestRoad: SetFC = ({spec, frame, uid}) => (
-  <g>
-    <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-    <Ground y={560} fill={spec.time === "night" ? "#1d1b22" : "#8c5238"} />
-    <path d="M 915 560 L 1005 560 L 1760 1090 L 160 1090 Z" fill={spec.time === "night" ? "#23252d" : "#55565c"} stroke={LINE} strokeWidth={4} />
-    {Array.from({length: 7}, (_, i) => {
-      const k = (((i + (frame % 60) / 60) / 7) ** 2);
-      return <rect key={i} x={960 - 12 * k - 1} y={565 + 510 * k} width={24 * k + 2} height={80 * k + 3} fill="#e9e5d2" />;
-    })}
-    <Rows frame={frame} time={spec.time} leaf={leafOf(spec.time)} />
-  </g>
-);
 
 /**
  * Authentic Vietnamese countryside village lane (Đường làng quê Việt Nam):
@@ -1494,7 +1205,6 @@ const VillageRoad: SetFC = ({spec, frame, uid}) => {
 
 const HouseFront: SetFC = ({spec, frame, uid}) => {
   const night = spec.time === "night";
-  const old = spec.era !== "nay";
   if ((spec.floors ?? 1) >= 4) {
     // Imposing 4-storey village villa (nhà bốn tầng) + adjacent 1-storey flat-roofed house (nhà mái bằng)
     const wall = night ? "#4a4f5e" : "#e6ddc6";
@@ -1566,138 +1276,7 @@ const HouseFront: SetFC = ({spec, frame, uid}) => {
       </g>
     );
   }
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-      <Hills y={620} color={night ? "#16223a" : "#86ad7c"} seed={spec.seed} k="h" />
-      <Ground y={BASE - 70} fill={night ? "#332a22" : "#b98c62"} />
-      <Tree x={250} y={760} s={1.15} frame={frame} leaf={night ? "#1d3a31" : "#4e8a45"} />
-      <Banana x={1660} y={770} frame={frame} />
-      <Banana x={1790} y={780} s={0.78} frame={frame} />
-      <House
-        x={640}
-        w={660}
-        h={290}
-        wall={night ? "#5a5148" : pick(spec.seed, "w", ["#e0cfa8", "#cfd6c6", "#dcc3a2"])}
-        roof={night ? "#3a2c2c" : old ? "#a5804f" : "#a44f3a"}
-        thatch={spec.era === "xua"}
-        lit={night}
-        base={BASE - 56}
-        oneWindow={spec.plain}
-      />
-      <Box x={470} y={BASE - 150} w={96} h={100} fill="#9c6b48" r={38} />
-      <Plant x={1420} s={0.8} base={BASE - 50} />
-      <Bush x={60} y={BASE - 56} fill={night ? "#1f3a30" : "#5c8c41"} />
-    </g>
-  );
-};
-
-const BackYard: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-      <Ground y={BASE - 80} fill={night ? "#4a3e34" : "#a9825e"} />
-      <Box x={-60} y={430} w={2040} h={BASE - 505} fill={night ? "#6a6068" : spec.era === "xua" ? "#8d7450" : "#c08a6c"} />
-      {Array.from({length: 24}, (_, i) => <line key={i} x1={i * 84} y1={430} x2={i * 84} y2={BASE - 76} stroke={LINE} strokeWidth={3} opacity={0.3} />)}
-      <path d="M 380 360 Q 880 430 1380 350" fill="none" stroke={LINE} strokeWidth={4} />
-      {[0, 1, 2, 3].map((i) => {
-        const sw = Math.sin(frame / 25 + i) * 3;
-        return <g key={i} transform={`rotate(${sw} ${540 + i * 220} 385)`}><Box x={490 + i * 220} y={386 + (i === 1 || i === 2 ? 14 : 0)} w={104} h={150} fill={pick(spec.seed, `c${i}`, ["#d9c7a8", "#7e97b5", "#c98d87", "#9db48a"])} sw={3} /></g>;
-      })}
-      <Banana x={150} s={1.15} frame={frame} />
-      <Banana x={1780} frame={frame} />
-      <Box x={1380} y={BASE - 180} w={150} h={160} fill="#9c6b48" r={50} />
-      <Plant x={1620} s={0.9} base={BASE - 20} />
-    </g>
-  );
-};
-
-const CityStreet: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-      {[[-40, 380, "#7f93a3"], [1560, 420, "#8b8f9f"]].map(([x, w, c]) => (
-        <g key={String(x)}>
-          <Box x={x as number} y={170} w={w as number} h={BASE - 220} fill={night ? "#262b3c" : (c as string)} />
-          {Array.from({length: 12}, (_, i) => <Box key={i} x={(x as number) + 40 + (i % 3) * 112} y={220 + Math.floor(i / 3) * 128} w={72} h={82} fill={night && rnd(spec.seed, `${x}${i}`) > 0.6 ? "#ffd97f" : night ? "#151a2a" : "#cfe3ec"} sw={3} />)}
-        </g>
-      ))}
-      <Box x={420} y={120} w={1060} h={BASE - 170} fill={night ? "#6a5a36" : pick(spec.seed, "w", ["#d9b552", "#d8c9a6", "#b9c9b4"])} />
-      <Path d="M 390 124 L 1510 124 L 1440 50 L 460 50 Z" fill="#9d4a36" />
-      {[500, 780, 1060, 1300].map((x) => <g key={x}><Box x={x} y={200} w={130} h={170} fill={night ? "#ffd97f" : "#cfe3ec"} /><line x1={x + 65} y1={200} x2={x + 65} y2={370} stroke={LINE} strokeWidth={5} /></g>)}
-      <g stroke={LINE} strokeWidth={12} strokeLinecap="round">
-        {Array.from({length: 15}, (_, i) => <line key={i} x1={720 + i * 36} y1={440 + (i % 7 === 0 ? -24 : 0)} x2={720 + i * 36} y2={BASE - 50} />)}
-        <line x1={700} y1={480} x2={1240} y2={480} />
-        <line x1={700} y1={BASE - 80} x2={1240} y2={BASE - 80} />
-      </g>
-      {[690, 1250].map((x) => <Box key={x} x={x - 26} y={420} w={52} h={BASE - 466} fill="#8d7e6c" />)}
-      <Ground y={BASE - 46} fill={night ? "#33343d" : "#b7b2a8"} />
-      <Bush x={560} y={BASE - 44} s={0.8} />
-      <Bush x={1380} y={BASE - 44} s={0.8} />
-    </g>
-  );
-};
-
-const Bridge: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-      <Hills y={600} color={night ? "#152239" : "#6f9d6a"} seed={spec.seed} k="h" />
-      {[90, 330, 1580, 1830].map((x) => <Tree key={x} x={x} y={640} s={0.85} frame={frame} leaf={night ? "#1b3630" : "#4e8a45"} />)}
-      <rect x={-60} y={620} width={2040} height={520} fill={night ? "#16314a" : "#5b9db0"} />
-      {Array.from({length: 22}, (_, i) => <line key={i} x1={((rnd(spec.seed, `wx${i}`) * 1900 + frame * 1.4) % 1980) - 30} y1={645 + (i % 6) * 22} x2={((rnd(spec.seed, `wx${i}`) * 1900 + frame * 1.4) % 1980) + 40} y2={645 + (i % 6) * 22} stroke="#d8f0f5" strokeWidth={4} opacity={0.4} />)}
-      <Box x={-60} y={BASE - 20} w={2040} h={300} fill={night ? "#46444a" : "#a49c90"} r={0} />
-      <line x1={-60} y1={BASE - 150} x2={1980} y2={BASE - 150} stroke={night ? "#8b8a92" : "#e5e0d4"} strokeWidth={22} />
-      {Array.from({length: 18}, (_, i) => <Box key={i} x={20 + i * 112} y={BASE - 150} w={26} h={134} fill={night ? "#73727a" : "#d8d2c4"} sw={3} />)}
-      <Box x={150} y={BASE - 330} w={170} h={70} fill="#2a5fae" />
-      <text x={235} y={BASE - 282} textAnchor="middle" fontSize={40} fontWeight={800} fill="#fff" fontFamily="Be Vietnam Pro, sans-serif">CẦU</text>
-      <line x1={235} y1={BASE - 260} x2={235} y2={BASE - 10} stroke={LINE} strokeWidth={10} />
-    </g>
-  );
-};
-
-const Field: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-      <Hills y={560} color={night ? "#18263c" : "#82ac84"} seed={spec.seed} k="h" />
-      <Ground y={580} fill={night ? "#1d3529" : "#93b44d"} />
-      {Array.from({length: 5}, (_, r) =>
-        Array.from({length: 34}, (_, i) => {
-          const x = i * 60 + (r % 2) * 30;
-          const y = 610 + r * 40;
-          const sw = Math.sin(frame / 20 + i + r) * 4;
-          return <path key={`${r}-${i}`} d={`M ${x - 10} ${y} q 6 -20 ${sw - 2} -30 M ${x} ${y} q 0 -22 ${sw + 4} -36 M ${x + 10} ${y} q -2 -18 ${sw + 10} -26`} fill="none" stroke={night ? "#3f6a45" : "#d8c65a"} strokeWidth={3} />;
-        }),
-      )}
-      <rect x={-60} y={BASE - 20} width={2040} height={300} fill={night ? "#32281f" : "#a97c52"} />
-      <Palm x={150} y={640} s={0.7} frame={frame} />
-      <Palm x={1760} y={650} s={0.85} frame={frame} />
-    </g>
-  );
-};
-
-const Water: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-      <Hills y={530} color={night ? "#15233a" : "#6e9b6c"} seed={spec.seed} k="h" />
-      <rect x={-60} y={540} width={2040} height={300} fill={night ? "#142c45" : "#62a2b3"} />
-      {Array.from({length: 34}, (_, i) => {
-        const x = ((rnd(spec.seed, `wx${i}`) * 1900 + frame * (0.8 + (i % 3) * 0.4)) % 1980) - 30;
-        return <line key={i} x1={x} y1={570 + (i % 9) * 22} x2={x + 60} y2={570 + (i % 9) * 22} stroke="#dff2f6" strokeWidth={4} opacity={0.35} />;
-      })}
-      <Ground y={BASE - 56} fill={night ? "#2d2a22" : "#a98a5c"} />
-      <Banana x={130} frame={frame} />
-      <Tree x={1770} y={780} frame={frame} leaf={night ? "#1b3630" : "#4e8a45"} />
-      {[340, 420, 1420, 1500, 1560].map((x) => <path key={x} d={`M ${x} ${BASE - 50} q -8 -60 -22 -90 M ${x} ${BASE - 50} q 2 -70 12 -112 M ${x} ${BASE - 50} q 14 -46 34 -70`} fill="none" stroke={night ? "#35603f" : "#4f8a45"} strokeWidth={6} />)}
-    </g>
-  );
+  return <CountryHouseFront spec={spec} frame={frame} uid={uid} />;
 };
 
 export const Grave: React.FC<{x: number; y: number; s?: number; frame: number; incense?: boolean}> = ({x, y, s = 1, frame, incense}) => (
@@ -1710,53 +1289,13 @@ export const Grave: React.FC<{x: number; y: number; s?: number; frame: number; i
   </g>
 );
 
-const Graveyard: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-      <Hills y={580} color={night ? "#152138" : "#6c926c"} seed={spec.seed} k="h" />
-      <Ground y={600} fill={night ? "#22302a" : "#869a57"} />
-      <Tree x={1780} y={680} s={1.25} frame={frame} leaf={night ? "#17302c" : "#4a7a45"} />
-      {[[230, 660, 0.55], [520, 650, 0.5], [860, 640, 0.45], [1230, 655, 0.52], [380, 760, 0.8], [1040, 750, 0.75], [1520, 770, 0.85]].map(([x, y, s], i) => <Grave key={i} x={x} y={y} s={s} frame={frame} incense={i > 4} />)}
-      <Bush x={90} y={790} fill={night ? "#1f3a30" : "#5c8c41"} />
-    </g>
-  );
-};
-
-const Shrine: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-      <Hills y={620} color={night ? "#162238" : "#7aa474"} seed={spec.seed} k="h" />
-      <Ground y={BASE - 76} fill={night ? "#2c261f" : "#a98560"} />
-      {/* banyan */}
-      <g>
-        <Path d={`M 360 ${BASE - 60} Q 420 560 380 330 L 580 330 Q 530 560 640 ${BASE - 60} Z`} fill="#5d4533" />
-        <g fill={night ? "#173029" : "#3f7340"} stroke={LINE} strokeWidth={4}>
-          {[[200, 300, 150], [420, 190, 200], [700, 270, 170], [560, 330, 130], [300, 380, 100]].map(([x, y, r]) => <circle key={`${x}`} cx={x} cy={y} r={r} />)}
-        </g>
-        {[180, 260, 640, 730, 800].map((x, i) => <path key={x} d={`M ${x} 360 q ${Math.sin(frame / 40 + i) * 10} 120 0 ${230 + i * 20}`} fill="none" stroke="#6b513c" strokeWidth={6} />)}
-      </g>
-      <g>
-        <Box x={1090} y={BASE - 360} w={420} h={300} fill={night ? "#6b5a45" : "#e3d3ae"} />
-        <Path d={`M 1030 ${BASE - 350} Q 1130 ${BASE - 440} 1300 ${BASE - 500} Q 1470 ${BASE - 440} 1570 ${BASE - 350} Z`} fill="#8f3b2c" />
-        <Box x={1180} y={BASE - 300} w={240} h={200} fill="#241611" />
-        <Glow id={`${uid}g`} x={1300} y={BASE - 150} r={230} opacity={0.5} />
-        <IncenseBowl x={1300} y={BASE - 108} frame={frame} />
-        <Box x={1160} y={BASE - 108} w={280} h={22} fill="#8c2f24" />
-        <Box x={1060} y={BASE - 60} w={480} h={26} fill="#8d7e6c" />
-      </g>
-    </g>
-  );
-};
-
 const FuneralTent: SetFC = ({spec, frame, uid}) => {
   const night = spec.time === "night";
   return (
     <g>
       <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
+      <Hills y={640} color={night ? "#17273b" : "#86ad86"} seed={spec.seed} k="h" />
+      <BambooGrove x={1180} y={760} s={1} frame={frame} night={night} />
       <Ground y={BASE - 90} fill={night ? "#352a22" : "#b28660"} />
       <Tree x={150} y={750} frame={frame} leaf={night ? "#1b3630" : "#4e8a45"} />
       <House x={1230} w={500} h={250} wall={night ? "#554c44" : "#d9cba8"} roof={night ? "#352a2c" : "#8d7766"} lit={night} base={BASE - 80} />
@@ -1764,44 +1303,8 @@ const FuneralTent: SetFC = ({spec, frame, uid}) => {
       {Array.from({length: 19}, (_, i) => <path key={i} d={`M ${100 + i * 63.7} 340 q 32 52 64 0 Z`} fill={i % 2 ? "#e8e6dd" : "#3667b5"} stroke={LINE} strokeWidth={3} />)}
       {[170, 640, 1230].map((x) => <line key={x} x1={x} y1={340} x2={x} y2={BASE - 80} stroke="#c9ccd2" strokeWidth={14} />)}
       <Altar x={430} w={420} frame={frame} uid={uid} />
-      {[880, 960, 1040, 1120].map((x, i) => <Box key={x} x={x} y={BASE - 166 + (i % 2) * 10} w={58} h={90} fill={i % 2 ? "#c23b34" : "#3667b5"} />)}
-    </g>
-  );
-};
-
-const Market: SetFC = ({spec, frame, uid}) => (
-  <g>
-    <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-    <Ground y={BASE - 90} fill={spec.time === "night" ? "#342c27" : "#b79672"} />
-    {[90, 560, 1030, 1500].map((x, i) => {
-      const c = pick(spec.seed, `a${i}`, ["#c0493d", "#3f77a8", "#d29a3a", "#548a5a"]);
-      return (
-        <g key={x}>
-          {[x + 20, x + 350].map((px) => <line key={px} x1={px} y1={420} x2={px} y2={BASE - 80} stroke="#6b513c" strokeWidth={14} />)}
-          <Path d={`M ${x - 20} 430 L ${x + 40} 320 L ${x + 330} 320 L ${x + 390} 430 Z`} fill={c} />
-          {Array.from({length: 6}, (_, k) => <path key={k} d={`M ${x - 20 + k * 68.3} 430 q 34 44 68 0 Z`} fill={k % 2 ? "#efe9dc" : c} stroke={LINE} strokeWidth={3} />)}
-          <Box x={x + 10} y={BASE - 220} w={350} h={142} fill="#8b6442" />
-          {Array.from({length: 7}, (_, k) => <circle key={k} cx={x + 46 + k * 46} cy={BASE - 238} r={25} fill={pick(spec.seed, `f${i}${k}`, ["#e0a23a", "#7fa84a", "#c8513f", "#e6dcc0"])} stroke={LINE} strokeWidth={3} />)}
-        </g>
-      );
-    })}
-  </g>
-);
-
-const Beach: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}s`} />
-      <rect x={-60} y={540} width={2040} height={240} fill={night ? "#122b47" : "#3f93b8"} />
-      {Array.from({length: 26}, (_, i) => {
-        const x = ((rnd(spec.seed, `wx${i}`) * 1900 + frame * 1.1) % 1980) - 30;
-        return <path key={i} d={`M ${x} ${570 + (i % 8) * 24} q 22 -10 44 0`} fill="none" stroke="#e6f6f9" strokeWidth={4} opacity={0.5} />;
-      })}
-      <Ground y={BASE - 70} fill={night ? "#4a4234" : "#e3c88c"} />
-      <Palm x={170} y={800} s={1.05} frame={frame} />
-      <Palm x={1750} y={790} frame={frame} />
-      <Palm x={1580} y={760} s={0.7} frame={frame} />
+      {[1290, 1400, 1510].map((x, i) => <Stool key={x} x={x} y={BASE + 34 + (i % 2) * 14} c={night ? "#3a4763" : i % 2 ? "#b8453c" : "#3f6fb5"} />)}
+      <Banana x={1820} y={BASE - 20} s={1.1} frame={frame} />
     </g>
   );
 };
@@ -1833,277 +1336,12 @@ const VehicleCab: SetFC = ({spec, frame, uid}) => (
 );
 const DASH = 900;
 
-/** Floating purple water hyacinths (bè lục bình tím) drifting UPSTREAM (right -> left). */
-const HyacinthRaft: React.FC<{y: number; frame: number; seed: number; count?: number; night: boolean}> = ({y, frame, seed, count = 9, night}) => (
-  <g>
-    {Array.from({length: count}, (_, i) => {
-      const span = 2240;
-      const baseX = ((rnd(seed, `hx${i}`) * span - frame * (0.65 + (i % 3) * 0.18)) % span + span) % span - 160;
-      const dy = (i % 4) * 26 + Math.sin(frame / 28 + i * 1.3) * 4;
-      const sc = 0.72 + (i % 3) * 0.24;
-      const leaf = night ? "#1b4436" : "#2e6d47";
-      const flower = night ? "#8d58b8" : "#a86cd8";
-      return (
-        <g key={i} transform={`translate(${baseX} ${y + dy}) scale(${sc})`}>
-          <ellipse cx={0} cy={8} rx={44} ry={13} fill={leaf} stroke={LINE} strokeWidth={3} />
-          <ellipse cx={-22} cy={4} rx={22} ry={10} fill={night ? "#235443" : "#3a8456"} stroke={LINE} strokeWidth={2.5} />
-          <ellipse cx={22} cy={6} rx={20} ry={9} fill={night ? "#15362b" : "#25583a"} stroke={LINE} strokeWidth={2.5} />
-          {/* purple water hyacinth flower spike */}
-          <ellipse cx={-4} cy={-10} rx={8} ry={13} fill={flower} stroke={LINE} strokeWidth={2} />
-          <ellipse cx={8} cy={-7} rx={7} ry={10} fill="#b882e4" stroke={LINE} strokeWidth={2} />
-          <circle cx={-4} cy={-12} r={3} fill="#f2d26b" />
-        </g>
-      );
-    })}
-  </g>
-);
 
-/** Lush Mekong nipa palm frond cluster (bụi dừa nước miền Tây uốn cong tự nhiên). */
-const NipaCluster: React.FC<{x: number; y: number; s?: number; frame: number; night: boolean}> = ({x, y, s = 1, frame, night}) => {
-  const sway = Math.sin(frame / 36 + x * 0.01) * 2.2;
-  const c1 = night ? "#122b23" : "#255839";
-  const c2 = night ? "#1c3e32" : "#34724a";
-  const rib = night ? "#0b1a15" : "#1c4029";
-  return (
-    <g transform={`translate(${x} ${y}) scale(${s}) rotate(${sway})`}>
-      {[-62, -36, -12, 14, 38, 62].map((deg, idx) => {
-        const dx = deg * 4.1;
-        const h = idx === 2 || idx === 3 ? 255 : idx === 1 || idx === 4 ? 225 : 185;
-        return (
-          <g key={deg}>
-            <path
-              d={`M 0 0 Q ${dx * 0.48} ${-h * 0.82} ${dx} ${-h * 0.68} Q ${dx * 0.56} ${-h * 0.45} 12 0 Z`}
-              fill={idx % 2 === 0 ? c1 : c2}
-              stroke={LINE}
-              strokeWidth={3}
-            />
-            <path
-              d={`M 4 -4 Q ${dx * 0.5} ${-h * 0.66} ${dx * 0.94} ${-h * 0.67}`}
-              fill="none"
-              stroke={rib}
-              strokeWidth={3}
-              opacity={0.7}
-            />
-          </g>
-        );
-      })}
-      <ellipse cx={0} cy={4} rx={58} ry={16} fill={c1} stroke={LINE} strokeWidth={3} />
-    </g>
-  );
-};
 
-/** 1) Mekong Delta Canal (Rạch Mưng Lớn) — nipa palms, dark water, moon reflection, upstream water hyacinths, wooden jetty. */
-const MekongCanal: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  const dusk = spec.time === "dusk";
-  const blood = Boolean(spec.props?.includes("blood_moon"));
-  const waterTop = 530;
-  const waterColor = blood ? "#23121b" : night ? "#0e1d2b" : dusk ? "#3a2d3a" : "#2f5f68";
-  const reflColor = blood ? "#c83232" : night ? "#cfe4ff" : "#f5c57a";
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}ms`} noMoon={blood} />
-      {/* distant Mekong tree line */}
-      <path d={`M -40 ${waterTop} Q 260 450 540 490 T 1180 475 T 1960 495 V ${waterTop + 20} H -40 Z`} fill={night ? "#0e1c1a" : dusk ? "#2d282c" : "#2d5239"} />
-      {/* canal water */}
-      <rect x={-40} y={waterTop} width={2000} height={360} fill={waterColor} />
-      {/* shimmering moon reflection on dark water */}
-      {(night || dusk || blood) && (
-        <g opacity={blood ? 0.55 : 0.4}>
-          {Array.from({length: 11}, (_, i) => {
-            const w = 150 - i * 8 + Math.sin(frame / 16 + i) * 14;
-            return <rect key={i} x={960 - w / 2} y={waterTop + 22 + i * 24} width={w} height={8} rx={4} fill={reflColor} opacity={0.65 - i * 0.04} />;
-          })}
-        </g>
-      )}
-      {/* water ripples */}
-      {Array.from({length: 14}, (_, i) => {
-        const x = ((i * 155 - frame * 0.9) % 2040 + 2040) % 2040 - 60;
-        return <path key={i} d={`M ${x} ${waterTop + 40 + (i % 5) * 48} q 36 -8 72 0`} fill="none" stroke={reflColor} strokeWidth={3} opacity={0.22} />;
-      })}
-      {/* upstream floating water hyacinths — strictly inside canal water above the wooden pier */}
-      <HyacinthRaft y={waterTop + 56} frame={frame} seed={spec.seed} count={9} night={night || dusk} />
-      {/* nipa palms framing both banks */}
-      <NipaCluster x={90} y={waterTop + 130} s={1.15} frame={frame} night={night || dusk} />
-      <NipaCluster x={290} y={waterTop + 95} s={0.85} frame={frame} night={night || dusk} />
-      <NipaCluster x={1820} y={waterTop + 135} s={1.2} frame={frame} night={night || dusk} />
-      <NipaCluster x={1610} y={waterTop + 95} s={0.88} frame={frame} night={night || dusk} />
-      {/* muddy riverbank + wooden landing planks at DRAWN_FEET */}
-      <Ground y={BASE - 76} fill={night ? "#1d2420" : dusk ? "#3b3228" : "#5a4d3a"} />
-      <Box x={-40} y={BASE - 36} w={2000} h={48} fill={night ? "#36271d" : "#6b4c33"} />
-      {[120, 420, 720, 1020, 1320, 1620].map((px) => (
-        <line key={px} x1={px} y1={BASE - 36} x2={px - 18} y2={BASE + 12} stroke={LINE} strokeWidth={4} opacity={0.5} />
-      ))}
-    </g>
-  );
-};
 
-/** 2) Mekong Stilt House (Nhà sàn mái lá bên bến rạch của ông Sáu). */
-const StiltHouse: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  const dusk = spec.time === "dusk";
-  const waterY = 670;
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}sh`} noMoon={Boolean(spec.props?.includes("blood_moon"))} />
-      <path d={`M -40 ${waterY} Q 340 570 760 610 T 1560 585 T 1960 610 V ${waterY + 20} H -40 Z`} fill={night ? "#0e1d1a" : "#2f533a"} />
-      {/* dark canal water under the stilts */}
-      <rect x={-40} y={waterY} width={2000} height={220} fill={night ? "#0d1b28" : dusk ? "#332938" : "#2c5a63"} />
-      <HyacinthRaft y={waterY + 38} frame={frame} seed={spec.seed + 7} count={7} night={night || dusk} />
-      {/* wooden stilts standing in the canal */}
-      {[490, 660, 840, 1060, 1260, 1430].map((sx) => (
-        <Box key={sx} x={sx} y={560} w={24} h={240} fill={night ? "#32231a" : "#5c3f2b"} />
-      ))}
-      {/* stilt house body (wooden slats + ragged thatch roof) */}
-      <Box x={470} y={330} w={990} h={245} fill={night ? "#463527" : "#7c5e44"} />
-      {Array.from({length: 14}, (_, i) => (
-        <line key={i} x1={490 + i * 70} y1={330} x2={490 + i * 70} y2={575} stroke={LINE} strokeWidth={2.5} opacity={0.35} />
-      ))}
-      {/* open doorway & warm oil lamp glow inside */}
-      <Box x={770} y={390} w={170} h={185} fill={night ? "#2b1d12" : "#3f2e22"} />
-      <Box x={1090} y={400} w={160} h={110} fill={night ? "#c98b3c" : "#5e7a8c"} />
-      {lampOn(spec) && (
-        <g>
-          <Glow id={`${uid}sl`} x={855} y={455} r={240} color="#ffaa4c" opacity={0.58} />
-          <circle cx={855} cy={435} r={10} fill="#ffe69a" />
-        </g>
-      )}
-      {/* tattered nipa-leaf thatch roof */}
-      <Path d="M 410 345 L 540 165 H 1390 L 1525 345 Q 1340 365 1170 342 Q 960 368 760 344 Q 580 362 410 345 Z" fill={night ? "#362b21" : "#6c563b"} sw={6} />
-      {[560, 720, 880, 1040, 1200, 1360].map((rx) => (
-        <line key={rx} x1={rx} y1={170} x2={rx - 20} y2={342} stroke={LINE} strokeWidth={3} opacity={0.35} />
-      ))}
-      {/* wooden porch & ladder steps leading down to the canal dock */}
-      <Box x={440} y={565} w={1040} h={26} fill={night ? "#3e2d20" : "#6e4e35"} />
-      <Path d="M 790 590 L 730 855 H 950 L 910 590 Z" fill={night ? "#3b2a1e" : "#6a4c34"} />
-      {[640, 695, 750, 805].map((sy) => (
-        <line key={sy} x1={745} y1={sy} x2={935} y2={sy} stroke={LINE} strokeWidth={5} />
-      ))}
-      <NipaCluster x={140} y={760} s={1.15} frame={frame} night={night || dusk} />
-      <NipaCluster x={1790} y={770} s={1.2} frame={frame} night={night || dusk} />
-      {/* foreground wooden dock */}
-      <Ground y={BASE - 76} fill={night ? "#2b1f17" : "#5e432d"} />
-      <Box x={-40} y={BASE - 40} w={2000} h={52} fill={night ? "#3a2a1e" : "#705036"} />
-    </g>
-  );
-};
 
-/** 3) Inside Mekong Stilt House (vách lá nứa, mùng rách đung đưa, cửa sổ nhìn ra rạch & trăng). */
-const StiltInterior: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  const sway = Math.sin(frame / 28) * 6;
-  return (
-    <g>
-      <Room wall={night ? "#463729" : "#6c563d"} low={night ? "#31241a" : "#523d2b"} floor={night ? "#3d2c1f" : "#6c4e35"} planks />
-      {/* vertical bamboo/thatch wall texture */}
-      {Array.from({length: 24}, (_, i) => (
-        <line key={i} x1={i * 84} y1={0} x2={i * 84} y2={BASE - 80} stroke={LINE} strokeWidth={2} opacity={0.22} />
-      ))}
-      {/* wide wooden window looking out onto dark canal + moon */}
-      <Box x={640} y={130} w={640} h={340} fill={night ? "#0f1e30" : "#5e869c"} />
-      <rect x={640} y={350} width={640} height={120} fill={night ? "#0a1622" : "#2e5c66"} />
-      {night && <circle cx={1120} cy={220} r={42} fill={spec.props?.includes("blood_moon") ? "#c83232" : "#e8f0ff"} opacity={0.9} />}
-      <Box x={640} y={130} w={640} h={340} fill="none" stroke="#3a2618" sw={16} />
-      {[800, 960, 1120].map((wx) => <line key={wx} x1={wx} y1={130} x2={wx} y2={470} stroke="#3a2618" strokeWidth={8} />)}
-      {/* torn mosquito net hanging & swaying on the left */}
-      <g transform={`translate(210 70) rotate(${sway * 0.25})`}>
-        <Path d={`M -40 0 H 250 L ${270 + sway} 590 Q 140 540 80 610 L ${-55 + sway} 570 Z`} fill="#d8d4c8" opacity={0.42} sw={3} />
-        <line x1={-40} y1={0} x2={250} y2={0} stroke="#523a28" strokeWidth={10} />
-      </g>
-      {/* wooden ceiling beams + horizontal bamboo trim */}
-      <Box x={-40} y={0} w={2000} h={42} fill={night ? "#2b1e15" : "#4e3726"} />
-      {[320, 1600].map((bx) => <Box key={bx} x={bx - 16} y={40} w={32} h={BASE - 40} fill={night ? "#332419" : "#5a402c"} />)}
-      {/* low wooden tea table & detailed ceramic teapot + cups */}
-      <Table x={1350} w={320} h={94} />
-      <g transform={`translate(1465 ${BASE - 114})`}>
-        <ellipse cx={0} cy={4} rx={26} ry={20} fill="#7e4f34" stroke={LINE} strokeWidth={3} />
-        <path d="M 24 -2 Q 42 -12 40 -22" fill="none" stroke="#7e4f34" strokeWidth={7} strokeLinecap="round" />
-        <path d="M -24 -4 Q -42 -4 -40 8 Q -38 18 -22 12" fill="none" stroke={LINE} strokeWidth={5} />
-        <ellipse cx={0} cy={-16} rx={15} ry={6} fill="#966343" stroke={LINE} strokeWidth={3} />
-        <circle cx={0} cy={-24} r={5} fill="#966343" stroke={LINE} strokeWidth={2.5} />
-      </g>
-      <Box x={1532} y={BASE - 114} w={22} h={20} fill="#d9d1c0" r={4} />
-      <Box x={1566} y={BASE - 114} w={22} h={20} fill="#d9d1c0" r={4} />
-      {/* warm oil lamp hanging from timber beam */}
-      <HangLamp x={960} y={96} frame={frame} id={`${uid}si`} on={lampOn(spec)} />
-    </g>
-  );
-};
 
-/** 4) Khmer Pagoda & Ancient Stupas (Chùa Khmer mái cong vàng chóp nhọn + cây thốt nốt + tháp cốt). */
-const KhmerPagoda: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  const dusk = spec.time === "dusk";
-  const gold = night ? "#7c6028" : dusk ? "#b58536" : "#d8a842";
-  const roof = night ? "#4a2420" : "#8f3829";
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}kp`} noMoon={Boolean(spec.props?.includes("blood_moon"))} />
-      {/* tall sugar palms (cây thốt nốt) */}
-      <Palm x={170} y={840} s={1.2} frame={frame} />
-      <Palm x={1750} y={850} s={1.25} frame={frame} />
-      <Palm x={1560} y={810} s={0.9} frame={frame} />
-      {/* Khmer pagoda main hall */}
-      <Box x={560} y={460} w={800} h={390} fill={night ? "#5b4c39" : "#b89f78"} />
-      {/* carved ornate columns */}
-      {[620, 740, 860, 1060, 1180, 1300].map((cx) => (
-        <Box key={cx} x={cx} y={460} w={28} h={390} fill={gold} />
-      ))}
-      <Box x={895} y={560} w={130} h={290} fill={night ? "#261a14" : "#4a2d1d"} />
-      {/* tiered curved Khmer roofs with golden Naga horns & tall central spire */}
-      <Path d="M 440 475 Q 540 450 610 365 H 1310 Q 1380 450 1480 475 Z" fill={roof} sw={6} />
-      <Path d="M 520 375 Q 610 350 680 275 H 1240 Q 1310 350 1400 375 Z" fill={roof} sw={6} />
-      <Path d="M 610 285 Q 760 220 960 155 Q 1160 220 1310 285 Z" fill={gold} sw={5} />
-      {/* central golden spire (tháp nhọn) */}
-      <Path d="M 940 165 L 960 45 L 980 165 Z" fill={gold} sw={4} />
-      {/* ancient mossy Khmer stupa (tháp cốt) on the left */}
-      <g transform="translate(270 855)">
-        <Box x={-70} y={-90} w={140} h={90} fill={night ? "#3d3d38" : "#78756a"} />
-        <Path d="M -52 -90 L -26 -210 L 0 -275 L 26 -210 L 52 -90 Z" fill={night ? "#464840" : "#898578"} sw={4} />
-      </g>
-      <Ground y={BASE - 76} fill={night ? "#2b2a26" : "#7f7256"} />
-      <Box x={520} y={BASE - 76} w={880} h={34} fill={night ? "#4a4339" : "#9c8d72"} />
-    </g>
-  );
-};
 
-/** 5) Swamp Shrine (Miếu Âm Nương giữa bưng hoang dưới gốc cây gòn cổ thụ). */
-const SwampShrine: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  const dusk = spec.time === "dusk";
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}ss`} noMoon={Boolean(spec.props?.includes("blood_moon"))} />
-      {/* flooded marsh / reeds background */}
-      <rect x={-40} y={620} width={2000} height={240} fill={night ? "#101e24" : dusk ? "#332c36" : "#3a5f5d"} />
-      <NipaCluster x={150} y={760} s={1.05} frame={frame} night={night || dusk} />
-      <NipaCluster x={1780} y={770} s={1.15} frame={frame} night={night || dusk} />
-      {/* gnarled ancient kapok tree (cây gòn cổ thụ) on the right */}
-      <g transform="translate(1410 850)">
-        <Path d="M -95 0 Q -60 -220 -70 -440 L -190 -590 M -50 -410 L 20 -610 M 70 0 Q 55 -210 68 -430 L 185 -570" fill={night ? "#231c18" : "#4b392c"} sw={16} />
-        <Path d="M -95 0 Q -58 -220 -68 -430 H 68 Q 55 -210 90 0 Z" fill={night ? "#2a211c" : "#554032"} sw={6} />
-        <ellipse cx={-30} cy={-580} rx={270} ry={130} fill={night ? "#14261f" : "#2f5737"} stroke={LINE} strokeWidth={5} />
-        <ellipse cx={120} cy={-520} rx={190} ry={105} fill={night ? "#101f19" : "#27492e"} stroke={LINE} strokeWidth={5} />
-      </g>
-      {/* mossy vine-covered Miếu Âm Nương */}
-      <g transform="translate(650 855)">
-        <Box x={-190} y={-50} w={380} h={55} fill={night ? "#3c3b36" : "#7a766b"} />
-        <Box x={-155} y={-340} w={310} h={290} fill={night ? "#4a4338" : "#8b7f69"} />
-        {/* moss & creeping vines */}
-        <path d="M -155 -340 Q -120 -260 -130 -180 M 120 -340 Q 95 -240 135 -150" fill="none" stroke={night ? "#1d402b" : "#3a7347"} strokeWidth={12} />
-        {/* inner niche with clay statue & ash bowl */}
-        <Box x={-95} y={-285} w={190} h={175} fill="#1b1412" />
-        <circle cx={0} cy={-218} r={20} fill="#7d6654" stroke={LINE} strokeWidth={3} />
-        <Path d="M -26 -150 Q 0 -202 26 -150 Z" fill="#6b5646" sw={3} />
-        <IncenseBowl x={0} y={-110} frame={frame} s={0.95} />
-        {/* curved mossy tiled roof */}
-        <Path d="M -230 -330 Q -120 -380 0 -465 Q 120 -380 230 -330 Z" fill={night ? "#362520" : "#6c392c"} sw={6} />
-        {lampOn(spec) && <Glow id={`${uid}msl`} x={0} y={-170} r={210} color="#d94e34" opacity={0.34} />}
-      </g>
-      <Ground y={BASE - 76} fill={night ? "#1c241d" : "#4b5139"} />
-    </g>
-  );
-};
 
 // ── Highland / Ethnic Mountain & Deep Jungle helpers ─────────────────────────
 
@@ -2484,12 +1722,42 @@ const MountainCave: SetFC = ({spec, frame, uid}) => {
  * open double wooden door to a bamboo-and-areca courtyard, carved mahogany ancestor cabinet & gilded plaque,
  * pendulum wall clock, Rạng Đông thermos, wooden settee, spinning wall fan, and green-barred window.
  */
+/**
+ * Boards by the altar. Real words only (user, 2026-12-28): Hán in clan halls and every story before the present day, quốc ngữ in present-day homes.
+ * Hán plaques read right to left and the opening couplet hangs on the right; quốc ngữ reads left to right.
+ */
+const HAN_FONT = '"Kaiti TC", "STKaiti", "KaiTi", "Songti TC", "Songti SC", "Noto Serif CJK TC", "SimSun", serif';
+const VIET_FONT = '"Times New Roman", Georgia, serif';
+const PlaqueText: React.FC<{cx: number; cy: number; w: number; size: number; fill: string; han?: boolean; four?: boolean}> = ({cx, cy, w, size, fill, han, four}) =>
+  han ? (
+    <g fill={fill} fontFamily={HAN_FONT} fontSize={size} fontWeight={700} textAnchor="middle">
+      {/* Đức Lưu Quang; or Ẩm thủy tư nguyên (four characters leave the middle free for a lamp cord) */}
+      {four
+        ? ["源", "思", "水", "飲"].map((c, i) => <text key={c} x={cx + (i - 1.5) * w * 0.27} y={cy + size * 0.36}>{c}</text>)
+        : ["光", "流", "德"].map((c, i) => <text key={c} x={cx + (i - 1) * w * 0.36} y={cy + size * 0.36}>{c}</text>)}
+    </g>
+  ) : (
+    <g fill={fill} fontFamily={VIET_FONT} fontSize={size} fontWeight={700}>
+      <text x={cx - w / 2} y={cy + size * 0.36} textLength={w / 2 - 14} lengthAdjust="spacingAndGlyphs">UỐNG NƯỚC</text>
+      <text x={cx + 14} y={cy + size * 0.36} textLength={w / 2 - 14} lengthAdjust="spacingAndGlyphs">NHỚ NGUỒN</text>
+    </g>
+  );
+const COUPLET_HAN = ["子孝孫賢萬代昌", "祖功宗德千年盛"].map((l) => [...l]);
+const COUPLET_VIET = ["Tổ tiên công đức muôn đời thịnh", "Con cháu thảo hiền vạn kiếp vinh"].map((l) => l.split(" "));
+const CoupletText: React.FC<{cx: number; top: number; step: number; size: number; side: number; fill: string; han?: boolean}> = ({cx, top, step, size, side, fill, han}) => (
+  <g fill={fill} fontFamily={han ? HAN_FONT : VIET_FONT} fontSize={size} fontWeight={700} textAnchor="middle">
+    {(han ? COUPLET_HAN : COUPLET_VIET)[side].map((w, i) => <text key={i} x={cx} y={top + i * step + size * 0.36}>{w}</text>)}
+  </g>
+);
+
 const RuralTiledHouse: SetFC = ({spec, frame, uid}) => {
   const night = spec.time === "night";
   const dusk = spec.time === "dusk";
   const lit = lampOn(spec);
   // Two authentic tile styles: patterned Vietnamese encaustic tiles (gạch bông) or glossy cream marble tiles (gạch men vân mây)
   const patterned = spec.seed % 2 === 0;
+  const old = spec.era === "xua"; // no electricity yet
+  const han = spec.era !== "nay"; // Hán boards until the present day
 
   // Atmospheric palette tuned for day / dusk / night
   const wallTop = night ? "#8f846b" : dusk ? "#cbb691" : "#e3d8bc";
@@ -2825,7 +2093,7 @@ const RuralTiledHouse: SetFC = ({spec, frame, uid}) => {
       {/* 5. MID-LEFT WALL: RED CALENDAR, WOODEN PENDULUM CLOCK & RẠNG ĐÔNG THERMOS */}
       <Calendar x={548} y={178} day={dayOf(spec)} s={0.95} />
       {/* Vintage wooden pendulum clock (Đồng hồ quả lắc gỗ) */}
-      <g transform="translate(548 340)">
+      {!old && <g transform="translate(548 340)">
         <Box x={-46} y={-24} w={92} h={172} fill={woodDark} r={10} />
         <Box x={-38} y={-16} w={76} h={156} fill={woodMid} r={7} sw={2.5} />
         <circle cx={0} cy={22} r={30} fill="#f4efe0" stroke="#d4aa4c" strokeWidth={4} />
@@ -2837,7 +2105,7 @@ const RuralTiledHouse: SetFC = ({spec, frame, uid}) => {
           <line x1={0} y1={64} x2={0} y2={116} stroke="#d4aa4c" strokeWidth={3} />
           <circle cx={0} cy={116} r={10} fill="#e6be5c" stroke={LINE} strokeWidth={2} />
         </g>
-      </g>
+      </g>}
       {/* Small wooden stand with Rạng Đông red vacuum thermos & ceramic teapot */}
       <g transform={`translate(548 ${BASE})`}>
         <Box x={-62} y={-122} w={124} h={18} fill={woodMid} r={3} />
@@ -2845,10 +2113,12 @@ const RuralTiledHouse: SetFC = ({spec, frame, uid}) => {
         <Box x={38} y={-104} w={14} h={104} fill={woodDark} r={2} />
         <Box x={-46} y={-44} w={92} h={10} fill={woodDark} r={2} />
         {/* Iconic Rạng Đông vacuum thermos (Phích nước Rạng Đông) */}
+        {!old && <g>
         <Box x={-38} y={-188} w={30} h={66} fill="#b83228" r={5} sw={3} />
         <rect x={-36} y={-172} width={26} height={14} fill="#e5c060" opacity={0.85} />
         <Box x={-34} y={-202} w={22} h={15} fill="#efe9da" r={4} sw={2.5} />
         <path d="M -8 -178 Q 4 -174 4 -158 Q 4 -144 -8 -142" fill="none" stroke="#efe9da" strokeWidth={4} />
+        </g>}
         {/* White porcelain teapot & 2 tiny teacups */}
         <ellipse cx={24} cy={-136} rx={16} ry={13} fill="#ebe6d8" stroke={LINE} strokeWidth={2.8} />
         <path d="M 38 -142 Q 48 -142 46 -132 Q 44 -126 38 -128" fill="none" stroke="#ebe6d8" strokeWidth={3.5} />
@@ -2865,35 +2135,13 @@ const RuralTiledHouse: SetFC = ({spec, frame, uid}) => {
           <circle cx={kx} cy={164} r={5} fill="#e4bc5a" />
         </g>
       ))}
-      {/* 4 distinct stylized calligraphic Hán-Nôm motifs (Đức - Lưu - Quang - Minh) */}
-      <g stroke="#ebd079" strokeWidth={4.2} strokeLinecap="round" strokeLinejoin="round" fill="none">
-        {/* Glyph 1 (x=796) */}
-        <path d="M 780 124 L 812 124 M 784 134 L 808 134 L 806 146 L 786 146 Z M 796 120 L 796 156 M 780 155 Q 796 150 812 156" />
-        {/* Glyph 2 (x=884) */}
-        <path d="M 868 122 L 882 122 L 876 136 M 888 122 L 902 122 L 898 138 M 870 142 L 900 142 L 896 156 L 874 156 Z M 885 138 L 885 156" />
-        {/* Glyph 3 (x=1036) */}
-        <path d="M 1036 120 L 1036 138 M 1022 126 L 1029 135 M 1050 126 L 1043 135 M 1018 140 L 1054 140 M 1030 140 Q 1028 153 1019 157 M 1042 140 L 1042 153 Q 1042 157 1053 156" />
-        {/* Glyph 4 (x=1124) */}
-        <path d="M 1110 122 L 1138 122 M 1124 122 L 1124 154 M 1112 136 L 1136 136 M 1108 154 Q 1124 148 1140 155" />
-      </g>
-      {/* Vertical red-and-gold couplets (Câu đối) with varied calligraphic strokes */}
-      {[648, 1230].map((cx, ci) => (
-        <g key={`cd-${cx}`}>
-          <Box x={cx} y={198} w={44} h={308} fill="#7d221a" r={5} />
-          <rect x={cx + 7} y={208} width={30} height={288} fill="none" stroke="#e4bc5a" strokeWidth={2.4} />
-          {[0, 1, 2, 3, 4, 5].map((gi) => {
-            const gy = 236 + gi * 46;
-            const mx = cx + 22;
-            const variant = (gi + ci * 2) % 4;
-            return (
-              <g key={gi} stroke="#ebd079" strokeWidth={2.8} strokeLinecap="round" fill="none">
-                {variant === 0 && <path d={`M ${mx - 9} ${gy - 7} L ${mx + 9} ${gy - 7} M ${mx} ${gy - 11} L ${mx} ${gy + 9} M ${mx - 8} ${gy + 4} Q ${mx} ${gy + 1} ${mx + 9} ${gy + 7}`} />}
-                {variant === 1 && <path d={`M ${mx - 8} ${gy - 8} L ${mx + 8} ${gy - 8} L ${mx + 6} ${gy + 2} L ${mx - 6} ${gy + 2} Z M ${mx} ${gy + 2} L ${mx} ${gy + 10} M ${mx - 9} ${gy + 10} L ${mx + 9} ${gy + 10}`} />}
-                {variant === 2 && <path d={`M ${mx} ${gy - 10} L ${mx} ${gy + 10} M ${mx - 9} ${gy - 2} L ${mx + 9} ${gy - 2} M ${mx - 7} ${gy - 7} L ${mx - 2} ${gy - 3} M ${mx + 7} ${gy + 3} L ${mx + 2} ${gy + 8}`} />}
-                {variant === 3 && <path d={`M ${mx - 8} ${gy - 8} Q ${mx} ${gy - 12} ${mx + 8} ${gy - 6} M ${mx - 9} ${gy} L ${mx + 9} ${gy} M ${mx - 6} ${gy} Q ${mx - 8} ${gy + 8} ${mx - 10} ${gy + 10} M ${mx + 4} ${gy} L ${mx + 4} ${gy + 9} L ${mx + 9} ${gy + 9}`} />}
-              </g>
-            );
-          })}
+      <PlaqueText cx={960} cy={138} w={404} size={han ? 40 : 30} fill="#ebd079" han={han} four={!old} />
+      {/* Vertical red-and-gold couplets (Câu đối) */}
+      {[han ? 648 : 626, 1230].map((cx, ci) => (
+        <g key={`cd-${ci}`}>
+          <Box x={cx} y={198} w={han ? 44 : 66} h={308} fill="#7d221a" r={5} />
+          <rect x={cx + 6} y={206} width={han ? 32 : 54} height={292} fill="none" stroke="#e4bc5a" strokeWidth={2.4} />
+          <CoupletText cx={cx + (han ? 22 : 33)} top={232} step={41} size={han ? 27 : 19} side={ci} fill="#ebd079" han={han} />
         </g>
       ))}
 
@@ -2902,8 +2150,8 @@ const RuralTiledHouse: SetFC = ({spec, frame, uid}) => {
         {/* Portrait frame shelf */}
         <Box x={868} y={322} w={184} h={194} fill={woodDark} r={6} />
         <Box x={886} y={340} w={148} h={158} fill="#d7ceb9" r={3} sw={3} />
-        <circle cx={960} cy={392} r={28} fill="#7f7668" />
-        <Path d="M 918 494 Q 960 420 1002 494 Z" fill="#7f7668" sw={0} />
+        <clipPath id={`${uid}cab`}><rect x={888} y={342} width={144} height={154} /></clipPath>
+        <g clipPath={`url(#${uid}cab)`}><rect x={888} y={342} width={144} height={154} fill="#a9a293" /><g transform="translate(960 342) scale(1.22)"><Bust who="ong" tone="grey" calm backdrop /></g></g>
         {/* Cabinet body */}
         <Box x={696} y={554} w={528} h={28} fill={woodMid} r={4} />
         <Box x={712} y={582} w={496} h={204} fill={woodDark} r={3} />
@@ -2951,7 +2199,7 @@ const RuralTiledHouse: SetFC = ({spec, frame, uid}) => {
 
       {/* 7. MID-RIGHT: ELECTRIC WALL FAN, FAMILY PHOTO & CARVED WOODEN SETTEE (TRƯỜNG KỶ) */}
       {/* Vintage wall-mounted electric fan (Quạt treo tường điện cơ) */}
-      <g transform="translate(1424 242)">
+      {!old && <g transform="translate(1424 242)">
         <Box x={-16} y={36} w={32} h={46} fill="#3e7874" r={6} sw={3} />
         <line x1={-6} y1={82} x2={-6} y2={116} stroke="#e5dfd0" strokeWidth={2.5} />
         <circle cx={-6} cy={118} r={4} fill="#b83228" />
@@ -2965,15 +2213,13 @@ const RuralTiledHouse: SetFC = ({spec, frame, uid}) => {
           <line key={a} x1={-52} y1={0} x2={52} y2={0} stroke={LINE} strokeWidth={1.6} opacity={0.45} transform={`rotate(${a})`} />
         ))}
         <circle cx={0} cy={0} r={10} fill="#f4efe0" stroke={LINE} strokeWidth={3} />
-      </g>
+      </g>}
       {/* Framed family photo on wall */}
-      <g transform="translate(1424 422)">
+      {!old && <g transform="translate(1424 422)">
         <Box x={-56} y={-40} w={112} h={80} fill={woodMid} r={4} />
         <Box x={-46} y={-30} w={92} h={60} fill="#ded6c1" r={2} sw={2} />
-        <circle cx={-16} cy={-4} r={10} fill="#7e7567" />
-        <circle cx={14} cy={-6} r={11} fill="#726a5e" />
-        <Path d="M -34 28 Q -16 6 2 28 M -4 28 Q 14 4 34 28" fill="#686055" sw={0} />
-      </g>
+        <Picture kind="family" x={-45} y={-29} w={90} h={58} pick={spec.seed} time={spec.time} />
+      </g>}
       {/* Traditional carved wooden bench / settee against the back wall (Trường kỷ gỗ) */}
       <g transform={`translate(1292 ${BASE})`}>
         <Box x={6} y={-206} w={252} h={24} fill={woodMid} r={5} />
@@ -3046,7 +2292,7 @@ const RuralTiledHouse: SetFC = ({spec, frame, uid}) => {
       </g>
 
       {/* 9. OVERHEAD ENAMEL HANGING LAMP WITH WARM TUNGSTEN LIGHT CONE */}
-      <g transform={`rotate(${(Math.sin(frame / 55) * 1.1).toFixed(2)} 960 0)`}>
+      {old ? <HangLamp x={1424} y={92} frame={frame} id={`${uid}ol`} on={lit} /> : <g transform={`rotate(${(Math.sin(frame / 55) * 1.1).toFixed(2)} 960 0)`}>
         <line x1={960} y1={84} x2={960} y2={198} stroke={LINE} strokeWidth={4} />
         <Path d="M 906 238 L 938 198 L 982 198 L 1014 238 Z" fill="#2f5c52" sw={3.8} />
         <ellipse cx={960} cy={238} rx={52} ry={10} fill="#f2ead4" stroke={LINE} strokeWidth={3} />
@@ -3057,7 +2303,7 @@ const RuralTiledHouse: SetFC = ({spec, frame, uid}) => {
             <Glow id={`${uid}floorpool`} x={960} y={910} r={340} color="#ffe09e" opacity={night ? 0.18 : 0.12} />
           </>
         )}
-      </g>
+      </g>}
     </g>
   );
 };
@@ -4128,8 +3374,10 @@ const RuralMudInterior: SetFC = ({spec, frame, uid}) => {
       <Box x={144} y={248} w={272} h={BASE - 248} fill={woodDark} r={2} />
       <rect x={162} y={266} width={236} height={BASE - 266} fill={skyC} />
       {night && <circle cx={332} cy={340} r={24} fill="#f5efd2" />}
-      <path d={`M 162 720 L 162 560 Q 225 510 295 550 Q 355 520 398 565 L 398 720 Z`} fill={night ? "#1a3624" : "#3a7034"} />
-      <rect x={162} y={718} width={236} height={BASE - 718} fill={night ? "#4a3c2f" : "#a68660"} />
+      <path d={`M 162 720 V 590 Q 200 556 240 584 Q 290 548 336 582 Q 372 560 398 586 V 720 Z`} fill={night ? "#1a3624" : dusk ? "#6c7440" : "#7fae5c"} />
+      <g transform="translate(286 716)"><Haystack x={44} y={6} s={0.7} night={night} /><Banana x={-40} y={6} s={0.62} frame={frame} /></g>
+      <rect x={162} y={718} width={236} height={BASE - 718} fill={night ? "#4a3c2f" : dusk ? "#a07850" : "#c9a274"} />
+      <BambooFence x={164} y={740} w={232} h={54} night={night} />
       <polygon points={`162,266 204,288 204,${BASE - 10} 162,${BASE}`} fill={woodMid} stroke={LINE} strokeWidth={3.8} />
       <polygon points={`398,266 356,288 356,${BASE - 10} 398,${BASE}`} fill={woodMid} stroke={LINE} strokeWidth={3.8} />
       {/* Sunlight / Moonlight shaft onto earth floor */}
@@ -4148,28 +3396,16 @@ const RuralMudInterior: SetFC = ({spec, frame, uid}) => {
       {/* Traditional kerosene oil lamp (Đèn dầu hột vịt) on altar */}
       <OilLamp x={812} y={562} frame={frame} id={`${uid}altlamp`} s={0.86} on={lit} />
 
-      {/* Hanging conical hat (Nón lá) & woven bamboo basket on left wall */}
-      <g transform="translate(556 300)">
-        <polygon points="0,-54 68,26 -68,26" fill="#d9be7c" stroke={LINE} strokeWidth={3.5} />
-        <line x1={-48} y1={4} x2={48} y2={4} stroke="#9e7f42" strokeWidth={2.5} />
-        <line x1={-28} y1={-20} x2={28} y2={-20} stroke="#9e7f42" strokeWidth={2.5} />
-      </g>
-      {/* Large earthenware rice jar (Chum gạo sành) */}
-      <g transform={`translate(560 ${BASE + 6})`}>
-        <Path d="M -36 -112 C -62 -82, -62 -32, -38 0 L 38 0 C 62 -32, 62 -82, 36 -112 Z" fill={night ? "#4a2d1f" : "#78442c"} sw={3.6} />
-        <Box x={-42} y={-124} w={84} h={14} fill={woodDark} r={4} sw={3} />
-      </g>
+      {/* Hats, baskets and seed corn on the wall */}
+      <HungHat x={546} y={264} s={1.02} /><Tray x={656} y={416} s={0.9} hang />
+      <HungString x={1258} y={100} of="corn" s={1.15} /><HungString x={1316} y={100} of="garlic" s={1} /><HungString x={1370} y={100} of="corn" s={1.05} />
+      <Tray x={1450} y={400} s={1.15} hang />
+      <BigJar x={520} y={BASE + 26} s={0.96} ladle /><BasketOf x={650} y={BASE + 30} s={0.8} of="rice" /><Broom x={1244} y={BASE + 6} s={0.95} />
 
       {/* 5. BAMBOO DAYBED (CHÕNG TRE) & BAMBOO-BARRED WINDOW (RIGHT) */}
-      <g transform={`translate(1284 ${BASE})`}>
-        <Box x={0} y={-106} w={340} h={20} fill={bambooC} r={4} sw={3.5} />
-        <Box x={16} y={-86} w={18} h={88} fill="#7a6d3a" r={3} sw={3} />
-        <Box x={306} y={-86} w={18} h={88} fill="#7a6d3a" r={3} sw={3} />
-        <Box x={16} y={-40} w={308} h={12} fill="#7a6d3a" r={2} sw={2.5} />
-        {/* Rolled rush mat (Chiếu cói cuộn) on bamboo daybed */}
-        <Box x={228} y={-136} w={92} h={30} fill="#d9c696" r={14} sw={3} />
-        <ellipse cx={228} cy={-121} rx={9} ry={14} fill="#bfa771" stroke={LINE} strokeWidth={2.6} />
-      </g>
+      <BambooBed x={1330} y={BASE + 22} w={440} mat />
+      <path d={`M 1352 ${BASE - 110} q -8 -40 22 -42 h 66 q 28 2 22 42 Z`} fill={night ? "#767a86" : dusk ? "#d0b48c" : "#e9e0cc"} stroke={LINE} strokeWidth={3.4} />
+      <BigJar x={1846} y={BASE + 30} s={0.8} />
       {/* Bamboo-barred window on right wall */}
       <Box x={1560} y={248} w={218} h={224} fill={woodDark} r={3} />
       <Box x={1574} y={262} w={190} h={196} fill={skyC} r={2} sw={2.5} />
@@ -4288,78 +3524,6 @@ const GrassPatch: React.FC<{x: number; y: number; s?: number; color?: string}> =
   </g>
 );
 
-const SchoolYard: SetFC = ({spec, frame, uid}) => {
-  const night = spec.time === "night";
-  const dusk = spec.time === "dusk";
-  const wall = night ? "#665f44" : dusk ? "#c9a566" : "#ebd07a";
-  const roof = night ? "#3a2220" : dusk ? "#7c3224" : "#a83c2a";
-  const trim = night ? "#4a4435" : "#8b5c34";
-  const yard = night ? "#3f3a36" : dusk ? "#8b7262" : "#b89f88";
-  const winC = night ? "#1b2438" : "#9dc2d4";
-  const wave = Math.sin(frame / 10) * 8;
-  return (
-    <g>
-      <Sky time={spec.time} frame={frame} seed={spec.seed} id={`${uid}sy`} />
-      <Hills y={580} color={night ? "#152336" : "#6c9966"} seed={spec.seed} k="syh" />
-      <Ground y={640} fill={night ? "#1e3226" : "#6b8f48"} />
-      {/* Background village trees & bamboo behind school */}
-      <BambooCluster x={120} y={660} s={0.95} frame={frame} color={night ? "#143025" : "#44783e"} />
-      <Tree x={1780} y={685} s={1.15} frame={frame} leaf={night ? "#183329" : "#3f7a3c"} />
-      {/* Yellow tiled-roof school classroom building */}
-      <g transform="translate(260 0)">
-        <Box x={0} y={356} w={1180} h={340} fill={wall} />
-        <Path d="M -38 362 L 42 238 H 1138 L 1218 362 Z" fill={roof} />
-        {/* Front hallway arcade + sign */}
-        <Box x={0} y={664} w={1180} h={34} fill="#8a7f74" />
-        {[18, 290, 562, 834, 1132].map((cx) => (
-          <Box key={cx} x={cx} y={362} w={28} h={304} fill={night ? "#5c5540" : "#dcc270"} />
-        ))}
-        {/* Classroom windows & double green wooden doors */}
-        {[90, 632, 912].map((wx) => (
-          <g key={wx}>
-            <Box x={wx} y={420} w={144} h={132} fill={winC} />
-            <line x1={wx + 72} y1={420} x2={wx + 72} y2={552} stroke={trim} strokeWidth={5} />
-            <line x1={wx} y1={486} x2={wx + 144} y2={486} stroke={trim} strokeWidth={5} />
-          </g>
-        ))}
-        <Box x={368} y={426} w={128} h={238} fill="#2e6b4f" />
-        <line x1={432} y1={426} x2={432} y2={664} stroke={LINE} strokeWidth={4} />
-        {/* School nameplate */}
-        <Box x={360} y={294} w={460} h={52} fill="#1f5c3e" stroke="#f0d98c" sw={3} r={4} />
-        <text x={590} y={329} textAnchor="middle" fontSize={26} fontWeight={900} fill="#f9e6a0" fontFamily="Be Vietnam Pro, sans-serif">
-          TRƯỜNG THCS XÃ
-        </text>
-      </g>
-      {/* Brick-paved school courtyard */}
-      <rect x={-60} y={696} width={2040} height={420} fill={yard} />
-      <line x1={-60} y1={696} x2={1980} y2={696} stroke={LINE} strokeWidth={4} />
-      {[756, 822, 896, 978].map((gy) => (
-        <line key={gy} x1={-60} y1={gy} x2={1980} y2={gy} stroke={LINE} strokeWidth={2} opacity={0.18} />
-      ))}
-      {/* Flagpole with fluttering red flag & gold star */}
-      <g transform="translate(1545 724)">
-        <Box x={-36} y={-28} w={72} h={30} fill="#b8b2a6" />
-        <Box x={-22} y={-50} w={44} h={24} fill="#ccc6ba" />
-        <line x1={0} y1={-50} x2={0} y2={-470} stroke="#e6e2d8" strokeWidth={10} />
-        <line x1={0} y1={-50} x2={0} y2={-470} stroke={LINE} strokeWidth={2.5} />
-        <path
-          d={`M 4 -462 Q 52 ${-472 + wave} 104 ${-458 - wave * 0.6} V ${-392 - wave * 0.6} Q 52 ${-406 + wave} 4 -396 Z`}
-          fill="#c82824"
-          stroke={LINE}
-          strokeWidth={3}
-        />
-        <polygon points="54,-444 59,-430 74,-430 62,-421 67,-407 54,-416 41,-407 46,-421 34,-430 49,-430" fill="#f7d24c" />
-      </g>
-      {/* Classic stone bench on left side */}
-      <g transform={`translate(170 ${BASE - 12})`}>
-        <Box x={0} y={-64} w={210} h={18} fill="#b4b0a8" r={4} />
-        <Box x={18} y={-46} w={26} h={48} fill="#96928a" />
-        <Box x={166} y={-46} w={26} h={48} fill="#96928a" />
-      </g>
-    </g>
-  );
-};
-
 /**
  * Iconic 50-year-old ancient barren longan tree at the 4-way concrete dike crossroads
  * beside wide Northern Vietnamese rice fields & village bamboo groves (Cây nhãn cổ thụ giữa ngã tư đường đê).
@@ -4388,8 +3552,8 @@ const LonganCrossroads: SetFC = ({spec, frame, uid}) => {
         <line key={fy} x1={-60} y1={fy} x2={1980} y2={fy} stroke={fieldDark} strokeWidth={3} opacity={0.45 + i * 0.08} />
       ))}
       {/* Distant bamboo groves (Lũy tre làng Bắc Bộ) & small tiled village roofs on the horizon */}
-      <BambooCluster x={165} y={620} s={1.05} frame={frame} color={night ? "#112820" : "#3a7038"} />
-      <BambooCluster x={460} y={610} s={0.82} frame={frame} color={night ? "#132c22" : "#447c3f"} />
+      <BambooGrove x={165} y={620} s={1.05} frame={frame} night={night} />
+      <BambooGrove x={460} y={610} s={0.82} frame={frame} night={night} />
       {/* Proportionate distant countryside tiled house silhouette across the rice paddies */}
       <g transform="translate(650 612)">
         <Box x={0} y={-56} w={156} h={56} fill={night ? "#36332e" : "#d8c7a0"} sw={3} r={2} />
@@ -4398,7 +3562,7 @@ const LonganCrossroads: SetFC = ({spec, frame, uid}) => {
         <Box x={64} y={-42} w={28} h={42} fill={night ? "#241914" : "#6b472c"} sw={2} r={2} />
         <Box x={106} y={-40} w={26} h={22} fill={night ? "#e8c468" : "#6c8a96"} sw={2} r={2} />
       </g>
-      <BambooCluster x={1080} y={606} s={0.78} frame={frame} color={night ? "#112820" : "#3f743c"} />
+      <BambooGrove x={1080} y={606} s={0.78} frame={frame} night={night} />
       {/* 4-way concrete dike crossroads (Ngã tư đường đê bê tông chia 4 hướng) */}
       {/* North-South vertical lane receding into the fields */}
       <Path d="M 855 594 L 1065 594 L 1270 792 L 650 792 Z" fill={roadC} sw={4} />
@@ -4597,4 +3761,13 @@ export const SET_ART: Record<SetKind, SetFC> = {
   deep_jungle: DeepJungle,
   mountain_stream: MountainStream,
   mountain_cave: MountainCave,
+  communal_house: CommunalHouse,
+  village_well: VillageWell,
+  lotus_pond: LotusPond,
+  river_ferry: RiverFerry,
+  tea_stall: TeaStall,
+  veggie_garden: VeggieGarden,
+  harvest_yard: HarvestYard,
+  brick_lane: BrickLane,
+  old_town: OldTown,
 };

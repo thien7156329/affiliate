@@ -1,11 +1,14 @@
 /** One code-drawn background: the set (or a close-up), the story's props, then light and weather for the time of day. */
 import React, {useId, useMemo} from "react";
 import {useCurrentFrame} from "remotion";
-import {Fog, Rain} from "./kit";
+import {Fog, MirrorCtx, Rain, SceneCtx} from "./kit";
 import {Insert, SceneProp} from "./props";
 import {SET_ART} from "./sets";
-import {DRAWN_H, DRAWN_W, INDOOR_SETS, type DrawnSpec} from "./types";
+import {DRAWN_H, DRAWN_W, INDOOR_SETS, type DrawnSpec, type PropKind, type SetKind} from "./types";
 import {sanitizeInlineSvg} from "../sanitizeSvg";
+
+/** Things a set already shows: the story prop of the same kind would stand there twice. */
+const OWN_PROPS: Partial<Record<SetKind, PropKind[]>> = {shrine: ["banyan"], communal_house: ["banyan"], tea_stall: ["banyan"], village_well: ["well"]};
 
 export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First frame of this backdrop, for one-shot props */ start?: number}> = ({spec, frame, start = 0}) => {
   const now = useCurrentFrame();
@@ -14,7 +17,8 @@ export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First fr
   const Art = SET_ART[spec.set] ?? SET_ART.main_room;
   const indoor = INDOOR_SETS.has(spec.set);
   const customBg = useMemo(() => (!spec.insert ? sanitizeInlineSvg(spec.customSvg, 18000) : ""), [spec.insert, spec.customSvg]);
-  const props = spec.props ?? [];
+  const props = (spec.props ?? []).filter((p) => !OWN_PROPS[spec.set]?.includes(p));
+  const ctx = useMemo(() => ({time: spec.time, era: spec.era, seed: spec.seed}), [spec.time, spec.era, spec.seed]);
   // Calibrated standard alpha tint (replaces CPU-heavy full-frame mixBlendMode="multiply" with equivalent look)
   const shade = spec.time === "night" ? (indoor ? {c: "#0d1226", o: 0.22} : {c: "#111b3d", o: 0.12}) : spec.time === "dusk" ? {c: "#4f200e", o: 0.16} : null;
   const fallbackSky =
@@ -32,6 +36,7 @@ export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First fr
   const fallbackFloor =
     spec.time === "night" ? "#262834" : spec.time === "dusk" ? "#453732" : indoor ? "#8D7F6E" : "#6E735A";
   return (
+    <SceneCtx.Provider value={ctx}>
     <svg width="100%" height="100%" viewBox={`0 0 ${DRAWN_W} ${DRAWN_H}`} preserveAspectRatio="xMidYMid slice" style={{position: "absolute", inset: 0}}>
       {spec.insert ? (
         <Insert kind={spec.insert} spec={spec} frame={f} uid={uid} />
@@ -46,7 +51,7 @@ export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First fr
         </>
       ) : (
         <>
-          <Art spec={spec} frame={f} uid={uid} />
+          <g transform={spec.flip ? `translate(${DRAWN_W} 0) scale(-1 1)` : undefined}><MirrorCtx.Provider value={Boolean(spec.flip)}><Art spec={spec} frame={f} uid={uid} /></MirrorCtx.Provider></g>
           {props.map((p) => <SceneProp key={p} kind={p} spec={spec} frame={p === "torch_drop" ? f - start : f} uid={`${uid}${p}`} />)}
         </>
       )}
@@ -59,5 +64,6 @@ export const DrawnScene: React.FC<{spec: DrawnSpec; frame?: number; /** First fr
       </radialGradient>
       <rect x={0} y={0} width={DRAWN_W} height={DRAWN_H} fill={`url(#${uid}vg)`} />
     </svg>
+    </SceneCtx.Provider>
   );
 };

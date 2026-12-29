@@ -33,6 +33,8 @@ export type CastMember = {
   outfit?: string;
   hair?: string;
   ghost?: boolean;
+  /** Headwear the story itself gives this person ("bà cụ đội nón lá"): worn in every outdoor scene. */
+  hat?: string;
   /** Optional AI-drawn costume base colour (#RRGGBB) when no built-in outfit fits the character. */
   customOutfitColor?: string;
   /** Optional AI-drawn torso costume SVG (local box x:-24..24, y:-34..34, single quotes only). */
@@ -107,12 +109,18 @@ export type Beat = {
     | "friends"
     | "elders"
     | "kids"
+    | "festival"
     | null;
   crowdAge?: "young" | "adult" | "elder" | "child" | "mixed" | null;
+  /** Who sits down somewhere in this stretch outdoors: their bench stands there the whole time (filled in by code). */
+  seats?: string[];
+  /** The line itself tells of laughter: smiles are kept even in a ghost story. */
+  cheer?: boolean;
   see?: string; // what the picture must show for this line (objects, marks), English, for the background
   empty?: boolean; // a line about scenery / a letter / a sound: no one on stage
   set?: string; // code-drawn set of this place (long stories), one of SETS
   props?: string[]; // things the line puts in the set, from PROPS
+  hold?: Record<string, string>; // who has what in their hand: {"Tên": "oil_lamp"}
   insert?: string | null; // close-up of one object when nobody is on stage, one of INSERTS
   stumble?: boolean; // the one fleeing falls at the end of the line
 };
@@ -144,6 +152,17 @@ const OUTFITS = new Set([
   "doctor_coat",
   "uniform",
   "vendor_apron",
+  "ao_khan_ran",
+  "ao_gi_le",
+  "ao_hoc_sinh",
+  "ao_tu_than",
+  "ao_giao_hang",
+  "ao_cong_nhan",
+  "ao_len",
+  "ao_khoac",
+  "ao_do_bo",
+  "ao_caro",
+  "ao_tap_de",
 ]);
 const HAIRS = new Set([
   "pigtails",
@@ -237,9 +256,10 @@ Liệt kê NHÂN VẬT THẬT trong truyện (không có người dẫn chuyện
   • công an / cảnh sát / điều tra viên → ao_cong_an; cán bộ xã / kiểm lâm / biên phòng → ao_can_bo; chủ tịch xã / trưởng thôn / trưởng bản / bí thư → ao_dai_can;
   • bác sĩ / y tá → doctor_coat; thầy cúng / bà đồng → ao_thay_cung; sư thầy / ni cô → ao_nau_song; để tang → ao_tang;
   • làng quê đồng bằng xưa / miền Tây → ao_ba_ba / ao_the / ao_va / ao_yem;
-  • truyện đời nay / thành phố → office_shirt / hoodie; ông bà lớn tuổi LUÔN mặc đồ truyền thống hoặc đồ vùng cao trừ khi là bác sĩ/công an)
+  • ĐỔI ĐỒ CHO ĐA DẠNG (đừng cho cả làng mặc ao_ba_ba): nông dân miền Tây → ao_khan_ran (bà ba + khăn rằn); đàn ông lao động / đánh cá / gánh hàng ngày xưa → ao_gi_le; phụ nữ Bắc xưa đi hội / liền chị / cô gái làng → ao_tu_than; người nấu bếp / nội trợ → ao_tap_de; học sinh (cu / nay) → ao_hoc_sinh; shipper / xe ôm → ao_giao_hang; công nhân / thợ hồ → ao_cong_nhan; mẹ, cô, bà mùa lạnh → ao_len;
+  • truyện đời nay / thành phố → office_shirt / hoodie / ao_caro / ao_khoac, phụ nữ ở nhà → ao_do_bo; ông bà lớn tuổi LUÔN mặc đồ truyền thống hoặc đồ vùng cao trừ khi là bác sĩ/công an)
 - "hair" (tuỳ chọn): ${[...HAIRS].join(", ")}
-- TỰ VẼ TRANG PHỤC / MŨ KHI KHÔNG CÓ SẴN (tuỳ chọn — CHỈ thêm khi vai có trang phục/mũ đặc thù không có trong danh sách trên, vd lính cứu hỏa, bệnh nhân áo sọc bệnh viện, công nhân áo phản quang + mũ bảo hộ, học sinh đồng phục khăn quàng đỏ, cha xứ, shipper, thợ lặn, thợ rèn…):
+- TỰ VẼ TRANG PHỤC / MŨ KHI KHÔNG CÓ SẴN (tuỳ chọn — CHỈ thêm khi vai có trang phục/mũ đặc thù không có trong danh sách trên, vd lính cứu hỏa, bệnh nhân áo sọc bệnh viện, cha xứ, thợ lặn, thợ rèn…):
   • "customOutfitColor": mã màu hex áo chính ("#DC2626", "#38BDF8"…)
   • "customOutfitSvg": thẻ SVG 2D (CHỈ dùng dấu nháy đơn '...', khung tọa độ x từ -24 đến 24, y từ -34 đến 34, gốc 0,0 là giữa thân áo) vẽ chi tiết cổ áo/cúc/túi/dải phản quang/huy hiệu
   • "customHatSvg": thẻ SVG 2D (CHỈ dùng dấu nháy đơn '...', khung x từ -40 đến 40, y từ -52 đến 6, gốc 0,0 là tâm đầu, đỉnh đầu ở y=-32) vẽ mũ/nón/khăn đặc thù
@@ -277,14 +297,15 @@ Với MỖI câu bên dưới, ghi đúng sự thật trong câu (không bịa, 
 - "mood": mỗi người có mặt: serious | sad | shock | confused | scheming | happy | angry | cry | shy | sleepy | tired | celebrate | love
 - "target": nếu có bow / kneel: altar (bàn thờ, miếu) | grave (mộ) | person ; còn lại null
 - "meal": true nếu cảnh đang có mâm cơm / bữa ăn
-- "crowd": village | funeral | market | highland | cadre | friends | elders | kids nếu cảnh đông người (nhóm bạn trẻ / sinh viên / thanh niên / đồng nghiệp → friends, các cụ già / bô lão → elders, lũ trẻ con / học sinh nhỏ → kids, cả làng đủ lứa tuổi → village, dân bản vùng cao → highland, đoàn cán bộ/công an/kiểm lâm → cadre, đám tang → funeral, chợ → market), còn lại null
+- "crowd": village | funeral | market | highland | cadre | friends | elders | kids | festival nếu cảnh đông người. CHỈ GẮN khi chính lời kể ở nơi đó nhắc tới nhiều người (bà con, hàng xóm, cả làng, xúm lại, đông nghịt, đám cưới, phiên chợ đông…). Truyện KHÔNG nhắc thì để null, dù là chợ, bến đò, quán nước hay sân đình: chỉ vẽ đúng các nhân vật có mặt (hội làng / lễ hội → festival, nhóm bạn trẻ / sinh viên / thanh niên / đồng nghiệp → friends, các cụ già / bô lão → elders, lũ trẻ con / học sinh nhỏ → kids, cả làng đủ lứa tuổi → village, dân bản vùng cao → highland, đoàn cán bộ/công an/kiểm lâm → cadre, đám tang → funeral, chợ → market), còn lại null
 - "crowdAge" (khi có "crowd"): young (chỉ người trẻ, KHÔNG lẫn người già) | adult (trung niên/trưởng thành) | elder (chỉ người già, KHÔNG lẫn người trẻ) | child (chỉ trẻ con) | mixed (đủ lứa tuổi). BẮT BUỘC chọn khớp nội dung: bạn bè/thanh niên → "young", các cụ/bô lão → "elder", lũ trẻ → "child"!
 - "see": tiếng Anh, 3–12 chữ: thứ hình nền PHẢI có ở câu này (đồ vật, dấu vết, ánh sáng) — không tả người
-- "set": cảnh vẽ sẵn KHỚP ĐÚNG NƠI CHỐN & ĐÚNG indoor/outdoor, chọn trong: ${SETS.join(", ")} HOẶC **ƯU TIÊN ĐẶT "custom"** mỗi khi địa điểm thực tế trong truyện có bố cục/kiến trúc đặc thù KHÔNG KHỚP sát với các cảnh vẽ sẵn (vd xưởng nhang, chuồng heo/trại chăn nuôi, nhà máy, công trường, đồn công an, phòng hỏi cung, nhà thờ, phòng trọ chật, nhà nghỉ, ga tàu, bến phà, lò gạch, trại hòm, tiệm tạp hóa, quán nhậu…) → hệ thống sẽ TỰ VẼ SVG bối cảnh 1920×1080 MỚI RIÊNG khớp 100% mô tả "where" + "see", KHÔNG ép nhét vào các phòng cũ không liên quan!
+- "set": cảnh vẽ sẵn KHỚP ĐÚNG NƠI CHỐN & ĐÚNG indoor/outdoor, chọn trong: ${SETS.join(", ")} HOẶC **ƯU TIÊN ĐẶT "custom"** mỗi khi địa điểm thực tế trong truyện có bố cục/kiến trúc đặc thù KHÔNG KHỚP sát với các cảnh vẽ sẵn (vd xưởng nhang, chuồng heo/trại chăn nuôi, nhà máy, công trường, đồn công an, phòng hỏi cung, nhà thờ, phòng trọ chật, nhà nghỉ, ga tàu, bến phà lớn, lò gạch, trại hòm, tiệm tạp hóa, quán nhậu…) → hệ thống sẽ TỰ VẼ SVG bối cảnh 1920×1080 MỚI RIÊNG khớp 100% mô tả "where" + "see", KHÔNG ép nhét vào các phòng cũ không liên quan!
   • Trong nhà (indoor=true): main_room (nhà hiện đại/thường), old_room (nhà gỗ xưa), rural_tiled_house (ngôi nhà làng quê lót gạch men/gạch bông, ốp gạch chân tường, có tủ thờ & cửa mở ra sân vườn), rural_mud_interior (bên trong nhà tranh vách đất nền đất nện xưa), highland_interior (trong nhà sàn dân tộc có bếp lửa/thổ cẩm), stilt_interior (trong nhà sàn miền Tây), rustic_altar (bàn thờ gỗ mộc đơn sơ của nhà nghèo / nhà nông bình thường ngày xưa — gỗ mộc mộc mạc, vách đất/ván gỗ, đèn dầu hột vịt, bát nhang gốm, mâm chuối), ancient_altar (bàn thờ cổ nhà giàu / địa chủ / từ đường / nhà thờ họ — cột gỗ lim, cửa võng thếp vàng, bài vị, đỉnh đồng, đôi hạc đồng), altar_room (phòng thờ/bàn thờ trung lưu/hiện đại), bedroom (buồng ngủ), kitchen (nhà bếp), hallway, stairs, cellar (hầm/kho), hospital (bệnh viện/phòng khám), cafe, office, vehicle_cab (trong xe).
-  • Ngoài trời (indoor=false): mountain_village (bản làng vùng cao/nhà sàn sườn núi/ruộng bậc thang), deep_jungle (rừng già/rừng thiêng/tìm trầm/Trường Sơn), mountain_stream (suối đá/thác nước rừng), mountain_cave (hang đá/vách núi/miếu đá), rural_red_yard (sân trước nhà làng quê lót gạch men đỏ, mái ngói 3 gian, giàn hoa giấy & hàng cau), rural_mud_yard (sân đất nện trước ngôi nhà tranh vách đất xưa có cây rơm vàng, hàng rào tre, cửa chống nạng & lu nước), house_front (sân trước nhà), back_yard (vườn sau), village_road (đường làng), forest_road (đường rừng cao su/đèo), city_street, bridge, field, water (sông/ao), graveyard (nghĩa địa/mộ), shrine (miếu/đình/chùa), funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine.
+  • Ngoài trời (indoor=false): mountain_village (bản làng vùng cao/nhà sàn sườn núi/ruộng bậc thang), deep_jungle (rừng già/rừng thiêng/tìm trầm/Trường Sơn), mountain_stream (suối đá/thác nước rừng), mountain_cave (hang đá/vách núi/miếu đá), rural_red_yard (sân trước nhà làng quê lót gạch men đỏ, mái ngói 3 gian, giàn hoa giấy & hàng cau), rural_mud_yard (sân đất nện trước ngôi nhà tranh vách đất xưa có cây rơm vàng, hàng rào tre, cửa chống nạng & lu nước), house_front (sân trước nhà), back_yard (vườn sau), village_road (đường làng), forest_road (đường rừng cao su/đèo), city_street, bridge, field, water (sông/ao), graveyard (nghĩa địa/mộ), shrine (miếu/chùa), communal_house (đình làng/sân đình/hội làng), village_well (giếng làng đầu xóm), lotus_pond (đầm sen/ao sen), river_ferry (bến đò ngang), tea_stall (quán nước chè gốc đa ven đường), veggie_garden (vườn rau, giàn bầu bí), harvest_yard (sân phơi thóc mùa gặt), brick_lane (ngõ gạch/cổng làng), old_town (phố cổ), funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine.
   (QUAN TRỌNG: cùng 1 nơi nhưng đi từ ngoài sân vào trong nhà phải đổi indoor & đổi "set" tương ứng, không giữ set ngoài trời khi đã vào nhà!)
 - "props": 0–4 thứ thuộc bối cảnh này, CHỈ chọn trong: ${PROPS.join(", ")} (vật nuôi làng quê — BẮT BUỘC gắn khi câu nhắc tới: pig = con heo/lợn, cow = con bò vàng, buffalo = con trâu, dog = con chó, cat = con mèo, chicken = đàn gà trống mái con, duck = cặp vịt; đạo cụ rừng/tâm linh: campfire = đống lửa rừng, bamboo_torch = đuốc tre, spirit_totem = cột nêu/bùa vải đỏ, agarwood_tree = cây dó bầu trầm hương, gui_basket = gùi mây, dark_figure = bóng người lạ / ma, dark_row = nhiều bóng đứng hàng). QUY TẮC ĐỒ VẬT: RIÊNG bóng ma (dark_figure / dark_row) được phép hiện/ẩn giữa cảnh, còn MỌI đồ vật khác (cây đa, giếng, quan tài, xe cộ, con vật, mâm cơm "meal", đám đông "crowd"…) phải GIỮ XUYÊN SUỐT TỪ CÂU ĐẦU ĐẾN CÂU CUỐI của nơi đó, chỉ thay đổi khi CHUYỂN CẢNH!
+- "hold": ai ĐANG CẦM cây đèn dầu / đèn bão trên tay: {"Tên": "oil_lamp"}, không ai cầm thì {}. Ghi ở MỌI câu từ lúc cầm tới lúc đặt xuống hoặc đưa cho người khác (đưa đèn: câu đưa xong thì đổi sang tên người nhận). "lantern" trong "props" CHỈ là lồng đèn giấy đỏ treo ngày hội, TUYỆT ĐỐI không dùng cho đèn dầu cầm tay.
 - "insert": CHỈ khi "empty": true và câu nói về MỘT đồ vật cần quay cận: ${INSERTS.join(", ")}; còn lại null
 Giữ mạch: nơi chốn, người có mặt, đồ vật tĩnh, mâm cơm và đám đông KHÔNG chớp ẩn hiện giữa chừng trong cùng một cảnh — 1 là chuyển cảnh hẳn, 2 là render sẵn từ đầu cảnh.
 
@@ -294,7 +315,7 @@ ${before.length ? `NGAY TRƯỚC ĐÓ (để nối mạch): ${JSON.stringify(bef
 CÁC CÂU:
 ${lines.map((l) => `${l.i}. ${l.role ? `{${l.role}} ` : ""}${l.text}`).join("\n")}
 
-Trả về DUY NHẤT JSON: [{"i": <số câu>, "place": "...", "where": "...", "time": "...", "indoor": true, "present": [], "speaker": null, "act": {}, "mood": {}, "target": null, "meal": false, "crowd": null, "see": "...", "empty": false, "set": "...", "props": [], "insert": null}] — đủ một phần tử cho mỗi câu.`;
+Trả về DUY NHẤT JSON: [{"i": <số câu>, "place": "...", "where": "...", "time": "...", "indoor": true, "present": [], "speaker": null, "act": {}, "mood": {}, "target": null, "meal": false, "crowd": null, "see": "...", "empty": false, "set": "...", "props": [], "hold": {}, "insert": null}] — đủ một phần tử cho mỗi câu.`;
 
 const checkPrompt = (
   cast: CastMember[],
@@ -308,7 +329,7 @@ Tìm những dòng SAI so với câu:
 2) Khung cảnh & bố cục ("set", "indoor", "time", "props"): "set" KHÔNG KHỚP nội dung câu (vd truyện ở bản làng/rừng già/hang đá/suối/bệnh viện mà lại chọn old_room hay village_road; nếu địa điểm đặc thù không có trong danh sách thì đặt "set": "custom" để hệ thống tự vẽ riêng); "indoor" trái ngược với "set" (nhân vật ở trong nhà mà set ngoài trời hoặc ngược lại); sai giờ (đêm/chiều/sáng); thiếu props quan trọng (lửa trại, đuốc, cây dó bầu, quan tài, bóng ma, hoặc con vật được nhắc tới: pig, cow, buffalo, dog, cat, chicken, duck…).
 Hoạt động hợp lệ: ${ACTIVITIES.join(", ")}.
 Cảnh vẽ sẵn ("set") hợp lệ: ${SETS.join(", ")}, custom.
-Đạo cụ ("props") hợp lệ: ${PROPS.join(", ")}.
+Đạo cụ ("props") hợp lệ: ${PROPS.join(", ")} ("lantern" chỉ là lồng đèn giấy đỏ treo; đèn dầu / đèn bão cầm tay thì ghi "hold": {"Tên": "oil_lamp"} ở mọi câu người đó còn cầm).
 Nhân vật: ${cast.map((c) => c.name).join(", ")}.
 Chỉ trả về những dòng cần sửa, mỗi dòng gồm "i" và CHỈ các trường cần đổi (cùng định dạng). Không có gì sai → [].
 Trả về DUY NHẤT JSON: [{"i": 12, "present": [...], "act": {...}, "set": "...", "indoor": false, "props": [...], "why": "ngắn gọn"}]
@@ -375,7 +396,8 @@ const cleanBeat = (
       raw?.crowd === "cadre" ||
       raw?.crowd === "friends" ||
       raw?.crowd === "elders" ||
-      raw?.crowd === "kids"
+      raw?.crowd === "kids" ||
+      raw?.crowd === "festival"
         ? raw.crowd
         : null,
     crowdAge:
@@ -396,6 +418,9 @@ const cleanBeat = (
     props: (Array.isArray(raw?.props) ? raw.props : [])
       .filter((x: any) => (PROPS as readonly string[]).includes(x))
       .slice(0, 4),
+    ...(raw?.hold && typeof raw.hold === "object"
+      ? { hold: Object.fromEntries(Object.entries(raw.hold).filter(([n, v]) => v === "oil_lamp" && present.includes(n))) as Record<string, string> }
+      : {}),
     insert: (INSERTS as readonly string[]).includes(raw?.insert)
       ? raw.insert
       : null,
@@ -610,15 +635,28 @@ export const buildStoryboard = async (
         );
     }
   }
+  const lamps = sortOutLamps(beats, lines.map((l) => l.text));
+  if (lamps) log(`[Storyboard] ${lamps} câu: đèn dầu cầm tay, bỏ lồng đèn treo`);
+  sortOutCarry(beats, lines.map((l) => l.text));
+  sortOutLove(beats, lines.map((l) => l.text));
+  noteHats(cast, lines.map((l) => l.text));
   const staged = stageFromText(
     beats,
     lines.map((l) => l.text),
     worldInfo.world,
   );
+  dimLamps(beats, lines.map((l) => l.text));
   if (staged)
     log(
       `[Storyboard] dàn lại ${staged} câu theo lời kể (rượt đuổi, rơi xuống nước, xác ngoài trời)`,
     );
+  const told = crowdOnlyWhenTold(
+    beats,
+    lines.map((l) => l.text),
+    worldInfo.world,
+  );
+  if (told.dropped || told.added)
+    log(`[Storyboard] đám đông theo lời kể: bỏ ở ${told.dropped} câu truyện không nhắc, thêm ở ${told.added} câu`);
   const stabilized = stabilizeStoryboardContinuity(
     beats,
     lines.map((l) => l.text),
@@ -964,6 +1002,161 @@ const groupLocationRuns = (beats: Beat[]): number[][] => {
   return runs;
 };
 
+/** Which kind of crowd belongs to a place, once the story says there is one. */
+const PUBLIC_CROWD: Record<string, NonNullable<Beat["crowd"]>> = {
+  market: "market",
+  old_town: "market",
+  funeral_tent: "funeral",
+  school_yard: "kids",
+  mountain_village: "highland",
+};
+/** Words that say many people are there. */
+const PEOPLE_ROUND_RE =
+  /(hàng xóm|bà con|láng giềng|làng xóm|xóm giềng|dân làng|người làng|dân bản|trai làng|cả (làng|xóm|bản|quán|sân|chợ|đình|lớp|trường|đoàn|đám)|mọi người|ai cũng|ai nấy|người người|xúm|bu (lại|quanh|kín)|tụ tập|tụ họp|quây quần|kéo (đến|tới|nhau)|đông (nghịt|người|đúc|đủ|vui|kín|khách|như|nghẹt)|tấp nập|nhộn nhịp|chen (chúc|lấn|nhau|chân)|đám (cưới|tang|ma|đông|giỗ|rước|hát|trẻ|bạn|thanh niên|người)|đưa (tang|dâu)|rước dâu|hội làng|lễ hội|phiên chợ|họp chợ|chợ (sáng|phiên|tết|đông)|khách khứa|thực khách|(bọn|lũ|đám|tụi) (trẻ|con nít|nhỏ|học trò|bạn)|nhóm (bạn|người|thanh niên)|các cụ|bô lão|đoàn (người|cán bộ|công an)|mấy (người|bà|ông|cụ|đứa|thanh niên)|những người)/;
+/** Stronger: they are crowding round right now, so they are drawn even when the storyboard forgot them. */
+const PACKED_RE =
+  /(xúm (lại|quanh|vào|đến|tới)|bu (lại|quanh|kín)|tụ tập|tụ họp|quây quần|kéo (đến|tới) (xem|đông|chật)|đông (nghịt|người|đúc|kín|như|nghẹt)|chen (chúc|lấn))/;
+const DESERTED_RE =
+  /(vắng (tanh|hoe|vẻ|lặng|ngắt|người|bóng)|không (một )?(bóng|có) (người|ai)|chẳng có ai|không còn ai|một mình|hoang vắng|hiu quạnh|tĩnh mịch|im lìm|lẻ loi|bỏ hoang|trốn|rình|thì thầm|bóng ma|hồn ma|con ma|oan hồn)/;
+const LONELY_ACTS = new Set<string>(["flee", "chase", "sink", "hanging", "corpse"]);
+
+/**
+ * An oil lamp is carried in the hand; the "lantern" prop is a pair of red paper lanterns hung in the picture.
+ * Unless the story names paper lanterns the prop goes, and somebody walking alone outdoors gets the lamp instead.
+ */
+export const sortOutLamps = (beats: Beat[], texts: string[]): number => {
+  if (/lồng đèn|đèn lồng/i.test(texts.join(" "))) return 0;
+  let n = 0;
+  for (const b of beats) {
+    if (!b.props?.includes("lantern")) continue;
+    b.props = b.props.filter((p) => p !== "lantern");
+    n++;
+    if (b.indoor || b.empty || b.present.length !== 1 || Object.keys(b.hold ?? {}).length) continue;
+    b.hold = { [b.present[0]]: "oil_lamp" };
+  }
+  return n;
+};
+
+/** A lamp that has gone out (or is carried about in daylight) shows no flame until somebody lights it again. */
+export const dimLamps = (beats: Beat[], texts: string[]): void => {
+  let out = false;
+  beats.forEach((b, i) => {
+    const t = String(texts[b.i ?? i] ?? "").toLowerCase();
+    const lit = /đèn[^.]{0,40}(cháy|sáng|bùng lên)|(thắp|châm)[^.]{0,20}đèn/.test(t) && !/tắt/.test(t);
+    if (lit) out = false;
+    for (const [n, v] of Object.entries(b.hold ?? {})) if (v.startsWith("oil_lamp")) b.hold![n] = out || (b.time === "day" && !lit) ? "oil_lamp_off" : "oil_lamp";
+    if (/đèn[^.]{0,40}(vụt tắt|phụt tắt|tắt phụt|tắt ngấm|tắt lịm|đã tắt)/.test(t)) out = true; // from the next line on
+  });
+};
+
+/** "love" draws heart eyes: only for lines about romance. A warm heart is just "happy". */
+export const sortOutLove = (beats: Beat[], texts: string[]): void => {
+  beats.forEach((b, i) => {
+    // a line full of laughter with blank faces looks wrong
+    if (/(cười nói|cười vang|cười rộn|đông vui|rộn ràng|vui vẻ|hớn hở)/.test(String(texts[b.i ?? i] ?? "").toLowerCase()) && !/(không|chẳng|chả|hết|gượng)[^,.]{0,12}(cười|vui)/.test(String(texts[b.i ?? i] ?? "").toLowerCase()))
+    {
+      b.cheer = true;
+      for (const n of b.present) if (!b.mood[n] || b.mood[n] === "serious") b.mood[n] = "happy";
+    }
+    if (/yêu|phải lòng|người thương|tỏ tình|hẹn hò|tương tư|say đắm|nụ hôn/.test(String(texts[b.i ?? i] ?? "").toLowerCase())) return;
+    for (const [n, m] of Object.entries(b.mood)) if (m === "love") b.mood[n] = "happy";
+  });
+};
+
+/** "carry" is a shoulder pole with two buckets: only when the line says so. A basket or a bag is just walked with. */
+export const sortOutCarry = (beats: Beat[], texts: string[]): number => {
+  let n = 0;
+  beats.forEach((b, i) => {
+    const t = ` ${String(texts[b.i ?? i] ?? "").toLowerCase()}`;
+    if (/gánh|quang|đòn/.test(t)) return;
+    for (const p of b.present) {
+      if (b.act[p] !== "carry") continue;
+      b.act[p] = !b.indoor && b.present.length === 1 && !b.crowd && /[ ,](bước|đi|rảo|băng|lội)[ ,]/.test(t) ? "travel" : "stand";
+      n++;
+    }
+  });
+  return n;
+};
+
+/** The hat the story puts on somebody is how the viewer recognises them. */
+export const noteHats = (cast: CastMember[], texts: string[]): void => {
+  const all = texts.join(" ").toLowerCase();
+  for (const c of cast) {
+    const name = c.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`${name}[^.,]{0,14}đội (chiếc |cái )?nón`).test(all)) {
+      c.hat = "non_la";
+      delete c.customHatSvg; // the kit's own conical hat, not a rough one from the storyboard
+    }
+  }
+};
+
+/**
+ * The stage holds three people. When a place has more at once, the ones who speak and act stay and the quietest
+ * goes for the whole stretch, so nobody important is missing and nobody pops in halfway.
+ */
+const fitStage = (beats: Beat[]): Beat[] => {
+  const out = beats.map((b) => ({ ...b }));
+  for (const run of groupLocationRuns(beats)) {
+    for (;;) {
+      if (Math.max(...run.map((i) => out[i].present.length)) <= 3) break;
+      const weight = new Map<string, number>();
+      for (const i of run) {
+        const b = beats[i];
+        for (const n of out[i].present) {
+          const quiet = ["stand", "sit", "tea", "eat", "lie"].includes(b.act[n] ?? "stand");
+          weight.set(n, (weight.get(n) ?? 0) + 0.1 + (b.speaker === n || b.act[n] === "talk" ? 3 : quiet ? 0 : 1) + (b.hold?.[n] ? 1 : 0));
+        }
+      }
+      const least = [...weight.entries()].sort((a, b) => a[1] - b[1])[0][0];
+      for (const i of run) out[i].present = out[i].present.filter((n) => n !== least);
+    }
+  }
+  // a bench does not appear when somebody sits down and vanish when they get up
+  for (const run of groupLocationRuns(out)) {
+    const seats = [...new Set(run.flatMap((i) => (out[i].indoor ? [] : out[i].present.filter((n) => ["sit", "tea", "eat"].includes(out[i].act[n] ?? "")))))];
+    if (seats.length) for (const i of run) out[i].seats = seats;
+  }
+  return out;
+};
+
+/** Poses that leave a hand free to hold the lamp; otherwise it has been put down beside them. */
+const LAMP_ACTS = new Set<Activity>(["stand", "talk", "travel", "arrive", "leave", "carry", "look_down", "startle_jump", "cry", "scared"]);
+
+/**
+ * A crowd is drawn only where the story says there is one (user, 2026-12-28): the storyboard's crowd is dropped from
+ * every stretch whose lines never mention people, and added where the lines say people are crowding round. One decision
+ * per location stretch, so the group never pops in half-way. Returns how many lines lost and gained a crowd.
+ */
+export const crowdOnlyWhenTold = (beats: Beat[], texts: string[], world?: StoryWorld): { dropped: number; added: number } => {
+  let dropped = 0;
+  let added = 0;
+  const textOf = (b: Beat) => String(texts[b.i] ?? "").toLowerCase();
+  const runs = groupLocationRuns(beats);
+  const inRun = new Set(runs.flat());
+  for (const run of [...runs, ...beats.map((_, i) => [i]).filter(([i]) => !inRun.has(i))]) {
+    const here = run.map((i) => beats[i]);
+    const text = here.map(textOf).join(" ");
+    if (here.some((b) => b.crowd)) {
+      if (PEOPLE_ROUND_RE.test(text)) continue;
+      for (const b of here) {
+        if (b.crowd) dropped++;
+        b.crowd = null;
+        b.crowdAge = null;
+      }
+      continue;
+    }
+    if (!PACKED_RE.test(text) || DESERTED_RE.test(text) || !here.some((b) => b.present.length && !b.empty)) continue;
+    if (here.some((b) => Object.values(b.act).some((a) => LONELY_ACTS.has(a)))) continue;
+    if (here.some((b) => b.present.some((p) => GHOST_NAME_RE.test(p)) || b.props?.some((p) => p === "dark_figure" || p === "dark_row"))) continue;
+    const kind = PUBLIC_CROWD[here.find((b) => b.set)?.set ?? ""] ?? "village";
+    for (const b of here) {
+      b.crowd = kind === "village" && world === "highland" ? "highland" : kind;
+      added++;
+    }
+  }
+  return { dropped, added };
+};
+
 /**
  * Enforce visual continuity across every contiguous location stretch:
  *   - Rule 1 (Scene cut): cast, meal trays, and crowds change cleanly at location cuts — NEVER blinking mid-scene.
@@ -1284,12 +1477,16 @@ export const bedState = (beats: Beat[], k: number, n: string): "lying" | "up" | 
  * hat), and per line the pose, mood, speaking, set piece and crowd. Camera, sound, cards, notes and shadows the
  * director AI chose for a line are kept.
  */
+/** Taken off on coming into a house. */
+const OUTDOOR_HATS = new Set(["non_la", "khan_ran", "mu_coi", "mu_bao_hiem", "mu_bao_ho", "mu_tai_beo"]);
+
 export const applyStoryboard = (
   acts: any[],
   sceneLines: { id: string; count: number }[],
-  sb: Storyboard,
+  board: Storyboard,
   spirit: boolean,
 ): any[] => {
+  const sb: Storyboard = { ...board, beats: fitStage(board.beats) };
   const byName = new Map(sb.cast.map((c, k) => [c.name, { ...c, order: k }]));
   let g = 0;
   for (const sc of sceneLines) {
@@ -1330,12 +1527,10 @@ export const applyStoryboard = (
     // Helper to derive appropriate headwear for any cast member in this scene
     const hatForMember = (c: CastMember & { order: number }, n: string) => {
       if (c.customHatSvg) return "none";
-      const outdoorWork = beats.filter(
-        (b) =>
-          b.present.includes(n) &&
-          !b.indoor &&
-          ["travel", "hoe", "carry", "sweep"].includes(b.act[n] ?? ""),
-      ).length;
+      if (c.hat) return c.hat;
+      // counted over the whole story, so a hat never comes and goes between two chapters
+      const outside = sb.beats.filter((b) => b.present.includes(n) && !b.indoor);
+      const outdoorWork = outside.filter((b) => ["travel", "hoe", "carry", "sweep"].includes(b.act[n] ?? "")).length;
       const formal = beats.some(
         (b) =>
           b.present.includes(n) &&
@@ -1352,6 +1547,10 @@ export const applyStoryboard = (
             ? "khan_ran_rung"
             : "none";
       if (c.outfit === "ao_di_rung") return "khan_ran_rung";
+      if (c.outfit === "ao_giao_hang") return outdoorWork > 0 ? "mu_bao_hiem" : "none";
+      if (c.outfit === "ao_cong_nhan") return outdoorWork > 0 ? "mu_bao_ho" : "none";
+      if (c.outfit === "ao_tu_than") return c.age === "child" ? "none" : "khan_mo_qua";
+      if (c.outfit === "ao_khan_ran" && c.gender === "m" && c.age !== "child" && outdoorWork > 0) return "khan_ran";
       if (c.outfit === "ao_cong_an") return "mu_kepi";
       if (c.outfit === "ao_can_bo")
         return outdoorWork > 0 ||
@@ -1359,7 +1558,7 @@ export const applyStoryboard = (
           ? "mu_coi"
           : "none";
       if (c.outfit === "ao_dai_can") return outdoorWork > 0 ? "mu_coi" : "none";
-      return sb.era !== "nay" && outdoorWork >= Math.max(1, beats.length / 3)
+      return sb.era !== "nay" && outdoorWork >= Math.max(1, outside.length / 3)
         ? "non_la"
         : formal && c.age === "elder" && c.gender === "m"
           ? "khan_dong"
@@ -1390,7 +1589,7 @@ export const applyStoryboard = (
           crowds.filter((x) => x === b).length -
           crowds.filter((x) => x === a).length,
       )[0];
-      act.crowdCount = 9;
+      act.crowdCount = 6;
       const crowdAges = beats
         .map((b) => b.crowdAge)
         .filter(Boolean) as string[];
@@ -1566,7 +1765,7 @@ export const applyStoryboard = (
         const bed = bedState(beats, li, n);
         const p = bed === "up" ? { pose: "sit_bed", speak: a === "talk" } : poseFor(a, b, sb);
         let mood = b.mood[n] ?? "serious";
-        if (spirit && mood === "happy") mood = "serious";
+        if (spirit && mood === "happy" && !b.cheer) mood = "serious";
         if (a === "wake") mood = "shock";
         if (a === "lie" && bed !== "up" && mood !== "shock" && mood !== "confused") mood = "sad"; // asleep / resting = eyes shut + warm Zzz (confused = lying awake)
         if (a === "corpse") mood = "dead"; // dead = pallid skin + X-slit dead eyes + zero breathing (distinct from sleeping!)
@@ -1600,7 +1799,9 @@ export const applyStoryboard = (
                   : {}),
               }
             : {}),
-          ...(p.pose ? { pose: p.pose } : {}),
+          ...(p.pose ? { pose: b.hold?.[n] && a === "carry" ? "stand" : p.pose } : {}),
+          ...(b.hold?.[n]?.startsWith("oil_lamp") && LAMP_ACTS.has(a) ? { prop: b.hold[n] } : {}),
+          ...(b.indoor && member && OUTDOOR_HATS.has(hatForMember(member, n)) ? { hat: "none" } : {}),
           mood,
           ...(p.motion ? { motion: p.motion } : {}),
           ...(p.lead ? { lead: true } : {}),
@@ -1611,6 +1812,11 @@ export const applyStoryboard = (
           ...(b.speaker === n || p.speak ? { speak: true } : {}),
         };
       });
+      const benches = slots.filter((_, si) => {
+        const n = slotAssign[si] ?? (rIdx >= 0 ? [...(runSlotMap.get(rIdx)?.entries() ?? [])].find(([, k]) => k === si)?.[0] : undefined);
+        return Boolean(n && b.seats?.includes(n));
+      });
+      if (benches.length && !b.insert) keep.benches = benches;
       // Pre-rendered set piece for the entire contiguous location stretch (never flickers mid-room or leaks onto other places!)
       const piece = rIdx >= 0 ? runPieceMap.get(rIdx) ?? null : pieceForBeat(b);
       if (piece && !b.insert) keep.setPiece = piece;

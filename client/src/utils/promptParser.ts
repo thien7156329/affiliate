@@ -1,3 +1,10 @@
+/** Highest scene number written in a script. A fixed limit of 20 used to drop the end of longer stories (2026-12-28). */
+export function lastSceneNumber(text: string): number {
+  let last = 0;
+  for (const m of text.matchAll(/(?:Scene|Part|Cảnh|prompt|dialogue)[ \t]*(\d{1,3})\b/gi)) last = Math.max(last, Number(m[1]));
+  return Math.min(last, 100);
+}
+
 /**
  * promptParser.ts — Robust parser to synchronize any prompt input format
  * (Strict JSON, relaxed JSON, scenes array, Part/Scene markdown, or plain text)
@@ -112,8 +119,9 @@ export function parsePromptInputToObj(input: any, fallbackSceneCount: number = 4
       if (extracted.length > 10) result.audio_bible = extracted;
     }
 
-    // 1. Intelligent multi-part parser (scans Part/Scene 1..20)
-    for (let i = 1; i <= 20; i++) {
+    // 1. Intelligent multi-part parser (scans every scene in the text)
+    const lastScene = lastSceneNumber(text);
+    for (let i = 1; i <= lastScene; i++) {
       const sceneRegex = new RegExp(
         `(?:###?\\s*|\\*\\*|\\b)(?:Scene|Part|Cảnh|Phân cảnh)\\s*${i}[:\\*\\s\\-]+([\\s\\S]*?)(?=(?:###?\\s*|\\*\\*|\\b)(?:Scene|Part|Cảnh|Phân cảnh)\\s*\\d+[:\\*\\s\\-]|$)`,
         'i'

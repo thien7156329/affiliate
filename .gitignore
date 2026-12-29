@@ -31,3 +31,10 @@ shorts-kit/package-lock.json
 shorts-kit/public/img/bg-library/*.png
 shorts-kit/public/img/bg-library/*.jpg
 shorts-kit/public/img/bg-library/*.webp
+
+# Chrome profile created by the automation (holds logins)
+/~/
+
+# graphify: rebuilt locally with `graphify update .`; only graph.json is worth sharing
+graphify-out/*
+!graphify-out/graph.json

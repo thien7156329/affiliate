@@ -17,6 +17,7 @@ import axios from "axios";
 import { Upload } from "@aws-sdk/lib-storage";
 import { GetObjectCommand, type S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { cleanupDeleted, cleanupReplaced } from "./s3Cleanup.js";
 
 export interface ShortsStudioDeps {
   rootDir: string; // project root (contains shorts-kit/)
@@ -415,6 +416,7 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
     let entry = findDb(list, id, aspect);
     const now = new Date().toISOString();
     const isNew = !entry;
+    const before = entry ? structuredClone(entry) : null;
     if (!entry) {
       entry = { id: dbIdFor(id, aspect), created_at: now, images: [] };
       list.push(entry);
@@ -481,6 +483,7 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       fresh.push(entry);
     }
     await deps.saveMetadata(fresh);
+    if (needUpload && before) cleanupReplaced(before, entry); // rendered again: the older upload is no longer used
     return entry;
   };
 
@@ -742,7 +745,10 @@ export function registerShortsStudioRoutes(app: any, deps: ShortsStudioDeps) {
       }
       const list = await deps.loadMetadata();
       const next = list.filter((v) => !(v.shorts_id === id || v.id === `shorts_${id}` || v.id === `long_${id}`));
-      if (next.length !== list.length) await deps.saveMetadata(next);
+      if (next.length !== list.length) {
+        await deps.saveMetadata(next);
+        cleanupDeleted(list.filter((v) => !next.includes(v)));
+      }
       res.json({ ok: true, success: true, id });
     } catch (err: any) {
       res.status(500).json({ ok: false, error: err.message });

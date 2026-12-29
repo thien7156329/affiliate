@@ -573,19 +573,15 @@ export async function runGoogleFlowAutomation(
     let finalVideoUrl: string | null = null;
 
     while (Date.now() - pollStart < maxWaitMs) {
-<<<<<<< Updated upstream
       if (isVeoTaskAborted(startTime)) {
         throw new Error("Đã hủy tiến trình render Google Flow theo yêu cầu");
       }
-      if (interceptedVideoUrls.length > 0) {
-=======
       // a render takes well over 20s: covers that show up earlier are older clips still loading
       finalVideoUrl = await findNewFlowClip(page, Array.from(existingVideoUrls), Date.now() - pollStart > 20_000 ? oldThumbs : null);
       if (finalVideoUrl) break;
 
       // Pages without cover images only: a player still buffering an older clip also sends MP4 requests
       if (interceptedVideoUrls.length > 0 && (await flowThumbnailUrls(page)).length === 0 && oldThumbs.length === 0) {
->>>>>>> Stashed changes
         finalVideoUrl = interceptedVideoUrls[interceptedVideoUrls.length - 1];
         break;
       }

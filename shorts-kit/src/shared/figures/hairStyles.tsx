@@ -625,12 +625,14 @@ export const hairBack = (style: ExtraHair, x: Ctx, toShoulder: number, ears: Rea
         <>
           {ears}
           {fill(combed)}
-          <path d="M -30 -24 Q -14 -4 -6 10 M 0 -46 L 0 4 M 30 -24 Q 14 -4 6 10" fill="none" stroke={x.strand} strokeWidth={1.9} strokeLinecap="round" />
-          {/* Wooden hairpin & sculpted coiled low bun */}
-          <path d="M -24 22 L 24 8" stroke="#5C3824" strokeWidth={3.6} strokeLinecap="round" />
-          <circle cx={26} cy={7} r={3.5} fill="#8C5230" stroke="#241A16" strokeWidth={1.6} />
-          <ellipse cx={0} cy={16} rx={17} ry={15.5} fill={x.c} stroke={x.line} strokeWidth={2.8} />
-          <path d="M -10 12 Q 0 7 10 12 M -8 20 Q 0 17 8 20" fill="none" stroke={x.strand} strokeWidth={1.9} strokeLinecap="round" />
+          <path d={x.hatOn ? "M -33 -12 Q -24 14 -8 26 M -17 -14 Q -13 8 -4 20 M 0 -14 V 18 M 17 -14 Q 13 8 4 20 M 33 -12 Q 24 14 8 26" : "M -30 -24 Q -14 -4 -6 10 M 0 -46 L 0 4 M 30 -24 Q 14 -4 6 10"} fill="none" stroke={x.strand} strokeWidth={1.9} strokeLinecap="round" />
+          {/* Wooden hairpin & sculpted coiled low bun; under a hat it sits at the nape, or bun + pin read as a face mask */}
+          <g transform={x.hatOn ? "translate(0 17)" : undefined}>
+            <path d="M -24 22 L 24 8" stroke="#5C3824" strokeWidth={3.6} strokeLinecap="round" />
+            <circle cx={26} cy={7} r={3.5} fill="#8C5230" stroke="#241A16" strokeWidth={1.6} />
+            <ellipse cx={0} cy={16} rx={17} ry={15.5} fill={x.c} stroke={x.line} strokeWidth={2.8} />
+            <path d="M -10 12 Q 0 7 10 12 M -8 20 Q 0 17 8 20" fill="none" stroke={x.strand} strokeWidth={1.9} strokeLinecap="round" />
+          </g>
         </>
       );
     case "ponytail":

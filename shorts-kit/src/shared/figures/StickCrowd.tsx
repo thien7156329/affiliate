@@ -1,12 +1,13 @@
 /**
  * Background crowd for story scenes (villagers, friends, elders, kids, mourners, highland locals, cadres):
  * Grounded strictly on the walkable courtyard/road/riverbank floor band (NEVER floating on roofs, windows, or rivers!),
- * cleanly split into balanced left & right flanking groups outside the main cast's clear zone, facing inward.
+ * gathered in two tight little groups right beside the main cast (people turned to each other, a front row and a back row),
+ * so a scene feels lived-in instead of strangers spread along the frame edges (user, 2026-12-28).
  * Supports strict `ageGroup` filtering ("young" | "adult" | "elder" | "child" | "mixed") plus `era` & `highland`
  * adaptation so a group of young friends NEVER has elders mixed in, and a group of elders NEVER has youths mixed in.
  */
 import React from "react";
-import {Stickman, type StickAge, type StickGender, type StickHat, type StickOutfit} from "./Stickman";
+import {LongSeat, Stickman, type StickAge, type StickGender, type StickHat, type StickOutfit} from "./Stickman";
 
 export type CrowdKind =
   | "village"
@@ -17,7 +18,8 @@ export type CrowdKind =
   | "cadre"
   | "friends"
   | "elders"
-  | "kids";
+  | "kids"
+  | "festival";
 
 export type CrowdAgeGroup = "young" | "adult" | "elder" | "child" | "mixed";
 
@@ -28,7 +30,7 @@ const CASTS: Record<CrowdKind, Extra[]> = {
     {age: "adult", gender: "m", outfit: "ao_nau_song", hat: "non_la", key: "Anh nông dân"},
     {age: "adult", gender: "f", outfit: "ao_ba_ba", hat: "non_la", key: "Chị hàng xóm"},
     {age: "elder", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bà cụ làng"},
-    {age: "elder", gender: "m", outfit: "ao_nau_song", hat: "khan_dong", key: "Ông lão làng"},
+    {age: "elder", gender: "m", outfit: "ao_nau_song", hat: "none", key: "Ông lão làng"},
     {age: "middle", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Chú Ba làng"},
     {age: "middle", gender: "f", outfit: "ao_nau_song", hat: "none", key: "Thím Năm"},
   ],
@@ -55,6 +57,14 @@ const CASTS: Record<CrowdKind, Extra[]> = {
     {age: "child", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bé gái 2"},
     {age: "child", gender: "m", outfit: "ao_ba_ba", hat: "none", key: "Cu Tí 3"},
     {age: "child", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bé Na 3"},
+  ],
+  festival: [
+    {age: "adult", gender: "f", outfit: "ao_tu_than", hat: "khan_mo_qua", key: "Liền chị 1"},
+    {age: "elder", gender: "m", outfit: "ao_the", hat: "khan_dong", key: "Cụ tiên chỉ"},
+    {age: "adult", gender: "f", outfit: "ao_tu_than", hat: "khan_van", key: "Liền chị 2"},
+    {age: "adult", gender: "m", outfit: "ao_the", hat: "khan_dong", key: "Liền anh"},
+    {age: "child", gender: "f", outfit: "ao_ba_ba", hat: "none", key: "Bé đi hội"},
+    {age: "middle", gender: "f", outfit: "ao_dai", hat: "khan_van", key: "Bà cả đi hội"},
   ],
   funeral: [
     {age: "adult", gender: "m", outfit: "ao_tang", hat: "none", key: "Người nhà nam"},
@@ -116,6 +126,8 @@ export const resolveCrowdExtra = (
   ageGroup: CrowdAgeGroup,
   era: "xua" | "cu" | "nay",
   highland: boolean,
+  mekong = false,
+  formal = false,
 ): Extra => {
   const effectiveGroup: CrowdAgeGroup =
     kind === "friends"
@@ -148,6 +160,22 @@ export const resolveCrowdExtra = (
       outfit = "ao_ba_ba";
       hat = "none";
     }
+  } else if ((kind === "village" || kind === "market") && !isHighlandCrowd && base.age !== "elder") {
+    // Everyday clothes of the time and region: checked scarves only in the south, waistcoats and dark headscarves in the north
+    const f = gender === "f";
+    if (isModern) {
+      outfit = f ? (["ao_do_bo", "ao_tap_de", "ao_len"] as const)[idx % 3] : (["ao_caro", "ao_khoac", "ao_cong_nhan"] as const)[idx % 3];
+      if (hat !== "non_la" || !f) hat = "none";
+    } else if (mekong) {
+      if (idx % 2 === 0) outfit = "ao_khan_ran";
+      if (!f && hat === "none") hat = "khan_ran";
+    } else if (era === "cu") {
+      outfit = f ? (["ao_ba_ba", "ao_tap_de"] as const)[idx % 2] : (["ao_ba_ba", "ao_gi_le"] as const)[Math.floor(idx / 2) % 2];
+      if (base.age === "teen") outfit = "ao_hoc_sinh";
+    } else {
+      if (!f && idx % 2 === 0) outfit = "ao_gi_le";
+      if (f && hat === "none") hat = "khan_mo_qua";
+    }
   } else if (kind === "elders") {
     if (isHighlandCrowd) {
       outfit = gender === "f" ? "ao_cham_nu" : "ao_thay_mo";
@@ -157,7 +185,9 @@ export const resolveCrowdExtra = (
     if (isHighlandCrowd) {
       outfit = gender === "f" ? "ao_cham_nu" : "ao_tho_cam";
     } else if (isModern) {
-      outfit = "hoodie";
+      outfit = idx % 2 ? "hoodie" : "ao_hoc_sinh";
+    } else if (era === "cu" && idx % 3 === 1) {
+      outfit = "ao_hoc_sinh";
     }
     hat = "none";
   }
@@ -166,11 +196,11 @@ export const resolveCrowdExtra = (
   if (effectiveGroup === "young") {
     age = idx % 3 === 2 ? "teen" : "adult";
     key = gender === "f" ? `Bạn nữ trẻ ${idx}` : `Bạn nam trẻ ${idx}`;
-    if (hat === "khan_dong" || hat === "khan_dao") hat = isHighlandCrowd && gender === "f" ? "khan_piau" : "none";
+    if ((hat === "khan_dong" && kind !== "festival") || hat === "khan_dao") hat = isHighlandCrowd && gender === "f" ? "khan_piau" : "none";
     if (outfit === "ao_thay_mo") outfit = "ao_tho_cam";
-    if (outfit === "ao_the") outfit = "ao_ba_ba";
+    if (outfit === "ao_the" && kind !== "festival") outfit = "ao_ba_ba";
     if (isModern && !isHighlandCrowd && kind !== "cadre" && kind !== "funeral" && kind !== "mourner_ghosts") {
-      if (/^ao_/.test(outfit)) {
+      if (/^ao_(?!caro|khoac|len|do_bo|cong_nhan|giao_hang|hoc_sinh)/.test(outfit)) {
         outfit = idx % 2 === 0 ? "hoodie" : "office_shirt";
         if (hat === "non_la" || hat === "khan_piau" || hat === "khan_ran_rung") hat = "none";
       }
@@ -194,7 +224,7 @@ export const resolveCrowdExtra = (
       hat = gender === "f" ? "khan_dao" : "khan_piau";
     } else {
       outfit = gender === "f" ? (idx % 2 === 0 ? "ao_ba_ba" : "ao_nau_song") : idx % 2 === 0 ? "ao_the" : "ao_nau_song";
-      hat = gender === "m" && idx % 2 === 0 ? "khan_dong" : "none";
+      hat = formal && gender === "m" && idx % 2 === 0 ? "khan_dong" : "none";
     }
   } else if (effectiveGroup === "child") {
     age = "child";
@@ -204,15 +234,16 @@ export const resolveCrowdExtra = (
       outfit = "ao_tang";
     } else if (isHighlandCrowd) {
       outfit = gender === "f" ? "ao_cham_nu" : "ao_tho_cam";
-    } else if (isModern) {
-      outfit = "hoodie";
-    } else {
-      outfit = "ao_ba_ba";
+    } else if (kind !== "kids") {
+      outfit = isModern ? "hoodie" : "ao_ba_ba";
     }
   }
 
   return {age, gender, outfit, hat, key};
 };
+
+/** Height of the seat under a sitting figure, at scale 1. */
+const SEAT_TOP = 47;
 
 const hash = (s: string) => {
   let h = 2166136261;
@@ -243,6 +274,16 @@ export const StickCrowd: React.FC<{
   /** when an altar sits on the right side during a ceremony, keep all bystanders respectfully behind the cast on the left facing right */
   altarRight?: boolean;
   eerie?: boolean;
+  /** Southern delta backdrop: checked scarves. */
+  mekong?: boolean;
+  /** The main cast sits on the floor: the others sit down with them. */
+  seated?: boolean;
+  /** Outdoors a seated group shares one long bench instead of the bare ground. */
+  seat?: "bench";
+  /** Feeling of the moment, taken from the main cast. */
+  feeling?: "happy" | "sad" | "shock" | "tense" | "calm";
+  /** Worship / village-hall occasion: old men wear the khăn đóng (never in everyday scenes). */
+  formal?: boolean;
 }> = ({
   kind = "village",
   ageGroup = "mixed",
@@ -257,10 +298,15 @@ export const StickCrowd: React.FC<{
   clear,
   altarRight = false,
   eerie = true,
+  mekong = false,
+  seated = false,
+  seat,
+  feeling = "calm",
+  formal = false,
 }) => {
   const cast = CASTS[kind] ?? CASTS.village;
   const isMournerGhosts = kind === "mourner_ghosts";
-  const capped = isMournerGhosts ? Math.max(2, Math.min(10, count)) : Math.max(2, Math.min(4, count));
+  const capped = isMournerGhosts ? Math.max(2, Math.min(10, count)) : Math.max(2, Math.min(6, count));
 
   // Define safe walkable left & right flanking zones outside the main cast's clear band
   const clearL = clear ? Math.max(isMournerGhosts ? 520 : 260, clear[0]) : width * 0.34;
@@ -268,7 +314,48 @@ export const StickCrowd: React.FC<{
   const leftSpan = Math.max(0, clearL - 90);
   const rightSpan = altarRight ? 0 : Math.max(0, width - 90 - clearR);
 
-  const slots: {x: number; y: number; s: number; flip: boolean; idx: number}[] = [];
+  const slots: {x: number; y: number; s: number; flip: boolean; idx: number; front?: boolean}[] = [];
+  /**
+   * One little group of n people whose inner edge touches the cast's clear zone. Two stand in front and face each other,
+   * the third looks out between them one step behind.
+   */
+  const benches: {x1: number; x2: number; y: number; s: number}[] = [];
+  const onSeat = Boolean(seated && seat);
+  const huddle = (n: number, side: "left" | "right", from: number, turnIn = false) => {
+    const step = (seated ? 138 : 112) * (scale / 1.75);
+    const half = n === 1 ? 0 : step * (n === 2 ? 0.55 : 1);
+    const cx =
+      side === "left"
+        ? Math.max(90 + half, clearL - 30 - half)
+        : Math.min(width - 90 - half, clearR + 30 + half);
+    if (onSeat) {
+      // one straight row: same ground line, same height as the cast's own benches (66 units each way), the same gap between all
+      const gap = 30;
+      const pitch = 150 * (scale / 1.75);
+      const end = 66 * scale;
+      const inner = side === "left" ? clearL + 130 - end - gap : clearR - 130 + end + gap;
+      const room = side === "left" ? inner - 60 : width - 60 - inner;
+      const fit = Math.max(1, Math.min(n, Math.floor((room - 2 * end) / pitch) + 1));
+      const len = (fit - 1) * pitch + 2 * end;
+      const x1 = side === "left" ? inner - len : inner;
+      for (let i = 0; i < fit; i++) slots.push({x: x1 + end + i * pitch, y: floorY, s: scale, flip: side === "right", idx: from + i});
+      benches.push({x1, x2: x1 + len, y: floorY, s: scale});
+      return;
+    }
+    const jx = (i: number) => (hash(`${kind}-${side}-${i}`) - 0.5) * 14;
+    const at: [number, boolean][] = n === 1 ? [[0, true]] : n === 2 ? [[-half, false], [half, false]] : [[-half, false], [half, false], [0, true]];
+    at.forEach(([dx, back], i) => {
+      const toCast = side === "right"; // flip = looks left
+      slots.push({
+        x: cx + dx + jx(i),
+        y: floorY - (back && n > 1 ? 52 : 12 + (i % 2) * 8),
+        s: scale * (back && n > 1 ? 0.84 : 0.9),
+        flip: n === 1 || turnIn ? toCast : dx === 0 ? toCast : dx > 0,
+        front: back && n > 1 && !turnIn,
+        idx: from + i,
+      });
+    });
+  };
   if (isMournerGhosts) {
     // 10 spectral mourners in white áo tang flanking the center in two haunting depth rows (5 left, 5 right)
     const leftN = Math.ceil(capped / 2);
@@ -287,35 +374,17 @@ export const StickCrowd: React.FC<{
     }
   } else if (altarRight) {
     // Ceremony facing an altar on the right: all villagers stand respectfully behind the main cast on the left, facing right!
-    const n = Math.min(3, capped);
-    for (let i = 0; i < n; i++) {
-      const frac = (i + 0.5) / Math.max(1, n);
-      const x = 95 + frac * Math.max(180, clearL - 135);
-      const back = i % 2 === 0;
-      slots.push({x, y: floorY - (back ? 40 : 14), s: scale * (back ? 0.78 : 0.86), flip: false, idx: i});
-    }
+    huddle(Math.min(3, capped), "left", 0, true);
   } else {
-    // Split bystanders proportionally across left & right flanks, enforcing >= 120px spacing so nobody overlaps
-    const maxLeft = Math.floor(leftSpan / 120);
-    const maxRight = Math.floor(rightSpan / 120);
-    let leftN = Math.min(maxLeft, Math.ceil(capped / 2));
-    let rightN = Math.min(maxRight, capped - leftN);
-    if (leftN + rightN < capped && maxLeft > leftN) leftN = Math.min(maxLeft, capped - rightN);
-    if (leftN + rightN < capped && maxRight > rightN) rightN = Math.min(maxRight, capped - leftN);
-
-    for (let i = 0; i < leftN; i++) {
-      const frac = (i + 0.5) / Math.max(1, leftN);
-      const x = 90 + frac * (clearL - 150);
-      const back = i % 2 === 0;
-      // Feet stay strictly on walkable ground (only 14..38px behind main floorY — NEVER floating on roofs/rivers!)
-      slots.push({x, y: floorY - (back ? 38 : 14), s: scale * (back ? 0.78 : 0.86), flip: false, idx: i});
-    }
-    for (let i = 0; i < rightN; i++) {
-      const frac = (i + 0.5) / Math.max(1, rightN);
-      const x = clearR + 60 + frac * (width - 90 - (clearR + 60));
-      const back = i % 2 === 1;
-      slots.push({x, y: floorY - (back ? 38 : 14), s: scale * (back ? 0.78 : 0.86), flip: true, idx: leftN + i});
-    }
+    // one group on each side of the cast; a side without room gives its people to the other one
+    const room = (span: number) => (span >= 330 ? 3 : span >= 210 ? 2 : span >= 100 ? 1 : 0);
+    const maxL = room(leftSpan);
+    const maxR = room(rightSpan);
+    let leftN = Math.min(maxL, Math.ceil(capped / 2));
+    let rightN = Math.min(maxR, capped - leftN);
+    leftN = Math.min(maxL, capped - rightN);
+    if (leftN) huddle(leftN, "left", 0);
+    if (rightN) huddle(rightN, "right", leftN);
   }
 
   // Sort back-to-front by Y so closer bystanders naturally overlap slightly further ones
@@ -323,28 +392,33 @@ export const StickCrowd: React.FC<{
 
   return (
     <g>
+      {benches.map((b) => <LongSeat key={b.x1} x1={b.x1} x2={b.x2} y={b.y} top={b.y - SEAT_TOP * b.s} k={b.s} />)}
       {slots.map((sl) => {
         const rawP = cast[sl.idx % cast.length];
-        const p0 = resolveCrowdExtra(rawP, sl.idx, kind, ageGroup, era, highland);
+        const p0 = resolveCrowdExtra(rawP, sl.idx, kind, ageGroup, era, highland, mekong, formal);
         const p =
-          indoor && (p0.hat === "non_la" || p0.hat === "mu_coi" || p0.hat === "khan_ran_rung")
+          indoor && (p0.hat === "non_la" || p0.hat === "khan_ran" || p0.hat === "mu_coi" || p0.hat === "khan_ran_rung")
             ? {...p0, hat: "none" as StickHat}
             : p0;
         const j = hash(`${kind}-${ageGroup}-g-${sl.idx}`);
-        const crowdPoses = ["stand", "stand", "stand", "stand"] as const;
+        // They share the moment: chatting in calm scenes, quiet and worried in tense ones
         const crowdMoods =
-          kind === "funeral"
+          kind === "funeral" || feeling === "sad"
             ? (["sad", "sad", "serious"] as const)
-            : kind === "friends" || kind === "kids"
-              ? (["serious", "confused", "shock", "serious"] as const)
-              : (["serious", "confused", "serious", "serious"] as const);
+            : feeling === "shock"
+              ? (["shock", "confused", "shock"] as const)
+              : feeling === "tense"
+                ? (["confused", "serious", "confused"] as const)
+                : (["happy", "happy", "confused"] as const);
+        const crowdPose = isMournerGhosts ? "stand" : seated ? "sit_floor" : "stand";
         return (
           <Stickman
             key={sl.idx}
             x={sl.x}
             y={sl.y}
             scale={sl.s}
-            pose={isMournerGhosts ? "stand" : crowdPoses[sl.idx % crowdPoses.length]}
+            pose={crowdPose}
+            seat={onSeat ? "shared" : undefined}
             mood={isMournerGhosts ? "shock" : crowdMoods[sl.idx % crowdMoods.length]}
             storyLook
             eerie={eerie}
@@ -358,7 +432,7 @@ export const StickCrowd: React.FC<{
             opacity={isMournerGhosts ? 0.92 : 1}
             colorKey={`${p.key} ${sl.idx}`}
             colorSlot={3 + ((sl.idx * 3) % 7)}
-            view={isMournerGhosts ? "front" : "side"}
+            view={isMournerGhosts || (sl.front && !seated) ? "front" : "side"}
             flip={sl.flip}
             frame={frame + Math.round(j * 97)}
             seed={1 + Math.floor(j * 40)}

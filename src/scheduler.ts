@@ -25,6 +25,7 @@ import {
 import { buildWorldStyleDirective, normalizeWorldStyle, withWorldStyle } from "./worldStyles.js";
 import { checkContentSafety } from "./contentSafety.js";
 import { adoptNewRender, pinnedVersion, readVersionMap } from "./partVersions.js";
+import { updateVideoList } from "./videoListStore.js";
 import { formatModelDisplayName, getScriptwriterModel, getAuditorModel } from "./aiModelConfig.js";
 
 export type { Product };
@@ -75,6 +76,13 @@ let isRunning = false;
 let isCancelled = false;
 let lastRunResults: PipelineResult[] = [];
 let scheduledJobs: any[] = [];
+
+/** Highest scene number written in a script. A fixed limit of 20 used to drop the end of longer stories (2026-12-28). */
+function lastSceneNumber(text: string): number {
+  let last = 0;
+  for (const m of text.matchAll(/(?:Scene|Part|Cảnh|prompt|dialogue)[ \t]*(\d{1,3})\b/gi)) last = Math.max(last, Number(m[1]));
+  return Math.min(last, 100);
+}
 
 export function getPipelineStatus() {
   return {
@@ -397,8 +405,9 @@ export function parseTextPromptToObj(input: any): any {
         obj.audio_bible = audioBibleMatch[1].replace(/^[#*\s=:-]+/, "").trim();
       }
 
-      // 1. Intelligent multi-part parser (scans Part/Scene 1..20)
-      for (let i = 1; i <= 20; i++) {
+      // 1. Intelligent multi-part parser (scans every scene in the text)
+      const lastScene = lastSceneNumber(textToParse);
+      for (let i = 1; i <= lastScene; i++) {
         const sceneRegex = new RegExp(
           `(?:###?\\s*|\\*\\*|\\b)(?:Scene|Part|Cảnh|Phân cảnh)\\s*${i}[:\\*\\s\\-]+([\\s\\S]*?)(?=(?:###?\\s*|\\*\\*|\\b)(?:Scene|Part|Cảnh|Phân cảnh)\\s*\\d+[:\\*\\s\\-]|$)`,
           "i"
@@ -931,17 +940,9 @@ RULES:
       updated_at: new Date().toISOString(),
     };
 
-    let existing: any[] = [];
-    try {
-      if (existsSync(metaFile)) {
-        const raw = await fs.readFile(metaFile, "utf-8");
-        existing = JSON.parse(raw);
-      }
-    } catch { existing = []; }
-
     // Deduplicate: remove any temporary vid_sync entry created while the pipeline was uploading/processing
     const baseTargetName = veoResult.localPath ? path.basename(veoResult.localPath) : "";
-    existing = existing.filter(item => {
+    await updateVideoList(metaFile, (existing) => [entry, ...existing.filter(item => {
       if (item.id && item.id.startsWith("vid_sync_")) {
         const itemLocal = item.local_path ? path.resolve(item.local_path) : "";
         const targetLocal = veoResult.localPath ? path.resolve(veoResult.localPath) : "";
@@ -950,10 +951,7 @@ RULES:
         if (baseTargetName && item.local_path && item.local_path.includes(baseTargetName)) return false;
       }
       return true;
-    });
-
-    existing.unshift(entry);
-    await fs.writeFile(metaFile, JSON.stringify(existing, null, 2), "utf-8");
+    })]);
     console.log(`📄 [Pipeline] Metadata saved to data/metadata.json (id: ${metadataId}, s3_url: ${finalVideoUrl})`);
 
     if (publishTikTok && s3Url) {
@@ -1419,20 +1417,10 @@ export async function mergeJobVideoSegments(
     updated_at: new Date().toISOString(),
   };
 
-  let existingMeta: any[] = [];
-  try {
-    if (existsSync(metaFile)) {
-      const raw = await fs.readFile(metaFile, "utf-8");
-      existingMeta = JSON.parse(raw);
-    }
-  } catch { existingMeta = []; }
-
-  existingMeta = existingMeta.filter(item => {
+  await updateVideoList(metaFile, (existingMeta) => [entry, ...existingMeta.filter(item => {
     if (item.local_path && path.resolve(item.local_path) === path.resolve(mergedVideoPath)) return false;
     return true;
-  });
-  existingMeta.unshift(entry);
-  await fs.writeFile(metaFile, JSON.stringify(existingMeta, null, 2), "utf-8");
+  })]);
 
   return {
     product_id: prodId,

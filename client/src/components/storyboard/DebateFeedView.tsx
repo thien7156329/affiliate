@@ -1,5 +1,6 @@
 import React, { useState, useMemo, memo } from 'react';
 import { ChevronDown, ChevronUp, Edit3, Copy, Check, Sparkles, Film, MessageSquare, Eye, FileText, CheckCircle, AlertTriangle } from 'lucide-react';
+import { lastSceneNumber } from '../../utils/promptParser';
 
 export interface AiDebateMessage {
   agent: string;
@@ -49,8 +50,9 @@ function parseScriptFromContent(content: string): { parts: ParsedScenePart[]; bi
     }
   } catch {}
 
+  const lastScene = lastSceneNumber(content);
   if (jsonParsed && typeof jsonParsed === 'object') {
-    for (let i = 1; i <= 20; i++) {
+    for (let i = 1; i <= lastScene; i++) {
       const p = jsonParsed[`prompt${i}`] || jsonParsed[`scene${i}`] || '';
       const d = jsonParsed[`dialogue${i}`] || '';
       if (p || d) {
@@ -80,7 +82,7 @@ function parseScriptFromContent(content: string): { parts: ParsedScenePart[]; bi
 
   // 3. Regex parser for scenes if JSON did not provide all parts
   if (Object.keys(partsMap).length < 2) {
-    for (let i = 1; i <= 20; i++) {
+    for (let i = 1; i <= lastScene; i++) {
       // Look for Scene i header
       const sceneRegex = new RegExp(
         `(?:###?\\s*|\\*\\*|\\b)(?:Scene|Part|Cảnh|Phân cảnh)\\s*${i}[:\\*\\s\\-]+([\\s\\S]*?)(?=(?:###?\\s*|\\*\\*|\\b)(?:Scene|Part|Cảnh|Phân cảnh)\\s*\\d+[:\\*\\s\\-]|$)`,

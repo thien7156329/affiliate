@@ -384,6 +384,17 @@ export async function pullDbFromS3(reason: string = "manual"): Promise<{
 
     // 4. Write all staged files atomically (with smart merge for metadata.json / deleted_videos.json so published flags & videos from neither machine are lost)
     const PRESERVE_PAT = /^(youtube_|fb_|tiktok_)|^is_published$|^s3_/;
+    // ids deleted on either machine: the merge below keeps everything from both lists, so without this they return
+    const deletedIds = new Set<string>();
+    for (const read of [
+      () => fs.readFileSync(path.join(DATA_DIR, "deleted_videos.json"), "utf-8"),
+      () => staged.get("deleted_videos.json")!.toString("utf-8"),
+    ]) {
+      try {
+        for (const x of JSON.parse(read()))
+          if (/^vid_\w+$/.test(String(x))) deletedIds.add(String(x));
+      } catch {}
+    }
     const mergeMetadataBuffers = (
       localPath: string,
       remoteBuf: Buffer,
@@ -428,6 +439,7 @@ export async function pullDbFromS3(reason: string = "manual"): Promise<{
             map.set(id, merged);
           }
         }
+        for (const id of deletedIds) map.delete(id);
         const mergedList = Array.from(map.values()).sort(
           (a, b) =>
             (Date.parse(b.created_at || b.updated_at || "") || 0) -

@@ -6,6 +6,15 @@ export const LINE = "#241a16";
 /** Where the back wall (indoors) or the middle ground (outdoors) meets the floor. Feet stand lower, at DRAWN_FEET. */
 export const BASE = 826;
 
+/** Time and era of the scene being drawn (set by DrawnScene), so shared objects darken at night and stay in period. */
+/** True inside a mirrored drawing: pictures with writing on them turn themselves back. */
+export const MirrorCtx = React.createContext(false);
+export const SceneCtx = React.createContext<{time: string; era: string; seed?: number}>({time: "day", era: "cu"});
+export const useTone = () => {
+  const {time} = React.useContext(SceneCtx);
+  return (day: string, dusk: string, night: string) => (time === "night" ? night : time === "dusk" ? dusk : day);
+};
+
 export const rnd = (seed: number, k: string) => random(`${seed}-${k}`);
 export const pick = <T,>(seed: number, k: string, list: readonly T[]): T => list[Math.floor(rnd(seed, k) * list.length) % list.length];
 
@@ -195,7 +204,11 @@ export const IncenseBowl: React.FC<{x: number; y: number; frame: number; s?: num
   );
 };
 
-export const Clock: React.FC<{x: number; y: number; r?: number; frame: number}> = ({x, y, r = 44, frame}) => (
+export const Clock: React.FC<{x: number; y: number; r?: number; frame: number}> = (p) => {
+  const {era} = React.useContext(SceneCtx);
+  return era === "xua" && (p.r ?? 44) < 100 ? null : <ClockFace {...p} />;
+};
+const ClockFace: React.FC<{x: number; y: number; r?: number; frame: number}> = ({x, y, r = 44, frame}) => (
   <g>
     {/* Wooden outer bezel + brass inner trim */}
     <circle cx={x} cy={y} r={r + 5} fill="#5e3a22" stroke={LINE} strokeWidth={3.8} />
@@ -227,7 +240,11 @@ export const Clock: React.FC<{x: number; y: number; r?: number; frame: number}> 
   </g>
 );
 
-export const Calendar: React.FC<{x: number; y: number; day: number; s?: number}> = ({x, y, day, s = 1}) => (
+export const Calendar: React.FC<{x: number; y: number; day: number; s?: number}> = (p) => {
+  const {era} = React.useContext(SceneCtx);
+  return era === "xua" && (p.s ?? 1) < 2 ? null : <CalendarBlock {...p} />;
+};
+const CalendarBlock: React.FC<{x: number; y: number; day: number; s?: number}> = ({x, y, day, s = 1}) => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>
     {/* Classic Vietnamese red-gold tear-off calendar (Lịch bloc) */}
     <circle cx={0} cy={-6} r={5} fill="none" stroke="#c4953b" strokeWidth={2.4} />
@@ -244,7 +261,22 @@ export const Calendar: React.FC<{x: number; y: number; day: number; s?: number}>
 );
 
 export const HangLamp: React.FC<{x: number; y?: number; frame: number; id: string; on: boolean}> = ({x, y = 150, frame, id, on}) => {
+  const {era} = React.useContext(SceneCtx);
   const sway = Math.sin(frame / 55 + x) * 1.4;
+  if (era === "xua") {
+    // Old days: a storm lantern (đèn bão) on a cord instead of an electric bulb
+    return (
+      <g transform={`rotate(${sway} ${x} 0)`} strokeLinejoin="round" strokeLinecap="round">
+        <line x1={x} y1={0} x2={x} y2={y - 34} stroke="#6b5233" strokeWidth={4} />
+        <path d={`M ${x - 27} ${y + 48} C ${x - 40} ${y - 6} ${x - 26} ${y - 34} ${x} ${y - 34} C ${x + 26} ${y - 34} ${x + 40} ${y - 6} ${x + 27} ${y + 48}`} fill="none" stroke="#4f4a42" strokeWidth={4.5} />
+        <path d={`M ${x - 13} ${y - 6} H ${x + 13} L ${x + 8} ${y - 20} H ${x - 8} Z`} fill="#6c665b" stroke={LINE} strokeWidth={2.8} />
+        <path d={`M ${x - 13} ${y - 4} C ${x - 27} ${y + 8} ${x - 27} ${y + 28} ${x - 15} ${y + 40} H ${x + 15} C ${x + 27} ${y + 28} ${x + 27} ${y + 8} ${x + 13} ${y - 4} Z`} fill={on ? "#ffe7a3" : "#dfe9e6"} fillOpacity={on ? 0.9 : 0.6} stroke={LINE} strokeWidth={2.8} />
+        {on && <Flame x={x} y={y + 38} s={0.5} frame={frame} phase={x} />}
+        <path d={`M ${x - 30} ${y + 64} Q ${x - 28} ${y + 42} ${x - 15} ${y + 40} H ${x + 15} Q ${x + 28} ${y + 42} ${x + 30} ${y + 64} Z`} fill="#7a3f2b" stroke={LINE} strokeWidth={3} />
+        {on && <Glow id={id} x={x} y={y + 60} r={400} color="#ffc468" opacity={0.36} />}
+      </g>
+    );
+  }
   return (
     <g transform={`rotate(${sway} ${x} 0)`}>
       <line x1={x} y1={0} x2={x} y2={y - 6} stroke={LINE} strokeWidth={3.5} />
@@ -263,17 +295,38 @@ export const HangLamp: React.FC<{x: number; y?: number; frame: number; id: strin
 
 /** Window on a wall: sky of the time of day, wooden frame, bars, a curtain. */
 export const Window: React.FC<{x: number; y: number; w?: number; h?: number; time: string; frame: number; bars?: boolean; curtain?: string}> = ({x, y, w = 230, h = 290, time, frame, bars = true, curtain}) => {
-  const sky = time === "night" ? "#17234a" : time === "dusk" ? "#d97a47" : "#a9d8ee";
-  const flap = Math.sin(frame / 38) * 14;
+  const [sky, far, near] = time === "night" ? ["#17234a", "#142038", "#10201f"] : time === "dusk" ? ["#e08a52", "#8d5a50", "#4c5a38"] : ["#a9d8ee", "#8fb79a", "#5f9448"];
+  const flap = Math.sin(frame / 38) * 7;
+  const wood = "#6b4a32";
+  const rail = y - 26;
   return (
-    <g>
-      <Box x={x} y={y} w={w} h={h} fill={sky} />
-      {time === "night" && <circle cx={x + w * 0.68} cy={y + h * 0.24} r={20} fill="#f1ecd6" />}
-      {time === "day" && <ellipse cx={x + w * 0.4} cy={y + h * 0.3} rx={54} ry={18} fill="#fff" opacity={0.9} />}
-      {bars && [1, 2, 3].map((i) => <line key={i} x1={x + (w * i) / 4} y1={y} x2={x + (w * i) / 4} y2={y + h} stroke={LINE} strokeWidth={5} />)}
-      <line x1={x} y1={y + h / 2} x2={x + w} y2={y + h / 2} stroke={LINE} strokeWidth={5} />
-      <Box x={x - 14} y={y + h - 4} w={w + 28} h={20} fill="#6b4a32" />
-      {curtain && <Path d={`M ${x - 24} ${y - 18} L ${x + w * 0.34} ${y - 18} C ${x + w * 0.24} ${y + h * 0.4}, ${x + w * 0.3 + flap} ${y + h * 0.75}, ${x + w * 0.12 + flap} ${y + h + 30} L ${x - 30} ${y + h + 20} Z`} fill={curtain} sw={3} />}
+    <g strokeLinejoin="round" strokeLinecap="round">
+      {/* frame, then the view: sky, hills, garden */}
+      <Box x={x - 16} y={y - 16} w={w + 32} h={h + 26} fill={wood} r={4} />
+      <Box x={x} y={y} w={w} h={h} fill={sky} r={2} sw={3} />
+      {time === "night" && <circle cx={x + w * 0.68} cy={y + h * 0.22} r={Math.min(20, w * 0.09)} fill="#f1ecd6" />}
+      {time === "day" && <ellipse cx={x + w * 0.36} cy={y + h * 0.24} rx={w * 0.2} ry={h * 0.05} fill="#fff" opacity={0.9} />}
+      <path d={`M ${x + 2} ${y + h * 0.66} Q ${x + w * 0.28} ${y + h * 0.5} ${x + w * 0.55} ${y + h * 0.64} Q ${x + w * 0.8} ${y + h * 0.54} ${x + w - 2} ${y + h * 0.63} V ${y + h - 2} H ${x + 2} Z`} fill={far} />
+      <path d={`M ${x + 2} ${y + h * 0.82} Q ${x + w * 0.14} ${y + h * 0.7} ${x + w * 0.3} ${y + h * 0.8} Q ${x + w * 0.46} ${y + h * 0.72} ${x + w * 0.62} ${y + h * 0.82} Q ${x + w * 0.82} ${y + h * 0.7} ${x + w - 2} ${y + h * 0.8} V ${y + h - 2} H ${x + 2} Z`} fill={near} />
+      {bars && [1, 2, 3, 4].map((i) => <line key={i} x1={x + (w * i) / 5} y1={y} x2={x + (w * i) / 5} y2={y + h} stroke="#4a3324" strokeWidth={6} />)}
+      <line x1={x} y1={y + h * 0.48} x2={x + w} y2={y + h * 0.48} stroke="#4a3324" strokeWidth={7} />
+      <Box x={x - 26} y={y + h + 4} w={w + 52} h={18} fill="#7d583c" r={4} />
+      {curtain && (
+        <g>
+          {[1, -1].map((side) => {
+            const o = side > 0 ? x - 22 : x + w + 22;
+            const cw = w * 0.34;
+            return (
+              <g key={side}>
+                <path d={`M ${o} ${rail} H ${o + side * cw} C ${o + side * cw * 0.95} ${y + h * 0.35} ${o + side * (cw * 0.62 + flap)} ${y + h * 0.7} ${o + side * (cw * 0.72 + flap)} ${y + h + 34} Q ${o + side * cw * 0.36} ${y + h + 42} ${o - side * 4} ${y + h + 32} Z`} fill={curtain} stroke={LINE} strokeWidth={3} />
+                {[0.28, 0.54, 0.78].map((k) => <path key={k} d={`M ${o + side * cw * k} ${rail + 8} Q ${o + side * cw * k * 0.94} ${y + h * 0.5} ${o + side * (cw * k * 0.74 + flap * k)} ${y + h + 26}`} fill="none" stroke={LINE} strokeWidth={2} opacity={0.28} />)}
+              </g>
+            );
+          })}
+          <line x1={x - 40} y1={rail} x2={x + w + 40} y2={rail} stroke={LINE} strokeWidth={10} />
+          <line x1={x - 38} y1={rail} x2={x + w + 38} y2={rail} stroke="#a07848" strokeWidth={5} />
+        </g>
+      )}
     </g>
   );
 };
@@ -282,6 +335,12 @@ export const Door: React.FC<{x: number; w?: number; h?: number; fill?: string; o
   <g>
     <Box x={x - 16} y={base - h - 16} w={w + 32} h={h + 16} fill="#432c1f" r={3} />
     <Box x={x} y={base - h} w={w} h={h} fill={open ? "#100c0c" : fill} r={2} />
+    {open && (
+      <>
+        <Path d={`M ${x} ${base - h} L ${x + w * 0.2} ${base - h + 26} V ${base - 4} H ${x} Z`} fill={fill} sw={3} />
+        <Path d={`M ${x + w * 0.05} ${base - h * 0.9} L ${x + w * 0.15} ${base - h * 0.88} V ${base - h * 0.52} L ${x + w * 0.05} ${base - h * 0.52} Z`} sw={2.4} />
+      </>
+    )}
     {!open && (
       <>
         <Box x={x + 26} y={base - h + 40} w={w - 52} h={h * 0.36} fill="none" r={4} />
@@ -292,31 +351,71 @@ export const Door: React.FC<{x: number; w?: number; h?: number; fill?: string; o
   </g>
 );
 
-export const Wardrobe: React.FC<{x: number; w?: number; h?: number; fill?: string}> = ({x, w = 240, h = 520, fill = "#6e3b27"}) => (
-  <g>
-    <Box x={x} y={BASE - h} w={w} h={h - 22} fill={fill} />
-    <Box x={x - 12} y={BASE - h - 22} w={w + 24} h={26} fill={fill} />
-    <line x1={x + w / 2} y1={BASE - h} x2={x + w / 2} y2={BASE - 22} stroke={LINE} strokeWidth={4} />
-    {[x + w / 2 - 18, x + w / 2 + 18].map((cx) => <circle key={cx} cx={cx} cy={BASE - h * 0.5} r={7} fill="#d8b25a" stroke={LINE} strokeWidth={3} />)}
-    <Box x={x + 14} y={BASE - 22} w={22} h={26} fill={LINE} sw={0} />
-    <Box x={x + w - 36} y={BASE - 22} w={22} h={26} fill={LINE} sw={0} />
-  </g>
-);
+export const Wardrobe: React.FC<{x: number; w?: number; h?: number; fill?: string}> = ({x, w = 240, h = 520, fill = "#6e3b27"}) => {
+  const dark = shadeHex(fill, -26);
+  const hi = shadeHex(fill, 20);
+  const top = BASE - h;
+  const half = w / 2;
+  return (
+    <g strokeLinejoin="round" strokeLinecap="round">
+      <ellipse cx={x + half} cy={BASE + 6} rx={half + 22} ry={9} fill="#1a120c" opacity={0.28} />
+      {[x + 12, x + w - 34].map((lx) => <path key={lx} d={`M ${lx} ${BASE - 26} h 22 l -4 30 h -14 Z`} fill={dark} stroke={LINE} strokeWidth={3} />)}
+      <Box x={x} y={top} w={w} h={h - 22} fill={fill} r={4} />
+      {/* cornice */}
+      <path d={`M ${x - 16} ${top - 20} H ${x + w + 16} L ${x + w + 4} ${top + 6} H ${x - 4} Z`} fill={hi} stroke={LINE} strokeWidth={4} />
+      {/* two panelled doors, long drawer below */}
+      {[0, 1].map((d) => {
+        const dx = x + 12 + d * (half - 8);
+        const dw = half - 16;
+        return (
+          <g key={d}>
+            <Box x={dx} y={top + 20} w={dw} h={h - 146} fill={hi} r={3} sw={3} />
+            <Box x={dx + 14} y={top + 38} w={dw - 28} h={(h - 146) * 0.52} fill={fill} r={3} sw={2.4} />
+            <Box x={dx + 14} y={top + 38 + (h - 146) * 0.58} w={dw - 28} h={(h - 146) * 0.3} fill={fill} r={3} sw={2.4} />
+            <line x1={dx + 20} y1={top + 48} x2={dx + 20} y2={top + 30 + (h - 146) * 0.5} stroke="#fff" strokeWidth={2.4} opacity={0.16} />
+          </g>
+        );
+      })}
+      {[x + half - 11, x + half + 11].map((cx) => <circle key={cx} cx={cx} cy={top + (h - 146) * 0.62} r={5.5} fill="#d8b25a" stroke={LINE} strokeWidth={2.4} />)}
+      <Box x={x + 12} y={BASE - 112} w={w - 24} h={72} fill={hi} r={3} sw={3} />
+      <path d={`M ${x + half - 24} ${BASE - 78} q 24 18 48 0`} fill="none" stroke="#d8b25a" strokeWidth={6} />
+      <path d={`M ${x + w - 9} ${top + 8} V ${BASE - 26}`} stroke={LINE} strokeWidth={9} opacity={0.16} />
+    </g>
+  );
+};
 
-export const Table: React.FC<{x: number; w?: number; h?: number; fill?: string; base?: number}> = ({x, w = 300, h = 160, fill = "#7a5234", base = BASE}) => (
-  <g>
-    <Box x={x + 18} y={base - h} w={18} h={h + 8} fill={fill} />
-    <Box x={x + w - 36} y={base - h} w={18} h={h + 8} fill={fill} />
-    <Box x={x} y={base - h - 18} w={w} h={26} fill={fill} />
-  </g>
-);
+export const Table: React.FC<{x: number; w?: number; h?: number; fill?: string; base?: number}> = ({x, w = 300, h = 160, fill = "#7a5234", base = BASE}) => {
+  const dark = shadeHex(fill, -24);
+  return (
+    <g strokeLinejoin="round">
+      <ellipse cx={x + w / 2} cy={base + 9} rx={w * 0.52} ry={8} fill="#1a120c" opacity={0.24} />
+      {[x + 14, x + w - 34].map((lx) => <path key={lx} d={`M ${lx} ${base - h} h 20 l -3 ${h + 8} h -14 Z`} fill={fill} stroke={LINE} strokeWidth={3.4} />)}
+      {h > 120 && <Box x={x + 26} y={base - h * 0.34} w={w - 52} h={12} fill={dark} r={2} sw={3} />}
+      <Box x={x + 22} y={base - h} w={w - 44} h={Math.min(30, h * 0.24)} fill={dark} r={2} sw={3} />
+      <Box x={x - 6} y={base - h - 18} w={w + 12} h={22} fill={shadeHex(fill, 14)} r={5} />
+      <line x1={x + 6} y1={base - h - 12} x2={x + w - 6} y2={base - h - 12} stroke="#fff" strokeWidth={2.4} opacity={0.2} />
+    </g>
+  );
+};
 
-export const Plant: React.FC<{x: number; s?: number; base?: number}> = ({x, s = 1, base = BASE + 14}) => (
-  <g transform={`translate(${x} ${base}) scale(${s})`}>
-    {[-55, -28, 0, 28, 55].map((a) => <path key={a} d="M 0 -60 Q 12 -120 3 -168 Q -14 -118 0 -60" fill="#4f7d48" stroke={LINE} strokeWidth={3} transform={`rotate(${a} 0 -62)`} />)}
-    <Path d="M -40 -66 L 40 -66 L 28 0 L -28 0 Z" fill="#b5603c" />
-  </g>
-);
+export const Plant: React.FC<{x: number; s?: number; base?: number}> = ({x, s = 1, base = BASE + 14}) => {
+  const t = useTone();
+  const leaf = t("#4f8a45", "#4c7440", "#24463a");
+  const hi = t("#6fa95a", "#668c4b", "#305a4a");
+  return (
+    <g transform={`translate(${x} ${base}) scale(${s})`} strokeLinejoin="round" strokeLinecap="round">
+      <ellipse cx={0} cy={2} rx={46} ry={7} fill="#1a120c" opacity={0.26} />
+      {[-78, -50, -24, 0, 26, 52, 80].map((a, i) => (
+        <g key={a} transform={`rotate(${a} 0 -64) scale(1 ${1 - (Math.abs(a) % 50) / 260})`}>
+          <path d="M 0 -60 C 20 -96 18 -140 2 -178 C -18 -140 -18 -96 0 -60 Z" fill={i % 2 ? hi : leaf} stroke={LINE} strokeWidth={2.8} />
+          <line x1={0} y1={-66} x2={1} y2={-164} stroke={LINE} strokeWidth={1.8} opacity={0.4} />
+        </g>
+      ))}
+      <Path d="M -36 -58 L 36 -58 L 27 0 L -27 0 Z" fill={t("#b5603c", "#9c5236", "#5a3528")} sw={3.4} />
+      <Path d="M -43 -72 H 43 L 40 -54 H -40 Z" fill={t("#c8714a", "#ad5e3e", "#6a4030")} sw={3.4} />
+    </g>
+  );
+};
 
 export const Shirt: React.FC<{x: number; y: number; fill?: string; s?: number}> = ({x, y, fill = "#6a4632", s = 1}) => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>
@@ -347,9 +446,7 @@ export const Room: React.FC<{wall: string; low?: string; floor: string; planks?:
 
 export const Cloud: React.FC<{x: number; y: number; s?: number; opacity?: number; fill?: string}> = ({x, y, s = 1, opacity = 0.9, fill = "#fff"}) => (
   <g transform={`translate(${x} ${y}) scale(${s})`} fill={fill} opacity={opacity}>
-    <ellipse cx={0} cy={0} rx={130} ry={34} />
-    <ellipse cx={-50} cy={-22} rx={64} ry={34} />
-    <ellipse cx={42} cy={-30} rx={74} ry={42} />
+    <path d="M -132 26 C -160 22 -158 -8 -126 -10 C -124 -44 -78 -54 -56 -34 C -40 -74 26 -78 44 -40 C 74 -56 108 -38 106 -10 C 144 -10 148 24 118 26 Z" />
   </g>
 );
 
@@ -797,13 +894,14 @@ export const BanyanTree: React.FC<{x: number; y?: number; s?: number; frame: num
 
 /** Illustrated Vietnamese coconut palm (Cây dừa) with ringed curved trunk, coconuts & feathered fronds. */
 export const Palm: React.FC<{x: number; y?: number; s?: number; frame: number}> = ({x, y = BASE, s = 1, frame}) => {
+  const t = useTone();
   const sway = Math.sin(frame / 42 + x) * 2.8;
   const frondD = "M 7 -400 C 56 -442 128 -446 196 -394 C 174 -402 158 -394 146 -406 C 134 -396 118 -406 106 -398 C 92 -408 76 -400 62 -408 C 44 -402 26 -404 7 -400 Z";
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`} strokeLinecap="round" strokeLinejoin="round">
       <ellipse cx={4} cy={4} rx={36} ry={7} fill="#1d1812" opacity={0.2} />
       {/* Curved tapering coconut trunk with flared base */}
-      <path d="M -20 4 C -10 -12 -6 -88 0 -196 C 4 -286 2 -356 -2 -400 L 14 -400 C 20 -354 24 -282 22 -192 C 20 -88 18 -14 26 4 Z" fill="#8b6b46" stroke={LINE} strokeWidth={3.4} />
+      <path d="M -20 4 C -10 -12 -6 -88 0 -196 C 4 -286 2 -356 -2 -400 L 14 -400 C 20 -354 24 -282 22 -192 C 20 -88 18 -14 26 4 Z" fill={t("#8b6b46", "#7d5a3c", "#3d3229")} stroke={LINE} strokeWidth={3.4} />
       <path d="M 8 -398 C 14 -290 16 -140 16 2 L 26 4 C 18 -14 20 -88 22 -192 C 24 -282 20 -354 14 -400 Z" fill="#684d30" opacity={0.4} />
       {/* Horizontal palm trunk ring scars */}
       {[-36, -72, -108, -146, -184, -222, -260, -298, -336, -370].map((ry, i) => (
@@ -812,17 +910,17 @@ export const Palm: React.FC<{x: number; y?: number; s?: number; frame: number}> 
       <g transform={`rotate(${sway.toFixed(2)} 7 -400)`}>
         {/* Back shaded palm fronds */}
         {[-168, -128, -52, -12].map((a) => (
-          <path key={`b${a}`} d={frondD} fill="#366c38" stroke={LINE} strokeWidth={2.8} transform={`rotate(${a} 7 -400)`} />
+          <path key={`b${a}`} d={frondD} fill={t("#366c38", "#3d5a30", "#15302a")} stroke={LINE} strokeWidth={2.8} transform={`rotate(${a} 7 -400)`} />
         ))}
         {/* Cluster of coconuts under the crown */}
-        <circle cx={-4} cy={-388} r={10} fill="#5e7f34" stroke={LINE} strokeWidth={2.4} />
-        <circle cx={14} cy={-385} r={11} fill="#4c6b29" stroke={LINE} strokeWidth={2.4} />
-        <circle cx={5} cy={-378} r={10} fill="#6c8d3b" stroke={LINE} strokeWidth={2.4} />
+        <circle cx={-4} cy={-388} r={10} fill={t("#5e7f34", "#5e6f30", "#26402c")} stroke={LINE} strokeWidth={2.4} />
+        <circle cx={14} cy={-385} r={11} fill={t("#4c6b29", "#4c5c28", "#1f3626")} stroke={LINE} strokeWidth={2.4} />
+        <circle cx={5} cy={-378} r={10} fill={t("#6c8d3b", "#6c7833", "#2c4a33")} stroke={LINE} strokeWidth={2.4} />
         {/* Front sunlit palm fronds with central midrib */}
         {[-190, -146, -96, -34, 14].map((a) => (
           <g key={`f${a}`} transform={`rotate(${a} 7 -400)`}>
-            <path d={frondD} fill="#4d8f47" stroke={LINE} strokeWidth={2.8} />
-            <path d="M 7 -400 Q 98 -432 184 -398" fill="none" stroke="#7cb65d" strokeWidth={2.4} opacity={0.75} />
+            <path d={frondD} fill={t("#4d8f47", "#587a3a", "#1f4236")} stroke={LINE} strokeWidth={2.8} />
+            <path d="M 7 -400 Q 98 -432 184 -398" fill="none" stroke={t("#7cb65d", "#9c9a4c", "#34604f")} strokeWidth={2.4} opacity={0.75} />
           </g>
         ))}
       </g>
@@ -830,12 +928,40 @@ export const Palm: React.FC<{x: number; y?: number; s?: number; frame: number}> 
   );
 };
 
-export const Banana: React.FC<{x: number; y?: number; s?: number; frame: number}> = ({x, y = BASE + 8, s = 1, frame}) => (
-  <g transform={`translate(${x} ${y}) scale(${s}) rotate(${Math.sin(frame / 50 + x) * 1.2})`}>
-    <Box x={-9} y={-190} w={18} h={190} fill="#7c8f4c" />
-    {[-70, -35, 8, 42, 76].map((a) => <path key={a} d="M 0 -180 Q 52 -270 8 -360 Q -46 -276 0 -180" fill="#5d9a4a" stroke={LINE} strokeWidth={3} transform={`rotate(${a} 0 -182)`} />)}
-  </g>
-);
+export const Banana: React.FC<{x: number; y?: number; s?: number; frame: number}> = ({x, y = BASE + 8, s = 1, frame}) => {
+  const t = useTone();
+  const sway = Math.sin(frame / 50 + x) * 1.6;
+  const stem = t("#8ea457", "#8a8a4c", "#34483a");
+  const stemDark = t("#6f8542", "#6b6d3a", "#26372d");
+  const back = t("#467f3c", "#4a6b34", "#18352c");
+  const leaf = t("#5f9e49", "#627f3e", "#22463a");
+  const rib = t("#b9d27e", "#b8a95c", "#3f6b58");
+  // One long arching leaf along +x: broad blade with wind-torn notches on its lower edge
+  const blade = "M 0 0 C 40 -40 118 -52 196 8 C 188 14 182 12 174 20 L 166 12 L 156 32 L 142 14 L 128 38 L 112 14 L 96 36 L 82 10 C 54 22 24 18 0 0 Z";
+  const Leaf: React.FC<{a: number; k: number; fill: string}> = ({a, k, fill}) => (
+    <g transform={`translate(0 -196) rotate(${a + sway}) scale(${Math.abs(k)} ${k})`}>
+      <path d={blade} fill={fill} stroke={LINE} strokeWidth={2.8} strokeLinejoin="round" />
+      <path d="M 0 0 C 50 -18 118 -20 188 8" fill="none" stroke={rib} strokeWidth={3.4} strokeLinecap="round" />
+    </g>
+  );
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`} strokeLinejoin="round" strokeLinecap="round">
+      <ellipse cx={0} cy={2} rx={50} ry={8} fill="#1d1812" opacity={0.22} />
+      <Leaf a={-152} k={-0.92} fill={back} />
+      <Leaf a={-28} k={0.92} fill={back} />
+      <Leaf a={-96} k={0.86} fill={back} />
+      <path d="M -17 2 C -12 -60 -11 -130 -8 -202 H 9 C 12 -130 14 -60 19 2 Z" fill={stem} stroke={LINE} strokeWidth={3.2} />
+      <path d="M -6 0 C -4 -70 -3 -130 -1 -196 M 9 0 C 8 -60 6 -110 4 -150" fill="none" stroke={stemDark} strokeWidth={3} />
+      {/* young sucker at the foot */}
+      <path d="M 24 2 C 26 -40 26 -66 30 -92 H 36 C 38 -66 40 -40 42 2 Z" fill={stem} stroke={LINE} strokeWidth={2.6} />
+      <path d="M 32 -90 C 40 -130 62 -150 84 -152 C 74 -124 58 -100 34 -88 Z M 32 -90 C 26 -126 12 -146 -4 -152 C 0 -126 12 -104 32 -90 Z" fill={leaf} stroke={LINE} strokeWidth={2.4} />
+      <Leaf a={-186} k={-1} fill={leaf} />
+      <Leaf a={8} k={1} fill={leaf} />
+      <Leaf a={-126} k={-0.96} fill={leaf} />
+      <Leaf a={-58} k={0.98} fill={leaf} />
+    </g>
+  );
+};
 
 /** Layered scalloped leafy village shrub with shadow underside, highlight crown & grass blades. */
 export const Bush: React.FC<{x: number; y?: number; s?: number; fill?: string}> = ({x, y = BASE, s = 1, fill = "#4b8042"}) => {
@@ -929,21 +1055,35 @@ export const BambooGrove: React.FC<{x: number; y?: number; s?: number; frame: nu
 };
 
 /** Golden Vietnamese village haystack (Cây rơm vàng). */
-export const Haystack: React.FC<{x: number; y?: number; s?: number; night?: boolean}> = ({x, y = BASE, s = 1, night = false}) => (
-  <g transform={`translate(${x} ${y}) scale(${s})`} strokeLinecap="round" strokeLinejoin="round">
-    <ellipse cx={0} cy={4} rx={82} ry={11} fill="#1f1812" opacity={0.22} />
-    <path d="M -72 0 C -84 -54 -62 -118 0 -158 C 62 -118 84 -54 72 0 Z" fill={night ? "#5c4c34" : "#d4a957"} stroke={LINE} strokeWidth={3.4} />
-    <path d="M 8 -152 C 56 -112 78 -52 68 0 L 72 0 C 84 -54 62 -118 0 -158 Z" fill={night ? "#3e3322" : "#a97d36"} opacity={0.48} />
-    <line x1={0} y1={-158} x2={0} y2={-186} stroke="#5c3e26" strokeWidth={6} />
-    <path
-      d="M -46 -32 Q -34 -74 -16 -122 M -16 -18 Q -10 -76 -2 -140 M 18 -22 Q 20 -74 10 -132 M 46 -34 Q 40 -76 24 -116 M -60 -10 Q -20 -24 20 -16 Q 48 -12 64 -20"
-      fill="none"
-      stroke={night ? "#362b1c" : "#8c6525"}
-      strokeWidth={2.1}
-      opacity={0.62}
-    />
-  </g>
-);
+export const Haystack: React.FC<{x: number; y?: number; s?: number; night?: boolean}> = ({x, y = BASE, s = 1, night = false}) => {
+  const t = useTone();
+  const c = night ? "#5c4c34" : t("#dcb35e", "#c08f45", "#5c4c34");
+  const hi = night ? "#6e5c40" : t("#ecca7c", "#d4a55a", "#6e5c40");
+  const dk = night ? "#362b1c" : t("#94692a", "#7a4f20", "#362b1c");
+  const sw = 3.4 / Math.max(1, s * 0.82);
+  // tousled straw fringe along the foot
+  let foot = "M -74 0";
+  for (let i = 0; i < 14; i++) foot += ` l ${5.3} ${i % 2 ? 7 : 4} l 5.3 ${i % 2 ? -7 : -4}`;
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`} strokeLinecap="round" strokeLinejoin="round">
+      <ellipse cx={0} cy={5} rx={90} ry={11} fill="#1f1812" opacity={0.24} />
+      <path d="M -3 -150 L -2 -196 H 3 L 4 -150 Z" fill={night ? "#3d2d20" : "#7a5634"} stroke={LINE} strokeWidth={sw * 0.8} />
+      <path d={`M -74 0 C -92 -46 -78 -104 -34 -138 C -20 -150 -10 -156 0 -166 C 10 -156 20 -150 34 -138 C 78 -104 92 -46 74 0 Z`} fill={c} stroke={LINE} strokeWidth={sw} />
+      <path d={`${foot} L 74 -8 H -74 Z`} fill={c} stroke={LINE} strokeWidth={sw * 0.8} />
+      <path d="M 12 -152 C 58 -112 78 -54 62 -2 L 74 0 C 92 -46 78 -104 34 -138 Z" fill={dk} opacity={0.32} />
+      <path d="M -62 -20 C -72 -64 -52 -104 -22 -128 C -44 -90 -50 -54 -44 -14 Z" fill={hi} opacity={0.7} />
+      {Array.from({length: 26}, (_, i) => {
+        const k = (i - 12.5) / 12.5;
+        const y0 = -20 - ((i * 47) % 96);
+        const hw = 80 * Math.sqrt(Math.max(0, 1 - Math.pow(-y0 / 170, 2)));
+        return <path key={i} d={`M ${(k * hw).toFixed(1)} ${y0} q ${(-k * 3 - 1).toFixed(1)} 11 ${(k * 5).toFixed(1)} 22`} fill="none" stroke={dk} strokeWidth={sw * 0.55} opacity={0.75} />;
+      })}
+      <path d="M -40 -128 Q 0 -108 40 -128 M -24 -146 Q 0 -134 24 -146" fill="none" stroke={dk} strokeWidth={sw * 0.8} />
+      {/* thatch cap */}
+      <path d="M 0 -176 L 26 -138 L 16 -142 L 10 -132 L 2 -142 L -8 -131 L -14 -142 L -26 -137 Z" fill={hi} stroke={LINE} strokeWidth={sw * 0.8} />
+    </g>
+  );
+};
 
 /** Glazed Vietnamese terracotta water jar (Chum nước sành) with wooden lid. */
 export const WaterJar: React.FC<{x: number; y?: number; s?: number; night?: boolean}> = ({x, y = BASE, s = 1, night = false}) => (

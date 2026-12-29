@@ -21,7 +21,85 @@ const DISTINCT_CUSTOM_VENUE_PAT =
   "xuong|nha may|cong truong|nha ga|ga tau|ben xe|ben pha|ben cang|don cong an|phong hoi cung|phong giam|nha tu|toa an|tram kiem lam|chot kiem lam|don bien phong|nha tho|lop hoc|truong hoc|nha nghi|khach san|karaoke|quan bar|quan nhau|tiem vang|tiem tap hoa|ngan hang|sieu thi|san bay|tau hoa|phong mo|nha xac|phong tro|lo mo|lo gach|vuon cao su|thu vien|phong thi nghiem|nha kho lon|kho hang|chuong heo|chuong lon|chuong bo|chuong trau|chuong ga|trang trai|trai chan nuoi|trai hom|xuong go|xuong nhang|san dinh";
 const GENERIC_FALLBACK_SETS = new Set<SetKind>(["old_room", "main_room", "house_front", "office", "back_yard", "village_road", "cafe"]);
 
-export type DrawnItem = {line: number; src: null; scene: DrawnSpec};
+export type DrawnItem = {line: number; at?: number; src: null; scene: DrawnSpec};
+
+/**
+ * What a walker passes on a longer way, starting from the set the story names. The first entry is that set itself.
+ * Only neutral roadside scenery: nothing here may look like a place the story has not mentioned.
+ */
+const ROUTE: Partial<Record<SetKind, SetKind[]>> = {
+  village_road: ["village_road", "field", "brick_lane", "lotus_pond"],
+  brick_lane: ["brick_lane", "village_road", "field"],
+  field: ["field", "village_road", "lotus_pond"],
+  bridge: ["bridge", "village_road", "field"],
+  water: ["water", "village_road", "field"],
+  mekong_canal: ["mekong_canal", "village_road", "field"],
+  city_street: ["city_street", "old_town"],
+  forest_road: ["forest_road", "deep_jungle"],
+  deep_jungle: ["deep_jungle", "mountain_stream"],
+  mountain_village: ["mountain_village", "deep_jungle", "mountain_stream"],
+};
+const ROUTE_STOPS = new Set<SetKind>([...(Object.values(ROUTE).flat() as SetKind[]), "market", "shrine", "graveyard", "river_ferry", "communal_house", "tea_stall"]);
+/** Measured on rendered videos: about 4.4 syllables a second with pauses; one walk across the frame takes about 5 s. */
+const SYLLABLES_PER_SEC = 4.4;
+const SHOT_SEC = 5.2;
+
+/** Road scenery without writing: may be mirrored so the walker does not pass the same two houses again. */
+const TURNABLE = new Set<SetKind>(["village_road", "field", "lotus_pond", "brick_lane"]);
+const WEATHER = new Set<PropKind>(["rain", "fog", "blood_moon"]);
+/** Things a walker goes past. Vehicles, ghosts, fire and the like belong to the action, so those scenes are never cut up. */
+const PASSED = new Set<PropKind>(["grave", "well", "banyan", "sign", "hyacinths", "lantern", "boat", "pig", "cow", "buffalo", "dog", "cat", "chicken", "duck"]);
+
+/** Long walks (user, 2026-12-28): cut to new scenery along the way instead of one slow walk across a single picture. */
+const routeShots = (lines: string[], sb: Storyboard | null, sets: {set: SetKind; insert?: InsertKind; props: PropKind[]; key: string}[], own: PropKind[][], world: StoryWorldInfo["world"]) => {
+  const shots = new Map<number, {at: number; set: SetKind; step: number; props?: PropKind[]}[]>();
+  if (!sb) return shots;
+  const walks = (i: number) => {
+    const b = sb.beats[i];
+    return Boolean(
+      b && !b.indoor && !b.empty && !b.crowd && b.present.length && b.present.every((p) => b.act[p] === "travel") &&
+        !sets[i].insert && ROUTE[sets[i].set] && sets[i].props.every((p) => WEATHER.has(p) || PASSED.has(p)),
+    );
+  };
+  const secs = (i: number) => lines[i].trim().split(/\s+/).length / SYLLABLES_PER_SEC;
+  for (let a = 0; a < lines.length; a++) {
+    if (!walks(a)) continue;
+    let b = a;
+    while (b + 1 < lines.length && walks(b + 1) && sets[b + 1].key === sets[a].key) b++;
+    // between rice fields, or on a dirt road, there is no brick lane
+    const fields = /ruộng|đồng|đất đỏ|đường đất/.test(sb.beats.slice(a, b + 1).map((q) => q.where).join(" ").toLowerCase());
+    const route = ROUTE[sets[a].set]!.filter((s, k) => !k || !fields || s !== "brick_lane");
+    let step = 0;
+    let shown = 0; // seconds the current shot has been up
+    for (let i = a; i <= b; i++) {
+      const dur = secs(i);
+      const named = matchSet(LINE_WORDS, marked(lines[i]));
+      const stop = named && ROUTE_STOPS.has(named) ? adaptSetToWorld(named, world, false) : null;
+      const list: {at: number; set: SetKind; step: number}[] = [];
+      if (i > a && (shown + dur > SHOT_SEC * 1.1 || (stop && stop !== sets[a].set))) {
+        step++;
+        shown = 0;
+      }
+      list.push({at: 0, set: step && stop ? stop : route[step % route.length], step});
+      // one very long sentence: cut inside it too
+      const parts = Math.min(3, Math.max(1, Math.round((shown + dur) / SHOT_SEC)));
+      for (let k = 1; k < parts; k++) {
+        step++;
+        list.push({at: k / parts, set: route[step % route.length], step});
+      }
+      shown = parts > 1 ? dur / parts : shown + dur;
+      shots.set(i, list);
+    }
+    // a well or a grave stands at one spot of the road: only in the stretch whose lines name it
+    if (step > 0) {
+      const seen = new Map<number, Set<PropKind>>();
+      for (let i = a; i <= b; i++) for (const s of shots.get(i)!) seen.set(s.step, new Set([...(seen.get(s.step) ?? []), ...own[i]]));
+      for (let i = a; i <= b; i++) for (const s of shots.get(i)!) s.props = sets[i].props.filter((p) => WEATHER.has(p) || seen.get(s.step)!.has(p));
+    }
+    a = b;
+  }
+  return shots;
+};
 
 const plain = plainWords;
 const marked = markedWords;
@@ -35,6 +113,15 @@ const SET_WORDS: [SetKind, string][] = [
   ["school_yard", "san truong|cong truong|truong thcs|truong cap|school yard|schoolyard"],
   ["longan_crossroads", "cay nhan|goc nhan|nga tu cay nhan|nga tu goc nhan|duong de cay nhan|longan"],
   ["funeral_tent", "dam tang|rap tang|nha tang|le tang|funeral"],
+  ["communal_house", "dinh lang|san dinh|mai dinh|cong dinh|hoi lang|hoi dinh|le hoi lang|communal house"],
+  ["village_well", "gieng lang|gieng dau lang|gieng khoi|ben gieng lang|san gieng|village well"],
+  ["lotus_pond", "dam sen|ho sen|ao sen|lotus pond"],
+  ["river_ferry", "ben do|do ngang|lai do|ben song dau lang|ferry landing"],
+  ["tea_stall", "quan nuoc|hang nuoc|quan che|quan tra|quan coc|quan la|tea stall"],
+  ["veggie_garden", "vuon rau|luong rau|ruong rau|gian bau|gian muop|gian bi|vegetable garden"],
+  ["harvest_yard", "san phoi|phoi thoc|phoi lua|dap lua|san kho|san hop tac|threshing yard"],
+  ["brick_lane", "ngo gach|duong gach|loi gach|ngo lang|cong lang|brick lane|village gate"],
+  ["old_town", "pho co|pho xua|khu pho cu|hoi an|old town|old quarter"],
   ["ancient_altar", "tu duong|nha tho ho|ban tho nha giau|ban tho dia chu|nha dia chu|nha phu ong|cua vong|dinh dong|hac dong|ancestral hall|rich ancient altar"],
   ["rustic_altar", "ban tho go moc|ban tho nha ngheo|ban tho don so|ban tho xua|ban tho que|ban tho co|rustic altar|poor altar|wooden altar"],
   ["altar_room", "ban tho|phong tho|gian tho|altar room|ancestor"],
@@ -53,7 +140,7 @@ const SET_WORDS: [SetKind, string][] = [
   ["stilt_house", "nha san|ben rach|san nha san|mai la"],
   ["mekong_canal", "rach mung|luc binh|van khe|miet duoi|song nuoc|xuong|ghe"],
   ["graveyard", "nghia dia|nghia trang|khu mo|ngoi mo|go ma|graveyard|cemetery|tomb|graves?"],
-  ["shrine", "mieu|dinh lang|ngoi chua|san chua|cay da|shrine|temple|pagoda|banyan"],
+  ["shrine", "mieu|ngoi chua|san chua|cay da|shrine|temple|pagoda|banyan"],
   ["cellar", "ham|ho dat|duoi gam|nha kho|cellar|basement|pit|storage"],
   ["stairs", "cau thang|stairs|staircase"],
   ["hallway", "hanh lang|hallway|corridor"],
@@ -65,7 +152,7 @@ const SET_WORDS: [SetKind, string][] = [
   ["beach", "bai bien|bo bien|beach|seaside|sea"],
   ["bridge", "cay cau|chan cau|dau cau|tren cau|bridge"],
   ["forest_road", "rung|rung cao su|quoc lo|duong deo|forest|rubber trees|highway|pine"],
-  ["water", "song|bo song|ao|bo ao|suoi|dam sen|kenh|rach|ben do|river|pond|lake|stream|canal"],
+  ["water", "song|bo song|ao|bo ao|suoi|kenh|rach|river|pond|lake|stream|canal"],
   ["field", "dong|ruong|canh dong|nuong|ray|field|paddy"],
   ["back_yard", "vuon|san sau|sau nha|chuong|backyard|back yard|garden"],
   ["city_street", "pho|hem|quan ba|sai gon|thanh pho|cong sat|mat tien|city|street|iron gate|alley"],
@@ -77,6 +164,15 @@ const LINE_WORDS: [SetKind, string][] = [
   ["vehicle_cab", "trong cabin|ôm vô lăng|cầm lái|kiếng chiếu hậu"],
   ["hospital", "bệnh viện|phòng bệnh|phòng cấp cứu|phòng khám|giường bệnh|trạm xá|nhà xác"],
   ["funeral_tent", "đám tang|đám ma|rạp tang|nhà tang lễ"],
+  ["communal_house", "đình làng|sân đình|mái đình|cổng đình|hội làng|hội đình"],
+  ["village_well", "giếng làng|giếng đầu làng|giếng khơi"],
+  ["lotus_pond", "đầm sen|hồ sen|ao sen"],
+  ["river_ferry", "bến đò|đò ngang|lái đò"],
+  ["tea_stall", "quán nước|hàng nước|quán chè|quán trà|quán cóc|quán lá"],
+  ["veggie_garden", "vườn rau|luống rau|ruộng rau|giàn bầu|giàn mướp|giàn bí"],
+  ["harvest_yard", "sân phơi|phơi thóc|phơi lúa|đập lúa|sân kho|sân hợp tác"],
+  ["brick_lane", "ngõ gạch|đường gạch|ngõ làng|cổng làng"],
+  ["old_town", "phố cổ|phố xưa|khu phố cũ|hội an"],
   ["ancient_altar", "từ đường|nhà thờ họ|nhà địa chủ|nhà phú ông|bàn thờ nhà giàu|cửa võng|đỉnh đồng|hạc đồng|khám thờ"],
   ["rustic_altar", "bàn thờ gỗ mộc|bàn thờ nhà nghèo|bàn thờ đơn sơ|bàn thờ quê|bàn thờ xưa|bàn thờ cổ|bài vị"],
   ["altar_room", "bàn thờ|phòng thờ|bát nhang|lư hương"],
@@ -104,10 +200,10 @@ const LINE_WORDS: [SetKind, string][] = [
   ["bridge", "cây cầu|qua cầu|chân cầu|đầu cầu"],
   ["beach", "bãi biển|bờ biển"],
   ["forest_road", "rừng cao su|rừng|quốc lộ|đường đèo"],
-  ["water", "bờ sông|con sông|dưới sông|bờ ao|dưới ao|con suối|bến đò"],
+  ["water", "bờ sông|con sông|dưới sông|bờ ao|dưới ao|con suối"],
   ["field", "ngoài đồng|cánh đồng|đám ruộng|ngoài ruộng"],
   ["market", "ngoài chợ|đi chợ|phiên chợ"],
-  ["cafe", "quán nước|quán cà phê|quán"],
+  ["cafe", "quán cà phê|quán"],
   ["back_yard", "ngoài vườn|sau vườn|sân sau|sau nhà"],
   ["house_front", "ngoài sân|trước nhà|trước hiên|ngoài hiên"],
   ["village_road", "đường làng|ngoài đường|trên đường|đầu hẻm|đầu ngõ"],
@@ -128,7 +224,7 @@ const PROP_PLAIN: [PropKind, string][] = [
   ["cradle", "cradle"],
   ["banyan", "banyan"],
   ["well", "water well|stone well"],
-  ["lantern", "lantern|lanterns"],
+  ["lantern", "paper lantern|paper lanterns|red lantern|red lanterns|hanging lanterns"],
   ["sign", "road sign|signboard"],
   ["rain", "rain|raining|rainy|storm"],
   ["fog", "fog|foggy|mist|misty"],
@@ -215,10 +311,12 @@ const adaptSetToWorld = (set: SetKind, world: StoryWorldInfo["world"], wantIndoo
   if (world === "highland") {
     if (set === "stilt_house") return wantIndoor ? "highland_interior" : "mountain_village";
     if (set === "stilt_interior") return "highland_interior";
-    if (set === "water") return "mountain_stream";
+    if (set === "water" || set === "river_ferry" || set === "lotus_pond") return "mountain_stream";
+    if (set === "communal_house" || set === "brick_lane" || set === "harvest_yard" || set === "village_well") return "mountain_village";
   }
   if (world === "mekong") {
     if (set === "highland_interior") return "stilt_interior";
+    if (set === "river_ferry") return "mekong_canal";
   }
   return set;
 };
@@ -229,6 +327,8 @@ const flipIndoorOutdoor = (set: SetKind, wantIndoor: boolean, era: StoryEra, wor
   if (INDOOR_SETS.has(adapted) === wantIndoor) return adapted;
   if (wantIndoor) {
     if (adapted === "mountain_village" || adapted === "deep_jungle" || adapted === "mountain_stream" || adapted === "mountain_cave") return "highland_interior";
+    if (adapted === "tea_stall") return "cafe";
+    if (adapted === "communal_house") return "ancient_altar";
     if (adapted === "rural_red_yard") return "rural_tiled_house";
     if (adapted === "rural_mud_yard") return "rural_mud_interior";
     if (adapted === "stilt_house" || adapted === "mekong_canal") return "stilt_interior";
@@ -240,6 +340,7 @@ const flipIndoorOutdoor = (set: SetKind, wantIndoor: boolean, era: StoryEra, wor
   if (adapted === "rural_mud_interior") return "rural_mud_yard";
   if (adapted === "stilt_interior") return "stilt_house";
   if (adapted === "altar_room") return "shrine";
+  if (adapted === "cafe") return "tea_stall";
   return worldInfo.defaultOutdoorSet(era);
 };
 
@@ -315,7 +416,7 @@ const APPARITION_END_RE =
  *      1-line flickers until the event ends or the scene cuts.
  * `sb` null (no storyboard): the place is read from the lines themselves and kept until a line names another one.
  */
-export const planDrawnScenes = (lines: string[], sb: Storyboard | null, topic = ""): DrawnItem[] => {
+export const planDrawnScenes = (lines: string[], sb: Storyboard | null, topic = "", route = true): DrawnItem[] => {
   const worldInfo = detectStoryWorld(topic, lines);
   const era: StoryEra = sb?.era ?? (worldInfo.world === "modern_urban" || /điện thoại|xe máy|bệnh viện|công ty/iu.test(lines.join(" ")) ? "nay" : "cu");
   const placeSet = new Map<string, SetKind>();
@@ -402,6 +503,8 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null, topic = 
       : propsFor(b?.see ?? "", line, b?.props).filter((p) => {
           if (p === "altar" && ALTAR_BUILT_IN_SETS.has(set)) return false;
           if (p === "rain" && INDOOR_SETS.has(set)) return false;
+          // "chẳng có một bóng người" = nobody there
+          if (p === "dark_figure" && /(không|chẳng|chả|đâu)( hề)?( có| thấy)?( lấy)?( một)? (bóng người|bóng ai|ai)/.test(line.toLowerCase())) return false;
           return true;
         });
     if (time === "night" && !INDOOR_SETS.has(set) && !insert && seedOf(place) % 3 === 0 && !rawProps.includes("fog")) {
@@ -420,6 +523,21 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null, topic = 
       noBed: lying && set === "bedroom",
       rawProps,
     };
+  });
+
+  // The portrait keeps one look over neighbouring lines: with the hat the story describes, an old woman or not
+  raw.forEach((r, i) => {
+    if (r.insert !== "photo") return;
+    if (i > 0 && raw[i - 1].insert === "photo") {
+      r.label = raw[i - 1].label;
+      return;
+    }
+    const near = lines.slice(Math.max(0, i - 1), i + 4).join(" ").toLowerCase();
+    // Who is on it: the first person named after "ảnh / hình", else an old woman when one is mentioned nearby
+    const named = near.normalize("NFC").match(/(?:ảnh|hình)[^.!?]{0,40}?[\s,](gia đình|cả nhà|cưới|vợ chồng|ông|bà|bố|cha|mẹ|má|vợ|chị|cô|con gái|bé gái|con trai|bé trai|đứa bé)(?=[\s,.!?"”]|$)/)?.[1];
+    const who =
+      named === "mẹ" || named === "má" ? (/hồi trẻ|còn trẻ|lúc trẻ|thời con gái|thanh xuân/.test(near) ? "mẹ" : "bà") : named ?? (/(^|\s)(bà|mẹ|má|ngoại)([\s,.]|$)/.test(near) ? "bà" : "");
+    r.label = [/đội[^.]{0,12}nón|vành nón/.test(near) ? "nón" : "", who].filter(Boolean).join(" ") || undefined;
   });
 
   // Pass 2: group contiguous location stretches (bridging brief insert close-ups inside the same place)
@@ -457,7 +575,12 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null, topic = 
   const finalProps: PropKind[][] = raw.map(() => []);
   const finalNoBed: boolean[] = raw.map((r) => r.noBed);
 
+  /** Somebody sits down ("sit"), or a crowd only stands about ("stand"), in this stretch: the set leaves out its own loose stools. */
+  const seating: (DrawnSpec["seating"] | undefined)[] = raw.map(() => undefined);
   for (const run of runs) {
+    const told = run.map((idx) => sb?.beats[idx]).filter((q) => q && !q.empty);
+    const sat = told.some((q) => Object.values(q!.act).some((a) => a === "sit" || a === "tea" || a === "eat"));
+    if (sat || told.some((q) => q!.crowd)) for (const idx of run) if (!INDOOR_SETS.has(raw[idx].set)) seating[idx] = sat ? "sit" : "stand";
     // 2a. Unify bedroom noBed across the entire contiguous bedroom stretch (no popping background bed!)
     if (run.some((idx) => raw[idx].noBed)) {
       for (const idx of run) {
@@ -509,6 +632,10 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null, topic = 
   // Pass 3: emit deduplicated DrawnItems
   const out: DrawnItem[] = [];
   let lastKey = "";
+  const passed = new Map<SetKind, number>(); // how often the walk has been through this kind of place
+  const shots = route
+    ? routeShots(lines, sb, raw.map((r, i) => ({set: r.set, insert: r.insert, props: finalProps[i], key: `${r.placeKey}|${r.set}|${r.time}`})), raw.map((r) => PROP_LINE.filter(([, a]) => has(marked(r.line), a)).map(([p]) => p)), worldInfo.world)
+    : new Map<number, {at: number; set: SetKind; step: number; props?: PropKind[]}[]>();
   raw.forEach((r, i) => {
     const props = r.insert ? [] : finalProps[i];
     const scene: DrawnSpec = {
@@ -520,10 +647,24 @@ export const planDrawnScenes = (lines: string[], sb: Storyboard | null, topic = 
       ...(r.insert ? {insert: r.insert} : {}),
       ...(r.label ? {label: r.label} : {}),
       ...(finalNoBed[i] ? {noBed: true} : {}),
+      ...(seating[i] ? {seating: seating[i]} : {}),
     };
-    const key = JSON.stringify(scene);
-    if (key !== lastKey) out.push({line: i, src: null, scene});
-    lastKey = key;
+    for (const shot of shots.get(i) ?? [{at: 0, set: r.set, step: 0, props: undefined}]) {
+      // the seed moves on with every step, so a set that comes back is another stretch of the road
+      const moved: DrawnSpec = shot.step ? {...scene, set: shot.set, seed: scene.seed + shot.step * 7} : {...scene};
+      if (shots.has(i) && TURNABLE.has(moved.set)) {
+        const nth = shot.at === 0 && i > 0 && shots.get(i - 1)?.at(-1)?.step === shot.step ? (passed.get(moved.set) ?? 1) - 1 : (passed.get(moved.set) ?? 0);
+        passed.set(moved.set, nth + 1);
+        if (nth % 2) moved.flip = true;
+      }
+      // a plank or bamboo bridge, not the concrete one with the road sign
+      if (moved.set === "bridge" && /gỗ|ván|tre|khỉ/.test(`${r.line} ${sb?.beats[i]?.where ?? ""}`.toLowerCase())) moved.era = "xua";
+      const {props: _all, ...bare} = moved;
+      const sc: DrawnSpec = shot.props ? {...bare, ...(shot.props.length ? {props: shot.props} : {})} : moved;
+      const key = JSON.stringify(sc);
+      if (key !== lastKey) out.push({line: i, ...(shot.at ? {at: shot.at} : {}), src: null, scene: sc});
+      lastKey = key;
+    }
   });
   return out;
 };
@@ -697,7 +838,7 @@ ${worldInfo.promptSummaryVi}
 Với từng câu, chọn:
 - "set": chọn trong: ${SETS.join(", ")} HOẶC ghi "custom" nếu yêu cầu của người xem là bối cảnh đặc thù KHÔNG CÓ trong danh sách (hệ thống sẽ TỰ VẼ SVG 1920×1080 mới khớp 100%!)
   • Trong nhà: main_room, old_room, rural_tiled_house (nhà quê lót gạch men/gạch bông), rural_mud_interior (trong nhà tranh vách đất nền đất nện), highland_interior (nhà sàn dân tộc/bếp lửa), stilt_interior (nhà sàn miền Tây), rustic_altar (bàn thờ gỗ mộc đơn sơ nhà nghèo / nhà nông bình thường ngày xưa), ancient_altar (từ đường / nhà thờ họ / bàn thờ cổ nhà giàu địa chủ có cột gỗ lim, cửa võng, đỉnh đồng hạc chầu), altar_room (phòng thờ/bàn thờ hiện đại), bedroom, kitchen, hallway, stairs, cellar, hospital (bệnh viện/trạm xá), cafe, office (văn phòng/đồn công an/ủy ban), vehicle_cab.
-  • Ngoài trời: rural_red_yard (sân nhà quê lót gạch men đỏ), rural_mud_yard (sân đất nện trước nhà tranh vách đất có cây rơm), mountain_village (bản làng vùng cao/sườn núi), deep_jungle (rừng già/tìm trầm), mountain_stream (suối/thác rừng), mountain_cave (hang đá/vách núi), house_front, back_yard, village_road, forest_road, city_street, bridge, field, water, graveyard, shrine, funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine.
+  • Ngoài trời: rural_red_yard (sân nhà quê lót gạch men đỏ), rural_mud_yard (sân đất nện trước nhà tranh vách đất có cây rơm), mountain_village (bản làng vùng cao/sườn núi), deep_jungle (rừng già/tìm trầm), mountain_stream (suối/thác rừng), mountain_cave (hang đá/vách núi), house_front, back_yard, village_road, forest_road, city_street, bridge, field, water, graveyard, shrine, funeral_tent, market, beach, mekong_canal, stilt_house, khmer_pagoda, swamp_shrine, communal_house (đình làng), village_well (giếng làng), lotus_pond (đầm sen), river_ferry (bến đò), tea_stall (quán nước chè), veggie_garden (vườn rau), harvest_yard (sân phơi thóc), brick_lane (ngõ gạch), old_town (phố cổ).
 - "where" (tuỳ chọn, khi set="custom"): mô tả ngắn tiếng Việt bối cảnh cần vẽ
 - "indoor": true (trong nhà) | false (ngoài trời)
 - "time": day | dusk | night
@@ -733,7 +874,7 @@ Trả về DUY NHẤT JSON: [{"i":0,"set":"...","where":"...","indoor":true,"tim
     };
   });
   const syntheticSb: Storyboard = {era: sb?.era ?? "cu", world: sb?.world ?? worldInfo.world, cast: sb?.cast ?? [], beats};
-  const planned = planDrawnScenes(lines, syntheticSb, note);
+  const planned = planDrawnScenes(lines, syntheticSb, note, false); // the viewer asked for one place: no route
   return synthesizeCustomDrawnScenes(planned, syntheticSb, note, run, log, note);
 };
 
@@ -741,6 +882,6 @@ Trả về DUY NHẤT JSON: [{"i":0,"set":"...","where":"...","indoor":true,"tim
 export const spliceScenes = (cur: DrawnItem[], fresh: DrawnItem[], from: number, to: number, total: number): DrawnItem[] => {
   const keep = cur.filter((b) => b.line < from || b.line > to);
   const after = [...cur].sort((a, b) => a.line - b.line).filter((b) => b.line <= to + 1).pop();
-  if (after && to + 1 < total && !keep.some((b) => b.line === to + 1)) keep.push({...after, line: to + 1});
-  return [...keep, ...fresh.map((b) => ({...b, line: b.line + from}))].sort((a, b) => a.line - b.line);
+  if (after && to + 1 < total && !keep.some((b) => b.line === to + 1 && !b.at)) keep.push({line: to + 1, src: null, scene: after.at && after.line === to + 1 ? ([...cur].filter((b) => b.line <= to + 1 && !(b.at && b.line === to + 1)).pop() ?? after).scene : after.scene});
+  return [...keep, ...fresh.map((b) => ({...b, line: b.line + from}))].sort((a, b) => a.line - b.line || (a.at ?? 0) - (b.at ?? 0));
 };

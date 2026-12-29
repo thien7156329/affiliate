@@ -18,6 +18,8 @@ const EPHEMERAL_SCENE_PROPS: ReadonlySet<PropKind> = new Set<PropKind>([
 export type AiBackdropItem = {
   /** Global index into voice.lines where this backdrop starts. */
   line: number;
+  /** A walk that lasts longer than one shot: this picture starts part-way through the line (0..1). */
+  at?: number;
   /** Path under public/; null = keep the preset setting for this beat. */
   src: string | null;
   /** Measured ground line of the picture (fraction of its height): moved onto the stage floor so feet touch the ground. */
@@ -35,6 +37,13 @@ export const fitToFloor = (f: number, g: number) => {
 };
 
 const FADE = 14;
+
+/** Second at which a backdrop cuts in (shared with the stage, so the walker restarts exactly on the cut). */
+export const backdropCutSec = (it: {line: number; at?: number}, voice: Voice) => {
+  const l = voice.lines[it.line];
+  const start = (l?.start ?? 0) - 0.15;
+  return it.at && l ? start + it.at * (l.end - l.start) : start;
+};
 
 export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: number; still?: boolean; stageFloor?: number}> = ({
   items,
@@ -61,7 +70,7 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
     const specKey = (it: AiBackdropItem) => (it.scene ? JSON.stringify(normalizeSpec(it.scene)) : `img:${it.src ?? ""}`);
     const roomKeyOf = (it: AiBackdropItem) =>
       it.scene && !it.scene.insert ? `${it.scene.set}|${it.scene.seed}|${it.scene.time}|${it.scene.customSvg ?? ""}` : null;
-    const sorted = [...items].sort((a, b) => a.line - b.line).map((raw) => (raw.scene ? {...raw, scene: normalizeSpec(raw.scene)} : raw));
+    const sorted = [...items].sort((a, b) => a.line - b.line || (a.at ?? 0) - (b.at ?? 0)).map((raw) => (raw.scene ? {...raw, scene: normalizeSpec(raw.scene)} : raw));
 
     // Render-time continuity guard (also fixes already-generated backdrops.json!):
     // Within any contiguous same-room stretch (even bridging brief insert cutaways), pre-render the union of
@@ -142,9 +151,9 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
         prev.scene.set === it.scene.set && prev.scene.seed === it.scene.seed,
       );
       if (i > 0 && !sameRoom) motionGroup++;
-      const from = i === 0 ? 0 : Math.max(0, Math.round(((voice.lines[it.line]?.start ?? 0) - 0.15) * fps));
+      const from = i === 0 ? 0 : Math.max(0, Math.round(backdropCutSec(it, voice) * fps));
       const next = deduped[i + 1];
-      const to = next ? Math.max(from + 1, Math.round(((voice.lines[next.line]?.start ?? 0) - 0.15) * fps)) : durationInFrames;
+      const to = next ? Math.max(from + 1, Math.round(backdropCutSec(next, voice) * fps)) : durationInFrames;
       return {...it, from, to, k: i, mv: motionGroup % 3, sameRoom};
     });
   }, [items, voice, fps, durationInFrames]);
@@ -170,7 +179,7 @@ export const AiBackdrop: React.FC<{items: AiBackdropItem[]; voice: Voice; dim?: 
         // characters' feet (all gentle camera drift lives in StoryCamera, which moves backdrop + cast TOGETHER as one world!).
         const drawnScale = 1;
         return (
-          <AbsoluteFill key={`${b.line}-${b.src}`} style={{opacity: inW}}>
+          <AbsoluteFill key={`${b.line}-${b.at ?? 0}-${b.src}`} style={{opacity: inW}}>
             {b.scene ? (
               <AbsoluteFill style={{transform: drawnScale === 1 ? undefined : `scale(${drawnScale})`, transformOrigin: "50% 86%"}}>
                 <DrawnScene spec={b.scene} start={b.from} />

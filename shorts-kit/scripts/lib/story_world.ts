@@ -101,13 +101,13 @@ export const detectStoryWorld = (topic: string, lines: string[]): StoryWorldInfo
       : world === "mekong"
         ? `BỐI CẢNH CHỦ ĐẠO: MIỀN TÂY SÔNG NƯỚC NAM BỘ.
   • Trong nhà sàn / nhà vách lá bên rạch → "stilt_interior"; ngoài nhà sàn / bến rạch → "stilt_house"; sông rạch lục bình → "mekong_canal"; chùa Khmer → "khmer_pagoda"; miếu hoang giữa bưng → "swamp_shrine".
-  • Trang phục dân quê Nam Bộ → "ao_ba_ba" (già làng/chức sắc → "ao_the"); công an → "ao_cong_an"; cán bộ → "ao_can_bo"; bác sĩ → "doctor_coat".`
+  • Trang phục dân quê Nam Bộ → "ao_ba_ba" / "ao_khan_ran" (già làng/chức sắc → "ao_the"); công an → "ao_cong_an"; cán bộ → "ao_can_bo"; bác sĩ → "doctor_coat".`
         : world === "modern_urban"
           ? `BỐI CẢNH CHỦ ĐẠO: ĐỜI NAY / ĐÔ THỊ – HIỆN ĐẠI.
   • Trong nhà / căn hộ / phòng trọ → "main_room" / "bedroom" / "hallway" / "stairs"; bệnh viện / phòng khám / cấp cứu → "hospital"; văn phòng / trụ sở / đồn công an → "office"; phố xá / hẻm → "city_street"; trong ô tô → "vehicle_cab".
-  • Trang phục đời nay → "office_shirt" / "hoodie"; bác sĩ / y tá → "doctor_coat"; công an → "ao_cong_an"; cán bộ → "ao_can_bo"; ông bà lớn tuổi vẫn mặc đồ truyền thống ("ao_ba_ba" / "ao_nau_song") trừ khi là bác sĩ/công an.`
+  • Trang phục đời nay → "office_shirt" / "hoodie" / "ao_caro" / "ao_khoac" / "ao_do_bo" (phụ nữ ở nhà); bác sĩ / y tá → "doctor_coat"; công an → "ao_cong_an"; cán bộ → "ao_can_bo"; ông bà lớn tuổi vẫn mặc đồ truyền thống ("ao_ba_ba" / "ao_nau_song") trừ khi là bác sĩ/công an.`
           : `BỐI CẢNH CHỦ ĐẠO: LÀNG QUÊ VIỆT NAM (${hasOfficials ? "có cán bộ/công an" : ""}${hasOfficials && hasHospital ? ", " : ""}${hasHospital ? "có bệnh viện/bác sĩ" : ""}${!hasOfficials && !hasHospital ? "truyền thống" : ""}).
-  • Chọn "set" khớp 100% câu chuyện (nhà gỗ xưa → "old_room", nhà thường → "main_room", sân → "house_front", vườn → "back_yard", đường làng → "village_road", miếu/chùa → "shrine", nghĩa địa → "graveyard", bệnh viện → "hospital", trụ sở/đồn công an → "office").
+  • Chọn "set" khớp 100% câu chuyện (nhà gỗ xưa → "old_room", nhà thường → "main_room", sân → "house_front", vườn → "back_yard", đường làng → "village_road", ngõ gạch/cổng làng → "brick_lane", đình làng → "communal_house", giếng làng → "village_well", đầm sen → "lotus_pond", bến đò → "river_ferry", quán nước → "tea_stall", vườn rau → "veggie_garden", sân phơi thóc → "harvest_yard", miếu/chùa → "shrine", nghĩa địa → "graveyard", bệnh viện → "hospital", trụ sở/đồn công an → "office").
   • Nếu có bác sĩ/y tá → "doctor_coat"; công an → "ao_cong_an"; cán bộ/kiểm lâm → "ao_can_bo"; chủ tịch xã/trưởng thôn → "ao_dai_can"; thầy cúng → "ao_thay_cung"; sư thầy → "ao_nau_song".`;
 
   const spiritToneEn =
@@ -232,6 +232,18 @@ export const inferRoleTraits = (
     lockedOutfit = true;
   } else if (hasWord(p, "de tang|tang chu")) {
     outfit = "ao_tang";
+    lockedOutfit = true;
+  } else if (hasWord(p, "shipper|giao hang|xe om")) {
+    outfit = "ao_giao_hang";
+    lockedOutfit = true;
+  } else if (hasWord(p, "cong nhan|tho ho|tho xay")) {
+    outfit = "ao_cong_nhan";
+    lockedOutfit = true;
+  } else if (era !== "xua" && hasWord(p, "hoc sinh|hoc tro")) {
+    outfit = "ao_hoc_sinh";
+    lockedOutfit = true;
+  } else if (hasWord(p, "lien chi")) {
+    outfit = "ao_tu_than";
     lockedOutfit = true;
   } else if (hasWord(p, "an may|an xin|hanh khat")) {
     outfit = "ao_va";

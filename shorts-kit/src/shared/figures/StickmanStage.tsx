@@ -1,7 +1,7 @@
 import React from "react";
-import {AiBackdrop, type AiBackdropItem} from "./AiBackdrop";
+import {backdropCutSec, AiBackdrop, type AiBackdropItem} from "./AiBackdrop";
 import {DrawnScene} from "./scenery/DrawnScene";
-import {INDOOR_SETS, type DrawnSpec} from "./scenery/types";
+import {INDOOR_SETS, seatOf, type DrawnSpec} from "./scenery/types";
 import {blendKeys, groundKey, LOW_END_MOTIONS, LOW_START_MOTIONS, rigFromMotion, sampleMotion, standKey} from "./motion";
 import {MOTIONS} from "./motionLibrary";
 import {useCurrentFrame, useVideoConfig} from "remotion";
@@ -13,6 +13,7 @@ import type {SceneTiming, Voice} from "../timings";
 import {StickCrowd, type CrowdAgeGroup, type CrowdKind} from "./StickCrowd";
 import {SetPiece, type SetPieceKind} from "./MealSet";
 import {
+  LongSeat,
   Stickman,
   type StickHair,
   type StickAccessory,
@@ -216,6 +217,8 @@ export type StickmanCharBeat = {
   customHatSvg?: string;
 };
 export type StickmanLineBeat = {
+  /** Outdoors: whose bench stands here during the whole stay in this place. */
+  benches?: ("left" | "right" | "third")[];
   /** Story mode, landscape: split screen for a phone call. The left character keeps the line's backdrop in the left
    *  half; the right character stands in THIS place in the right half. Put it on every line of the call. */
   split?: DrawnSpec;
@@ -4251,7 +4254,7 @@ export const StickmanStage: React.FC<{
     ? undefined
     : sceneLineIdx > 0 ? effectiveActBeats?.[sceneLineIdx - 1] : prevActBeats?.[prevActBeats.length - 1];
   // Story mode: characters appear cleanly with ZERO ghost-flashing across location/scene cuts or insert cutaways!
-  const curBackdropEntry = [...(backdrops ?? [])].reverse().find((b) => b.line <= globalLineIdx);
+  const curBackdropEntry = [...(backdrops ?? [])].reverse().find((b) => b.line <= globalLineIdx && !(b.at && b.line === globalLineIdx && sec < backdropCutSec(b, voice)));
   const prevBackdropEntry = globalLineIdx > 0 ? [...(backdrops ?? [])].reverse().find((b) => b.line <= globalLineIdx - 1) : undefined;
   const backdropLocationChanged = Boolean(
     minimalUi &&
@@ -4584,7 +4587,7 @@ export const StickmanStage: React.FC<{
   }
   // sitting round a meal / tea tray: the pair draws in close on both sides, the third person sits behind it facing us
   const activeGlobalLineIdx = minimalUi ? globalLineIdx : Math.max(0, voice.lines.indexOf(sceneLines[sceneLineIdx]));
-  const activeBackdropScene = [...(backdrops ?? [])].reverse().find((b) => b.line <= activeGlobalLineIdx)?.scene;
+  const activeBackdropScene = [...(backdrops ?? [])].reverse().find((b) => b.line <= activeGlobalLineIdx && !(b.at && b.line === activeGlobalLineIdx && sec < backdropCutSec(b, voice)))?.scene;
   const isInsertBackdrop = Boolean(activeBackdropScene?.insert);
   const backdropHasAltar = Boolean(
     activeBackdropScene &&
@@ -4596,6 +4599,11 @@ export const StickmanStage: React.FC<{
   );
   const rawSetPieceNow: SetPieceKind | undefined = (lineBeat as any)?.setPiece ?? activeAct?.setPiece;
   // Never draw a second foreground SetPiece altar on top of an altar_room/altar backdrop (fixes altar double-draw & flicker!)
+  /** null = outdoors with nothing to sit on: the others stand. */
+  const placeSeat = seatOf(activeBackdropScene?.set);
+  const crowdSeat = placeSeat === "squat" ? null : placeSeat;
+  /** Outdoors people sit on a bench or squat, never on the bare ground; round a tray on its mat they stay on the mat. */
+  const castSeat = minimalUi && rawSetPieceNow !== "meal_floor" && rawSetPieceNow !== "tea_floor" ? placeSeat : undefined;
   const setPieceNow: SetPieceKind | undefined = rawSetPieceNow === "altar" && backdropHasAltar ? undefined : rawSetPieceNow;
   const gathered = setPieceNow && setPieceNow !== "altar";
   const setCenter = (leftX + rightX) / 2;
@@ -5058,7 +5066,12 @@ export const StickmanStage: React.FC<{
     const moveGain = minimalUi ? 3.2 : 1.4; // story mode: steps you can actually see across a 1920 px stage
     // Per-character travel translation: ONLY the character whose own pose is "travel" (and not hidden/rigged)
     // walks across the floor — standing, sitting, or watching characters NEVER drift sideways like statues!
-    const travelDxFor = (side: "left" | "right"): number | null => {
+    // A long road is shown as several shots (see `routeShots` in drawn_bg.ts): the walk starts again at every cut of the
+    // scenery, always at a normal pace — never one crawl stretched over the whole narration (user, 2026-12-28).
+    // The pace may give a little so the walker is still moving when the cut comes; past that they arrive and stand.
+    const WALK_PX_PER_SEC = 175;
+    const WALK_MIN_PX_PER_SEC = 120;
+    const travelFor = (side: "left" | "right"): {dx: number; arrived: boolean} | null => {
       if (!minimalUi) return null;
       const beats = effectiveActBeats ?? [];
       const on = (i: number) => {
@@ -5070,17 +5083,28 @@ export const StickmanStage: React.FC<{
       let b = sceneLineIdx;
       while (a > 0 && on(a - 1)) a--;
       while (b < sceneLines.length - 1 && on(b + 1)) b++;
-      const t0 = sceneLines[a]?.start ?? 0;
-      const t1 = sceneLines[b + 1]?.start ?? (sceneLines[b]?.end ?? t0 + 1) + 1.2;
+      let t0 = sceneLines[a]?.start ?? 0;
+      let t1 = sceneLines[b + 1]?.start ?? (sceneLines[b]?.end ?? t0 + 1) + 1.2;
+      const ordered = [...(backdrops ?? [])].sort((p, q) => p.line - q.line || (p.at ?? 0) - (q.at ?? 0));
+      ordered.forEach((it, i) => {
+        const before = ordered[i - 1];
+        if (!before || !it.scene || (before.scene?.set === it.scene.set && before.scene?.seed === it.scene.seed)) return;
+        const cut = backdropCutSec(it, voice);
+        if (cut <= sec && cut > t0) t0 = cut;
+        else if (cut > sec && cut < t1) t1 = cut;
+      });
       const dur = Math.max(0.5, t1 - t0);
-      const p = Math.min(1, Math.max(0, (sec - t0) / dur));
-      const maxSpan = Math.min(920, dur * 145);
+      const maxSpan = Math.min(920, dur * WALK_PX_PER_SEC);
+      const walkSec = Math.min(dur, maxSpan / WALK_MIN_PX_PER_SEC);
+      const p = Math.min(1, Math.max(0, (sec - t0) / walkSec));
       const from = -maxSpan * 0.5;
       const to = maxSpan * 0.5;
-      return from + (to - from) * p;
+      return {dx: from + (to - from) * p, arrived: p >= 1 && dur - walkSec > 0.4};
     };
-    const leftTravelDx = !leftRig ? travelDxFor("left") : null;
-    const rightTravelDx = !rightRig ? travelDxFor("right") : null;
+    const leftTravel = !leftRig ? travelFor("left") : null;
+    const rightTravel = !rightRig ? travelFor("right") : null;
+    const leftTravelDx = leftTravel?.dx ?? null;
+    const rightTravelDx = rightTravel?.dx ?? null;
     // at a shrine / altar on the right, shift cast slightly left unless praying over a left body or explicitly facing left toward a left grave/shrine
     const prayingOverBody =
       minimalUi &&
@@ -5127,8 +5151,15 @@ export const StickmanStage: React.FC<{
     const onlyLeftVisible = minimalUi && runHasL && !runHasR && !runHasT;
     const onlyRightVisible = minimalUi && runHasR && !runHasL && !runHasT;
     const trioVisible = minimalUi && runHasL && runHasR && runHasT;
-    const staticLeftBase = onlyLeftVisible ? 960 : trioVisible ? 640 : 770;
-    const staticRightBase = onlyRightVisible ? 960 : trioVisible ? 1280 : 1150;
+    // with people gathered round and nothing set down between them, the cast itself stands closer together too
+    const huddled = Boolean(minimalUi && crowdKind && !setPieceNow);
+    // two people on benches with a table between them: far enough apart that the benches stop short of the table
+    const tableNow = setPieceNow === "tea_table" || setPieceNow === "meal_table";
+    const benchGap = tableNow && castSeat === "bench" ? 70 : 0;
+    /** The third person sits in the same row as the others (not behind a table). */
+    const thirdInRow = trioVisible && !tableNow && castSeat === "bench" && Boolean(lineBeat?.benches?.includes("third") || effectiveActBeats?.some((b) => b.third && !b.third.hidden && (b.third.pose === "sit_floor" || b.third.pose === "sit_floor_eat")));
+    const staticLeftBase = onlyLeftVisible ? 960 : trioVisible ? (huddled ? 690 : 640) : huddled ? 810 : 770 - benchGap;
+    const staticRightBase = onlyRightVisible ? 960 : trioVisible ? (huddled ? 1230 : 1280) : huddled ? 1110 : 1150 + benchGap;
     const wideLeftX =
       minimalUi && lineBeat?.left?.pose === "hanging"
         ? 1230
@@ -5555,6 +5586,58 @@ export const StickmanStage: React.FC<{
       return history[history.length - 1] || "dyn_versus_split";
     })();
 
+    /** Benches of the cast stay where they are while their owner stands beside them; a seated owner draws their own. */
+    const castBenches =
+      castSeat === "bench"
+        ? (lineBeat?.benches ?? []).map((side) => {
+            const c = lineBeat?.[side];
+            if (c && !c.hidden && (c.pose === "sit_floor" || c.pose === "sit_floor_eat") && !c.enter) return null;
+            const back = side === "third" && trioVisible && !thirdInRow;
+            const k = back ? 1.62 : 1.75;
+            const x = side === "left" ? staticLeftBase : side === "right" ? staticRightBase : trioVisible ? 960 : Math.max(210, staticLeftBase - 310);
+            const y = back ? floorY - 30 : floorY - 6;
+            return <LongSeat key={side} x1={x - 66 * k} x2={x + 66 * k} y={y} top={y - 47 * k} k={k} />;
+          })
+        : null;
+    /** Three people round one table: the middle one sits behind it, so the table is drawn over them. */
+    const thirdBehindTable = trioVisible && tableNow;
+    const thirdFigure = showThirdInStory && thirdVis > 0.01 && (
+      // third person of the group: centered slightly behind when trio is visible, or beside left
+      <BlendStickman
+        x={thirdEntryExit?.x ?? applyMotionDx(wideThirdX, thirdRig, lineBeat?.third?.face === "left", trioVisible && !thirdInRow ? 1.62 : thirdInRow ? 1.75 : 1.7, 150, lw - 150)}
+        y={trioVisible && !thirdInRow ? floorY - 30 : floorY - 6}
+        scale={thirdInRow ? 1.75 : trioVisible ? 1.62 : 1.7}
+        seat={castSeat}
+        pose={thirdEntryExit ? thirdEntryExit.pose : thirdRig ? "stand" : thirdSpeak && finalThirdPose === "stand" ? "explain" : finalThirdPose}
+        walkDist={thirdEntryExit ? (thirdEntryExit.flip ? -1 : 1) * thirdEntryExit.x : undefined}
+        customRig={thirdEntryExit ? undefined : thirdRig}
+        mood={thirdMood}
+        prop={thirdProp}
+        hat={effThirdHat}
+        hair={effThirdHair}
+        colorKey={effThirdName}
+        colorSlot={slotOf(effThirdName)}
+        view={thirdEntryExit?.view ?? (lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side")}
+        age={effThirdAge}
+        gender={effThirdGender}
+        outfit={effThirdOutfit}
+        talking={thirdEntryExit ? false : thirdSpeak}
+        color="#FFFFFF"
+        accent="#A78BFA"
+        flip={thirdEntryExit?.flip ?? (lineBeat?.third?.face === "left")}
+        seed={3}
+        swapFrames={swapFrames}
+        eerie
+        storyLook
+        moodFx={false}
+        opacity={thirdVis}
+        customOutfitColor={effThirdCustomOutfitColor}
+        customOutfitSvg={effThirdCustomOutfitSvg}
+        customHatSvg={effThirdCustomHatSvg}
+        prevPose={(prevLineBeat?.third?.pose as StickPose | undefined) ?? "stand"}
+        blend={poseBlend}
+      />
+    );
     return (
       <div style={{position: "absolute", inset: 0, overflow: "hidden", background: `linear-gradient(180deg, ${pal.top} 0%, ${pal.mid} 74%, ${pal.floor} 100%)`}}>
         {/* always the same two wrappers, so the backdrop never remounts when a split starts */}
@@ -6980,8 +7063,25 @@ export const StickmanStage: React.FC<{
                 Math.max(wideLeftX, showRightInStory ? wideRightX : wideLeftX) + (lineBeat?.right?.pose === "lie_ground" ? 260 : 130),
               ]}
               eerie={minimalUi}
+              mekong={["mekong_canal", "stilt_house", "stilt_interior", "khmer_pagoda", "swamp_shrine"].includes(activeBackdropScene?.set ?? "")}
+              seat={crowdSeat ?? undefined}
+              seated={crowdSeat !== null && (() => {
+                // decided once per scene, so nobody in the background pops up and down between lines
+                if (crowdSeat && activeBackdropScene?.seating) return activeBackdropScene.seating === "sit";
+                const all = effectiveActBeats ?? [];
+                const down = all.filter((b) => [b.left, b.right, b.third].some((c) => c && !c.hidden && (c.pose === "sit_floor" || c.pose === "sit_floor_eat"))).length;
+                return down > 0 && down * 2 >= all.length;
+              })()}
+              formal={["communal_house", "village_hall", "shrine", "altar_room", "rustic_altar", "ancient_altar"].includes(activeBackdropScene?.set ?? "")}
+              feeling={(() => {
+                const moods = [lineBeat?.left, lineBeat?.right, lineBeat?.third].filter((c) => c && !c.hidden).map((c) => String(c?.mood ?? ""));
+                const any = (...m: string[]) => moods.some((x) => m.includes(x));
+                return any("shock") ? "shock" : any("sad", "cry") ? "sad" : any("happy", "celebrate", "love") ? "happy" : any("serious", "confused", "scheming", "angry") ? "tense" : "calm";
+              })()}
             />
           )}
+          {castBenches}
+          {thirdBehindTable && thirdFigure}
           {(() => {
             const isChairPose = (p?: StickPose) => p === "sit" || p === "sit_eat" || p === "sit_type";
             const setNow = activeBackdropScene?.set;
@@ -7025,8 +7125,10 @@ export const StickmanStage: React.FC<{
             x={leftAct?.x ?? leftEntryExit?.x ?? applyMotionDx(castLeftX, leftRig, leftFaceFlip, (minimalUi ? 1.75 : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth), 150, lw - 150)}
             y={leftAct?.y ?? (floorY - 6) + leftDepth * 46}
             scale={(minimalUi ? 1.75 : isSolo ? 1.48 : 1.38) * (1 + 0.2 * leftDepth)}
-            pose={leftAct ? leftAct.pose : leftEntryExit ? leftEntryExit.pose : leftRig ? "stand" : activeLeftPose}
-            walkDist={leftAct || leftEntryExit || leftTravelDx !== null || leftWalking ? ((leftAct?.flip ?? leftEntryExit?.flip ?? leftFaceFlip) ? -1 : 1) * (leftAct?.x ?? leftEntryExit?.x ?? wideLeftX) : undefined}
+            pose={leftAct ? leftAct.pose : leftEntryExit ? leftEntryExit.pose : leftRig || leftTravel?.arrived ? "stand" : activeLeftPose}
+            carriesBag={Boolean(leftTravel?.arrived)}
+            seat={castSeat}
+            walkDist={leftAct || leftEntryExit || (leftTravel && !leftTravel.arrived) || leftWalking ? ((leftAct?.flip ?? leftEntryExit?.flip ?? leftFaceFlip) ? -1 : 1) * (leftAct?.x ?? leftEntryExit?.x ?? wideLeftX) : undefined}
             mood={leftMood}
             prop={wideLeftProp}
             hat={effLeftHat}
@@ -7070,8 +7172,10 @@ export const StickmanStage: React.FC<{
               x={rightAct?.x ?? rightEntryExit?.x ?? applyMotionDx(castRightX, rightRig, rightFaceFlip, (minimalUi ? 1.75 : 1.38) * (1 + 0.2 * rightDepth), 150, lw - 150)}
               y={rightAct?.y ?? (floorY - 6) + rightDepth * 46}
               scale={(minimalUi ? 1.75 : 1.38) * (1 + 0.2 * rightDepth)}
-              pose={rightAct ? rightAct.pose : rightEntryExit ? rightEntryExit.pose : rightRig ? "stand" : activeRightPose}
-              walkDist={rightAct || rightEntryExit || rightTravelDx !== null || rightWalking ? ((rightAct?.flip ?? rightEntryExit?.flip ?? rightFaceFlip) ? -1 : 1) * (rightAct?.x ?? rightEntryExit?.x ?? wideRightX) : undefined}
+              pose={rightAct ? rightAct.pose : rightEntryExit ? rightEntryExit.pose : rightRig || rightTravel?.arrived ? "stand" : activeRightPose}
+              carriesBag={Boolean(rightTravel?.arrived)}
+              seat={castSeat}
+              walkDist={rightAct || rightEntryExit || (rightTravel && !rightTravel.arrived) || rightWalking ? ((rightAct?.flip ?? rightEntryExit?.flip ?? rightFaceFlip) ? -1 : 1) * (rightAct?.x ?? rightEntryExit?.x ?? wideRightX) : undefined}
               mood={rightMood}
               prop={wideRightProp}
               hat={effRightHat}
@@ -7175,42 +7279,7 @@ export const StickmanStage: React.FC<{
             })()
           )}
 
-          {showThirdInStory && thirdVis > 0.01 && (
-            // third person of the group: centered slightly behind when trio is visible, or beside left
-            <BlendStickman
-              x={thirdEntryExit?.x ?? applyMotionDx(wideThirdX, thirdRig, lineBeat?.third?.face === "left", trioVisible ? 1.62 : 1.7, 150, lw - 150)}
-              y={trioVisible ? floorY - 30 : floorY - 6}
-              scale={trioVisible ? 1.62 : 1.7}
-              pose={thirdEntryExit ? thirdEntryExit.pose : thirdRig ? "stand" : thirdSpeak && finalThirdPose === "stand" ? "explain" : finalThirdPose}
-              walkDist={thirdEntryExit ? (thirdEntryExit.flip ? -1 : 1) * thirdEntryExit.x : undefined}
-              customRig={thirdEntryExit ? undefined : thirdRig}
-              mood={thirdMood}
-              prop={thirdProp}
-              hat={effThirdHat}
-              hair={effThirdHair}
-              colorKey={effThirdName}
-              colorSlot={slotOf(effThirdName)}
-              view={thirdEntryExit?.view ?? (lineBeat?.third?.face === "front" || lineBeat?.third?.face === "back" ? lineBeat.third.face : "side")}
-              age={effThirdAge}
-              gender={effThirdGender}
-              outfit={effThirdOutfit}
-              talking={thirdEntryExit ? false : thirdSpeak}
-              color="#FFFFFF"
-              accent="#A78BFA"
-              flip={thirdEntryExit?.flip ?? (lineBeat?.third?.face === "left")}
-              seed={3}
-              swapFrames={swapFrames}
-              eerie
-              storyLook
-              moodFx={false}
-              opacity={thirdVis}
-              customOutfitColor={effThirdCustomOutfitColor}
-              customOutfitSvg={effThirdCustomOutfitSvg}
-              customHatSvg={effThirdCustomHatSvg}
-              prevPose={(prevLineBeat?.third?.pose as StickPose | undefined) ?? "stand"}
-              blend={poseBlend}
-            />
-          )}
+          {!thirdBehindTable && thirdFigure}
           </g>
           )}
         </svg>
@@ -7429,6 +7498,7 @@ export const StickmanStage: React.FC<{
           x={pLeftEE?.x ?? applyMotionDx(pLeftBaseX, leftRig, leftFaceFlip, (isSolo ? 1.62 : hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * leftDepth), 110, W - 110)}
           y={(leftY) + leftDepth * 46}
           scale={(isSolo ? 1.62 : hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * leftDepth)}
+          seat={castSeat}
           pose={pLeftEE ? pLeftEE.pose : leftRig ? "stand" : finalLeftPose}
           walkDist={pLeftEE ? (pLeftEE.flip ? -1 : 1) * pLeftEE.x : leftWalking ? (leftFaceFlip ? -1 : 1) * choreographedLeftX : undefined}
           mood={leftMood}
@@ -7472,6 +7542,7 @@ export const StickmanStage: React.FC<{
             x={pRightEE?.x ?? applyMotionDx(pRightBaseX, rightRig, rightFaceFlip, (hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * rightDepth), 110, W - 110)}
             y={(rightY) + rightDepth * 46}
             scale={(hasThirdChar ? 1.44 : 1.52) * (1 + 0.2 * rightDepth)}
+            seat={castSeat}
             pose={pRightEE ? pRightEE.pose : rightRig ? "stand" : finalRightPose}
             walkDist={pRightEE ? (pRightEE.flip ? -1 : 1) * pRightEE.x : rightWalking ? (rightFaceFlip ? -1 : 1) * choreographedRightX : undefined}
             mood={rightMood}
@@ -7515,6 +7586,7 @@ export const StickmanStage: React.FC<{
             x={pThirdEE?.x ?? applyMotionDx(thirdX, thirdRig, lineBeat?.third?.face === "left", 1.38, 110, W - 110)}
             y={thirdY}
             scale={1.38}
+            seat={castSeat}
             pose={pThirdEE ? pThirdEE.pose : thirdRig ? "stand" : thirdSpeak && finalThirdPose === "stand" ? "explain" : finalThirdPose}
             walkDist={pThirdEE ? (pThirdEE.flip ? -1 : 1) * pThirdEE.x : undefined}
             customRig={pThirdEE ? undefined : thirdRig}

@@ -134,21 +134,26 @@ export const AppContent: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const handleDeleteVideo = async (id: string) => {
+  const handleDeleteVideo = async (video: VideoItem) => {
+    // the date tells apart several cards with the same title
+    const made = video.created_at ? ` (tạo lúc ${new Date(video.created_at).toLocaleString('vi-VN')})` : '';
     const ok = await confirmDialog({
       title: 'Xóa Video',
-      message: 'Bạn có chắc chắn muốn xóa video này? Toàn bộ file video và dữ liệu phân cảnh sẽ bị xóa vĩnh viễn.',
+      message: `Xóa video "${video.title || 'Untitled'}"${made}? Thao tác này không thể hoàn tác. Bài đã đăng trên YouTube / Facebook / TikTok không bị gỡ.`,
       confirmText: 'Xóa Video',
       cancelText: 'Giữ lại',
       type: 'danger',
     });
     if (!ok) return;
     try {
-      const res = await fetch(`/api/videos/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/videos/${encodeURIComponent(video.id)}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) {
         showToast('🗑️ Đã xóa video thành công!');
-        loadVideos(videoPage);
+        // the last card of a page is gone: go back one page instead of showing an empty one
+        loadVideos(videos.length <= 1 && videoPage > 1 ? videoPage - 1 : videoPage, videoFormatTab);
+      } else {
+        showToast('❌ Lỗi xóa video: ' + (data.error || 'Server error'));
       }
     } catch (e: any) {
       showToast('❌ Lỗi xóa video: ' + e.message);
@@ -288,6 +293,7 @@ export const AppContent: React.FC = () => {
                   onRefresh={() => loadVideos(videoPage, videoFormatTab)}
                   onOpenConcatModal={() => setIsConcatModalOpen(true)}
                   onPlayVideo={(v) => setSelectedVideo(v)}
+                  onDeleteVideo={handleDeleteVideo}
                   onPublishVideo={handlePublishVideo}
                 />
               )}

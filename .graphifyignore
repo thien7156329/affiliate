@@ -1,0 +1,18 @@
+# files graphify must never read (logins, keys, data)
+.env*
+**/.env*
+/env
+/~/
+*.keystore
+*.jks
+*.db
+data/
+scratch/
+models/
+build/
+dist/
+node_modules/
+shorts-kit/public/
+shorts-kit/vendor/
+shorts-kit/briefs/
+public/assets/

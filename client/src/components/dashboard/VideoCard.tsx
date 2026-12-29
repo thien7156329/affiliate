@@ -12,6 +12,7 @@ interface VideoCardProps {
   onPlay: (video: VideoItem) => void;
   onRefresh: () => void;
   onPublish?: (id: string) => void;
+  onDelete?: (video: VideoItem) => void;
 }
 
 export const VideoCard: React.FC<VideoCardProps> = memo(({
@@ -20,6 +21,7 @@ export const VideoCard: React.FC<VideoCardProps> = memo(({
   onPlay,
   onRefresh: _onRefresh,
   onPublish,
+  onDelete,
 }) => {
   const { showToast } = useToast();
   const [showYouTubeModal, setShowYouTubeModal] = useState(false);
@@ -87,6 +89,20 @@ export const VideoCard: React.FC<VideoCardProps> = memo(({
         )}
         <div className="play-btn">▶</div>
         <div className="ai-badge">AI • Veo</div>
+        {onDelete && (
+          <button
+            type="button"
+            className="card-delete-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(video);
+            }}
+            title="Xóa video này"
+            aria-label={`Xóa video ${video.title || ''}`}
+          >
+            🗑️ Xóa
+          </button>
+        )}
       </div>
 
       <div className="video-info" style={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>

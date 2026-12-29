@@ -257,6 +257,12 @@ export function buildDetailedSceneImagePrompt(
     prompt += `\n\nCRITICAL DIRECTOR REVISION NOTE (HIGHEST PRIORITY — OVERRIDES ANY CONFLICTING DETAIL IN ATTACHED REFERENCE IMAGES): ${redrawInstructions.trim()}`;
   }
 
+  // A frontal shot (an official in court, square to the lens) must not get the "3/4, never into the lens" line below:
+  // it turned the official, the desk and the whole hall sideways.
+  const blocking = /frontal view|square to the (?:camera|desk)/i.test(scenePrompt)
+    ? `- Blocking: follow the "Camera:" and "Facing:" sentences of the Scene Prompt exactly in every panel; never rotate the set or the camera to a three-quarter view. Whoever is described as facing forward sits square to the camera.`
+    : "";
+
   // 4. Universal strict visual quality, 6-panel timeline progression, 180° axis & prop permanence rules
   if (isReal) {
     prompt += `\n\nSTRICT 6-PANEL TIMELINE PROGRESSION & CONTINUITY (LIVE-ACTION CINEMA MODE):
@@ -264,7 +270,7 @@ export function buildDetailedSceneImagePrompt(
 - Near-Identical Framing: all 6 panels use nearly the SAME camera position and lens, changing only slightly from panel to panel (no jump from an aerial view to a close-up, no new angle per panel); characters move only a little between panels and riders stay in their palanquin/hammock in every panel with their face clearly visible (curtains open, vehicle not hidden in the background); walking characters are shown mid-stride, never standing still.
 - Prop & Costume Permanence Across All 6 Panels: Every prop, container, or item held or used in the scene MUST remain 100% consistent in shape, material, and hand placement from Panel 1 through Panel 6 (never vanishing in middle panels). Characters use bare hands or everyday bamboo and wooden props.
 - Visual Fidelity: Crisp 1K live-action cinema photography, natural cinematic lighting, realistic hair strands, authentic fabric weave, and cohesive lighting ${refGuide ? "as described in the Scene Prompt" : "matching the attached reference image(s)"}.
-- Face-to-Face 3/4 Blocking: Conversing characters MUST turn their bodies, shoulders, and heads toward each other at a clear 3/4 inward angle with locked eye contact across the panels (never staring sideways into empty space or straight into the lens).
+${blocking || `- Face-to-Face 3/4 Blocking: Conversing characters MUST turn their bodies, shoulders, and heads toward each other at a clear 3/4 inward angle with locked eye contact across the panels (never staring sideways into empty space or straight into the lens).`}
 - Zero Text / Zero Numbers on Panels: Pure photographic frames only — ABSOLUTELY NO text, NO panel numbers ("1, 2, 3"), NO timestamps ("0-2s"), NO captions, NO speech bubbles, NO 3D CGI/cartoon, and NO watermarks.`;
   } else if (isStickman) {
     prompt += `\n\nSTRICT 6-PANEL TIMELINE PROGRESSION & CONTINUITY (2D CHIBI COMIC MARSHMALLOW STICKMAN MODE):
@@ -276,7 +282,7 @@ export function buildDetailedSceneImagePrompt(
     prompt += `\n\nSTRICT 6-PANEL TIMELINE PROGRESSION & CONTINUITY (CINEMATIC 3D MODE):
 - Smooth 6-Step Motion Continuity (Panel 1 → Panel 6): The 6 panels in the 2x3 grid MUST depict 6 smooth, consecutive micro-moments of ONE continuous single-take camera shot in the SAME environment and SAME 180-degree camera axis (keep left/right character positions locked across Panels 1–6).
 - Prop & Character Permanence: High-fidelity Unreal Engine 5 / Octane PBR textures. Strictly preserve 100% character anatomy, facial features, costumes, and held props intact across all 6 panels from start to finish without vanishing or morphing.
-- Face-to-Face 3/4 Blocking: Conversing characters turn 3/4 inward toward each other with locked eye contact.
+${blocking || `- Face-to-Face 3/4 Blocking: Conversing characters turn 3/4 inward toward each other with locked eye contact.`}
 - Zero Text / Zero Numbers on Panels: Avoid cartoonish "3D lỏ" plastic surfaces. Strictly NO text, NO panel numbers, NO timestamps, NO captions, NO speech bubbles, and NO watermarks.`;
   }
 

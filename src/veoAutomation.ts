@@ -117,6 +117,9 @@ async function exitGeminiImageEditorIfOpen(page: any, logPrefix: string): Promis
   return true;
 }
 
+// What Gemini's "+" menu offered the last time the video tool was not found (shown in the error).
+let lastGeminiToolMenu = "";
+
 /**
  * Ensures Gemini Web composer is ACTUALLY in Video mode (not stuck in "Tạo hình ảnh" / "Images" mode).
  * Uses verified 2026 Gemini Web DOM selectors:
@@ -125,6 +128,7 @@ async function exitGeminiImageEditorIfOpen(page: any, logPrefix: string): Promis
  *  - Video option inside "+" menu: [role="menuitemcheckbox"] with text "movie Tạo video" / "movie Create video"
  */
 async function ensureGeminiVideoComposerMode(page: any, logPrefix: string): Promise<boolean> {
+  lastGeminiToolMenu = "";
   await exitGeminiImageEditorIfOpen(page, logPrefix);
 
   const inspectComposer = async () => {
@@ -281,11 +285,51 @@ async function ensureGeminiVideoComposerMode(page: any, logPrefix: string): Prom
     if (clickedVideo) {
       console.log(`✅ ${logPrefix} Đã chọn chế độ Video ("${clickedVideo}") từ menu '+'`);
       await new Promise((r) => setTimeout(r, 1200));
+      state = await inspectComposer();
+      if (!state.inVideoMode) {
+        // The tool was clicked but did not switch on: keep what Gemini answered (limit notice, dialog...).
+        const notice = await page
+          .evaluate(() =>
+            (
+              Array.from(
+                document.querySelectorAll(
+                  '[role="alert"], [role="status"], [role="dialog"], [role="tooltip"], snack-bar-container, .mat-mdc-snack-bar-container, .mdc-snackbar',
+                ),
+              ) as HTMLElement[]
+            )
+              .map((el) => (el.innerText || "").trim().replace(/\s+/g, " "))
+              .filter(Boolean)
+              .join(" | ")
+              .slice(0, 300),
+          )
+          .catch(() => "");
+        lastGeminiToolMenu = `đã bấm "${clickedVideo}" nhưng không bật${notice ? `, Gemini báo: ${notice}` : ""}`;
+        await page.screenshot({ path: path.join(process.cwd(), "data/debug/gemini_menu.png") }).catch(() => {});
+      }
       await page.keyboard.press("Escape").catch(() => {});
       await new Promise((r) => setTimeout(r, 400));
       state = await inspectComposer();
       if (state.inVideoMode) return true;
     } else {
+      // Keep what the "+" menu really offers, so the error can tell "no video tool" from "missed click".
+      lastGeminiToolMenu = await page
+        .evaluate(() =>
+          (
+            Array.from(
+              document.querySelectorAll(
+                '[role="menuitemcheckbox"], [role="menuitemradio"], [role="menuitem"], [role="option"], .mat-mdc-menu-item',
+              ),
+            ) as HTMLElement[]
+          )
+            .filter((el) => el.getBoundingClientRect().height > 0)
+            .map((el) => {
+              const off = el.getAttribute("aria-disabled") === "true" || el.hasAttribute("disabled");
+              return (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60) + (off ? " (mờ)" : "");
+            })
+            .join(" | "),
+        )
+        .catch(() => "");
+      await page.screenshot({ path: path.join(process.cwd(), "data/debug/gemini_menu.png") }).catch(() => {});
       await page.keyboard.press("Escape").catch(() => {});
       await new Promise((r) => setTimeout(r, 400));
     }
@@ -2403,7 +2447,13 @@ export function buildVeoScenePrompt(
 
   // Concise, high-signal directive (kept tight so total prompt stays near Veo 3's ~250-word sweet spot)
   const lead = (text: string) => (uploadContext?.refs?.length ? text.replace(/\s*Scene Prompt:$/, "") : text);
-  if (isReal) {
+  // The scene picture is normally a 2x3 board. When it is one full picture, the script says "FIRST FRAME:" and
+  // the board sentence must not be sent, or the model looks for six panels.
+  if (hasStoryboard && /\bFIRST FRAME:/.test(cleanPrompt)) {
+    sections.push(lead(
+      `${boardLabel} is the exact FIRST FRAME of this shot, one single picture, not a board. Start from it and keep its building, people, places, sizes, light and camera unchanged. ONE unbroken borderless ${isReal ? "LIVE-ACTION " : ""}9:16 take, no cuts, calm film pace. Scene Prompt:`,
+    ));
+  } else if (isReal) {
     sections.push(lead(
       hasStoryboard && hasPrevFrame
         ? `Follow ${boardLabel} (2x3 rough key poses, Panel 1→6) as ONE unbroken borderless LIVE-ACTION 9:16 take, no cuts, calm film pace.`
@@ -3061,7 +3111,8 @@ async function runSingleVeoAutomation(
       await new Promise((r) => setTimeout(r, 2500));
       if (!(await ensureGeminiVideoComposerMode(page, `[VeoAuto-Tab ${index + 1}]`))) {
         throw new Error(
-          "Không bật được chế độ Tạo video trên Gemini — đã dừng, chưa gửi prompt (không mất lượt)",
+          "Không bật được chế độ Tạo video trên Gemini — đã dừng, chưa gửi prompt (không mất lượt)" +
+            (lastGeminiToolMenu ? `. Menu +: ${lastGeminiToolMenu}` : ""),
         );
       }
     }

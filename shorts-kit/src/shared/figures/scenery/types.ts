@@ -40,6 +40,16 @@ export const SETS = [
   "funeral_tent",
   "market",
   "beach",
+  // Village life (drawn in village.tsx)
+  "communal_house", // đình làng: mái ngói cong, cột gỗ lim, thềm đá, trống, sân gạch, cây đa
+  "village_well", // giếng làng gạch có ròng rọc, sân đất, hàng rào tre
+  "lotus_pond", // ao sen, cầu tre, bậc gạch xuống ao
+  "river_ferry", // bến đò: chòi lá chờ đò, cầu gỗ, đò có mui
+  "tea_stall", // quán nước lá ngoài trời đầu làng cạnh gốc đa, chõng tre, kẹo lọ, chè xanh
+  "veggie_garden", // vườn rau: luống bắp cải, hành, giàn bầu
+  "harvest_yard", // sân phơi thóc mùa gặt, cây rơm, thúng lúa
+  "brick_lane", // ngõ gạch làng cổ Bắc Bộ giữa hai tường gạch, cổng ngõ
+  "old_town", // phố huyện xưa: dãy nhà phố hai tầng mái ngói, cửa gỗ, biển hiệu
   // Mekong Delta / Southern river horror sets
   "mekong_canal", // Rạch Mưng Lớn with nipa palms & upstream water hyacinths
   "stilt_house", // wooden stilt house with thatch roof over the canal
@@ -58,6 +68,20 @@ export type SetKind = (typeof SETS)[number];
 export const INDOOR_SETS: ReadonlySet<SetKind> = new Set<SetKind>([
   "main_room", "old_room", "rural_tiled_house", "rural_mud_interior", "altar_room", "rustic_altar", "ancient_altar", "bedroom", "kitchen", "hallway", "stairs", "cellar", "hospital", "cafe", "office", "village_hall", "vehicle_cab", "stilt_interior", "highland_interior",
 ]);
+
+/** Outdoor places where a long bench really stands: yards, stalls, landings. */
+export const BENCH_SETS: ReadonlySet<SetKind> = new Set<SetKind>([
+  "house_front", "rural_red_yard", "rural_mud_yard", "school_yard", "back_yard", "funeral_tent", "market", "communal_house", "village_well",
+  "lotus_pond", "river_ferry", "tea_stall", "veggie_garden", "harvest_yard", "stilt_house", "khmer_pagoda", "mountain_village",
+]);
+export type SeatKind = "bench" | "squat";
+/**
+ * Outdoors nobody sits on the bare ground (user rule): what they do instead in this set. A bench where one belongs;
+ * on roads, fields, bridges, graveyards and in the forest there is no furniture at all: people stand or squat.
+ * Indoors: undefined = the floor, a mat or a chair as before.
+ */
+export const seatOf = (set?: SetKind): SeatKind | undefined =>
+  !set || INDOOR_SETS.has(set) ? undefined : BENCH_SETS.has(set) ? "bench" : "squat";
 
 /** Close-up of one thing, shown instead of the set (a line about an object, nobody on stage). */
 export const INSERTS = [
@@ -98,6 +122,13 @@ export type DrawnSpec = {
   portraits?: number;
   /** Auto-drawn 1920×1080 2D vector backdrop SVG when no built-in set matches the story's exact location. */
   customSvg?: string;
+  /** Mirrored: another stretch of the same kind of road. Only for sets without writing. */
+  flip?: boolean;
+  /**
+   * People gather here: the set leaves out its own loose stools, so the benches stand in one clean row. "sit" = somebody
+   * sits in this stretch, so the crowd sits on its benches from the first line to the last; "stand" = everybody stands.
+   */
+  seating?: "sit" | "stand";
   /** Short description of the custom auto-drawn location (for debugging/cache). */
   customLabel?: string;
 };

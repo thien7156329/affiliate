@@ -304,6 +304,18 @@ export async function pushJob(job: string): Promise<number> {
   // re-read right before writing so a concurrent push from another machine is merged, not lost
   const merged = { ...(await readManifest(job, true)) };
   for (const f of done) merged[f.rel] = { size: f.size, mtimeMs: f.mtimeMs };
+  // A part rendered again: drop its older render from S3, but only one this machine still has on disk,
+  // so going back to an earlier version stays possible.
+  const partOf = (rel: string) => {
+    const p = !rel.includes("/") && rel.endsWith(".mp4") ? rel.match(PART_MP4_RE) : null;
+    return p ? `${p[1]}:${/(_voiced|_longtieng)/i.test(rel)}` : null;
+  };
+  const renewed = new Set(done.map((f) => partOf(f.rel)).filter(Boolean));
+  const keep = new Set(files.map((f) => f.rel));
+  const stale = Object.keys(merged).filter(
+    (rel) => !keep.has(rel) && renewed.has(partOf(rel)) && fs.existsSync(path.join(_downloadsDir, job, rel)),
+  );
+  for (const rel of stale) delete merged[rel];
   await _s3!.send(
     new PutObjectCommand({
       Bucket: _bucket,
@@ -315,6 +327,12 @@ export async function pushJob(job: string): Promise<number> {
   );
   _manifestCache.set(job, { at: Date.now(), m: merged });
   recordJobMedia(job, merged);
+  for (const rel of stale) {
+    await _s3!
+      .send(new DeleteObjectCommand({ Bucket: _bucket, Key: keyOf(job, rel) }))
+      .catch((err: any) => console.warn(`⚠️  [MediaSync] delete ${job}/${rel}: ${err?.message || err}`));
+  }
+  if (stale.length) console.log(`🧹 [MediaSync] ${job}: removed ${stale.length} superseded render(s)`);
   console.log(`☁️  [MediaSync] ${job}: uploaded ${done.length} file(s)`);
   return done.length;
 }

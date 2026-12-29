@@ -2649,30 +2649,109 @@
     ]
   },
   {
-<<<<<<< Updated upstream
     "id": "f-studio-chiec-vay-quy-a",
     "claim": "https://truyenmacothat.net/truyen/chiec-vay-quy-am/\n\nĐÂY LÀ PHẦN 1/2 của một truyện chia tập. Dừng ở chỗ đang gay cấn, KHÔNG kết truyện. KHÔ",
     "value": "chiec-vay-quy-am-tap-1",
-=======
-    "id": "f-studio-cac-quy-dinh-mo",
-    "claim": "Các quy định mới về ôtô, xe máy hiệu lực từ 2027. Bỏ tem kiểm định, nâng chuẩn khí thải đến thay đổi thuế bán tải, nhiều chính sách mới tác ",
-    "value": "cac-quy-dinh-moi-ve-oto-xe",
->>>>>>> Stashed changes
     "status": "verified",
     "sources": [
       "s-0001"
     ],
-<<<<<<< Updated upstream
     "checkedAt": "2026-12-24",
     "usedIn": [
       {
         "video": "chiec-vay-quy-am-tap-2",
-=======
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-cac-quy-dinh-mo",
+    "claim": "Các quy định mới về ôtô, xe máy hiệu lực từ 2027. Bỏ tem kiểm định, nâng chuẩn khí thải đến thay đổi thuế bán tải, nhiều chính sách mới tác ",
+    "value": "cac-quy-dinh-moi-ve-oto-xe",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
     "checkedAt": "2026-12-25",
     "usedIn": [
       {
         "video": "cac-quy-dinh-moi-ve-oto-xe",
->>>>>>> Stashed changes
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-ai-phat-hien-ch",
+    "claim": "AI phát hiện chi tiết bị bỏ qua 58 năm trong ảnh Apollo 8. Nhờ trí tuệ nhân tạo, một nhà nghiên cứu phát hiện tàu vũ trụ Apollo 8 có thể đã ",
+    "value": "ai-phat-hien-chi-tiet-bi-bo",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-28",
+    "usedIn": [
+      {
+        "video": "ai-phat-hien-chi-tiet-bi-bo",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-thu-anh-sau-ve-",
+    "claim": "Chuyện làng quê thập niên 80, có hậu, hơi rờn rợn. Anh Sáu Thành đi làm xa mười năm, xuống bến đò rồi đi bộ một quãng đường rất dài qua đườn",
+    "value": "thu-anh-sau-ve-lang-4o8",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-28",
+    "usedIn": [
+      {
+        "video": "thu-anh-sau-ve-lang-4o8",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-tong-thong-trum",
+    "claim": "Tổng thống Trump tuyên bố Mỹ tấn công Cuba. Ngày 28-12, Tổng thống Mỹ Donald Trump tuyên bố Mỹ đã phát động cuộc tấn công nhằm vào Cuba. Tuổ",
+    "value": "tong-thong-trump-tuyen-bo-my-tan",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-28",
+    "usedIn": [
+      {
+        "video": "tong-thong-trump-tuyen-bo-my-tan",
         "scenes": [
           "hook",
           "problem",

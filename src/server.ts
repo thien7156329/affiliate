@@ -93,8 +93,10 @@ import {
   updateProduct as dbUpdateProduct,
   deleteProduct as dbDeleteProduct,
   loadProductsPaginated as dbLoadProductsPaginated,
+  loadAllProducts as dbLoadAllProducts,
 } from "./database.js";
 import { startChromeBridge } from "./chromeBridge.js";
+import { initS3Cleanup, cleanupDeleted, cleanupReplaced } from "./s3Cleanup.js";
 import {
   getYoutubeStatus,
   saveYoutubeConfig,
@@ -121,6 +123,7 @@ import {
 } from "./shortsStudioRoutes.js";
 import { registerStoryAssetRoutes } from "./storyAssetRoutes.js";
 import { registerDbSyncRoutes, scheduleDbPush } from "./dbSyncService.js";
+import { readVideoList, writeVideoList } from "./videoListStore.js";
 import { registerMediaSync, getRemoteJobFiles, readRemoteActiveVersions, hydrateJob, deleteRemoteJobFile } from "./mediaSyncService.js";
 import {
   initFlowQuotaSync,
@@ -543,21 +546,15 @@ async function syncLocalDownloadsToMetadata(
 
 async function loadMetadata(): Promise<VideoMetadata[]> {
   await ensureDataDir();
-  let list: VideoMetadata[] = [];
-  try {
-    if (existsSync(METADATA_FILE)) {
-      const raw = await fs.readFile(METADATA_FILE, "utf-8");
-      list = JSON.parse(raw) as VideoMetadata[];
-    }
-  } catch {
-    list = [];
-  }
-  return await syncLocalDownloadsToMetadata(list);
+  // throws when the file is there but unreadable: an empty list here would be saved over the real one
+  return await syncLocalDownloadsToMetadata(
+    await readVideoList<VideoMetadata>(METADATA_FILE),
+  );
 }
 
 async function saveMetadata(list: VideoMetadata[]): Promise<void> {
   await ensureDataDir();
-  await fs.writeFile(METADATA_FILE, JSON.stringify(list, null, 2), "utf-8");
+  await writeVideoList(METADATA_FILE, list);
   scheduleDbPush("metadata");
 }
 
@@ -1235,6 +1232,24 @@ registerShortsStudioRoutes(app, {
   s3Client,
   s3Bucket: S3_BUCKET,
   s3Prefix: S3_PREFIX,
+});
+
+// ── S3 files of deleted / replaced videos, products and pictures are deleted too ──
+initS3Cleanup({
+  s3Client,
+  s3Bucket: S3_BUCKET,
+  s3Prefix: S3_PREFIX,
+  dataDir: DATA_DIR,
+  loadRefs: async () => {
+    // read the files themselves: an unreadable one must stop the clean-up, not look like "nothing is used"
+    const read = async (f: string) => (existsSync(f) ? JSON.parse(await fs.readFile(f, "utf-8")) : null);
+    return [
+      await read(METADATA_FILE),
+      await read(path.resolve(DATA_DIR, "characters.json")),
+      await read(path.resolve(DATA_DIR, "long_videos.json")),
+      dbLoadAllProducts(),
+    ];
+  },
 });
 
 // ── Online DB Auto-Sync (S3) between machines ─────────────────────────────────
@@ -2375,6 +2390,8 @@ app.delete("/api/videos/:id", async (req: any, res: any) => {
     if (removed.s3_url) markVideoPathDeleted(removed.s3_url);
     if (removed.local_path) markVideoPathDeleted(removed.local_path);
     if (removed.stream_url) markVideoPathDeleted(removed.stream_url);
+    // …and a pull from the other machine does not bring it back (only `vid_` ids: those are never used twice)
+    if (removed.id.startsWith("vid_")) markVideoPathDeleted(removed.id);
 
     // Delete local physical video and thumbnail files
     try {
@@ -2408,6 +2425,14 @@ app.delete("/api/videos/:id", async (req: any, res: any) => {
       );
     }
 
+    // The copies on S3: the uploaded video + pictures, and this file in the job's synced media
+    cleanupDeleted(removed);
+    const jobRel = removed.local_path
+      ? path.relative(path.resolve(__dirname, "../data/downloads"), removed.local_path).split(path.sep)
+      : [];
+    if (jobRel.length === 2 && jobRel[0] !== "..")
+      deleteRemoteJobFile(jobRel[0], jobRel[1]).catch(() => {});
+
     res.json({ success: true, deleted: removed.id, title: removed.title });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
@@ -2423,6 +2448,7 @@ app.put("/api/videos/:id", async (req: any, res: any) => {
     if (idx === -1) {
       return res.status(404).json({ success: false, error: "Video not found" });
     }
+    const before = structuredClone(list[idx]);
 
     if (title !== undefined) list[idx].title = title;
     if (description !== undefined) list[idx].description = description;
@@ -2436,6 +2462,7 @@ app.put("/api/videos/:id", async (req: any, res: any) => {
     list[idx].updated_at = new Date().toISOString();
 
     await saveMetadata(list);
+    cleanupReplaced(before, list[idx]);
     res.json({ success: true, data: list[idx] });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
@@ -2739,7 +2766,9 @@ app.post("/api/characters", async (req: any, res: any) => {
 app.delete("/api/characters/:id", async (req: any, res: any) => {
   try {
     const { id } = req.params;
+    const gone = (await loadCharacters())[id];
     const ok = await deleteCharacter(id);
+    if (ok) cleanupDeleted(gone);
     res.json({ success: ok });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
@@ -3310,7 +3339,9 @@ app.put("/api/products/:id", async (req: any, res: any) => {
       updates.images = finalImagesList;
     }
 
+    const before = structuredClone(dbFindProduct(req.params.id));
     const updated = dbUpdateProduct(req.params.id, updates);
+    cleanupReplaced(before, updated);
     res.json({ success: true, data: updated });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
@@ -3320,12 +3351,14 @@ app.put("/api/products/:id", async (req: any, res: any) => {
 // ── REST: Xóa sản phẩm ────────────────────────────────────────────────────────
 app.delete("/api/products/:id", async (req: any, res: any) => {
   try {
+    const gone = dbFindProduct(req.params.id);
     const deleted = dbDeleteProduct(req.params.id);
     if (!deleted) {
       return res
         .status(404)
         .json({ success: false, error: "Product not found" });
     }
+    cleanupDeleted(gone);
     res.json({ success: true, message: "Product deleted successfully" });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
@@ -4624,7 +4657,12 @@ app.get("/api/products/image-proxy", async (req: any, res: any) => {
       Key: key,
     });
 
-    const data = await s3Client.send(command);
+    // A page closed mid-download must give its S3 connection back: the client has only 50,
+    // and with all of them held every S3 read (pictures, drawing jobs) hangs until a restart.
+    const gone = new AbortController();
+    res.on("close", () => gone.abort());
+
+    const data = await s3Client.send(command, { abortSignal: gone.signal });
     if (!data.Body) {
       return res
         .status(404)
@@ -4636,10 +4674,12 @@ app.get("/api/products/image-proxy", async (req: any, res: any) => {
     res.setHeader("Cache-Control", "public, max-age=31536000");
 
     // Stream the body to the response
-    const stream = data.Body as any;
-    stream.pipe(res);
+    const { pipeline } = await import("stream/promises");
+    await pipeline(data.Body as any, res);
   } catch (err: any) {
+    if (res.destroyed) return; // the browser left, nobody to answer
     console.error("Image proxy error:", err.message);
+    if (res.headersSent) return res.destroy();
     res.status(500).json({ success: false, error: err.message });
   }
 });
