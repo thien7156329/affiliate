@@ -20,6 +20,7 @@ export interface FacebookPageInfo {
 export interface FacebookConfig {
   accessToken: string;
   pageId?: string;
+  pageIds?: string[];
 }
 
 export interface FacebookStatus {
@@ -67,32 +68,71 @@ export interface FacebookUploadResult {
 }
 
 
+const ENV_FILE = path.resolve(__dirname, "../.env");
+const METADATA_FILE = path.join(DATA_DIR, "metadata.json");
+
+function collectKnownPageIds(config: FacebookConfig): string[] {
+  const ids = new Set<string>();
+  const addRaw = (raw?: string) => {
+    if (!raw) return;
+    for (const part of raw.split(/[\s,;]+/)) {
+      const id = part.trim();
+      if (/^\d{6,}$/.test(id)) ids.add(id);
+    }
+  };
+  addRaw(config.pageId);
+  if (Array.isArray(config.pageIds)) config.pageIds.forEach(addRaw);
+  addRaw(process.env.FB_PAGE_ID);
+  addRaw(process.env.FACEBOOK_PAGE_ID);
+  addRaw(process.env.FB_PAGE_IDS);
+  addRaw(process.env.FACEBOOK_PAGE_IDS);
+  // Also include previously published Page IDs from metadata.json (helps System User / Business tokens where /me/accounts is empty)
+  try {
+    if (fs.existsSync(METADATA_FILE)) {
+      const text = fs.readFileSync(METADATA_FILE, "utf-8");
+      for (const m of text.matchAll(/"fb_page_id"\s*:\s*"(\d{6,})"/g)) {
+        ids.add(m[1]);
+      }
+    }
+  } catch {}
+  return Array.from(ids);
+}
+
 /**
  * Lấy cấu hình Facebook từ file config hoặc process.env
  */
 export function getFacebookConfig(): FacebookConfig {
   let fileConfig: Partial<FacebookConfig> = {};
+  let configMtime = 0;
+  let envMtime = 0;
   try {
     if (fs.existsSync(CONFIG_FILE)) {
       fileConfig = JSON.parse(fs.readFileSync(CONFIG_FILE, "utf-8"));
+      configMtime = fs.statSync(CONFIG_FILE).mtimeMs;
     }
   } catch {}
+  try {
+    if (fs.existsSync(ENV_FILE)) envMtime = fs.statSync(ENV_FILE).mtimeMs;
+  } catch {}
 
-  const accessToken = (
-    process.env.FB_ACCESS_TOKEN ||
-    process.env.FACEBOOK_ACCESS_TOKEN ||
-    fileConfig.accessToken ||
-    ""
-  ).trim();
+  const envToken = (process.env.FB_ACCESS_TOKEN || process.env.FACEBOOK_ACCESS_TOKEN || "").trim();
+  const fileToken = (fileConfig.accessToken || "").trim();
+  // Prefer whichever was updated more recently (so pasting a new token in UI overrides .env even after restart, while a newer .env token isn't masked by an older expired config file)
+  const accessToken =
+    fileToken && (!envToken || configMtime > envMtime)
+      ? fileToken
+      : envToken || fileToken;
 
   const pageId = (
+    (fileConfig.pageId && configMtime >= envMtime ? fileConfig.pageId : "") ||
     process.env.FB_PAGE_ID ||
     process.env.FACEBOOK_PAGE_ID ||
     fileConfig.pageId ||
     ""
   ).trim();
 
-  return { accessToken, pageId };
+  const pageIds = Array.isArray(fileConfig.pageIds) ? fileConfig.pageIds : undefined;
+  return { accessToken, pageId, pageIds };
 }
 
 /**
@@ -181,11 +221,42 @@ export async function getFacebookStatus(): Promise<FacebookStatus> {
       }
     }
 
-    // 3. Nếu /me/accounts không có trang nào nhưng /me thành công:
-    // Có thể chính token này là Page Access Token trực tiếp
+    // 3. Nếu /me/accounts không trả về đủ (ví dụ System User / Business Portfolio token không có business_management),
+    // truy vấn trực tiếp từng Fanpage theo Page ID đã lưu (FB_PAGE_ID / FB_PAGE_IDS / metadata.json) để lấy Page Access Token!
+    const existingIds = new Set(pages.map((p) => p.id));
+    const knownIds = collectKnownPageIds(config).filter((id) => !existingIds.has(id));
+    if (knownIds.length > 0) {
+      const directResults = await Promise.all(
+        knownIds.map(async (pid) => {
+          try {
+            const res = await fetch(
+              `https://graph.facebook.com/v21.0/${encodeURIComponent(pid)}?fields=id,name,category,access_token,picture.type(large)&access_token=${encodeURIComponent(
+                config.accessToken
+              )}`
+            );
+            const data = await res.json();
+            if (data && !data.error && data.id && data.access_token) {
+              return {
+                id: String(data.id),
+                name: data.name || `Fanpage ${pid}`,
+                category: data.category,
+                avatarUrl: data.picture?.data?.url || "",
+                accessToken: data.access_token,
+                canPost: true,
+              } as FacebookPageInfo;
+            }
+          } catch {}
+          return null;
+        })
+      );
+      for (const p of directResults) {
+        if (p) pages.push(p);
+      }
+    }
+
+    // 4. Nếu vẫn chưa có trang nào nhưng /me thành công: kiểm tra xem chính token này là Page Access Token trực tiếp
     let tokenType: "user" | "page" = "user";
     if (pages.length === 0) {
-      // Kiểm tra xem /me có phải là Page hay không
       const pageCheckRes = await fetch(
         `https://graph.facebook.com/v21.0/me?fields=id,name,category,picture.type(large)&access_token=${encodeURIComponent(
           config.accessToken
@@ -273,7 +344,22 @@ async function getPageAccessToken(targetPageId: string): Promise<{ token: string
     }
   } catch {}
 
-  // Fallback: nếu chính token trong env đã là Page token
+  // Fallback 1: truy vấn trực tiếp /{targetPageId}?fields=id,name,access_token (hoạt động với System User / Business token khi /me/accounts trả rỗng)
+  if (targetPageId) {
+    try {
+      const directRes = await fetch(
+        `https://graph.facebook.com/v21.0/${encodeURIComponent(targetPageId)}?fields=id,name,access_token&access_token=${encodeURIComponent(
+          config.accessToken
+        )}`
+      );
+      const directData = await directRes.json();
+      if (directData && !directData.error && directData.access_token) {
+        return { token: directData.access_token, pageName: directData.name || "Fanpage" };
+      }
+    } catch {}
+  }
+
+  // Fallback 2: nếu chính token trong env đã là Page token
   try {
     const meRes = await fetch(
       `https://graph.facebook.com/v21.0/me?fields=id,name&access_token=${encodeURIComponent(
