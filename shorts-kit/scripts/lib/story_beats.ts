@@ -352,13 +352,13 @@ const checkPrompt = (
 ${worldSummary}
 Tìm những dòng SAI so với câu:
 1) Nhân vật & hành động: thiếu người đang có mặt hoặc thừa người không có mặt; nhân vật bị chớp ẩn/hiện hoặc nhảy ra giữa chừng trong cùng 1 nơi chốn dù truyện không nói họ mới bước vào/rời đi (PHẢI có mặt sẵn từ câu đầu của nơi đó và giữ xuyên suốt tới khi chuyển cảnh, trừ khi thực sự arrive/leave); sai người nói; hành động không khớp động từ trong câu; nhân vật đang ngồi (sit/eat/tea) hay nằm/quỳ mà tự dưng đổi sang "talk"/"stand" khi nói chuyện dù truyện không nói đứng dậy (PHẢI giữ nguyên sit/eat/tea/lie/kneel); tránh chớp tắt "empty: true" ở câu lẻ giữa cùng 1 nơi có nhân vật (trừ cảnh quay cận "insert"); kiểm tra độ tuổi đám đông ("crowd" & "crowdAge"): nhóm bạn trẻ/thanh niên/sinh viên PHẢI dùng crowd="friends" hoặc crowdAge="young" (KHÔNG lẫn người già), nhóm các cụ/bô lão PHẢI dùng crowd="elders" hoặc crowdAge="elder" (KHÔNG lẫn người trẻ), lũ trẻ con PHẢI dùng crowd="kids" hoặc crowdAge="child", và giữ crowd/meal xuyên suốt cảnh ở nơi đó.
-2) Khung cảnh & bố cục ("set", "indoor", "time", "props"): "set" KHÔNG KHỚP nội dung câu (vd truyện ở bản làng/rừng già/hang đá/suối/bệnh viện mà lại chọn old_room hay village_road; nếu địa điểm đặc thù không có trong danh sách thì đặt "set": "custom" để hệ thống tự vẽ riêng); "indoor" trái ngược với "set" (nhân vật ở trong nhà mà set ngoài trời hoặc ngược lại); sai giờ (đêm/chiều/sáng); thiếu props quan trọng (lửa trại, đuốc, cây dó bầu, quan tài, bóng ma, hoặc con vật được nhắc tới: pig, cow, buffalo, dog, cat, chicken, duck…).
+2) Khung cảnh, đạo cụ cầm tay & vật thể trên nền ("set", "indoor", "time", "props", "customProps", "hold"): "set" KHÔNG KHỚP nội dung câu (vd truyện ở bản làng/rừng già/hang đá/suối/bệnh viện mà lại chọn old_room hay village_road; nếu địa điểm đặc thù không có trong danh sách thì đặt "set": "custom" để hệ thống tự vẽ riêng); "indoor" trái ngược với "set" (nhân vật ở trong nhà mà set ngoài trời hoặc ngược lại); sai giờ (đêm/chiều/sáng); thiếu props quan trọng (lửa trại, đuốc, cây dó bầu, quan tài, bóng ma, hoặc con vật được nhắc tới: pig, cow, buffalo, dog, cat, chicken, duck…); thiếu "customProps" khi câu nhắc vật thể quan trọng đặt trên nền/bàn/sân mà không có trong danh sách "props" (vd ["chum sành cổ"], ["rương gỗ cũ"], ["chuông gió tre"]); thiếu "hold" khi câu nói nhân vật đang cầm/mang/rút/giơ một dụng cụ hoặc đồ vật (dùng id có sẵn nếu trùng, nếu là đồ lạ thì ghi thẳng tên tiếng Việt ngắn gọn như "bùa giấy vàng", "dao rựa", "hũ cốt gốm", "xẻng sắt", "chiếc gương đồng" để hệ thống tự vẽ SVG gắn vào tay nhân vật, và giữ suốt các câu còn cầm).
 Hoạt động hợp lệ: ${ACTIVITIES.join(", ")}.
 Cảnh vẽ sẵn ("set") hợp lệ: ${SETS.join(", ")}, custom.
 Đạo cụ ("props") hợp lệ: ${PROPS.join(", ")} ("lantern" chỉ là lồng đèn giấy đỏ treo; đèn dầu / đèn bão cầm tay thì ghi "hold": {"Tên": "oil_lamp"} ở mọi câu người đó còn cầm).
 Nhân vật: ${cast.map((c) => c.name).join(", ")}.
 Chỉ trả về những dòng cần sửa, mỗi dòng gồm "i" và CHỈ các trường cần đổi (cùng định dạng). Không có gì sai → [].
-Trả về DUY NHẤT JSON: [{"i": 12, "present": [...], "act": {...}, "set": "...", "indoor": false, "props": [...], "why": "ngắn gọn"}]
+Trả về DUY NHẤT JSON: [{"i": 12, "present": [...], "act": {...}, "hold": {"Tên": "..."}, "set": "...", "indoor": false, "props": [...], "customProps": [...], "why": "ngắn gọn"}]
 
 ${lines.map((l) => `CÂU ${l.i}: ${l.role ? `{${l.role}} ` : ""}${l.text}\nPHÂN CẢNH ${l.i}: ${JSON.stringify(beats.find((b) => b.i === l.i) ?? {})}`).join("\n")}`;
 
@@ -660,6 +660,9 @@ export const buildStoryboard = async (
           ...c,
           act: { ...beats[k].act, ...(c.act ?? {}) },
           mood: { ...beats[k].mood, ...(c.mood ?? {}) },
+          ...(beats[k].hold || c.hold
+            ? { hold: { ...(beats[k].hold ?? {}), ...(c.hold ?? {}) } }
+            : {}),
         },
         beats[k].i,
         names,
@@ -1142,14 +1145,14 @@ export const noteHats = (cast: CastMember[], texts: string[]): void => {
 };
 
 /**
- * The stage holds three people. When a place has more at once, the ones who speak and act stay and the quietest
- * goes for the whole stretch, so nobody important is missing and nobody pops in halfway.
+ * The stage holds up to seven people (`left`..`seventh`). When a place has more at once, the ones who speak and act
+ * stay and the quietest goes for the whole stretch, so nobody important is missing and nobody pops in halfway.
  */
 const fitStage = (beats: Beat[]): Beat[] => {
   const out = beats.map((b) => ({ ...b }));
   for (const run of groupLocationRuns(beats)) {
     for (;;) {
-      if (Math.max(...run.map((i) => out[i].present.length)) <= 3) break;
+      if (Math.max(...run.map((i) => out[i].present.length)) <= 7) break;
       const weight = new Map<string, number>();
       for (const i of run) {
         const b = beats[i];
@@ -1313,7 +1316,7 @@ export const stabilizeStoryboardContinuity = (
           beat.empty = false;
           continue;
         }
-        if (beat.present.length >= 5) continue;
+        if (beat.present.length >= 7) continue;
         // Find nearest originally-present beat of this character in this run (prefer preceding, else following)
         let refPos = posList[0];
         for (const p of posList) {

@@ -4664,7 +4664,11 @@ export const StickmanStage: React.FC<{
     minimalUi &&
       lineBeat?.left?.hidden &&
       (isSolo || !lineBeat?.right || lineBeat?.right?.hidden) &&
-      (!lineBeat?.third || lineBeat?.third?.hidden),
+      (!lineBeat?.third || lineBeat?.third?.hidden) &&
+      (!lineBeat?.fourth || lineBeat?.fourth?.hidden) &&
+      (!lineBeat?.fifth || lineBeat?.fifth?.hidden) &&
+      (!lineBeat?.sixth || lineBeat?.sixth?.hidden) &&
+      (!lineBeat?.seventh || lineBeat?.seventh?.hidden),
   );
   const rawCrowdKind: CrowdKind | undefined = minimalUi
     ? lineBeat?.crowd === "none"
