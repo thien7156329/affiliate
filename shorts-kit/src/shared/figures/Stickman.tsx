@@ -7393,7 +7393,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "peach" && (
-          <g transform={`translate(${rHand[0] + 4} ${rHand[1] - 4})`}>
+          <g transform={`translate(${rHand[0] + 6} ${rHand[1] - 14})`}>
             <path d="M 0 -20 C 16 -20 20 -2 0 16 C -20 -2 -16 -20 0 -20 Z" fill="#FB7185" stroke="#111827" strokeWidth={3} />
             <ellipse cx={7} cy={-15} rx={8} ry={4.5} transform="rotate(-25 7 -15)" fill="#22C55E" stroke="#111827" strokeWidth={2.5} />
           </g>
@@ -7463,7 +7463,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "gold" && (
-          <g transform={`translate(${rHand[0] + 4} ${rHand[1] - 4})`}>
+          <g transform={`translate(${rHand[0] + 6} ${rHand[1] - 8})`}>
             {/* Heavy Stack of 999.9 Gold Bullion Bars */}
             <polygon points="-24,6 24,6 18,-8 -18,-8" fill="#F59E0B" stroke="#111827" strokeWidth={3} />
             <polygon points="-18,-8 18,-8 13,-21 -13,-21" fill="#FACC15" stroke="#111827" strokeWidth={3} />
@@ -7472,7 +7472,7 @@ export const Stickman: React.FC<{
           </g>
         )}
         {activeProp === "bowl" && (
-          <g transform={`translate(${rHand[0] + 4} ${rHand[1] - 4})`}>
+          <g transform={`translate(${rHand[0] + 6} ${rHand[1] - 14})`}>
             {/* Steaming Hot Bowl of Food + Chopsticks (tips in the food, leaning on the rim) */}
             <path d="M -20 -8 L 20 -8 Q 16 14 0 14 Q -16 14 -20 -8 Z" fill="#FB7185" stroke="#111827" strokeWidth={3} />
             <ellipse cx={0} cy={-8} rx={20} ry={5} fill="#FEF08A" stroke="#111827" strokeWidth={2.5} />

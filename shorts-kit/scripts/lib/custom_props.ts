@@ -176,7 +176,11 @@ ${worldInfo.promptSummaryVi}
 Hãy vẽ ${todo.length} món ĐỒ VẬT CẦM TAY dưới đây (tỷ lệ vừa vặn cầm gọn trên bàn tay nhân vật, KHÔNG vẽ người hay bàn tay):
 
 QUY TẮC BẮT BUỘC:
-1. Gốc tọa độ (0, 0) BẮT BUỘC nằm ngay trên phần tay cầm/cán hoặc cạnh món đồ nơi nắm tay nhân vật bóp chặt vào (phần nét/thân món đồ phải đi xuyên qua (0, 0), TUYỆT ĐỐI không để khoảng trống quanh (0, 0) để đồ dính sát tay không bị lơ lửng). Phạm vi hình vẽ gọn trong khung x từ -34 đến +34, y từ -52 đến +32 (đồ dài như dao/đuốc/gậy ngắn có thể tới y=-62..+36).
+1. Gốc tọa độ (0, 0) là vị trí lòng bàn tay nhân vật (bàn tay sẽ được vẽ ĐÈ LÊN TRƯỚC tại (0, 0)), nên BẮT BUỘC đặt đúng kiểu cầm theo hình dáng món đồ để vừa DÍNH SÁT TAY vừa KHÔNG BAO GIỜ bị lỗi bàn tay đâm xuyên qua thân đồ:
+   - Đồ có cán / tay cầm / cổ hẹp / quai xách (dao, đuốc, gậy, lược, gương cầm tay, quạt, đèn lồng, bình rượu có cổ/quai, ấm trà): đặt phần CÁN / CỔ HẸP / QUAI (mảnh, bề rộng <= 10px) đi xuyên qua (0, 0); lưỡi/đầu hướng lên trên (y < -6) hoặc thân bình treo dưới (y > +8), KHÔNG để bụng phình đè vào (0, 0).
+   - Đồ tròn / bầu / rộng không có cán (hũ cốt, bình gốm tròn, bát, chậu, hộp, quả, bọc vải, đầu lâu): đặt ĐÁY vật chạm ngay (0, -2) để toàn bộ thân vật nằm PHÍA TRÊN bàn tay (x quanh +2..+6, y từ -46 tới -1), bàn tay NÂNG ĐỠ TỪ BÊN DƯỚI — TUYỆT ĐỐI KHÔNG đặt tâm bụng vật vào (0, 0)!
+   - Tờ giấy / lá bùa / bức thư / cuốn sổ: đặt mép dưới gần (0, 0) để mặt giấy vươn lên trên & hơi ra trước (y từ -48 tới +6), tay kẹp gọn ở mép dưới chứ không che giữa mặt chữ.
+   Phạm vi tổng gọn trong khung x từ -34 đến +34, y từ -54 đến +34 (đồ dài như dao/đuốc/gậy ngắn có thể tới y=-62..+36).
 2. Phong cách hoạt hình 2D sách truyện Việt Nam: nét viền rõ stroke='#241A16' stroke-width='2.6' (hoặc '2.2'), stroke-linejoin='round', stroke-linecap='round', màu sắc tự nhiên hài hòa, có 1–2 nét sáng/chi tiết để nhìn phát nhận ra ngay món gì (vd bùa giấy vàng có viền đỏ & nét chữ ngoằn ngoèo; hũ cốt sành nâu có nắp & dây buộc đỏ; dao bầu có cán gỗ & lưỡi xám bạc; lồng chim có nan tre & móc treo; gương soi có viền gỗ & mặt kính xanh nhạt).
 3. CHỈ dùng dấu nháy đơn '...' trong thuộc tính SVG (TUYỆT ĐỐI không dùng nháy kép "..."), KHÔNG bọc thẻ <svg>, KHÔNG dùng <script>/<image>. Mỗi món khoảng 5–16 thẻ SVG sắc nét.
 
