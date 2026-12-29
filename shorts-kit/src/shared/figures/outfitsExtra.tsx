@@ -213,9 +213,9 @@ export const ExtraHatArt: React.FC<{hat: string; ink: string; seed: number; back
     case "khan_van":
       return <g strokeLinejoin="round"><path d="M -44 -4 C -52 -34 -34 -58 0 -58 C 34 -58 52 -34 44 -4 C 40 -26 22 -36 0 -36 C -22 -36 -40 -26 -44 -4 Z" fill={["#3A2438", "#5A2430", "#23313F"][seed % 3]} stroke={ink} strokeWidth={sw} /><path d="M -36 -36 L -28 -28 M -20 -49 L -15 -38 M 0 -56 V -38 M 20 -49 L 15 -38 M 36 -36 L 28 -28" stroke="rgba(255,240,220,0.26)" strokeWidth={3} strokeLinecap="round" /></g>;
     case "khan_mo_qua": {
-      const base = "#EFE6D5";
-      const stripe = "#6E442A";
-      const patId = `kmq-pat-${seed}-${back ? "b" : side ? "s" : "f"}`;
+      const cloth = "#5C3B28";
+      const clothInner = "#462B1C";
+      const fold = "rgba(255,238,214,0.24)";
       const shapeD = back
         ? "M -45 6 C -48 -32, -28 -48, 0 -48 C 28 -48, 48 -32, 45 6 C 42 26, 20 44, 0 54 C -20 44, -42 26, -45 6 Z"
         : side
@@ -223,28 +223,22 @@ export const ExtraHatArt: React.FC<{hat: string; ink: string; seed: number; back
           : "M 0 -48 C 28 -48, 47 -32, 46 4 C 45 25, 30 39, 10 43 L -10 43 C -30 39, -45 25, -46 4 C -47 -32, -28 -48, 0 -48 Z M 0 -18 C 11 -27, 25 -29, 34 -17 C 39 -5, 39 14, 31 27 C 23 36, 11 39, 0 39 C -11 39, -23 36, -31 27 C -39 14, -39 -5, -34 -17 C -25 -29, -11 -27, 0 -18 Z";
       return (
         <g strokeLinejoin="round">
-          <defs>
-            <pattern id={patId} width={12} height={12} patternUnits="userSpaceOnUse" patternTransform="rotate(22)">
-              <rect width={12} height={12} fill={base} />
-              <rect x={0} y={0} width={4.6} height={12} fill={stripe} opacity={0.72} />
-              <rect x={0} y={0} width={12} height={4.6} fill={stripe} opacity={0.72} />
-              <rect x={6.4} y={0} width={1.2} height={12} fill={stripe} opacity={0.38} />
-              <rect x={0} y={6.4} width={12} height={1.2} fill={stripe} opacity={0.38} />
-            </pattern>
-          </defs>
-          <path d={shapeD} fill={`url(#${patId})`} fillRule="evenodd" stroke={ink} strokeWidth={sw} />
-          {!back &&
-            (side ? (
-              <g>
-                <path d="M 10 42 L 0 51 L 7 54 L 13 46 Z M 14 42 L 24 50 L 18 54 L 11 46 Z" fill={`url(#${patId})`} stroke={ink} strokeWidth={2.2} />
-                <ellipse cx={12} cy={42} rx={6} ry={4.2} fill={`url(#${patId})`} stroke={ink} strokeWidth={2.2} />
-              </g>
-            ) : (
-              <g>
-                <path d="M -2 42 L -13 51 L -6 54 L 1 46 Z M 2 42 L 13 51 L 6 54 L -1 46 Z" fill={`url(#${patId})`} stroke={ink} strokeWidth={2.2} />
-                <ellipse cx={0} cy={42} rx={6.2} ry={4.2} fill={`url(#${patId})`} stroke={ink} strokeWidth={2.2} />
-              </g>
-            ))}
+          <path d={shapeD} fill={cloth} fillRule="evenodd" stroke={ink} strokeWidth={sw} />
+          {back ? (
+            <path d="M -30 -18 Q 0 -8 30 -18 M -34 10 Q 0 22 34 10 M -18 32 Q 0 42 18 32" fill="none" stroke={fold} strokeWidth={2.1} strokeLinecap="round" />
+          ) : side ? (
+            <>
+              <path d="M 10 -20 C -2 -33, -18 -38, -32 -24 M 10 -20 C 20 -31, 31 -34, 40 -22 M -35 -6 C -38 10, -34 25, -20 35" fill="none" stroke={fold} strokeWidth={2} strokeLinecap="round" />
+              <path d="M 10 42 L 0 51 L 7 54 L 13 46 Z M 14 42 L 24 50 L 18 54 L 11 46 Z" fill={clothInner} stroke={ink} strokeWidth={2.2} />
+              <ellipse cx={12} cy={42} rx={6} ry={4.2} fill={cloth} stroke={ink} strokeWidth={2.2} />
+            </>
+          ) : (
+            <>
+              <path d="M 0 -19 C -10 -32, -24 -38, -36 -26 M 0 -19 C 10 -32, 24 -38, 36 -26 M -41 -2 C -42 12, -36 25, -24 34 M 41 -2 C 42 12, 36 25, 24 34" fill="none" stroke={fold} strokeWidth={2} strokeLinecap="round" />
+              <path d="M -2 42 L -13 51 L -6 54 L 1 46 Z M 2 42 L 13 51 L 6 54 L -1 46 Z" fill={clothInner} stroke={ink} strokeWidth={2.2} />
+              <ellipse cx={0} cy={42} rx={6.2} ry={4.2} fill={cloth} stroke={ink} strokeWidth={2.2} />
+            </>
+          )}
         </g>
       );
     }
