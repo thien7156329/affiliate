@@ -213,8 +213,8 @@ export const ExtraHatArt: React.FC<{hat: string; ink: string; seed: number; back
     case "khan_van":
       return <g strokeLinejoin="round"><path d="M -44 -4 C -52 -34 -34 -58 0 -58 C 34 -58 52 -34 44 -4 C 40 -26 22 -36 0 -36 C -22 -36 -40 -26 -44 -4 Z" fill={["#3A2438", "#5A2430", "#23313F"][seed % 3]} stroke={ink} strokeWidth={sw} /><path d="M -36 -36 L -28 -28 M -20 -49 L -15 -38 M 0 -56 V -38 M 20 -49 L 15 -38 M 36 -36 L 28 -28" stroke="rgba(255,240,220,0.26)" strokeWidth={3} strokeLinecap="round" /></g>;
     case "khan_mo_qua": {
-      const base = "#F2ECE0";
-      const stripe = "#2B2723";
+      const base = "#EFE6D5";
+      const stripe = "#6E442A";
       const patId = `kmq-pat-${seed}-${back ? "b" : side ? "s" : "f"}`;
       const shapeD = back
         ? "M -45 6 C -48 -32, -28 -48, 0 -48 C 28 -48, 48 -32, 45 6 C 42 26, 20 44, 0 54 C -20 44, -42 26, -45 6 Z"
