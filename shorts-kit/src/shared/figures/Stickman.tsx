@@ -6978,7 +6978,7 @@ export const Stickman: React.FC<{
           const uy = (by - ay) / hLen;
           const backX = ax - ux * 16;
           const backY = ay - uy * 16;
-          const shaftFwd = 72;
+          const shaftFwd = 80;
           let hx = bx + ux * shaftFwd;
           let hy = by + uy * shaftFwd;
           // Stop collar at y = -22 so the perpendicular iron blade edge bites FLUSH into the y = 0 soil line!
