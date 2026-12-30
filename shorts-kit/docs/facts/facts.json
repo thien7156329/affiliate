@@ -2785,5 +2785,51 @@
         ]
       }
     ]
+  },
+  {
+    "id": "f-studio-gioi-sieu-giau-",
+    "claim": "Giới siêu giàu sẽ đầu tư vào đâu năm 2027?. Giới giàu vẫn chuộng cổ phiếu và vàng, nhưng sẽ tìm cách giảm phụ thuộc vào làn ",
+    "value": "gioi-sieu-giau-se-dau-tu-vao",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-29",
+    "usedIn": [
+      {
+        "video": "gioi-sieu-giau-se-dau-tu-vao",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "f-studio-hacker-khuay-da",
+    "claim": "Hacker khuấy đảo thế giới những ngày cuối năm. Hàng loạt vụ tấn công mạng quy mô lớn nhắm vào lĩnh vực thiết yếu diễn ra hai tuần qua ở một ",
+    "value": "hacker-khuay-dao-the-gioi-nhung-ngay",
+    "status": "verified",
+    "sources": [
+      "s-0001"
+    ],
+    "checkedAt": "2026-12-29",
+    "usedIn": [
+      {
+        "video": "hacker-khuay-dao-the-gioi-nhung-ngay",
+        "scenes": [
+          "hook",
+          "problem",
+          "layer1",
+          "layer2",
+          "hardest",
+          "payoff"
+        ]
+      }
+    ]
   }
 ]

@@ -576,8 +576,17 @@ export async function runGoogleFlowAutomation(
       if (isVeoTaskAborted(startTime)) {
         throw new Error("Đã hủy tiến trình render Google Flow theo yêu cầu");
       }
-      // a render takes well over 20s: covers that show up earlier are older clips still loading
-      finalVideoUrl = await findNewFlowClip(page, Array.from(existingVideoUrls), Date.now() - pollStart > 20_000 ? oldThumbs : null);
+      // A render takes well over 20s: players and covers that show up earlier are older clips still loading, so they
+      // count as old (mouse wedding 14: the clip of the previous run was saved as the new one after a few seconds)
+      if (Date.now() - pollStart <= 20_000) {
+        const seen: string[] = await page.evaluate(() =>
+          Array.from(document.querySelectorAll("video, video source")).map((el: any) => el.src || el.currentSrc || "").filter(Boolean),
+        );
+        for (const u of [...seen, ...interceptedVideoUrls.splice(0)]) existingVideoUrls.add(u);
+        for (const t of await flowThumbnailUrls(page)) if (!oldThumbs.includes(t)) oldThumbs.push(t);
+      } else {
+        finalVideoUrl = await findNewFlowClip(page, Array.from(existingVideoUrls), oldThumbs);
+      }
       if (finalVideoUrl) break;
 
       // Pages without cover images only: a player still buffering an older clip also sends MP4 requests

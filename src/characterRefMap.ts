@@ -636,8 +636,12 @@ export function planVideoRefs(input: VideoRefInput): RefPlan {
     anchorParts.slice(0, n).map((a) => make(a.part, frameOf(a.part, "mid"), "video", a.covers)).filter(Boolean) as PlannedRef[];
 
   if (flow) {
-    const panel = storyboard && refMode !== "none" ? cropStoryboardPanel(storyboard, 1) : null;
+    // "FIRST FRAME:" in the script means the scene picture is one full picture, not a 2x3 board: a crop would
+    // leave only its top-left corner (mouse wedding 13: Flow got a piece of roof and invented the rest).
+    const whole = Boolean(storyboard) && refMode !== "none" && /\bFIRST FRAME:/.test(input.prompt);
+    const panel = storyboard && !whole && refMode !== "none" ? cropStoryboardPanel(storyboard, 1) : null;
     const own: PlannedRef[] = [];
+    if (whole) own.push({ path: storyboard!, kind: "storyboard", part: sceneIndex + 1, covers: here, others: [] });
     if (panel) {
       plan.temp.push(panel);
       own.push({ path: panel, kind: "panel", part: sceneIndex + 1, covers: here, others: [], opening: true });

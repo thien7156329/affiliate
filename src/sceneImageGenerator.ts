@@ -208,6 +208,24 @@ export function buildDetailedSceneImagePrompt(
       : scenePrompt;
   }
   const mode = normalizeVisualStyle(visualStyle);
+  // "FIRST FRAME:" prompts start the video from one full picture, so a 2x3 storyboard sheet is useless there.
+  // The picture picked as reference gives the layout; the note says what the opening moment shows.
+  if (/^\s*FIRST FRAME:/i.test(scenePrompt)) {
+    const moment =
+      redrawInstructions?.trim() ||
+      sanitizePromptForVisualStyle(scenePrompt.replace(/DUB_TIMELINE:[\s\S]*$/i, ""), mode).trim();
+    return [
+      "Create ONE single full-frame vertical 9:16 picture: one photograph of one moment. No grid, no panels, no storyboard, no border, no split.",
+      hasAttachedReference
+        ? "Image 1 is a rough layout sketch. Keep its camera, place and character looks, but REPAINT the whole picture from scratch as one real photograph: one light, one perspective, natural contact shadows, real ground and plants, no cut-out edges, no repeated texture. Where the description below differs from the sketch, the description wins. Any other attached image only shows how a character looks."
+        : "",
+      `WHAT THE PICTURE SHOWS: ${moment}`,
+      mode === "real" ? "Photorealistic live-action film still, sharp, natural light." : "",
+      "No text, no captions, no watermark.",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  }
   const isReal = mode === "real";
   const isStickman = mode === "stickman";
   const refText =
@@ -259,7 +277,7 @@ export function buildDetailedSceneImagePrompt(
 
   // A frontal shot (an official in court, square to the lens) must not get the "3/4, never into the lens" line below:
   // it turned the official, the desk and the whole hall sideways.
-  const blocking = /frontal view|square to the (?:camera|desk)/i.test(scenePrompt)
+  const blocking = /frontal view|square to the (?:camera|desk)|desk squarely|in profile/i.test(scenePrompt)
     ? `- Blocking: follow the "Camera:" and "Facing:" sentences of the Scene Prompt exactly in every panel; never rotate the set or the camera to a three-quarter view. Whoever is described as facing forward sits square to the camera.`
     : "";
 
@@ -1869,9 +1887,13 @@ export async function generateSingleSceneImageStandalone(
                 visualStyle: mode,
                 dialogue,
               });
-              prompt = fix.rewrittenPrompt;
+              // The rewrite may drop the "FIRST FRAME:" marker; without it the retry would fall back to the 2x3 board
+              prompt =
+                /^\s*FIRST FRAME:/i.test(scenePrompt) && !/^\s*FIRST FRAME:/i.test(fix.rewrittenPrompt)
+                  ? `FIRST FRAME: the reference picture. ${fix.rewrittenPrompt}`
+                  : fix.rewrittenPrompt;
               if (fix.changed) {
-                repairedPrompt = fix.rewrittenPrompt;
+                repairedPrompt = prompt;
                 repairNote = fix.reasonFixed;
                 console.log(`✅ ${tag} AI đã tự sửa prompt (${fix.reasonFixed}) → vẽ lại ngay`);
               }
